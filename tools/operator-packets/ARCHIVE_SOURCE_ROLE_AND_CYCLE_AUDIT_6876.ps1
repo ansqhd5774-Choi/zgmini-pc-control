@@ -20,29 +20,39 @@ function Read-JsonFile([string]$Relative){
  $file=Get-Item -LiteralPath $full
  try{$obj=Get-Content -LiteralPath $full -Raw|ConvertFrom-Json}catch{return [ordered]@{path=$Relative;exists=$true;parse='FAILED';lastWriteTime=$file.LastWriteTime.ToString('o')}}
  $row=[ordered]@{path=$Relative;exists=$true;lastWriteTime=$file.LastWriteTime.ToString('o')}
- foreach($name in @('at','status','source','coreCheckoutSourceSha','runId','coreCycleId','mode','publicationExit','collectionStatus','allBusinessDataVerified','lineage')){$row[$name]=Get-Property $obj $name}
+ foreach($name in @('at','status','source','coreCheckoutSourceSha','runId','coreCycleId','pid','createdAtMs','mode','publicationExit','collectionStatus','allBusinessDataVerified','nativeOriginVerified','schema')){$row[$name]=Get-Property $obj $name}
+ $release=Get-Property $obj 'coreRelease'
+ if($release){$row.coreRelease=[ordered]@{
+  source=(Get-Property $release 'source')
+  requestId=(Get-Property $release 'requestId')
+  manifestSha256=(Get-Property $release 'manifestSha256')
+  activationId=(Get-Property $release 'activationId')
+ }}
  $exec=Get-Property $obj 'coreReleaseExecution'
  if($exec){
-  $release=Get-Property $exec 'coreRelease'
+  $execRelease=Get-Property $exec 'coreRelease'
   $row.coreReleaseExecution=[ordered]@{
    runId=(Get-Property $exec 'runId')
    pid=(Get-Property $exec 'pid')
-   source=(Get-Property $release 'source')
-   requestId=(Get-Property $release 'requestId')
-   manifestSha256=(Get-Property $release 'manifestSha256')
-   activationId=(Get-Property $release 'activationId')
+   source=(Get-Property $execRelease 'source')
+   requestId=(Get-Property $execRelease 'requestId')
+   manifestSha256=(Get-Property $execRelease 'manifestSha256')
+   activationId=(Get-Property $execRelease 'activationId')
    nativeOriginVerified=(Get-Property $exec 'nativeOriginVerified')
   }
  }
- $resultLineage=Get-Property $obj 'coreResultLineage'
- if($resultLineage){
+ $lineage=Get-Property $obj 'coreResultLineage'
+ if($lineage){
+  $collection=Get-Property $lineage 'collection'
+  $writerEvidence=Get-Property $lineage 'writer'
   $row.coreResultLineage=[ordered]@{
-   status=(Get-Property $resultLineage 'status')
-   coreCycleId=(Get-Property $resultLineage 'coreCycleId')
-   writerSource=(Get-Property (Get-Property $resultLineage 'writer') 'source')
-   writerStatus=(Get-Property (Get-Property $resultLineage 'writer') 'status')
-   writerMode=(Get-Property (Get-Property $resultLineage 'writer') 'mode')
-   collectionSource=(Get-Property (Get-Property $resultLineage 'collection') 'source')
+   status=(Get-Property $lineage 'status')
+   coreCycleId=(Get-Property $lineage 'coreCycleId')
+   collectionSource=(Get-Property $collection 'source')
+   collectionStatus=(Get-Property $collection 'status')
+   writerSource=(Get-Property $writerEvidence 'source')
+   writerStatus=(Get-Property $writerEvidence 'status')
+   writerMode=(Get-Property $writerEvidence 'mode')
   }
  }
  return $row
@@ -80,10 +90,13 @@ $processRows=@(Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='w
  }
 })
 $selectedSource=Get-Property $native 'source'
+$nativeInstallSummary=$null
+if($install){$nativeInstallSummary=[ordered]@{source=(Get-Property $install 'source');requestId=(Get-Property $install 'requestId');manifestSha256=(Get-Property $install 'manifestSha256')}}
 $writerSource=$writer.source
 $publicationSource=$publication.source
 $completedSource=$completed.coreCheckoutSourceSha
 $completedNativeSource=Get-Property (Get-Property $completed 'coreReleaseExecution') 'source'
+$completedCoreReleaseSource=Get-Property (Get-Property $completed 'coreRelease') 'source'
 $writerCycle=$writer.coreCycleId
 $completedCycle=$completed.coreCycleId
 [ordered]@{
@@ -98,7 +111,7 @@ $completedCycle=$completed.coreCycleId
   activationId=(Get-Property $native 'activationId')
   enabled=(Get-Property $native 'enabled')
  }
- nativeInstall=(if($install){[ordered]@{source=(Get-Property $install 'source');requestId=(Get-Property $install 'requestId');manifestSha256=(Get-Property $install 'manifestSha256')}}else{$null})
+ nativeInstall=$nativeInstallSummary
  cycleLock=$lock
  coreCompleted=$completed
  coreLaunchReceipt=$coreRun
@@ -110,6 +123,7 @@ $completedCycle=$completed.coreCycleId
   selectedNativeEqualsWriterSource=($selectedSource -ceq $writerSource)
   selectedNativeEqualsPublicationSource=($selectedSource -ceq $publicationSource)
   selectedNativeEqualsCompletedNativeSource=($selectedSource -ceq $completedNativeSource)
+  selectedNativeEqualsCompletedCoreReleaseSource=($selectedSource -ceq $completedCoreReleaseSource)
   selectedNativeEqualsCompletedCheckoutSource=($selectedSource -ceq $completedSource)
   writerCycleEqualsCompletedCycle=($writerCycle -ceq $completedCycle)
  }
