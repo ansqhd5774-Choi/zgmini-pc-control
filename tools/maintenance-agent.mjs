@@ -733,9 +733,9 @@ export function readWatchdogRefreshInstallResult(request,{
 function commentMarker(id,revision=0){return `<!-- zgmini-pc-maintenance-result:${id}${revision?':continuation-1':''} -->`;}
 const receiptSuffix=entry=>entry?.continuation?.revision===1?'-continuation-1':'';
 // No new authority: the successor is a distinct, already authenticated Owner
-// request for the identical manifest. Only an untouched CONTROL_DIRTY failure
+// request for the identical manifest. Only an untouched validation failure
 // with fresh clean/absent readbacks can qualify; unknown is never false.
-export function verifiedUntouchedControllerSuccessor({previous,current,priorRequest,priorIssueNumber,manifest}={}){
+export function verifiedUntouchedControllerSuccessor({previous,current,priorRequest,priorIssueNumber,priorFailureCode,manifest}={}){
  const clean=s=>s&&s.actualControllerSha===manifest?.installedSha&&s.controlSensitiveClean===true&&
   s.installLock?.held===false&&!s.installLock.recoveryRequired&&
   !['installedReadbackCode','ledgerReadbackCode','lockReadbackCode','artifactReadbackCode'].some(k=>s[k])&&
@@ -746,7 +746,8 @@ export function verifiedUntouchedControllerSuccessor({previous,current,priorRequ
  const l=previous?.ledger;
  return Boolean(clean(previous)&&clean(current)&&current.ledger===null&&
   l?.schema==='ZGMINI_PC_UPDATE_RESULT_V1'&&l.requestId===priorRequest?.requestId&&
-  l.issueNumber===priorIssueNumber&&l.status==='BLOCKED'&&l.phase==='BLOCKED'&&l.code==='CONTROL_DIRTY'&&
+  l.issueNumber===priorIssueNumber&&l.status==='BLOCKED'&&l.phase==='BLOCKED'&&
+  typeof priorFailureCode==='string'&&/^[A-Z][A-Z0-9_]{1,99}$/.test(priorFailureCode)&&l.code===priorFailureCode&&
   l.substate==='PREVALIDATION_UNTOUCHED_VERIFIED'&&l.failureOperation==='validate'&&
   l.mutationStarted===false&&l.affectedScope==='REQUEST_ONLY'&&l.intakePaused===false&&
   l.workflowEnabled===true&&l.installedShaBefore===manifest?.installedSha&&
@@ -1379,7 +1380,8 @@ export function createMaintenanceAgent({
           }
           const original=loadLedger(other.requestId);
           if(!original||original.issueNumber!==other.issueNumber||original.actor!==CONTROL_ACTOR||
-             original.status!=='BLOCKED'||original.result?.code!=='CONTROL_DIRTY')break;
+             original.status!=='BLOCKED'||typeof original.result?.code!=='string'||
+             !/^[A-Z][A-Z0-9_]{1,99}$/.test(original.result.code))break;
           const actual=await githubJson(['api',`repos/${repo}/issues/${other.issueNumber}`],
             'CONTROLLER_SUCCESSOR_ORIGINAL_READ_FAILED');
           if(actual.number!==other.issueNumber||actual.user?.id!==327938088||actual.user.login!==CONTROL_ACTOR||
@@ -1396,7 +1398,7 @@ export function createMaintenanceAgent({
              sha256(raw)!==request.approvalManifestSha256||JSON.stringify(JSON.parse(raw))!==JSON.stringify(pkg.manifest))break;
           const previous=await updaterStatus(other.requestId);
           if(!verifiedUntouchedControllerSuccessor({previous,current:preflight,priorRequest,
-             priorIssueNumber:other.issueNumber,manifest:pkg.manifest}))break;
+             priorIssueNumber:other.issueNumber,priorFailureCode:original.result.code,manifest:pkg.manifest}))break;
           const record={schema:'ZGMINI_PC_EFFECT_SUCCESSOR_V1',key,
             requestId:request.requestId,issueNumber:issue.number,actor:CONTROL_ACTOR,
             parentRequestId:other.requestId,parentIssueNumber:other.issueNumber,

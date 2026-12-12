@@ -1,0 +1,34 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "aa299946577e22f351e40c0cc59625af469c332e",
+  "targetSha": "85b641b7a43aeb52dbd7196a549d55c67f8e3d4e",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "User-directed #6881 finalization: exact verified untouched validation successor, fixed error code bound to original updater evidence, no error-name gate and no bypass of current validation. No new operating request or Cline policy change.",
+  "files": {
+    "tools/maintenance-contract.mjs": "f9bdf04a3a9bf9af03125fd6d2e1d34adb9492f3ab11a183acc1cca14bbaba33",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "fc16f2470bd089d718ee9e79000083b569c77947a4eefc73216367ac2da16065",
+    "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+    "tools/update.mjs": "521cbfa9ee27c22cdc8ca417200992ccac2975a21437e6f4c6e3a8b8e14c3797",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "5ef4f9b33d1ee6209984123400fd1fc048a1ba7d47fcc909124151374a530714"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-agent.mjs"
+  ],
+  "checks": {
+    "sourcePullRequest": 6885,
+    "focusedTests": {
+      "passed": 11,
+      "failed": 0
+    },
+    "sourceCi": "VERIFY_EXACT_PR_HEAD_BEFORE_APPLY",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}

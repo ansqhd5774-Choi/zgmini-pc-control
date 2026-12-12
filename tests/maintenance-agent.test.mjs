@@ -3047,7 +3047,7 @@ const absent6881=()=>({status:'OBSERVED',artifacts:Object.fromEntries(['backupRo
 function untouched6881(priorRequest,manifest,number){
  const ledger={schema:'ZGMINI_PC_UPDATE_RESULT_V1',requestId:priorRequest.requestId,issueNumber:number,status:'BLOCKED',phase:'BLOCKED',code:'CONTROL_DIRTY',substate:'PREVALIDATION_UNTOUCHED_VERIFIED',failureOperation:'validate',mutationStarted:false,affectedScope:'REQUEST_ONLY',intakePaused:false,workflowEnabled:true,installedShaBefore:manifest.installedSha,actualInstalledSha:manifest.installedSha,targetSha:manifest.targetSha,fingerprint:digest(JSON.stringify({issue:priorRequest,manifest,targetSha:manifest.targetSha}))};
  const current={actualControllerSha:manifest.installedSha,controlSensitiveClean:true,installLock:{held:false,recoveryRequired:false},artifacts:absent6881(),ledger:null};
- return {previous:{...structuredClone(current),ledger},current,priorRequest,priorIssueNumber:number,manifest};
+ return {previous:{...structuredClone(current),ledger},current,priorRequest,priorIssueNumber:number,priorFailureCode:'CONTROL_DIRTY',manifest};
 }
 test('#6881 exact untouched rejection accepts fresh clean proof and rejects every ambiguous/mutated state',()=>{
  const {issue,manifest}=sampleRequest(),base=untouched6881(issue,manifest,6879);
@@ -3084,4 +3084,12 @@ test('#6881 two concurrent Owner successors cannot branch the same effect',async
 test('#6881 unchanged root does not permit continuation when the named gate is still dirty',async t=>{
  const extra=[];let seeded;const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,independentExecution:true,extraIssueDetails:extra,statusFaults:id=>id===seeded?.parentRequest.requestId?seeded.proof.previous:seeded?.proof.current});seeded=seed6881(f,extra);seeded.proof.current.controlSensitiveClean=false;
  const result=await f.agent.processIssue(f.issue);assert.equal(result.code,'DUPLICATE_EFFECT_SUPPRESSED');assert.equal(f.stats.applies,0);assert.equal(f.agent.loadLedger(f.request.requestId),null);
+});
+
+test('#6881 another named untouched validation rejection is not permanently pinned to CONTROL_DIRTY',async t=>{
+ const extra=[];let seeded;const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,independentExecution:true,extraIssueDetails:extra,statusFaults:id=>id===seeded?.parentRequest.requestId?seeded.proof.previous:seeded?.proof.current});seeded=seed6881(f,extra);
+ const code='CONTROLLER_NEW_OPERATION_NOT_READONLY_A';seeded.proof.previous.ledger.code=code;
+ const original=JSON.parse(fs.readFileSync(seeded.parentFile));original.result.code=code;fs.writeFileSync(seeded.parentFile,JSON.stringify(original));
+ const before=fs.readFileSync(seeded.parentFile);const out=await f.agent.processIssue(f.issue);
+ assert.equal(out.status,'SUCCEEDED',JSON.stringify(out));assert.equal(f.stats.applies,1);assert.deepEqual(fs.readFileSync(seeded.parentFile),before);
 });
