@@ -2,6 +2,7 @@
 const HEX40=/^[a-f0-9]{40}$/;
 const HEX64=/^[a-f0-9]{64}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const CORE_HASH=x=>HEX64.test(x??'');
 const NATIVE_COMPLETE=new Set(['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS']);
 const LEGACY_COMPLETE=new Set(['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS']);
 const NATIVE_EXECUTION_SCHEMA='ZGMINI_CORE_RELEASE_EXECUTION_V1';
@@ -52,18 +53,18 @@ function nativeDecision(input){
  });
 }
 function legacyDecision(input){
- const {legacy,completed,writer,launchReceipt,outer}=input;
- if(!legacy||legacy.executionMode!=='LEGACY'||legacy.legacyContractVerified!==true||
+ const {legacy,completed,writer,launchReceipt,outer,normalized}=input;
+ if(!legacy||legacy.legacyContractVerified!==true||
     !HEX40.test(legacy.head??'')||legacy.head!==legacy.configSource||
     legacy.approvedDescendant!==true||legacy.worktreeClean!==true||
     legacy.approvedManifestSetVerified!==true)return blocked('LEGACY_RESTORE_NOT_VERIFIED');
- if(!LEGACY_COMPLETE.has(completed?.status)||completed?.lane!=='core'||
+ if(!LEGACY_COMPLETE.has(completed?.status)||completed?.lane!=='core'||completed?.publicationExit!==0||
     completed?.coreCheckoutSourceSha!==legacy.head||!UUID.test(completed?.coreCycleId??''))return blocked('LEGACY_CORE_COMPLETION_NOT_VERIFIED');
  const cycle=completed.coreCycleId;
- if(writer?.status!=='VERIFIED'||writer?.source!==legacy.head||writer?.coreCycleId!==cycle||
+ if(!['VERIFIED','VERIFIED_WITH_GAPS'].includes(writer?.status)||writer?.source!==legacy.head||writer?.coreCycleId!==cycle||
     writer?.mode!=='PUBLISH')return blocked('LEGACY_WRITER_OWNERSHIP_NOT_VERIFIED');
  if(launchReceipt?.status!=='CHILD_EXIT_OBSERVED'||launchReceipt?.exitCode!==0||
-    launchReceipt?.source!==legacy.head||launchReceipt?.runId!==completed?.runId)return blocked('LEGACY_LAUNCH_RECEIPT_MISMATCH');
+    launchReceipt?.source!==legacy.head||launchReceipt?.runId!==normalized?.runId)return blocked('LEGACY_LAUNCH_RECEIPT_MISMATCH');
  if(outer?.sameInvocationVerified!==true||outer?.activeCoreCycle===true||
     !Number.isSafeInteger(outer?.producerCreatedAtMs)||!Number.isSafeInteger(outer?.consumerCreatedAtMs)||
     outer.consumerCreatedAtMs<outer.producerCreatedAtMs)return blocked('LEGACY_OUTER_INVOCATION_NOT_VERIFIED');
@@ -103,26 +104,34 @@ export function normalizeHybridExecutionMode({completed,launchReceipt,legacyInvo
      manifestSha256:release.manifestSha256,runId:native.runId,coreCycleId:completed.coreCycleId}
    :{mode:'UNKNOWN',reason:'NATIVE_EXECUTION_RECEIPT_MISMATCH'});
  }
- const validLegacy=legacyInvocationReceipt?.schema===LEGACY_EXECUTION_SCHEMA&&
-  legacyInvocationReceipt.status==='CHILD_EXIT_OBSERVED'&&legacyInvocationReceipt.exitCode===0&&
-  legacyInvocationReceipt.taskOriginVerified===true&&
-  legacyInvocationReceipt.source===completed.coreCheckoutSourceSha&&
-  HEX40.test(legacyInvocationReceipt.source??'')&&
-  UUID.test(legacyInvocationReceipt.runId??'')&&
-  legacyInvocationReceipt.coreCycleId===completed.coreCycleId&&
+ const legacyReceipt=legacyInvocationReceipt??launchReceipt?.legacyInvocation;
+ const started=Date.parse(legacyReceipt?.coreCycleStartedAt??'');
+ const finished=Date.parse(legacyReceipt?.completedAt??'');
+ const validLegacy=legacyReceipt?.schema===LEGACY_EXECUTION_SCHEMA&&
+  legacyReceipt.status==='CHILD_EXIT_OBSERVED'&&legacyReceipt.exitCode===0&&
+  legacyReceipt.taskOriginVerified===true&&
+  legacyReceipt.source===completed.coreCheckoutSourceSha&&HEX40.test(legacyReceipt.source??'')&&
+  UUID.test(legacyReceipt.runId??'')&&legacyReceipt.coreCycleId===completed.coreCycleId&&
+  legacyReceipt.coreStatus===completed.status&&legacyReceipt.publicationExit===completed.publicationExit&&
+  legacyReceipt.parentPid===completed.coreParentPid&&legacyReceipt.childPid===completed.coreProcessPid&&
+  legacyReceipt.childParentPid===completed.coreParentPid&&
+  legacyReceipt.childCreatedAtMs===completed.coreNodeCreatedAtMs&&
+  legacyReceipt.coreCycleStartedAt===completed.coreCycleStartedAt&&legacyReceipt.completedAt===completed.at&&
+  CORE_HASH(legacyReceipt.completionFileSha256)&&CORE_HASH(legacyReceipt.parentCommandLineSha256)&&
+  HEX64.test(legacyReceipt.coreEntrypointSha256??'')&&
+  Number.isFinite(started)&&Number.isFinite(finished)&&finished>=started&&
   launchReceipt?.status==='CHILD_EXIT_OBSERVED'&&launchReceipt.exitCode===0&&
-  launchReceipt.source===legacyInvocationReceipt.source&&
-  launchReceipt.runId===legacyInvocationReceipt.runId;
+  launchReceipt.source===legacyReceipt.source&&launchReceipt.runId===legacyReceipt.runId;
  return Object.freeze(validLegacy
-  ?{mode:'LEGACY',source:legacyInvocationReceipt.source,
-    runId:legacyInvocationReceipt.runId,coreCycleId:completed.coreCycleId}
+  ?{mode:'LEGACY',source:legacyReceipt.source,
+    runId:legacyReceipt.runId,coreCycleId:completed.coreCycleId}
   :{mode:'UNKNOWN',reason:'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID'});
 }
 
 export function decideHybridArchive(input={}){
  const normalized=normalizeHybridExecutionMode(input);
  if(normalized.mode==='NATIVE')return nativeDecision(input);
- if(normalized.mode==='LEGACY')return legacyDecision(input);
+ if(normalized.mode==='LEGACY')return legacyDecision({...input,normalized});
  return blocked(normalized.reason??'EXECUTION_MODE_NOT_PROVEN');
 }
 
