@@ -1,0 +1,53 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "lib/company-rpo-approved-work.mjs",
+      "change": "A"
+    },
+    {
+      "path": "lib/company-rpo-candidate.mjs",
+      "change": "A"
+    },
+    {
+      "path": "lib/company-rpo-public.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-common-work.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-fair-work-r2.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-native-publication-r2.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-publication-store.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-publication.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-runtime-budget.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/research/company-stored-registry-readonly.mjs",
+      "change": "A"
+    }
+  ],
+  "allowOtherPaths": false
+}
