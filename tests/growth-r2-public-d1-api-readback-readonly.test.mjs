@@ -22,7 +22,7 @@ function body(value=score){
   availableAt:'2026-12-12T08:00:00.000Z'
  }));
  const domain={
-  id:'growth',status:'READY',score:value,
+  id:'growth',inputSnapshotId:'a'.repeat(64),status:'READY',score:value,
   methodologyVersion:'GROWTH_R2_G16_CANDIDATE_R1',
   freshness:'STORED_D1_HISTORY_ONLY',
   interpretation:'Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight',
@@ -59,7 +59,7 @@ test('same local, D1 current/day and public Growth API projection pass exact has
  const f=fixture(),r=compareGrowthR2PublicReadback(f.local,f.d1,f.api);
  assert.equal(r.status,'PASS');
  assert.equal(r.code,'GROWTH_R2_D1_API_CURRENT_DAY_MATCHED');
- assert.deepEqual(Object.values(r.stages),Array(9).fill(true));
+ assert.deepEqual(Object.values(r.stages),Array(10).fill(true));
  assert.equal(r.local.currentBodySha256,r.d1.currentBodySha256);
  assert.equal(r.local.dayBodySha256,r.d1.dayBodySha256);
  assert.equal(r.api.growthProjectionMatchesD1AndLocal,true);
