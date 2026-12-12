@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "47480986bd9ddabd74d5fbee0dcf2ecf18e652bb",
+  "targetSha": "0f788bf6a6bd8d03c0cc492796b9b0cc66dc8705",
+  "sourceMainSha": "33c94fabfd13d1bd60ba9c8392d644518f23c197",
+  "targetBranch": "codex/6568-cline-overlay-verified-20261212",
+  "customPaths": [
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "0f8ab91fc57c6d13ca2931a37cbaadd6ecdf8c8f00c8d307d0ba32d336ff5fb8"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/33c94fabfd13d1bd60ba9c8392d644518f23c197"
+}
