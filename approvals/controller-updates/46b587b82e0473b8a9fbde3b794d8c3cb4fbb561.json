@@ -100,10 +100,10 @@
       "sha256": "a6ccc53f581cbce0f824eea27fd8f883f9f8b979bd38ddbe51e78c048bcf5c20"
     }
   ],
-  "purpose": "pc-controller-maintenance",
+  "purpose": "pc-controller-heavy-readonly",
   "approval": {
     "grade": "B",
-    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "scope": "PC_CONTROL_HEAVY_READONLY_UPDATE",
     "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/ac9f7baff53a2a7c7f0503e0b75e172aa6ab1f2e"
   },
   "checks": {
