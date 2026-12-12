@@ -217,7 +217,9 @@ export async function inspectGrowthPublicReadback(dataRoot,{
  if(!base.checks.localCurrentDayMatch)
   return {...base,code:'GROWTH_LOCAL_CURRENT_DAY_MISMATCH'};
  if(!localGrowth.valid||!dayGrowth.valid||projection(currentBody)!==projection(dayBody))
-  return {...base,code:'GROWTH_LOCAL_BODY_CONTRACT_INVALID'};
+  return {...base,code:'GROWTH_LOCAL_BODY_CONTRACT_INVALID',
+   growthValidation:{current:localGrowth.code,day:dayGrowth.code,
+    projectionMatches:projection(currentBody)===projection(dayBody)}};
  base.growth={valid:true,asOfDate:localGrowth.asOfDate,score:localGrowth.score,
   indicatorCount:localGrowth.indicatorCount,actualHistoryCount:localGrowth.actualHistoryCount,
   referenceHistoryCount:localGrowth.referenceHistoryCount,displayDays:localGrowth.displayDays,
