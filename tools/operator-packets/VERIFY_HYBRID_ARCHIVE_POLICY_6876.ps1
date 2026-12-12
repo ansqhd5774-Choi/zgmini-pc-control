@@ -8,11 +8,11 @@ $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $Node='E:\ZGmini\runtime\node.exe'
 $Repo='ansqhd5774-Choi/zgmini-pc-control'
-$Pin='bbe54c4e4eca2cba403655d930accae54e69b127'
+$Pin='5662c2ae571ec5b9f860f57efb75d877eaf7e246'
 $Temp=Join-Path $env:TEMP ('ZGMINI-6876-HYBRID-POLICY-'+[guid]::NewGuid().ToString('N'))
 $Files=@(
- @{Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Blob='0163726eb57cc473742d0c330c7578e44ab2c1ee'}
- @{Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Blob='6a302f367201650414b8acb6e4fa5a5a1c9b9e89'}
+ @{Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Blob='3486b72279627e4effaa106c4baffe1ce42d9158'}
+ @{Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Blob='66cd3565dcb087573284d5ec7b11d2df099d5e44'}
 )
 $Verified=0;$Syntax=0;$TestExit=99;$Output=@()
 try {
@@ -49,7 +49,7 @@ try {
  $Report=$Output -join [Environment]::NewLine
  $Passed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
  $Failed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
- $Success=($TestExit -eq 0 -and $Passed -eq '35' -and $Failed -eq '0')
+ $Success=($TestExit -eq 0 -and $Passed -eq '36' -and $Failed -eq '0')
  [ordered]@{
   issue=6876
   stage='HYBRID-NATIVE-LEGACY-POLICY-PROTOTYPE'
@@ -57,7 +57,7 @@ try {
   sourceCommit=$Pin
   verifiedBlobs=$Verified
   syntaxChecks=$Syntax
-  expectedTests=35
+  expectedTests=36
   passedTests=$Passed
   failedTests=$Failed
   testExit=$TestExit
