@@ -1683,3 +1683,10 @@ test('normal update checks existing Writer mutex and refreshes baseline before a
  assert.ok(body.indexOf('await ports.capturePrevalidationBaseline();')<body.indexOf('await applyApprovedUpdate(request,ports)'));
  assert.ok(body.includes('finally{if(!retained)installLock.release();}'));
 });
+
+test('#6881 sensitive checkout status is fixed read-only evidence with unknown preserved',()=>{
+ for(const value of [true,false,null]){
+  const out=readMaintenanceRecoveryStatus(request.requestId,{readInstalled:()=>request.installedSha,readLedger:()=>null,readLock:()=>({held:false}),readArtifacts:()=>({status:'OBSERVED',artifacts:{},backlog:{file:'ABSENT'},lease:{directory:'ABSENT'}}),readSensitiveClean:()=>value});assert.equal(out.controlSensitiveClean,value);
+ }
+ const out=readMaintenanceRecoveryStatus(request.requestId,{readInstalled:()=>request.installedSha,readLedger:()=>null,readLock:()=>({held:false}),readArtifacts:()=>({status:'OBSERVED'}),readSensitiveClean:()=>{throw Error('unavailable')}});assert.equal(out.controlSensitiveClean,null);
+});

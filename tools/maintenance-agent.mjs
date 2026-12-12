@@ -24,6 +24,7 @@ import {parseExecutionSourceReference,validateMaintenanceRequest,validateUpdateR
 import {acquireMaintenanceLock} from "./maintenance-lock.mjs";
 
 const CONTROL_REPOSITORY="ansqhd5774-Choi/zgmini-pc-control";
+const CONTROL_ACTOR='ansqhd5774-Choi';
 const ISSUE_TITLE="pc-controller-update";
 const R6_HOST_ISSUE_TITLE="pc-r6-host-register";
 const ISSUE_LABEL="pc-maintenance";
@@ -731,6 +732,27 @@ export function readWatchdogRefreshInstallResult(request,{
 
 function commentMarker(id,revision=0){return `<!-- zgmini-pc-maintenance-result:${id}${revision?':continuation-1':''} -->`;}
 const receiptSuffix=entry=>entry?.continuation?.revision===1?'-continuation-1':'';
+// No new authority: the successor is a distinct, already authenticated Owner
+// request for the identical manifest. Only an untouched CONTROL_DIRTY failure
+// with fresh clean/absent readbacks can qualify; unknown is never false.
+export function verifiedUntouchedControllerSuccessor({previous,current,priorRequest,priorIssueNumber,manifest}={}){
+ const clean=s=>s&&s.actualControllerSha===manifest?.installedSha&&s.controlSensitiveClean===true&&
+  s.installLock?.held===false&&!s.installLock.recoveryRequired&&
+  !['installedReadbackCode','ledgerReadbackCode','lockReadbackCode','artifactReadbackCode'].some(k=>s[k])&&
+  s.artifacts?.status==='OBSERVED'&&s.artifacts.backlog?.file==='ABSENT'&&
+  s.artifacts.lease?.directory==='ABSENT'&&
+  ['backupRoot','stageRoot','snapshotRoot','stagedHost','originalHost','protectedBefore','previousHost']
+   .every(k=>s.artifacts.artifacts?.[k]==='ABSENT');
+ const l=previous?.ledger;
+ return Boolean(clean(previous)&&clean(current)&&current.ledger===null&&
+  l?.schema==='ZGMINI_PC_UPDATE_RESULT_V1'&&l.requestId===priorRequest?.requestId&&
+  l.issueNumber===priorIssueNumber&&l.status==='BLOCKED'&&l.phase==='BLOCKED'&&l.code==='CONTROL_DIRTY'&&
+  l.substate==='PREVALIDATION_UNTOUCHED_VERIFIED'&&l.failureOperation==='validate'&&
+  l.mutationStarted===false&&l.affectedScope==='REQUEST_ONLY'&&l.intakePaused===false&&
+  l.workflowEnabled===true&&l.installedShaBefore===manifest?.installedSha&&
+  l.actualInstalledSha===manifest?.installedSha&&l.targetSha===manifest?.targetSha&&
+  l.fingerprint===sha256(JSON.stringify({issue:priorRequest,manifest,targetSha:manifest.targetSha})));
+}
 // An exact Owner-approved continuation of a proven PRE_INSTALL rejection.
 // Unknown outcomes, journals, staging and active leases never qualify.
 export async function authorizePreinstallContinuation({priorBytes,installed,state,getJson}={}){
@@ -863,6 +885,11 @@ export function normalizedResult(request,result,code){
   return {
     schema:"ZGMINI_PC_MAINTENANCE_RESULT_V1",
     requestId:request.requestId,targetControllerSha:request.targetControllerSha,
+    ...(request.operation==='controller-update'&&REQUEST_ID.test(from.effectSuccessorOf??'')&&
+      Number.isSafeInteger(from.effectSuccessorIssueNumber)&&from.effectSuccessorIssueNumber>0&&
+      SHA256.test(from.effectSuccessorEvidenceSha256??'')?{
+       effectSuccessorOf:from.effectSuccessorOf,effectSuccessorIssueNumber:from.effectSuccessorIssueNumber,
+       effectSuccessorEvidenceSha256:from.effectSuccessorEvidenceSha256}:{}),
     ...(request.operation==='current-bundle-refresh'?{
       targetWatchdogSourceSha:isSha(request.targetWatchdogSourceSha)?request.targetWatchdogSourceSha:null,
       watchdogManifestSha256:SHA256.test(request.watchdogManifestSha256??'')?request.watchdogManifestSha256:null,
@@ -974,6 +1001,10 @@ function resultComment(result,uploadStatus=null,revision=0){
     `CODE: ${result.code}`,
     `LAST_PASS: ${result.lastPass}`,
     `FIRST_FAIL: ${result.firstFail}`,
+    ...(result.effectSuccessorOf?[
+      `CONTINUATION_OF: ${result.effectSuccessorOf}`,
+      `ORIGINAL_ISSUE: ${result.effectSuccessorIssueNumber}`,
+      `CONTINUATION_EVIDENCE_SHA256: ${result.effectSuccessorEvidenceSha256}`]:[]),
     ...(result.writerEffectSha256?[
       'EXECUTION_ROUTE: INDEPENDENT_MAINTENANCE_RECEIVER',
       'WRITER_EFFECT_SHA256: '+result.writerEffectSha256,
@@ -1291,7 +1322,7 @@ export function createMaintenanceAgent({
   // serializes real admission and 'wx' closes the two-receiver race.
   // An uncertain first attempt stays owned by its original Issue until
   // its ledger is reconciled. No automatic retry or stale claim cleanup.
-  function claimControllerEffect(request,issue,approved,{continuationAuthorized=false}={}){
+  async function claimControllerEffect(request,issue,approved,{continuationAuthorized=false,ownerSuccessor=false,preflight}={}){
     if(request.operation!=="controller-update")return {created:true};
     const manifest=approved?.manifest;
     if(!isSha(manifest?.installedSha)||!isSha(manifest?.targetSha)||
@@ -1325,6 +1356,61 @@ export function createMaintenanceAgent({
     if(continuationAuthorized&&other.requestId===request.requestId&&
        other.issueNumber===issue.number&&other.actor===issue.author.login)
       return {created:true,record:other};
+    // A new authenticated Owner request may follow only a proved untouched
+    // validation rejection. Preserve the root claim and every prior ledger;
+    // one exclusive child per parent prevents branching and concurrent replay.
+    if(ownerSuccessor&&other.actor===CONTROL_ACTOR&&other.requestId!==request.requestId){
+      try{
+        for(let depth=0;depth<32;depth++){
+          const nextFile=path.join(requestsDir,'effect-'+key+'-successor-'+sha256(other.requestId)+'.json');
+          if(fs.existsSync(nextFile)){
+            const next=JSON.parse(fs.readFileSync(nextFile,'utf8'));
+            if(next.schema!=='ZGMINI_PC_EFFECT_SUCCESSOR_V1'||next.key!==key||
+               next.parentRequestId!==other.requestId||next.actor!==CONTROL_ACTOR||
+               !REQUEST_ID.test(next.requestId??'')||next.requestId===other.requestId||
+               !Number.isSafeInteger(next.issueNumber)||next.issueNumber<=0)
+              throw coded('CONTROLLER_SUCCESSOR_RECORD_INVALID');
+            if(next.requestId===request.requestId){
+              if(next.issueNumber!==issue.number||next.bodyDigest!==sha256(issue.body))
+                throw coded('CONTROLLER_SUCCESSOR_IDENTITY_MISMATCH');
+              return {created:true,record:next,successor:next};
+            }
+            other=next;continue;
+          }
+          const original=loadLedger(other.requestId);
+          if(!original||original.issueNumber!==other.issueNumber||original.actor!==CONTROL_ACTOR||
+             original.status!=='BLOCKED'||original.result?.code!=='CONTROL_DIRTY')break;
+          const actual=await githubJson(['api',`repos/${repo}/issues/${other.issueNumber}`],
+            'CONTROLLER_SUCCESSOR_ORIGINAL_READ_FAILED');
+          if(actual.number!==other.issueNumber||actual.user?.id!==327938088||actual.user.login!==CONTROL_ACTOR||
+             actual.pull_request||actual.title!==ISSUE_TITLE||!actual.labels?.some(x=>x.name===label)||
+             sha256(actual.body)!==original.bodyDigest)break;
+          const priorRequest=validateMaintenanceRequest(JSON.parse(actual.body),{actor:CONTROL_ACTOR});
+          const packageBytes=fs.readFileSync(path.join(approvedDir,other.requestId+'.json'));
+          const pkg=JSON.parse(packageBytes),raw=Buffer.from(pkg.manifestRawBase64??'','base64');
+          if(pkg.actor!==CONTROL_ACTOR||pkg.issueNumber!==other.issueNumber||
+             JSON.stringify(pkg.issue)!==JSON.stringify(priorRequest)||
+             sha256(JSON.stringify(priorRequest))!==original.fingerprint||
+             priorRequest.requestId!==other.requestId||priorRequest.targetControllerSha!==request.targetControllerSha||
+             priorRequest.approvalManifestSha256!==request.approvalManifestSha256||
+             sha256(raw)!==request.approvalManifestSha256||JSON.stringify(JSON.parse(raw))!==JSON.stringify(pkg.manifest))break;
+          const previous=await updaterStatus(other.requestId);
+          if(!verifiedUntouchedControllerSuccessor({previous,current:preflight,priorRequest,
+             priorIssueNumber:other.issueNumber,manifest:pkg.manifest}))break;
+          const record={schema:'ZGMINI_PC_EFFECT_SUCCESSOR_V1',key,
+            requestId:request.requestId,issueNumber:issue.number,actor:CONTROL_ACTOR,
+            parentRequestId:other.requestId,parentIssueNumber:other.issueNumber,
+            bodyDigest:sha256(issue.body),approvalManifestSha256:request.approvalManifestSha256,
+            priorReceiverSha256:sha256(fs.readFileSync(ledgerPath(other.requestId))),
+            priorUpdaterSha256:sha256(JSON.stringify(previous.ledger)),createdAt:now()};
+          const bytes=Buffer.from(JSON.stringify(record,null,2)+'\n');
+          const fd=fs.openSync(nextFile,'wx',0o600);
+          try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+          if(!fs.readFileSync(nextFile).equals(bytes))throw coded('CONTROLLER_SUCCESSOR_READBACK_FAILED');
+          return {created:true,record,successor:record};
+        }
+      }catch{/* Missing, changed, uncertain or competing evidence never grants a replay. */}
+    }
     return {created:false,record:other};
   }
 
@@ -1403,6 +1489,10 @@ export function createMaintenanceAgent({
     try{persistLedger(next);return next;}catch{return entry;}
   }
   function persistResult(entry,result){
+    if(entry.effectSuccessor)result={...result,
+      effectSuccessorOf:entry.effectSuccessor.parentRequestId,
+      effectSuccessorIssueNumber:entry.effectSuccessor.parentIssueNumber,
+      effectSuccessorEvidenceSha256:sha256(JSON.stringify(entry.effectSuccessor))};
     const updated={...entry,status:result.status,result,completedAt:now(),
       reportUploadStatus:"REPORT_UPLOAD_PENDING",reportUploadCode:"REPORT_UPLOAD_PENDING"};
     persistLedger(updated);
@@ -2277,7 +2367,8 @@ export function createMaintenanceAgent({
     // Distinct request IDs cannot replay an identical approved B effect.
     // The exclusive claim must be durable
     // before the first package/updater action. Never release by timeout.
-    const effect=claimControllerEffect(request,issue,approved,{continuationAuthorized:continuation!==null});
+    const effect=await claimControllerEffect(request,issue,approved,{continuationAuthorized:continuation!==null,
+      ownerSuccessor:publicOwnerVerified&&issue.author.login===CONTROL_ACTOR,preflight});
     if(!effect.created)return {status:"BLOCKED",code:"DUPLICATE_EFFECT_SUPPRESSED",
       requestId:request.requestId,originalIssueNumber:effect.record.issueNumber,
       originalRequestId:effect.record.requestId,executionStarted:false,
@@ -2295,6 +2386,7 @@ export function createMaintenanceAgent({
     const held=continuation?claimPreinstallContinuation(requestsDir,priorBytes,continuation,now()):
       claim(request,issue,fingerprint,bodyDigest);
     if(!held.created)return {status:"RUNNING",code:"DUPLICATE_REQUEST_SUPPRESSED"};
+    if(effect.successor){held.entry={...held.entry,effectSuccessor:effect.successor};persistLedger(held.entry);}
     held.entry=await acknowledgeAcceptedRequest(held.entry);
     let result;
     try{
