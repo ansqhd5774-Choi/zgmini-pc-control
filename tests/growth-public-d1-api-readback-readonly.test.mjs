@@ -15,8 +15,8 @@ function publicBody(){
  }));
  const factors=[
   ['G010','Census M3'],['G011','Census M3'],['G012','Census M3'],['G013','Census M3'],
-  ['G014','Census M3'],['G015','Census M3'],['G016','Census M3'],
-  ['G017','Census M3 derived'],['G018','Census M3 derived'],
+  ['G014','Census M3'],['G016','Census M3'],['G017','Census M3 derived'],
+  ['G018','Census M3 derived'],['G015','Census M3'],
   ['G019','Federal Reserve G.17'],['G020','Federal Reserve G.17'],
   ['G021','Federal Reserve G.17'],['G022','Federal Reserve G.17'],
   ['G023','Federal Reserve G.17'],['G024','Federal Reserve G.17'],
