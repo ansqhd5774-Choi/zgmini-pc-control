@@ -38,7 +38,8 @@ test('missing Writer receipt must not be misreported as a successful SEC publica
  withReceipt(null,root=>{
   const result=inspectWriterPublicationEvidence(root,{readOutput:noOutput});
   assert.notEqual(result.status,'PASS');
-  assert.notEqual(result.companySecEvidence?.state,'RECORDED_NOT_FRESHNESS_VERIFIED');
+  assert.equal(result.companySecEvidence.state,'NOT_RECORDED');
+  assert.equal(result.companySecEvidence.freshD1Verified,false);
   assert.equal(result.providerCalls,0);
   assert.equal(result.d1Writes,0);
  });
