@@ -47,7 +47,7 @@ test('shared consume is fail-closed and requires Archive-supplied verifier',()=>
  assert.match(shared,/function consume\(verifyReceipt=\(\)=>false\)/);
  assert.match(shared,/verifyReceipt\(r,consumer,context\)!==true/);
  assert.match(archive,/archiveHandoff6876\.consume\(verifyArchiveNativeHandoff6876\)/);
- assert.match(archive,/&& !activeCycle\(\)/);
+ assert.match(archive,/&&!activeCycle\(\)/);
 });
 
 test('Core/Writer/Publication evidence and process timeline are all passed to pure contract',()=>{
