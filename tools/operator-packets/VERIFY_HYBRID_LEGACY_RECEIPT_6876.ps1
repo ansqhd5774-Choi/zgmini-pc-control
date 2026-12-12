@@ -11,7 +11,7 @@ $Node='E:\ZGmini\runtime\node.exe'
 $LegacyRepo='ansqhd5774-Choi/zgmini'
 $LegacyPin='b8bf88e750f13df69bc8b5b7491d2f3ad6bcc26e'
 $HybridRepo='ansqhd5774-Choi/zgmini-pc-control'
-$HybridPin='98c2f131e6a309c7ebb4b82778d23877050fff5d'
+$HybridPin='f4c2f333b51378f6d83a16e8a2b35f2b1020d3f3'
 $Temp=Join-Path $env:TEMP ('ZGMINI-6876-COMBINED-VERIFY-'+[guid]::NewGuid().ToString('N'))
 $LegacyRoot=Join-Path $Temp 'legacy'
 $HybridRoot=Join-Path $Temp 'hybrid'
@@ -19,7 +19,7 @@ $Files=@(
  @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.mjs';Name='core-release-native.mjs';Blob='9489f6aa6fb0a9a64c20b621d2169618376480b8'}
  @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.test.mjs';Name='core-release-native.test.mjs';Blob='568fdcde1e1087d3b80be3115333cb91371bf3fa'}
  @{Repo=$HybridRepo;Pin=$HybridPin;Root=$HybridRoot;Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Name='hybrid-archive-policy-6876.mjs';Blob='97c3d900a26cceafe8ac1b88e420b8b0ccbff531'}
- @{Repo=$HybridRepo;Pin=$HybridPin;Root=$HybridRoot;Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Name='hybrid-archive-policy-6876.test.mjs';Blob='aee8ea00a4949e8bc8442c299fb82e4c8309aaeb'}
+ @{Repo=$HybridRepo;Pin=$HybridPin;Root=$HybridRoot;Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Name='hybrid-archive-policy-6876.test.mjs';Blob='2ab7380d96a2c7ca74df03c7e754e7150f38629f'}
 )
 $Verified=0
 $Syntax=0
