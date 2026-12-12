@@ -37,7 +37,7 @@ const WEIGHTS=Object.freeze({
  G042:0.03333333333333333,G043:0.03333333333333333,G044:0.16666666666666666,
  G060:0.1111111111111111,G061:0.1111111111111111,G062:0.1111111111111111
 });
-const releaseDate=t=>typeof t==='string'&&/^\\d{4}-\\d{2}-\\d{2}T/.test(t)&&Number.isFinite(Date.parse(t));
+const releaseDate=t=>typeof t==='string'&&/^\d{4}-\d{2}-\d{2}T/.test(t)&&Number.isFinite(Date.parse(t));
 function staleDeadline(value,months){
  const d=new Date(value),m=d.getUTCMonth()+months;
  return new Date(Date.UTC(d.getUTCFullYear()+Math.floor(m/12),((m%12)+12)%12,d.getUTCDate(),23,59,59,999));
@@ -213,14 +213,17 @@ export function compareGrowthPublicEvidence(local,remote,apiResponse){
  const api=apiResponse??{httpStatus:null,body:null};
  const apiSummary=summarizeGrowthBody(api.body);
  const apiHashMatched=apiSummary.valid&&rc.valid&&hash(stable(api.body))===rc.canonicalHash;
- const apiMatches=api.httpStatus===200&&apiSummary.valid&&apiHashMatched;
+ const expectedSnapshotAt=rc.valid?new Date(rc.storedAt).toISOString():null;
+ const apiSnapshotAt=typeof api.snapshotAt==='string'?api.snapshotAt:null;
+ const apiSnapshotMatched=Boolean(expectedSnapshotAt&&apiSnapshotAt===expectedSnapshotAt);
+ const apiMatches=api.httpStatus===200&&apiSummary.valid&&apiHashMatched&&apiSnapshotMatched;
  out.api={status:apiMatches?'VERIFIED':api.httpStatus===200?'MISMATCH_OR_UNVERIFIED':'UNAVAILABLE',
   httpStatus:Number.isInteger(api.httpStatus)?api.httpStatus:null,
   asOfDate:apiSummary.valid?apiSummary.asOfDate:null,
   score:apiSummary.valid?apiSummary.score:null,
   methodologyVersion:apiSummary.valid?apiSummary.methodologyVersion:null,
-  bodyMatchedD1:Boolean(apiHashMatched),
-  snapshotAt:typeof api.snapshotAt==='string'?api.snapshotAt:null};
+  bodyMatchedD1:Boolean(apiHashMatched),snapshotAt:apiSnapshotAt,
+  snapshotAtMatched:apiSnapshotMatched};
  const complete=d1Complete&&apiMatches;
  return {...out,status:complete?'PASS':'PARTIAL',
   code:complete?'GROWTH_R2_SQLITE_D1_API_MATCHED':
