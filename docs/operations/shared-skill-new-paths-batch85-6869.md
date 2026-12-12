@@ -1,0 +1,10 @@
+# #6869 Batch85 ACL digest and request contract
+Controller pin 484f239bbe4ebdb8a9a42bf437098486dedf6b57. Two new paths absent from B75 index and B75–84 deltas.
+| Path | Blob | Coverage |
+|---|---|---|
+| tests/independent-cas-watchdog-runtime.test.mjs | 3aa3a4b5e1b5f55c5f81d43d47f7e2ebc02f0ba4 | six selected ACL test bodies |
+| tests/independent-cas-contract.test.mjs | 2fcb05cf72b76b93a7f3a42877c46654f64e1241 | full 23 instantiated tests |
+Existing runtime ACL reader fixed PowerShell and security module, four paths, Get-Item reparse guard, access/owner/group SDDL, 10s timeout 32768-byte output, exact ordered path rows, SDDL length20..8192 no CR/LF/NUL, SHA256 canonical JSON. Equality to policy pin not independent ACL safety assessment. Tests mock command, short chain, short SDDL (title says reparse but does not exercise actual PowerShell reparse), exception/malformed JSON, missing pin, mismatch before lstat, mocked symlink ancestor. No live ACL proof.
+Existing contract d67f3dcc5e7bdef2ff4a19365baf9fddc3c52be8 full body: exact plain object four fields, UUIDv4/SHA64, four allowed operations, owner/repo flags, no execution authority. assessResult only operating-policy operation, reader flag, exact result, zero writes, six booleans, age 0..60000ms. Recovery planner terminal reuse, running reconciliation, drift review, unknown reconciliation; no automatic retries/dispatch. Incident digest includes reason and expected/observed hashes, UUID only interrupted claim; cross-request grouping intentional for drift, not full request identity. Receipt validation here weaker than store.
+Existing writer test remaining seven bodies inspected (upgrade plus six refresh tests), fixture hashes, drift negatives, sanitized projection, pre/post CAS, mocked publication, operation mismatch. Directory listing equality does not prove bytes unchanged. No tests executed.
+Cumulative 344/3485 (220 Controller,124 product), remaining3141. Historical denominator. Next inspect remaining runtime tests and recovery planner test coverage, seek new paths. No operational changes.
