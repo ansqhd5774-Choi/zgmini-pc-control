@@ -111,7 +111,7 @@ export function normalizeHybridExecutionMode(input={}){
  const finished=Date.parse(legacyReceipt?.completedAt??'');
  const validLegacy=legacyReceipt?.schema===LEGACY_EXECUTION_SCHEMA&&
   legacyReceipt.status==='CHILD_EXIT_OBSERVED'&&legacyReceipt.exitCode===0&&
-  legacyReceipt.taskOriginVerified===true&&
+  legacyReceipt.taskOriginVerified===true&&legacyReceipt.worktreeClean===true&&
   legacyReceipt.source===completed.coreCheckoutSourceSha&&HEX40.test(legacyReceipt.source??'')&&
   UUID.test(legacyReceipt.runId??'')&&legacyReceipt.coreCycleId===completed.coreCycleId&&
   legacyReceipt.coreStatus===completed.status&&legacyReceipt.publicationExit===completed.publicationExit&&
