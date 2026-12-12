@@ -2273,6 +2273,7 @@ export function readMaintenanceRecoveryStatus(requestId,{
  readLedger=()=>{const file=path.join(recordDir,requestId+'.json');return fs.existsSync(file)?json(file):null;},
  readLock=()=>maintenanceLockStatus(maintenanceRoot,'controller-install'),
  readArtifacts=()=>readControllerUpdateArtifacts(requestId),
+ readSensitiveClean=()=>git(['status','--porcelain','--untracked-files=all','--',...CONTROL_UPDATE_SENSITIVE_PATHS]).trim()==='',
 }={}){
  let actualControllerSha=null,installedReadbackCode=null,ledger=null,ledgerReadbackCode=null,
    installLock={held:true,recoveryRequired:true},lockReadbackCode=null;
@@ -2292,7 +2293,9 @@ export function readMaintenanceRecoveryStatus(requestId,{
  try{artifacts=readArtifacts();if(artifacts?.status!=='OBSERVED')
   artifactReadbackCode='UPDATE_ARTIFACTS_UNVERIFIED';}
  catch{artifactReadbackCode='UPDATE_ARTIFACTS_UNAVAILABLE';}
- const state={status:'STATUS',actualControllerSha,installedReadbackCode,ledger,ledgerReadbackCode,
+ let controlSensitiveClean=null;
+ try{const clean=readSensitiveClean();if(typeof clean==='boolean')controlSensitiveClean=clean;}catch{}
+ const state={status:'STATUS',actualControllerSha,installedReadbackCode,ledger,ledgerReadbackCode,controlSensitiveClean,
   installLock,lockReadbackCode,artifacts,artifactReadbackCode};
  return {...state,guidance:maintenanceNextAction(state)};
 }

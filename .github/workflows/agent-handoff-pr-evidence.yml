@@ -67,3 +67,6 @@ jobs:
         # Separate Node test processes use independent fixture roots. Bound concurrency
         # to two to limit contention on the hosted Windows runner.
         run: node --test --test-concurrency=2 tests/engine.test.mjs tests/memory-admission.test.mjs tests/retired-iran-controller.test.mjs tests/employment-r6-windows-timeout-fixture.test.mjs
+      - name: Verify Controller untouched failure successor and existing maintenance contracts
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' && (steps.handoff-scope.outcome != 'success' || (steps.handoff-scope.outputs.mode != 'NOT_APPLICABLE' && steps.handoff-scope.outputs.mode != 'INDEPENDENT_TEST_ONLY')) }}
+        run: node --test --test-concurrency=1 tests/maintenance-agent.test.mjs tests/maintenance-apply.test.mjs

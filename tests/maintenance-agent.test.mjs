@@ -204,6 +204,10 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
         return {stdout:JSON.stringify(extraIssueDetails.find(row=>row.number===number)??issue)};
       }
       if(args[0]==="api"){
+        const extraOwnerIssue=extraIssueDetails.find(x=>args[1]===`repos/${REPO}/issues/${x.number}`);
+        if(extraOwnerIssue)return {stdout:JSON.stringify({number:extraOwnerIssue.number,
+          title:extraOwnerIssue.title,state:'open',body:extraOwnerIssue.body,
+          user:{id:327938088,login:extraOwnerIssue.author.login},labels:extraOwnerIssue.labels})};
         if(args[1]===`repos/${REPO}`){
           if(repositoryFaults.rest)throw repositoryFaults.rest;
           if(repositoryFaults.restInvalid)return {stdout:"not-json"};
@@ -297,7 +301,8 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
     if(args[1]==="status"){
       stats.statusQueries++;
       return {stdout:JSON.stringify({status:"STATUS",actualControllerSha:INSTALLED,
-        ledger:stats.applies?afterTimeout:preexistingLedger,installLock,...statusFaults})};
+        ledger:stats.applies?afterTimeout:preexistingLedger,installLock,
+        ...(typeof statusFaults==='function'?statusFaults(args[3]):statusFaults)})};
     }
     if(args[1]==='s6-once-apply'){
       stats.applies++;
@@ -3035,4 +3040,48 @@ test("repository admission malformed JSON stays fail closed for either stage",as
     assert.equal(f.stats.applies,0);
     assert.equal(f.stats.issueViews,0);
   }
+});
+
+import {verifiedUntouchedControllerSuccessor} from '../tools/maintenance-agent.mjs';
+const absent6881=()=>({status:'OBSERVED',artifacts:Object.fromEntries(['backupRoot','stageRoot','snapshotRoot','stagedHost','originalHost','protectedBefore','previousHost'].map(k=>[k,'ABSENT'])),backlog:{file:'ABSENT'},lease:{directory:'ABSENT'}});
+function untouched6881(priorRequest,manifest,number){
+ const ledger={schema:'ZGMINI_PC_UPDATE_RESULT_V1',requestId:priorRequest.requestId,issueNumber:number,status:'BLOCKED',phase:'BLOCKED',code:'CONTROL_DIRTY',substate:'PREVALIDATION_UNTOUCHED_VERIFIED',failureOperation:'validate',mutationStarted:false,affectedScope:'REQUEST_ONLY',intakePaused:false,workflowEnabled:true,installedShaBefore:manifest.installedSha,actualInstalledSha:manifest.installedSha,targetSha:manifest.targetSha,fingerprint:digest(JSON.stringify({issue:priorRequest,manifest,targetSha:manifest.targetSha}))};
+ const current={actualControllerSha:manifest.installedSha,controlSensitiveClean:true,installLock:{held:false,recoveryRequired:false},artifacts:absent6881(),ledger:null};
+ return {previous:{...structuredClone(current),ledger},current,priorRequest,priorIssueNumber:number,manifest};
+}
+test('#6881 exact untouched rejection accepts fresh clean proof and rejects every ambiguous/mutated state',()=>{
+ const {issue,manifest}=sampleRequest(),base=untouched6881(issue,manifest,6879);
+ assert.equal(verifiedUntouchedControllerSuccessor(base),true);
+ const cases=[x=>x.previous.ledger.status='SUCCEEDED',x=>x.previous.ledger.status='RUNNING',x=>x.previous.ledger.status='UNKNOWN',x=>x.previous.ledger.mutationStarted=true,x=>x.previous.ledger.substate='UNVERIFIED',x=>x.previous.ledger.failureOperation='stage',x=>x.previous.ledger.code='OTHER_FAILURE',x=>x.previous.ledger.intakePaused=true,x=>x.previous.ledger.workflowEnabled=false,x=>x.previous.ledger.fingerprint='0'.repeat(64),x=>x.previous.ledger.targetSha='0'.repeat(40),x=>x.previous.ledger.installedShaBefore='0'.repeat(40),x=>x.previous.ledger.issueNumber++,x=>x.previous.ledger.requestId='pc-other-request',x=>x.current.installLock.held=true,x=>x.previous.installLock.held=true,x=>x.current.installLock.recoveryRequired=true,x=>x.current.controlSensitiveClean=false,x=>x.previous.controlSensitiveClean=null,x=>x.current.artifacts.artifacts.stageRoot='PRESENT',x=>x.previous.artifacts.artifacts.backupRoot='PRESENT',x=>x.previous.artifacts.backlog.file='PRESENT',x=>x.current.artifacts.lease.directory='PRESENT',x=>x.current.actualControllerSha='0'.repeat(40),x=>x.current.ledger={},x=>x.previous.artifactReadbackCode='UNVERIFIED',x=>delete x.previous.artifacts.artifacts.previousHost];
+ for(const mutate of cases){const x=structuredClone(base);mutate(x);assert.equal(verifiedUntouchedControllerSuccessor(x),false,mutate.toString());}
+});
+function seed6881(f,extra){
+ const parentRequest={...f.request,requestId:'pc-update-68810000-0001-4000-8000-000000000001'},parent={...f.issue,number:71,body:JSON.stringify(parentRequest)};extra.push(parent);
+ const proof=untouched6881(parentRequest,f.manifest,parent.number),normalized=validateUpdateRequest(parentRequest,f.rawManifest,{actor:ACTOR,installedSha:INSTALLED}).manifest;
+ const key=digest(JSON.stringify({operation:'controller-update',installedSha:INSTALLED,targetSha:TARGET,manifest:normalized}));
+ const rootFile=path.join(f.root,'requests','effect-'+key+'.json'),parentFile=path.join(f.root,'requests',digest(parentRequest.requestId)+'.json');
+ const parentLedger={schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',requestId:parentRequest.requestId,issueNumber:parent.number,actor:ACTOR,bodyDigest:digest(parent.body),fingerprint:digest(JSON.stringify(parentRequest)),targetControllerSha:TARGET,status:'BLOCKED',result:{code:'CONTROL_DIRTY'}};
+ fs.writeFileSync(rootFile,JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_EFFECT_V1',key,requestId:parentRequest.requestId,issueNumber:parent.number,actor:ACTOR}));
+ fs.writeFileSync(parentFile,JSON.stringify(parentLedger));fs.writeFileSync(path.join(f.root,'approved',parentRequest.requestId+'.json'),JSON.stringify({issue:parentRequest,manifest:f.manifest,manifestRawBase64:f.rawManifest.toString('base64'),issueNumber:parent.number,actor:ACTOR}));
+ return {proof,key,rootFile,parentFile,parentRequest};
+}
+test('#6881 distinct Owner successor applies once, retains root and parent bytes, and blocks another successor after success',async t=>{
+ const extra=[];let seeded;
+ const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,independentExecution:true,extraIssueDetails:extra,statusFaults:id=>id===seeded?.parentRequest.requestId?seeded.proof.previous:seeded?.proof.current});
+ seeded=seed6881(f,extra);const rootBefore=fs.readFileSync(seeded.rootFile),parentBefore=fs.readFileSync(seeded.parentFile);
+ const result=await f.agent.processIssue(f.issue);assert.equal(result.status,'SUCCEEDED',JSON.stringify(result));assert.equal(f.stats.applies,1);
+ assert.deepEqual(fs.readFileSync(seeded.rootFile),rootBefore);assert.deepEqual(fs.readFileSync(seeded.parentFile),parentBefore);
+ const child=f.agent.loadLedger(f.request.requestId);assert.equal(child.effectSuccessor.parentRequestId,seeded.parentRequest.requestId);
+ await f.agent.processIssue(f.issue);assert.equal(f.stats.applies,1);
+ const old={...f.issue};extra.push(old);f.request.requestId='pc-update-68810000-0003-4000-8000-000000000003';f.issue.number=73;f.issue.body=JSON.stringify(f.request);
+ const next=await f.agent.processIssue(f.issue);assert.equal(next.code,'DUPLICATE_EFFECT_SUPPRESSED');assert.equal(f.stats.applies,1);
+});
+test('#6881 two concurrent Owner successors cannot branch the same effect',async t=>{
+ const extra=[];let seeded;const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,independentExecution:true,extraIssueDetails:extra,statusFaults:id=>id===seeded?.parentRequest.requestId?seeded.proof.previous:seeded?.proof.current});seeded=seed6881(f,extra);
+ const other={...f.issue,number:73,body:JSON.stringify({...f.request,requestId:'pc-update-68810000-0002-4000-8000-000000000002'})};extra.push(other);
+ const outcomes=await Promise.all([f.agent.processIssue(f.issue),f.agent.processIssue(other)]);assert.equal(f.stats.applies,1,JSON.stringify(outcomes));assert.equal(outcomes.filter(x=>x.status==='SUCCEEDED').length,1);
+});
+test('#6881 unchanged root does not permit continuation when the named gate is still dirty',async t=>{
+ const extra=[];let seeded;const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,independentExecution:true,extraIssueDetails:extra,statusFaults:id=>id===seeded?.parentRequest.requestId?seeded.proof.previous:seeded?.proof.current});seeded=seed6881(f,extra);seeded.proof.current.controlSensitiveClean=false;
+ const result=await f.agent.processIssue(f.issue);assert.equal(result.code,'DUPLICATE_EFFECT_SUPPRESSED');assert.equal(f.stats.applies,0);assert.equal(f.agent.loadLedger(f.request.requestId),null);
 });
