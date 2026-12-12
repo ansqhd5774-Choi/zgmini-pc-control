@@ -13,12 +13,12 @@ $ExpectedHead='72e78ff9fa311840b573973198db2a48fdda76ad'
 $Archive=Join-Path $HomePath 'archive-sidecar-r7\archive-run.mjs'
 function Quote-Arg([string]$v){if($v -notmatch '[\s"]'){return $v};return '"'+$v.Replace('"','\"')+'"'}
 function Invoke-Git([string[]]$args0){
- $psi=New-Object Diagnostics.ProcessStartInfo
+ $psi=New-Object System.Diagnostics.ProcessStartInfo
  $psi.FileName=$Git;$all=@('-C',$Source)+$args0
  $psi.Arguments=(($all|ForEach-Object{Quote-Arg ([string]$_)}) -join ' ')
  $psi.WorkingDirectory=$Source;$psi.UseShellExecute=$false;$psi.CreateNoWindow=$true
  $psi.RedirectStandardOutput=$true;$psi.RedirectStandardError=$true
- $p=New-Object Diagnostics.Process;$p.StartInfo=$psi
+ $p=New-Object System.Diagnostics.Process;$p.StartInfo=$psi
  if(!$p.Start()){throw 'GIT_START_FAILED'}
  $ot=$p.StandardOutput.ReadToEndAsync();$et=$p.StandardError.ReadToEndAsync();$p.WaitForExit()
  $lines=@();if($ot.Result.Length){$lines=@($ot.Result -split "\r?\n"|Where-Object{$_ -ne ''})}
