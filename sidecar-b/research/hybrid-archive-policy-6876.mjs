@@ -104,7 +104,8 @@ export function normalizeHybridExecutionMode({completed,launchReceipt,legacyInvo
      manifestSha256:release.manifestSha256,runId:native.runId,coreCycleId:completed.coreCycleId}
    :{mode:'UNKNOWN',reason:'NATIVE_EXECUTION_RECEIPT_MISMATCH'});
  }
- const legacyReceipt=legacyInvocationReceipt??launchReceipt?.legacyInvocation;
+ const legacyReceipt=Object.prototype.hasOwnProperty.call(arguments[0]??{},'legacyInvocationReceipt')
+  ?legacyInvocationReceipt:launchReceipt?.legacyInvocation;
  const started=Date.parse(legacyReceipt?.coreCycleStartedAt??'');
  const finished=Date.parse(legacyReceipt?.completedAt??'');
  const validLegacy=legacyReceipt?.schema===LEGACY_EXECUTION_SCHEMA&&
