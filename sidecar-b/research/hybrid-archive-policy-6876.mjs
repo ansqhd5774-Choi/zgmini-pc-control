@@ -84,7 +84,8 @@ function legacyDecision(input){
  * Normalize the real Core receipt shape. A missing Native proof is not evidence
  * of Legacy: Legacy needs its own invocation receipt from the fixed launcher.
  */
-export function normalizeHybridExecutionMode({completed,launchReceipt,legacyInvocationReceipt}={}){
+export function normalizeHybridExecutionMode(input={}){
+ const {completed,launchReceipt,legacyInvocationReceipt}=input;
  if(!completed||completed.lane!=='core'||!HEX40.test(completed.coreCheckoutSourceSha??'')||
     !UUID.test(completed.coreCycleId??'')||!NATIVE_COMPLETE.has(completed.status))
   return Object.freeze({mode:'UNKNOWN',reason:'CORE_COMPLETION_NOT_VERIFIED'});
@@ -104,7 +105,7 @@ export function normalizeHybridExecutionMode({completed,launchReceipt,legacyInvo
      manifestSha256:release.manifestSha256,runId:native.runId,coreCycleId:completed.coreCycleId}
    :{mode:'UNKNOWN',reason:'NATIVE_EXECUTION_RECEIPT_MISMATCH'});
  }
- const legacyReceipt=Object.prototype.hasOwnProperty.call(arguments[0]??{},'legacyInvocationReceipt')
+ const legacyReceipt=Object.prototype.hasOwnProperty.call(input,'legacyInvocationReceipt')
   ?legacyInvocationReceipt:launchReceipt?.legacyInvocation;
  const started=Date.parse(legacyReceipt?.coreCycleStartedAt??'');
  const finished=Date.parse(legacyReceipt?.completedAt??'');
