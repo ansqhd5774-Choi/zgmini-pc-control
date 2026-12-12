@@ -81,7 +81,9 @@ function legacyFixture(overrides={}) {
   legacy:{...input.legacy,...(overrides.legacy??{})},
   writer:{...input.writer,...(overrides.writer??{})},
   launchReceipt:{...input.launchReceipt,...(overrides.launchReceipt??{})},
-  legacyInvocationReceipt:{...input.legacyInvocationReceipt,...(overrides.legacyInvocationReceipt??{})},
+  legacyInvocationReceipt:Object.prototype.hasOwnProperty.call(overrides,'legacyInvocationReceipt')
+   ?overrides.legacyInvocationReceipt
+   :input.legacyInvocationReceipt,
   outer:{...input.outer,...(overrides.outer??{})},
  };
 }
@@ -135,8 +137,10 @@ test('Native selection pointer does not override a verified Legacy execution',()
  assert.equal(d.action,'RUN_LEGACY_ARCHIVE');
 });
 
-test('Legacy completion is rejected when current execution mode is unknown',()=>{
- const d=decideHybridArchive(legacyFixture({legacyInvocationReceipt:null}));
+test('Legacy completion is rejected when invocation receipt belongs to a different Core Cycle',()=>{
+ const d=decideHybridArchive(legacyFixture({legacyInvocationReceipt:{
+  coreCycleId:'9813b946-fcc3-41d8-9095-0066ae117afe',
+ }}));
  assert.equal(d.mode,'UNKNOWN_OR_FAILED');
  assert.equal(d.reason,'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID');
 });
