@@ -1,0 +1,8 @@
+# #6869 Batch80 shared transition and failure handling
+Controller pin 484f239bbe4ebdb8a9a42bf437098486dedf6b57. B75 index 204 plus B75–79 nine =213.
+| Path | Blob | Classification |
+|---|---|---|
+| tools/install-recovery-lane.mjs | cd2518e9d5fceec428abaa48a3929058a73bcefb | selected shared transition and preclaim functions |
+New path absent from index and B75–79 deltas. acquireRecoveryLaneUpdate uses same active name as CAS, unique prepared dir, wx owner, fsync, exact bytes, absent checks, rename, exact sole owner verification; only EEXIST with transitionBusy flag becomes admission busy. Preclaim requires exact approval, dead owner, absent effect/lease/rotation, verified preimage. Consumption receipt prepared and read back before release; not generic authority. Windows no-replace dependency, no directory fsync shown.
+Existing independent-cas-install direct guard lstat regular nlink1 or directory, non-symlink ancestors; not descriptor-bound. On activation uncertainty calls holdForRecovery before STATE_UNKNOWN journal; if marker write throws, outer CLI emits BLOCKED and may omit new unknown journal; no finally release shown, claims remain unless previously released. Static caveat not reproduced; distinct from source-bundle caller. Four existing independent-recovery-lane test bodies inspect cross-process mutual exclusion both directions, dead owner retained, Windows-only native rename competing empty directory rejection. No tests executed. No new credit for existing paths.
+Cumulative 338/3485 (214 Controller,124 product), 3147 remaining. Historical denominator. Next inspect archiveRecoveryLaneUpdate and direct guard, compare immutable consumption receipt tests and recovery evidence classification.
