@@ -18,6 +18,30 @@ const validDay=s=>typeof s==='string'&&DAY.test(s)&&
  Number.isFinite(Date.parse(s+'T00:00:00Z'))&&
  new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
 const validScore=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100;
+const FEATURES=Object.freeze([
+ ['G010','Census M3'],['G011','Census M3'],['G012','Census M3'],['G013','Census M3'],
+ ['G014','Census M3'],['G015','Census M3'],['G016','Census M3'],['G017','Census M3 derived'],
+ ['G018','Census M3 derived'],['G019','Federal Reserve G.17'],['G020','Federal Reserve G.17'],
+ ['G021','Federal Reserve G.17'],['G022','Federal Reserve G.17'],['G023','Federal Reserve G.17'],
+ ['G024','Federal Reserve G.17'],['G035','BLS CES'],['G036','BLS CES'],['G040','BLS CES'],
+ ['G042','BLS CES'],['G043','BLS CES'],['G044','BLS CES'],['G060','Census BFS'],
+ ['G061','Census BFS'],['G062','Census BFS']
+]);
+const WEIGHTS=Object.freeze({
+ G010:0.010416666666666666,G011:0.010416666666666666,G012:0.010416666666666666,
+ G013:0.010416666666666666,G014:0.010416666666666666,G015:0.08333333333333333,
+ G016:0.010416666666666666,G017:0.010416666666666666,G018:0.010416666666666666,
+ G019:0.020833333333333332,G020:0.020833333333333332,G021:0.020833333333333332,
+ G022:0.020833333333333332,G023:0.041666666666666664,G024:0.041666666666666664,
+ G035:0.03333333333333333,G036:0.03333333333333333,G040:0.03333333333333333,
+ G042:0.03333333333333333,G043:0.03333333333333333,G044:0.16666666666666666,
+ G060:0.1111111111111111,G061:0.1111111111111111,G062:0.1111111111111111
+});
+const releaseDate=t=>typeof t==='string'&&/^\\d{4}-\\d{2}-\\d{2}T/.test(t)&&Number.isFinite(Date.parse(t));
+function staleDeadline(value,months){
+ const d=new Date(value),m=d.getUTCMonth()+months;
+ return new Date(Date.UTC(d.getUTCFullYear()+Math.floor(m/12),((m%12)+12)%12,d.getUTCDate(),23,59,59,999));
+}
 const epoch=n=>Number.isSafeInteger(n)&&n>0?n:null;
 const hash=s=>createHash('sha256').update(s,'utf8').digest('hex');
 function stable(value){
@@ -41,12 +65,14 @@ function summarizeGrowthBody(body,storedAt=null){
  const matches=body.domains.filter(x=>x?.id==='growth');
  if(matches.length!==1)return out;
  const d=matches[0],score=d.score,start=priorYearStart(body.asOfDate);
- const indicators=d.indicators,ids=Array.isArray(indicators)?indicators.map(x=>x?.id):[];
- const indicatorsValid=Array.isArray(indicators)&&indicators.length===24&&
-  new Set(ids).size===24&&ids.every(x=>typeof x==='string'&&x.length>0)&&
-  indicators.every(x=>x?.status==='READY'&&validScore(x.score)&&validDay(x.observationDate)&&
-   x.observationDate<=body.asOfDate&&typeof x.source==='string'&&x.source.length>0&&
-   typeof x.availableAt==='string'&&Number.isFinite(Date.parse(x.availableAt)));
+ const indicators=d.indicators,cutoff=Date.parse(body.asOfDate+'T23:59:59.999Z');
+ const indicatorsValid=Array.isArray(indicators)&&indicators.length===FEATURES.length&&
+  indicators.every((x,i)=>x?.id===FEATURES[i][0]&&x.status==='READY'&&
+   x.source===FEATURES[i][1]&&validScore(x.score)&&validDay(x.observationDate)&&
+   x.observationDate<=body.asOfDate&&releaseDate(x.availableAt)&&
+   Date.parse(x.availableAt)<=cutoff&&staleDeadline(x.availableAt,2).getTime()>=cutoff);
+ const weightedScore=indicatorsValid?indicators.reduce((sum,x)=>sum+x.score*WEIGHTS[x.id],0):null;
+ const weightedScoreValid=weightedScore!==null&&Math.abs(weightedScore-d.score)<=1e-6;
  const back=d.growthBackcast,expectedDays=daysBetween(start,body.asOfDate);
  let referenceValid=back?.historyMode===REFERENCE_MODE&&back.policy===REFERENCE_POLICY&&
   back.lookAheadSafe===false&&back.methodologyVersion===METHOD&&back.asOfDate===body.asOfDate&&
@@ -85,7 +111,7 @@ function summarizeGrowthBody(body,storedAt=null){
   validScore(score)&&d.coverage===24&&d.requiredCoverage===24&&
   Array.isArray(d.missingFactors)&&d.missingFactors.length===0&&
   typeof d.interpretation==='string'&&d.interpretation.startsWith('Growth R2: 24/24 stored feature history')&&
-  indicatorsValid&&referenceValid&&actualValid&&trendValid;
+  indicatorsValid&&weightedScoreValid&&referenceValid&&actualValid&&trendValid;
  return {...out,valid,asOfDate:body.asOfDate,score:valid?score:null,
   methodologyVersion:valid?METHOD:null,indicatorCount:indicatorsValid?24:0,
   actualHistoryDays:actualValid?actualPoints.length:0,
