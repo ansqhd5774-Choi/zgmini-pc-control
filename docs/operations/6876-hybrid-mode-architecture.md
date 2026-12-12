@@ -30,6 +30,10 @@
 - 기존 Archive의 CNN/composite/checked-history effect 중 Native가 대체하지 않는 Legacy-only 책임이 남아 있는지 소비자별로 분류해야 한다.
 - #6876 R19-C의 256-entry handoff는 약 128 producer/consumer 쌍 이후 포화 가능성이 있고, 자동 정리 권한은 아직 승인되지 않았다.
 
+### 실행 모드 정규화 주의
+
+위 실행 상태 기계가 요구하는 executionMode는 임의로 raw JSON에 새 필드가 이미 존재한다고 가정하는 값이 아니다. 실제 Core 완료 기록의 기존 schema와 해당 버전의 실행 경로를 조사한 후, 검증된 source/receipt/process lineage로 NATIVE 또는 LEGACY를 정규화하는 adapter 출력이다. Raw completed record에 mode 필드가 없다면, Native nested execution proof의 유무만으로 Legacy라고 단정하지 않는다. 그 경우는 UNKNOWN으로 보류하고, Legacy runner의 명시적 실행 영수증·동일 Cycle·실제 restore source를 확인할 수 있는 증거가 확보된 이후에만 LEGACY_PRESERVE를 허용한다. Adapter가 실제 Windows 원자료 fixture로 검증되기 전까지 pure policy는 연구용이다.
+
 ## 3. 세 갈래 실행 상태 기계
 
 ### NATIVE_VERIFIED — 중복 Archive 종료
