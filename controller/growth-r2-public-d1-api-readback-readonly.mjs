@@ -77,7 +77,7 @@ function readLocal(dataRoot,{fileSystem=fs,openDatabase=(filename)=>new Database
   if(!rel||rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel))return unknown;
   db=openDatabase(filename);db.exec('PRAGMA query_only=ON; BEGIN');
   const rows=db.prepare('SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key IN (?,?) LIMIT 3')
-   .all('current','current');
+   .all('current');
   if(!Array.isArray(rows)||rows.length!==1||rows[0]?.snapshot_key!=='current')return unknown;
   const current=rows[0],stored=epoch(current.stored_at)?current.stored_at:null;
   if(!stored)return unknown;
@@ -165,7 +165,7 @@ function compareOne(dataRoot,{localRead=readLocal,queryFixed=readPublicMarketRow
    canonicalHash(api.body)===lc.canonicalHash);
   const stages={localCurrent:true,localDay:true,localPair,d1Current,d1Day,d1Pair,
    apiBody:apiMatches,generationCoherent:false};
-  const all=Object.values(stages).every(Boolean);
+  const all=[stages.localCurrent,stages.localDay,stages.localPair,stages.d1Current,stages.d1Day,stages.d1Pair,stages.apiBody].every(Boolean);
   return {...result,status:all?'PASS':'STATE_UNKNOWN',
    code:all?'GROWTH_SQLITE_D1_API_CURRENT_DAY_MATCHED':'DATA_MISMATCH',
    snapshotDate:storageDay,storedAt:lc.storedAt,score:localDomain.score,
