@@ -26,6 +26,8 @@ function fixture(overrides = {}) {
       configSource: legacyHead,
       approvedDescendant: true,
       worktreeClean: true,
+      enabled: true,
+      collectionTarget: 'pc',
     },
     nativeSelection: {
       source: nativeSource,
@@ -124,6 +126,11 @@ test('Legacy checkout must descend from fixed approved baseline', () => {
 test('dirty Legacy worktree is rejected', () => {
   const result = evaluateArchiveDuplicateHandoff(fixture({ legacy: { worktreeClean: false } }));
   assert.equal(result.reason, 'LEGACY_SOURCE_NOT_APPROVED');
+});
+
+test('Legacy Archive path must remain enabled for PC collection', () => {
+  assert.equal(evaluateArchiveDuplicateHandoff(fixture({ legacy: { enabled: false } })).reason, 'LEGACY_SOURCE_NOT_APPROVED');
+  assert.equal(evaluateArchiveDuplicateHandoff(fixture({ legacy: { collectionTarget: 'remote' } })).reason, 'LEGACY_SOURCE_NOT_APPROVED');
 });
 
 test('Native selector alone cannot prove a completed cycle', () => {
