@@ -1,0 +1,10 @@
+# #6869 consolidation checkpoint batch 14
+Reviewed document inventory at 7d40a5ca3d813472a2b1d37b7c563d6547a6c187: 21 shared-skill documents. Read five baseline documents (node-core batches 1/2, node-product batch3, P1 evidence, dispatch review). Confirmed duplicate counting: fixed-readonly-bytes and core-source-context reappear batch8; preimage-manifest-contract and report-upload-atomic reappear batch10; report-upload-verified reappears batch11; maintenance-lock reappears batch12. Thus previous 87 is provisional review count, not unique paths; at least six repeated paths, unique count <=81 within that accounting, exact dedup pending. Do not publish 87/3495 as unique coverage. Independent writer copies of fixed-readonly-bytes and preimage-manifest-contract have identical blobs to controller copies but may be deployment isolation requirements; no deletion.
+Consolidated preliminary classification:
+- Generic internal utility: fixed bounded byte read, digest, installed Git selection, canonical remote byte comparison, paged report assembly.
+- Existing scoped read-only operation descriptors: process inventory, source audit, source preflight/origin, native identity/context; preserve evidence distinctions.
+- Domain adapters: D1 fixed-key comparators, provider proofs, publication guards, R6 error mapping, W06 completion verifier.
+- Privileged infrastructure: atomic report delivery, claim/lease mutation, manifest staging, recovery execution, native activation, approval and memory admission. Existing routes only.
+- Excluded from general invocation: #1979 completed claim, r17-268 one-shot, isolation/conflict/failure/timeout fixtures; preserve historical source.
+- #6568 Cline independent, no duplicate implementation.
+Next build exact repository+path+revision ledger from all batch records, reconcile denominator and historical receipt linkage, then targeted candidate contract design. 77 registered dispatch branches, 7 deep source/historical receipt reviews, 75 shell bodies per prior records; full phase1 incomplete, overall 0/6. No operational changes.
