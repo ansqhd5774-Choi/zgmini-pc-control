@@ -86,10 +86,10 @@ test('absence of a Native selector never implies Legacy mode',()=>{
  assert.equal(d.reason,'EXECUTION_MODE_NOT_PROVEN');
 });
 
-test('Native selection without exact completion cannot fall back to Legacy',()=>{
+test('Native selection pointer does not override a verified Legacy execution',()=>{
  const d=decideHybridArchive({...legacyFixture(),nativeSelection:{source:nativeSource}});
- assert.equal(d.mode,'UNKNOWN_OR_FAILED');
- assert.equal(d.reason,'EXECUTION_MODE_NOT_PROVEN');
+ assert.equal(d.mode,'LEGACY_PRESERVE');
+ assert.equal(d.action,'RUN_LEGACY_ARCHIVE');
 });
 
 test('Legacy completion is rejected when current execution mode is unknown',()=>{
