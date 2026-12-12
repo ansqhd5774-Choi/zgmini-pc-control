@@ -72,7 +72,7 @@ test('core-status returns bounded collection status, feed and fixed failure evid
 test('core-status fails closed on unknown lanes, feeds, statuses and raw locations',t=>{
  const view=fixture(t,{
   at:'not-a-time',lane:'other-lane',status:'PARTIAL',job:'secret-job',
-  attempted:-1,reason:'https://private.example/secret',phase:'PRIVATE_PHASE',
+  attempted:-1,reason:'https://private.example/secret',phase:'SECRET_PHASE',
   sourceStatus:'TOKEN_SECRET',feeds:[
    {key:'unapproved-feed',status:'FAILED'},
    {key:'fear-greed',status:'TOKEN_SECRET'},
