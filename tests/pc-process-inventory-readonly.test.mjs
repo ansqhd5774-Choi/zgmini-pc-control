@@ -5364,7 +5364,7 @@ test('Growth public D1/API probe is a distinct fixed operating A scope',()=>{
  assert.throws(()=>authenticateProcess(request(),env,'handoff'));
  for(const extra of [
   {path:'E:/private/secret'}, {sql:'SELECT *'}, {url:'https://attacker.invalid'},
-  {table:'private_table'}, {probe:probe+';cmd'}, {probe:'w01-public-v2-readonly'}
+  {table:'private_table'}, {probe:probe+';cmd'}
  ]) assert.throws(()=>authenticateProcess(request(extra),env,'operating'));
  const legacy=request({probe:'w01-public-v2-readonly'});
  assert.equal(authenticateProcess(legacy,env,'operating').w01PublicV2Readonly,true);
