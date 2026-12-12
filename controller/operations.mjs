@@ -327,6 +327,31 @@ export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIr
  return out;
 }
 export function nativeTaskXml(task){return execFileSync(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),['/Query','/TN',task,'/XML'],{windowsHide:true,timeout:12000,maxBuffer:262144});}
+const CLINE_CHILD_FAILURE_CODES=new Set([
+ 'SDK_DIRECTORY_INVALID','SDK_FILE_SET_MISMATCH','SDK_FILE_INVALID',
+ 'SDK_HASH_MISMATCH','SDK_SOURCE_READ_FAILED','SDK_EXPORT_MISMATCH',
+ 'SDK_IMPORT_FAILED','SDK_INPUT_CHANGED','SDK_HOST_TELEMETRY_NOT_DISABLED',
+ 'SDK_LOAD_FAILED','SDK_AGENT_CONSTRUCTION_FAILED','SDK_RUN_FAILED',
+ 'SDK_RESULT_MISMATCH','SDK_EVALUATION_FAILED',
+ 'INVALID_ADAPTER_INPUT','INVALID_SOURCE_SNAPSHOT','INVALID_SOURCE_FILE',
+ 'PROMPT_SIZE_LIMIT','INPUT_READ_FAILED','INVALID_CHILD_ARGUMENTS',
+ 'CHILD_FAILED','OUTPUT_LIMIT',
+ 'CLINE_EXIT_NONZERO','CLINE_OUTPUT_LIMIT','CLINE_JSON_INVALID',
+ 'CLINE_EVENT_INVALID','CLINE_TOOL_EVENT','CLINE_RESULT_COUNT_INVALID',
+ 'CLINE_RESULT_MISMATCH','CLINE_PATCH_JSON_INVALID',
+ 'SDK_TRANSCRIPT_INVALID','SDK_TRANSCRIPT_MISMATCH',
+ 'INVALID_INPUT_ENVELOPE','INVALID_INPUT_JSON','INPUT_LIMIT'
+]);
+
+// Preserve only fixed, non-sensitive child diagnostics. Arbitrary child fields,
+// stdout, paths, prompts and model output never cross the Controller boundary.
+export function classifyDevelopmentChildFailure(child){
+ if(child&&typeof child==='object'&&!Array.isArray(child)&&
+    ['ADAPTER_REJECTED','FAILED','REJECTED'].includes(child.status)&&
+    CLINE_CHILD_FAILURE_CODES.has(child.code))return child.code;
+ return 'DEV_CHILD_RESULT_NOT_AUTHORIZED';
+}
+
 export async function runOperation(request,context){
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
  if(request.operation==='process-inventory-readonly'){const result=await inspectProcessInventoryReadonly(context.processInventoryOptions??{}),native=nativeCoreForDataRoot(dataRoot);return native&&native.mode!=='LEGACY'?{...result,nativeCore:native}:result;}
@@ -530,12 +555,14 @@ export async function runOperation(request,context){
      };
    }
 
-   return {
-    ...blocked('DEV_CHILD_RESULT_NOT_AUTHORIZED'),
-     modelInferenceCalls:null,
-     providerCalls:null,
+   const childFailure=classifyDevelopmentChildFailure(child);
+
+  return {
+    ...blocked(childFailure),
+    modelInferenceCalls:null,
+    providerCalls:null,
     terminationVerified:true
-   };
+  };
  }
 
  if(request.operation==='cline-communication-readonly')return inspectClineCommunicationReadonly(context.clineCommunicationOptions??{});
