@@ -59,7 +59,7 @@ try {
  & $Node --version
  if($LASTEXITCODE -ne 0){throw 'NODE_VERSION_FAILED'}
 
- Write-Host '=== 3. LEGACY FIXED-ENTRY RECEIPT PRODUCER: 22 TESTS ==='
+ Write-Host '=== 3. LEGACY FIXED-ENTRY RECEIPT PRODUCER: 25 TESTS ==='
  Push-Location $LegacyRoot
  try{
   $LegacyOutput=& $Node --test --test-reporter=tap .\core-release-native.test.mjs 2>&1
@@ -85,7 +85,7 @@ try {
  $HybridFailed=[regex]::Match($HybridReport,'(?m)^# fail (\d+)\s*$').Groups[1].Value
  $Success=(
   $HybridExit -eq 0 -and $HybridPassed -eq '39' -and $HybridFailed -eq '0' -and
-  $LegacyExit -eq 0 -and $LegacyPassed -eq '22' -and $LegacyFailed -eq '0'
+  $LegacyExit -eq 0 -and $LegacyPassed -eq '25' -and $LegacyFailed -eq '0'
  )
  [ordered]@{
   issue=6876
