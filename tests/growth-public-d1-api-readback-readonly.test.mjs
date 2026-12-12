@@ -63,7 +63,7 @@ const call=async(f,overrides={})=>inspectGrowthPublicReadback(root,{
 
 test('Growth A readback proves local/D1 raw current-day and public Growth projection equality',async()=>{
  const f=fixture(),r=await call(f);
- assert.equal(r.status,'PASS');assert.equal(r.code,'GROWTH_D1_API_LOCAL_CURRENT_DAY_MATCHED');
+ assert.equal(r.status,'PASS',JSON.stringify(r));assert.equal(r.code,'GROWTH_D1_API_LOCAL_CURRENT_DAY_MATCHED');
  assert.deepEqual(r.checks,{
   localCurrentPresent:true,localDayPresent:true,localCurrentDayMatch:true,
   d1CurrentPresent:true,d1DayPresent:true,d1CurrentMatchesLocal:true,d1DayMatchesLocal:true,
