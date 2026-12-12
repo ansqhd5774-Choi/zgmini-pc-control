@@ -72,6 +72,6 @@ jobs:
           tests/controller-audit-lineage-approval.test.mjs
           tests/controller-audit-source-workflow.test.mjs
           tests/maintenance-drain-leases.test.mjs
+          tests/controller-preswitch-reconcile.test.mjs
       - name: Run Cline bounded child diagnostics regression
         run: node --test tests/controller-cline-development-child-failure-diagnostic.test.mjs
-          tests/controller-preswitch-reconcile.test.mjs
