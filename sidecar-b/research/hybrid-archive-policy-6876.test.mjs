@@ -115,7 +115,9 @@ function legacyFixture(overrides={}) {
    },
   },
   legacyInvocationReceipt:Object.prototype.hasOwnProperty.call(overrides,'legacyInvocationReceipt')
-   ?overrides.legacyInvocationReceipt
+   ?(overrides.legacyInvocationReceipt===null?null:{
+     ...input.legacyInvocationReceipt,...(overrides.legacyInvocationReceipt??{}),
+    })
    :input.legacyInvocationReceipt,
   outer:{...input.outer,...(overrides.outer??{})},
  };
