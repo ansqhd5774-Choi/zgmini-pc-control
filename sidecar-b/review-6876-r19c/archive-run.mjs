@@ -150,6 +150,11 @@ function consumeInvocationCandidate(root,consumer,verifyReceipt){
   // Exclusive durable claim; no replay even after ambiguous claim write.
   const claim=fs.openSync(p+'.consumed','wx');
   try{fs.writeFileSync(claim,JSON.stringify({consumer,runId:r.runId}));fs.fsyncSync(claim);}finally{fs.closeSync(claim);}
+  // Handoff evidence is transient; durable operational evidence remains in
+  // the fixed Core receipt and Archive result. Delete only after a successful
+  // exclusive consume. Failed/ambiguous records remain for diagnosis.
+  fs.unlinkSync(p);
+  fs.unlinkSync(p+'.consumed');
   return {status:'CANDIDATE_CONSUMED',executionAuthorized:false};
  }catch{return {status:'CANDIDATE_UNAVAILABLE',executionAuthorized:false};}
 }
