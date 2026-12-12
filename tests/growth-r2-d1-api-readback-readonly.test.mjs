@@ -91,9 +91,18 @@ test('different D1 current body does not inherit SQLite or API PASS',async()=>{
  assert.equal(r.d1.currentMatched,false);
  assert.equal(r.d1.dayMatched,true);
 });
-test('API full-snapshot mismatch is detected even when Growth projection remains READY',async()=>{
+test('allowed non-Growth public overlay does not break Growth domain parity',async()=>{
  const f=fixture(),api=body();
  api.domains.find(x=>x.id==='consumption').revision=2;
+ const r=await run(f,{api});
+ assert.equal(r.status,'PASS');
+ assert.equal(r.d1.status,'VERIFIED');
+ assert.equal(r.api.bodyMatchedD1,true);
+ assert.equal(r.api.snapshotAtMatched,true);
+});
+test('public API Growth domain mismatch is detected even when score remains READY',async()=>{
+ const f=fixture(),api=body();
+ api.domains.find(x=>x.id==='growth').growthActualHistory.points[0].value+=0.5;
  const r=await run(f,{api});
  assert.equal(r.status,'PARTIAL');
  assert.equal(r.code,'GROWTH_R2_API_D1_MISMATCH');
