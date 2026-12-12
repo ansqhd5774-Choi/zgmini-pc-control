@@ -1,0 +1,9 @@
+# #6869 Batch72 persistence regression contracts
+Product tree 584c3aec41edb91ca0b3a51c467fcddc9efa9022. Baseline 321 reconstructed from 20 immutable ledgers. Two new paths, zero overlaps.
+| Path | Blob | Classification |
+|---|---|---|
+| tests/pc-writer-employment-r6-auto-publication.test.mjs | 5131e44a21bc9ca8ead4ed88fa59348ed2894c7e | seven regression bodies |
+| tests/iran-news-analysis-scheduled-r1.test.mjs | 582ab006a4a3528d1290420e2ba0942ab3226aaa | three regression bodies |
+All ten bodies inspected, not executed. R6 covers disabled lane, exact approval before access, persisted reread before mock publication, same digest reuse with unchanged mtime, missing home and malformed stored JSON blocking publication, date mismatch, local SQLite fixture to mock D1 to visitor response with unchanged Core bytes. Last case uses actual fixture SQLite, not live D1. No exclusive-create collision, concurrent writer, rename failure or valid JSON digest mismatch negative case in these files. Iran covers isolated task XML with IgnoreNew, mocked analyze/preflight/publish ordering and report reread, failed analysis blocking later stages. Task XML does not prove installed scheduler state or cross-process file ownership. No temp collision or report-write failure test here.
+Reuse boundary: content-addressed JSON digest and reread are candidate primitives; R6 schema/date/source approval remain domain-specific. Iran report is mutable and has no digest contract; do not merge semantics. B71 ownership risks remain static findings, not reproduced. No runtime fixes, tests, live calls or production changes.
+Cumulative 323/3485 (199 Controller,124 product), 3162 remaining, denominator historical. Next inspect Controller writeJson ownership regression and existing digest-addressed stores; dedup new paths.
