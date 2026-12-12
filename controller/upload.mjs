@@ -22,6 +22,36 @@ need(repository.status===200&&repository.data?.id===1442936296&&
  repository.data.full_name===policy.controlRepository&&
  repository.data.owner?.id===327938088&&
  typeof repository.data.private==='boolean','REPORT_REPOSITORY_UNVERIFIED');
+// Development proposals use the existing local private transport.
+// Execution and delivery outcomes remain independent.
+let developmentDelivery=null;
+if(report.operation==='cline-development-proposal'&&report.status==='PASS'){
+ try{
+  const {recoverInstalledDevelopmentDelivery}=await import('./cline-development-delivery-recovery.mjs');
+  const {execFileSync}=await import('node:child_process');
+  const localEnv={...process.env};
+  for(const key of Object.keys(localEnv)){
+   if(['GH_TOKEN','GITHUB_TOKEN','GH_ENTERPRISE_TOKEN','GITHUB_ENTERPRISE_TOKEN'].includes(key.toUpperCase()))
+    delete localEnv[key];
+  }
+  developmentDelivery=await recoverInstalledDevelopmentDelivery({
+   root,
+   requestId:report.requestId,
+   run:(bin,args,options)=>execFileSync(bin,args,{...options,env:localEnv})
+  });
+ }catch{
+  developmentDelivery={status:'PENDING',code:'DEV_PRIVATE_DELIVERY_PENDING'};
+ }
+ console.log(JSON.stringify({
+  developmentDelivery:developmentDelivery.status,
+  code:developmentDelivery.code,
+  requestId:report.requestId,
+  ...(developmentDelivery.status==='DELIVERED'?{
+   sha256:developmentDelivery.sha256,
+   bytes:developmentDelivery.bytes
+  }:{})
+ }));
+}
 const {json,txt,parts}=renderCompleteReport(repository.data.private?report:
  publicPcReportProjection(report),policy.maxReportBytes);
 const allComments=()=>readAllPages(async page=>{const r=await api(`issues/${pointer.issueNumber}/comments?per_page=100&page=${page}`);need(r.status===200,'REPORT_COMMENTS_LOOKUP_FAILED');return r.data;});

@@ -148,6 +148,10 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
    }else{preflightOperation='SUPERVISOR_OWNERSHIP';assertSupervisorOwner(root,host);}
    // Persist a conservative one-shot claim before spawn. If the Controller dies
    // between this point and the Worker receipt, the same request is not replayed.
+   if(request.operation==='cline-development-proposal'){
+    report.providerCalls=null;
+    report.modelInferenceCalls=null;
+   }
    preflightOperation='WORKER_START_CLAIM';writeJson(ledger,{payloadSha,report:{...report,status:'STATE_UNKNOWN',code:'WORKER_START_OUTCOME_UNVERIFIED',phase:'WORKER_START',failureOperation:'WORKER_START',nextAction:'RECONCILE_WORKER_START_BEFORE_RETRY'}});
    preflightOperation='WORKER_EXECUTION';const childResult=await new Promise(resolve=>{
    const env={SystemRoot:process.env.SystemRoot,ComSpec:process.env.ComSpec,PATH:path.dirname(process.execPath),TEMP:workspace,TMP:workspace};
