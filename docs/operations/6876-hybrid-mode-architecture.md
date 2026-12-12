@@ -89,7 +89,7 @@ Legacy 원본 Archive 기능을 유지한다는 것은 해당 Legacy 모드에�
 - 각 slot은 producer receipt, atomic consumer claim, terminal state를 포함한다. 파일명과 schema는 정해진 범위만 허용한다.
 - 생성 전 기존 slot을 검사하되, consumed/abandoned state와 기록된 PID+process creation identity가 현재 프로세스 목록에 더 이상 존재하지 않을 때만 해당 임시 slot을 재사용 후보로 표시한다.
 - PID 재사용은 PID 단독으로 판단하지 않고 process creation identity를 함께 비교한다.
-- process enumeration 실패, 권한 부족, 시계 오류, reparse/hardlink/path mismatch, partial JSON, claim 상태 모호성은 slot을 유지하고 fail closed 한다.
+- process enumeration은 complete=true와 VERIFIED를 반환해야 하며 관측 시각이 재사용 판정 시점보다 미래이거나 5초보다 오래되면 무효다. process enumeration 실패, 권한 부족, 시계 오류, reparse/hardlink/path mismatch, partial JSON, claim 상태 모호성은 slot을 유지하고 fail closed 한다.
 - 동시 producer는 slot의 원자적 예약으로 충돌을 피한다. slot 수는 절대로 256을 초과하지 않는다.
 - 이미 소비된 claim의 삭제/재사용은 명시된 보존기간, outer process 부재, claim fsync, receipt/claim state 확인, exact filename allowlist를 모두 만족해야 한다.
 - 오래된/불명확한 기록을 일괄 삭제하지 않는다. 256개 모두 active/ambiguous이면 새로운 작업을 차단하고 증거를 보존한다.
