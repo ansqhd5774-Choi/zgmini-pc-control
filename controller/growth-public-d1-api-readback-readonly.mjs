@@ -14,7 +14,10 @@ const METHOD='GROWTH_R2_G16_CANDIDATE_R1';
 const BACKCAST_POLICY='GROWTH_R2_DAILY_OBSERVATION_REFERENCE_V1';
 const ACTUAL_MODE='STORED_DAILY_GROWTH_R2';
 const BACKCAST_MODE='CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT';
-const PERIODS=Object.freeze(['week','month','threeMonth','sixMonth','year']);
+const GROWTH_FEATURE_IDS=Object.freeze([
+ 'G010','G011','G012','G013','G014','G015','G016','G017','G018','G019','G020','G021',
+ 'G022','G023','G024','G035','G036','G040','G042','G043','G044','G060','G061','G062'
+]);
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const score=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100;
 const strictDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&
@@ -75,18 +78,19 @@ function growthEvidence(body){
  if(d.status!=='READY'||d.methodologyVersion!==METHOD||d.freshness!=='STORED_D1_HISTORY_ONLY'||
   !strictDay(d.asOfDate)||d.asOfDate!==body.asOfDate||!score(d.score)||
   !Array.isArray(d.missingFactors)||d.missingFactors.length!==0||
-  !Array.isArray(d.indicators)||d.indicators.length!==24||
+  typeof d.interpretation!=='string'||
+  !d.interpretation.startsWith('Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight')||
+  !Array.isArray(d.indicators)||d.indicators.length!==GROWTH_FEATURE_IDS.length||
   !Array.isArray(d.trend)||d.trend.length<1||d.trend.length>367)
   return {valid:false,code:'GROWTH_CURRENT_CONTRACT_INVALID'};
- const ids=new Set();
- for(const x of d.indicators){
-  if(typeof x?.id!=='string'||!x.id||ids.has(x.id)||x.status!=='READY'||
+ for(let i=0;i<GROWTH_FEATURE_IDS.length;i++){
+  const x=d.indicators[i];
+  if(x?.id!==GROWTH_FEATURE_IDS[i]||x.status!=='READY'||
    !score(x.score)||typeof x.source!=='string'||!x.source||
    !strictDay(x.observationDate)||x.observationDate>d.asOfDate||
    typeof x.availableAt!=='string'||!Number.isFinite(Date.parse(x.availableAt))||
    Date.parse(x.availableAt)>Date.parse(d.asOfDate+'T23:59:59.999Z'))
    return {valid:false,code:'GROWTH_FACTOR_SET_INVALID'};
-  ids.add(x.id);
  }
  let previous='';
  for(const p of d.trend){
@@ -102,16 +106,17 @@ function growthEvidence(body){
   return {valid:false,code:'GROWTH_ACTUAL_HISTORY_INVALID'};
  previous='';
  for(const p of actual.points){
-  if(!strictDay(p?.date)||p.date> d.asOfDate||p.date<=previous||!score(p.value))
+  if(!strictDay(p?.date)||p.date<start||p.date>d.asOfDate||p.date<=previous||!score(p.value))
    return {valid:false,code:'GROWTH_ACTUAL_POINT_INVALID'};
   previous=p.date;
  }
  if(previous!==d.asOfDate||actual.points.at(-1)?.value!==d.score)
   return {valid:false,code:'GROWTH_ACTUAL_CURRENT_MISMATCH'};
  const backcast=d.growthBackcast;
- const startDate=new Date(d.asOfDate+'T00:00:00.000Z');
- startDate.setUTCFullYear(startDate.getUTCFullYear()-1);
- const start=startDate.toISOString().slice(0,10);
+ const asOfDate=new Date(d.asOfDate+'T00:00:00.000Z');
+ const startYear=asOfDate.getUTCFullYear()-1,startMonth=asOfDate.getUTCMonth();
+ const startDay=Math.min(asOfDate.getUTCDate(),new Date(Date.UTC(startYear,startMonth+1,0)).getUTCDate());
+ const start=new Date(Date.UTC(startYear,startMonth,startDay)).toISOString().slice(0,10);
  const expected=(Date.parse(d.asOfDate+'T00:00:00.000Z')-Date.parse(start+'T00:00:00.000Z'))/86400000;
  if(backcast?.historyMode!==BACKCAST_MODE||backcast.policy!==BACKCAST_POLICY||
   backcast.lookAheadSafe!==false||backcast.methodologyVersion!==METHOD||
