@@ -212,7 +212,14 @@ export function compareGrowthPublicEvidence(local,remote,apiResponse){
   localCurrentDayMatched:Boolean(localDayMatched)};
  const api=apiResponse??{httpStatus:null,body:null};
  const apiSummary=summarizeGrowthBody(api.body);
- const apiHashMatched=apiSummary.valid&&rc.valid&&hash(stable(api.body))===rc.canonicalHash;
+ const d1Growth=rc.valid&&Array.isArray(rc.body?.domains)?
+  rc.body.domains.filter(x=>x?.id==='growth'):[];
+ const apiGrowth=apiSummary.valid&&Array.isArray(api.body?.domains)?
+  api.body.domains.filter(x=>x?.id==='growth'):[];
+ // The public route masks retired domains and overlays paid breadth. Compare
+ // the complete Growth domain projection, not unrelated market-domain bytes.
+ const apiHashMatched=apiSummary.valid&&d1Growth.length===1&&apiGrowth.length===1&&
+  hash(stable(apiGrowth[0]))===hash(stable(d1Growth[0]));
  const expectedSnapshotAt=rc.valid?new Date(rc.storedAt).toISOString():null;
  const apiSnapshotAt=typeof api.snapshotAt==='string'?api.snapshotAt:null;
  const apiSnapshotMatched=Boolean(expectedSnapshotAt&&apiSnapshotAt===expectedSnapshotAt);
