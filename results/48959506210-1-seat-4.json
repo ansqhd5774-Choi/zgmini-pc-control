@@ -1,0 +1,48 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "46b587b82e0473b8a9fbde3b794d8c3cb4fbb561",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "e4dd1b2769ee23664bba92426a9db78a3a9e661d",
+  "sourceBranch": "codex/6568-cline-operator-flow-20261212",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": null,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "startedAt": "2026-12-12T09:46:38.188Z",
+  "finishedAt": "2026-12-12T09:49:57.312Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48959506210-1-seat-4",
+  "requestId": "pc-6568-cline-operator-flow-20261212-01",
+  "operation": "cline-development-proposal",
+  "seat": 4,
+  "status": "BLOCKED",
+  "code": "DEV_HOST_EXECUTION_FAILED",
+  "result": {
+    "status": "BLOCKED",
+    "code": "DEV_HOST_EXECUTION_FAILED",
+    "operationalWrites": 0,
+    "modelInferenceCalls": null,
+    "providerCalls": null,
+    "d1Writes": 0,
+    "terminationVerified": true
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "46b587b82e0473b8a9fbde3b794d8c3cb4fbb561",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "92af1f57a6391499549a573f76fed25e5dda79e37e7e5f62b11b6a32604bc9af",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
