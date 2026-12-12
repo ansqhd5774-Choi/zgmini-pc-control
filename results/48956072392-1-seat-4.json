@@ -1,0 +1,86 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "46b587b82e0473b8a9fbde3b794d8c3cb4fbb561",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "5435f0db174337dc9fc8e3df1f277f7ce753d96e",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "startedAt": "2026-12-12T09:09:31.479Z",
+  "finishedAt": "2026-12-12T09:09:31.481Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48956072392-1-seat-4",
+  "requestId": "pc-6568-taskinv-20261212-01",
+  "operation": "process-service-task-inventory-readonly",
+  "seat": 4,
+  "status": "PASS",
+  "code": "SERVICE_TASK_INVENTORY_COLLECTED",
+  "result": {
+    "status": "PASS",
+    "code": "SERVICE_TASK_INVENTORY_COLLECTED",
+    "snapshot": {
+      "services": [
+        {}
+      ],
+      "tasks": [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      "startup": []
+    },
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "INCOMPLETE",
+    "missingFields": [
+      "/snapshot/services/0/state",
+      "/snapshot/tasks/0/state",
+      "/snapshot/tasks/1/state",
+      "/snapshot/tasks/2/state",
+      "/snapshot/tasks/3/state",
+      "/snapshot/tasks/4/state",
+      "/snapshot/tasks/5/state",
+      "/snapshot/tasks/6/state",
+      "/snapshot/tasks/7/state",
+      "/snapshot/tasks/8/state",
+      "/snapshot/tasks/9/state",
+      "/snapshot/tasks/10/state",
+      "/snapshot/tasks/11/state",
+      "/snapshot/tasks/12/state",
+      "/snapshot/tasks/13/state",
+      "/snapshot/tasks/14/state",
+      "/snapshot/tasks/15/state"
+    ],
+    "protectedFieldCount": 22,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "46b587b82e0473b8a9fbde3b794d8c3cb4fbb561",
+  "reportTransfer": {
+    "status": "INCOMPLETE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "99ecbc1d80b98456d5debe7d80270d102f021796c192fcf7f875b5f57cb7dc0c",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
