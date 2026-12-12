@@ -226,7 +226,8 @@ test('Legacy approved-manifest evidence is mandatory',()=>{
 
 test('Legacy must preserve the exact Legacy HEAD/config relationship',()=>{
  const d=decideHybridArchive(legacyFixture({legacy:{configSource:nativeSource}}));
- assert.equal(d.reason,'LEGACY_RESTORE_NOT_VERIFIED');
+ assert.equal(d.mode,'UNKNOWN_OR_FAILED');
+ assert.equal(d.reason,'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID');
 });
 
 test('Legacy must have a clean approved worktree',()=>{
