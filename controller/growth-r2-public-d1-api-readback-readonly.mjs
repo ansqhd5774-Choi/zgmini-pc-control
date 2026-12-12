@@ -53,7 +53,7 @@ function growthDomain(body){
 function validateGrowthDomain(body){
  const domain=growthDomain(body);
  if(!domain||domain.status!=='READY'||domain.methodologyVersion!==METHOD||
-  domain.freshness!=='STORED_D1_HISTORY_ONLY'||domain.asOfDate!==body.asOfDate||
+  domain.freshness!=='STORED_D1_HISTORY_ONLY'||
   !validScore(domain.score)||!Array.isArray(domain.missingFactors)||
   domain.missingFactors.length!==0||!Array.isArray(domain.indicators)||
   domain.indicators.length!==24)return null;
@@ -87,13 +87,28 @@ function validateGrowthDomain(body){
    backcast.policy!==BACKCAST_POLICY||backcast.lookAheadSafe!==false||
    backcast.methodologyVersion!==METHOD||backcast.asOfDate!==body.asOfDate||
    backcast.inputSnapshotId!==domain.inputSnapshotId||!SHA64.test(backcast.inputSnapshotId??'')||
-   !Array.isArray(backcast.points)||backcast.points.length>365)return null;
+   !Array.isArray(backcast.points)||backcast.points.length>366)return null;
+  let priorDate='';
+  for(const point of backcast.points){
+   if(!strictObject(point)||!validDate(point.date)||point.date<=priorDate||
+    point.date>=body.asOfDate||!(point.status==='READY'&&validScore(point.value)||
+     point.status==='PARTIAL'&&point.value===null))return null;
+   priorDate=point.date;
+  }
  }
  const actual=domain.growthActualHistory;
  if(actual!==undefined){
   if(!strictObject(actual)||actual.historyMode!==ACTUAL_MODE||
    actual.methodologyVersion!==METHOD||actual.asOfDate!==body.asOfDate||
    !Array.isArray(actual.points)||actual.points.length===0||actual.points.length>367)return null;
+  let actualDate='';
+  for(const point of actual.points){
+   if(!strictObject(point)||!validDate(point.date)||point.date<=actualDate||
+    point.date>body.asOfDate||!validScore(point.value))return null;
+   actualDate=point.date;
+  }
+  if(actual.points.at(-1)?.date!==body.asOfDate||
+   actual.points.at(-1)?.value!==domain.score)return null;
  }
  return domain;
 }
