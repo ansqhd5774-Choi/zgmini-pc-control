@@ -56,6 +56,8 @@ on:
       - 'controller/fear-greed-archive-readonly.mjs'
       - 'controller/cnn-public-d1-api-readback-readonly.mjs'
       - 'tests/cnn-public-d1-api-readback-readonly.test.mjs'
+      - 'controller/growth-r2-public-d1-api-readback-readonly.mjs'
+      - 'tests/growth-r2-public-d1-api-readback-readonly.test.mjs'
       - 'sidecar-b/operating-probe.mjs'
       - 'tools/maintenance-lock.mjs'
       - 'tools/update.mjs'
@@ -161,5 +163,5 @@ jobs:
       - name: Verify CNN exact readback and native SQLite regression
         shell: pwsh
         run: |
-          node --test tests/cnn-public-d1-api-readback-readonly.test.mjs
+          node --test tests/cnn-public-d1-api-readback-readonly.test.mjs tests/growth-r2-public-d1-api-readback-readonly.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'CNN exact readback source tests failed' }
