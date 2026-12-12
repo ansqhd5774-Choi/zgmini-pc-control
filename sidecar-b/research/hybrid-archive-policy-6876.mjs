@@ -35,7 +35,7 @@ function nativeDecision(input){
  if(writer?.status!=='VERIFIED'||writer?.mode!=='PUBLISH'||
     writer?.source!==nativeSelection.source||writer?.coreCycleId!==cycle)return blocked('NATIVE_WRITER_MISMATCH');
  if(publication?.status!=='VERIFIED'||publication?.source!==nativeSelection.source||
-    publication?.coreCycleId!==undefined&&publication.coreCycleId!==cycle)return blocked('NATIVE_PUBLICATION_MISMATCH');
+    publication?.coreCycleId!==cycle)return blocked('NATIVE_PUBLICATION_MISMATCH');
  if(launchReceipt?.status!=='CHILD_EXIT_OBSERVED'||launchReceipt?.exitCode!==0||
     launchReceipt?.source!==nativeSelection.source||launchReceipt?.runId!==exec.runId)return blocked('NATIVE_LAUNCH_RECEIPT_MISMATCH');
  if(outer?.sameInvocationVerified!==true||outer?.activeCoreCycle===true||
