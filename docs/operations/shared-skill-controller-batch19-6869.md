@@ -1,0 +1,19 @@
+# #6869 batch19 controller static survey
+Pinned 484f239bbe4ebdb8a9a42bf437098486dedf6b57. Remaining before batch 51; verified body/blob 12. Cline modules deferred. Static exports/imports only, not runtime proof.
+
+| Path | Blob | Exports | Dependencies |
+|---|---|---|---|
+| controller/inflation-census-m3-archived-headers-readonly.mjs | b344df942d4548cf4cca9dabe6bc8b68a906b141 | export function inspectInflationCensusM3ArchivedHeaders(dataRoot,{strictPlatform=true}={}){ |  |
+| controller/inflation-core-lock-observation-readonly.mjs | 82ac34052ef22edbecd8ab7348fe76bffcb3d583 | export async function observeInflationCoreLock({ | ./core-runtime-source-readonly.mjs |
+| controller/inflation-core-owner-diagnostic-probe.mjs | 326c0b5b4feebb16a7c4c78f10468c971352a392 |  |  |
+| controller/inflation-event129-b-proof.mjs | fd0d25094c209f48377197ba4d9ca662cd628787 | export const CORE_EVENT129_TASK=String.raw`\ZGMINI-PC-Local-Core`;; export const CORE_EVENT129_NODE=String.raw`E:\ZGmini\runtime\node.exe`;; export function shouldAcceptVisibleCoreOwner(isV2,ownerProof){; export function shouldAttemptCoreOwnerProof(isV2,probe,lockPresent){; export function shouldWaitForV2OwnerEvidence({; export function verifyCoreTaskEvent129({ |  |
+| controller/inflation-event129-evidence-readonly.mjs | 01266aa3c033eb6bc7d7a14631219a7ce15be1eb | export function classifyEvent129ReaderShape(bytes,rawText,auxText=rawText){; export function describeEvent129(xml,lockPid,ownerCreatedAtMs,lockAt,clock=Date.now){; export async function inspectInflationEvent129Once({ | ./core-source-context.mjs, ./inflation-event129-b-proof.mjs, ./inflation-vbs-b-proof.mjs |
+| controller/inflation-r2-local-readonly.mjs | 514ef98a4d85944b5311d1796f03f697ce905084 | export const W01_R2_KEY='detail:inflation:v1';; export function inspectInflationR2Row(row){; export function inspectInflationR2LocalReadonly(dataRoot,{ |  |
+| controller/inflation-vbs-b-proof.mjs | 59958dd1e595690e63be26a4b7534db80ad93c99 | export const APPROVED_VBS_CHAIN_FILES=Object.freeze({; export function coreVbsTaskEventCandidates(xml,{now=Date.now()}={}){; export function verifyCoreVbsTaskWitness({; export function assertPinnedVbsLaunchers(kinds,hashFile){ |  |
+| controller/insert-only-patch.mjs | 82f2f52e8c7b0a966c517176ce89485228201186 | export function insertionAnchorIndices(lines,anchor,{filePath=null}={}){; export {validateInsertions,WRITER_INSERTION_CONTRACT_VERSION} from './preimage-manifest-contract.mjs; export function applyApprovedInsertions(original,insertions,{filePath=null}={}){; export function materializeApprovedWriterFile(entry,candidate,pcOriginal=null){; export function materializePreparedWriterFile(entry,candidate,pcOriginal=null){ | ./preimage-manifest-contract.mjs |
+| controller/installed-recovery-readiness-5259.mjs | ffd51479809ebeb0fcbcb596bfe4023b01d3c9e1 | export function classify5259InstalledRecoveryReadiness({receipt,postcheckRuns=[],registeredCase=null |  |
+| controller/issue-lifecycle-eligibility.mjs | 278b0236258ecc6a2ea30171f3144c9be65f9530 | export function classifyIssueCompletion({issue,request,result,evidence,intent} = {}) {; export const approvedDiagnosticCodes = Object.freeze(Object.keys(APPROVED)); |  |
+| controller/issue-lifecycle-github-reader.mjs | ee7f7300cc92f9e0cfe26357b4dba7b8a269867a | export async function readVerifiedPcJobReceipt(request={}){ | ./issue-lifecycle-review-evidence.mjs |
+| controller/market-calendar-er1-dec31-evidence-readonly.mjs | 67d030ebdd69f381ee6771d02069ab2fc1d86b9a | export function inspectER1DecemberSavedEvidence(dataRoot,{now=Date.now(), |  |
+
+Dependency counts within batch: {"./core-runtime-source-readonly.mjs":1,"./core-source-context.mjs":1,"./inflation-event129-b-proof.mjs":1,"./inflation-vbs-b-proof.mjs":1,"./preimage-manifest-contract.mjs":1,"./issue-lifecycle-review-evidence.mjs":1}. Unique 142/3485; top-level controller remaining 39. No production changes; overall 0/6.
