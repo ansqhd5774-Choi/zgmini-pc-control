@@ -43,3 +43,23 @@ test('missing Writer receipt must not be misreported as a successful SEC publica
   assert.equal(result.d1Writes,0);
  });
 });
+
+test('malformed Writer receipt cannot become a verified SEC record',()=>{
+ withReceipt({source,at:'2026-12-12T10:00:00Z',mode:'PUBLISH',status:'VERIFIED',companySecRetained:[]},root=>{
+  const result=inspectWriterPublicationEvidence(root,{readOutput:noOutput});
+  assert.equal(result.companySecEvidence.state,'INVALID');
+  assert.equal(result.companySecEvidence.freshD1Verified,false);
+  assert.equal(result.providerCalls,0);
+  assert.equal(result.d1Writes,0);
+ });
+});
+test('stale Writer receipt remains explicitly unverified',()=>{
+ withReceipt({source,at:'2026-12-10T10:00:00Z',observedAt:'2026-12-12T12:00:00Z',
+  mode:'PUBLISH',status:'VERIFIED',companySecRetained:{status:'PARTIAL'}},root=>{
+  const result=inspectWriterPublicationEvidence(root,{readOutput:noOutput});
+  assert.equal(result.companySecEvidence.state,'UNVERIFIED');
+  assert.equal(result.companySecEvidence.stale,true);
+  assert.equal(result.companySecEvidence.freshD1Verified,false);
+  assert.equal(result.d1Writes,0);
+ });
+});
