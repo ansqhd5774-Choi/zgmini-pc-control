@@ -9,7 +9,7 @@ $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $Node='E:\ZGmini\runtime\node.exe'
 $LegacyRepo='ansqhd5774-Choi/zgmini'
-$LegacyPin='1fa7eee3958ab22e223c3317c1ddc1dc1361df53'
+$LegacyPin='8afa93f97078ca02da35358858a7298cbf5fd1be'
 $HybridRepo='ansqhd5774-Choi/zgmini-pc-control'
 $HybridPin='f4c2f333b51378f6d83a16e8a2b35f2b1020d3f3'
 $Temp=Join-Path $env:TEMP ('ZGMINI-6876-COMBINED-VERIFY-'+[guid]::NewGuid().ToString('N'))
@@ -17,7 +17,7 @@ $LegacyRoot=Join-Path $Temp 'legacy'
 $HybridRoot=Join-Path $Temp 'hybrid'
 $Files=@(
  @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.mjs';Name='core-release-native.mjs';Blob='6818d035a51933607551da7498b4ce62e47cb3c5'}
- @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.test.mjs';Name='core-release-native.test.mjs';Blob='b8a88f54edb4a06787afa7dbac91e39b366fa711'}
+ @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.test.mjs';Name='core-release-native.test.mjs';Blob='742d43dbd8c7c1fc834da0d893a498c0d23a6fa3'}
  @{Repo=$HybridRepo;Pin=$HybridPin;Root=$HybridRoot;Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Name='hybrid-archive-policy-6876.mjs';Blob='97c3d900a26cceafe8ac1b88e420b8b0ccbff531'}
  @{Repo=$HybridRepo;Pin=$HybridPin;Root=$HybridRoot;Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Name='hybrid-archive-policy-6876.test.mjs';Blob='2ab7380d96a2c7ca74df03c7e754e7150f38629f'}
 )
