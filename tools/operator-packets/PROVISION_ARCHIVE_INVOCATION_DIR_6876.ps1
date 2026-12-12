@@ -74,6 +74,7 @@ if($ExpectedTaskSid -eq $SystemSid){Stop-S 'TASK_SID_CANNOT_BE_SYSTEM'}
 $currentSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 if($currentSid -cne $ExpectedTaskSid){Stop-S 'CURRENT_USER_MUST_MATCH_TASK_PRINCIPAL'}
 $before=Verify-ParentAndReceipt
+if(Test-Path -LiteralPath $ReceiptPath){Stop-S 'RECEIPT_DIRECTORY_ALREADY_EXISTS'}
 # Create the fixed path only. This is the sole intended persistent write.
 [void][IO.Directory]::CreateDirectory($ReceiptPath)
 # Do not auto-delete on post-create uncertainty: a naturally scheduled Core
@@ -97,6 +98,7 @@ $serviceNow=Get-CimInstance Win32_Service -Filter "Name='Schedule'"
  schedulePidAfter=[int]$serviceNow.ProcessId
  parentAclUnchanged=($before.parent.sddlSha256 -ceq $parentAfter.sddlSha256)
  fixedReceiptAclUnchanged=($before.fixedReceipt.sddlSha256 -ceq $fixedAfter.sddlSha256)
+ directoryAbsentAtPrecheck=$true
  createdOneDirectory=$true
  parentAclChanged=$false
  existingFilesChanged=0
