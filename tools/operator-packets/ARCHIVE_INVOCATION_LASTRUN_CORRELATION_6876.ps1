@@ -6,15 +6,18 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $H='E:\ZGmini\data\pc-writer'
 $TaskName='ZGMINI-PC-Local-Core'
+function Get-Optional($object,[string]$name){$property=$object.PSObject.Properties[$name];if($null -eq $property){return $null};return $property.Value}
 function Read-JsonSummary([string]$name,[string[]]$fields){
  $p=Join-Path $H $name
  if(!(Test-Path -LiteralPath $p -PathType Leaf)){return [ordered]@{file=$name;exists=$false}}
  $item=Get-Item -LiteralPath $p
  $o=Get-Content -LiteralPath $p -Raw|ConvertFrom-Json
  $v=[ordered]@{file=$name;exists=$true;lastWriteTime=$item.LastWriteTime.ToString('o');bytes=$item.Length}
- foreach($f in $fields){$v[$f]=$o.$f}
- if($o.coreReleaseExecution){$v.coreReleaseExecution=[ordered]@{runId=$o.coreReleaseExecution.runId;coreSource=$o.coreReleaseExecution.coreRelease.source;requestId=$o.coreReleaseExecution.coreRelease.requestId;exitCode=$o.coreReleaseExecution.exitCode}}
- if($o.coreResultLineage){$v.lineageStatus=$o.coreResultLineage.status;$v.lineageCycle=$o.coreResultLineage.coreCycleId}
+ foreach($f in $fields){$v[$f]=Get-Optional $o $f}
+ $execution=Get-Optional $o 'coreReleaseExecution'
+ if($execution){$release=Get-Optional $execution 'coreRelease';$v.coreReleaseExecution=[ordered]@{runId=(Get-Optional $execution 'runId');coreSource=(Get-Optional $release 'source');requestId=(Get-Optional $release 'requestId');exitCode=(Get-Optional $execution 'exitCode')}}
+ $lineage=Get-Optional $o 'coreResultLineage'
+ if($lineage){$v.lineageStatus=Get-Optional $lineage 'status';$v.lineageCycle=Get-Optional $lineage 'coreCycleId'}
  return $v
 }
 $task=Get-ScheduledTask -TaskName $TaskName
@@ -60,7 +63,7 @@ if(Test-Path -LiteralPath $r38Dir){
  foreach($f in @(Get-ChildItem -LiteralPath $r38Dir -File -Filter '*R38*.json'|Sort-Object LastWriteTime -Descending|Select-Object -First 8)){
   try{
    $x=Get-Content -LiteralPath $f.FullName -Raw|ConvertFrom-Json
-   $r38+=,[ordered]@{file=$f.Name;lastWriteTime=$f.LastWriteTime.ToString('o');task=$x.task;status=$x.status;phase=$x.phase;at=$x.at;startedAt=$x.startedAt;finishedAt=$x.finishedAt;reason=$x.reason;errors=$x.errors;exitCode=$x.exitCode}
+   $r38+=,[ordered]@{file=$f.Name;lastWriteTime=$f.LastWriteTime.ToString('o');task=(Get-Optional $x 'task');status=(Get-Optional $x 'status');phase=(Get-Optional $x 'phase');at=(Get-Optional $x 'at');startedAt=(Get-Optional $x 'startedAt');finishedAt=(Get-Optional $x 'finishedAt');reason=(Get-Optional $x 'reason');errors=(Get-Optional $x 'errors');exitCode=(Get-Optional $x 'exitCode')}
   }catch{$r38+=,[ordered]@{file=$f.Name;parse='FAILED'}}
  }
 }
