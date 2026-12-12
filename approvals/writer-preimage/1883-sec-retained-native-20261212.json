@@ -1,0 +1,39 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "scripts/pc-writer/company-sec-retained-native-publication.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-directory-publication.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/company-directory-publication-store.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "nativeAfter": {
+        "insertions": [
+          {
+            "anchor": "const originalFetch=globalThis.fetch;",
+            "position": "before",
+            "text": "try{const {preserveSecPublicationRotation}=await import('./company-sec-retained-native-publication.mjs');preserveSecPublicationRotation(base,report);}catch{report.companySecRotationStatus='PRESERVATION_UNVERIFIED';}\n"
+          },
+          {
+            "anchor": "  save(path.join(base,'local-publication-ledger.json'),{status:report.failures?.length?'PARTIAL':'VERIFIED',",
+            "position": "before",
+            "text": "  // #1883: retained SEC only; existing publications retain priority.\n  await attemptOutput(report,'company-sec-retained-publication',async()=>{\n   const {publishNativeCompanySecRetained}=await import('./company-sec-retained-native-publication.mjs');\n   report.companySecRetained=await publishNativeCompanySecRetained({base,remote,coreDb:config.core,now,enabled:true});\n   report.companyDirectory=report.companySecRetained.directory;\n  });\n  report.remote=remote.stats;\n"
+          }
+        ]
+      }
+    }
+  ],
+  "allowOtherPaths": false
+}
