@@ -148,14 +148,29 @@ export function isHybridSlotReclaimable(slot,processSnapshot,{nowMs,maxSnapshotA
  if(!slot||!['CONSUMED','ABANDONED'].includes(slot.state))return false;
  if(!processSnapshot||processSnapshot.status!=='VERIFIED'||processSnapshot.complete!==true||
     !Array.isArray(processSnapshot.processes)||!Number.isSafeInteger(processSnapshot.observedAtMs)||
-    !Number.isSafeInteger(nowMs)||processSnapshot.observedAtMs>nowMs||
+    !Number.isSafeInteger(nowMs)||!Number.isSafeInteger(maxSnapshotAgeMs)||maxSnapshotAgeMs<0||
+    processSnapshot.observedAtMs>nowMs||
     nowMs-processSnapshot.observedAtMs>maxSnapshotAgeMs)return false;
+ // A VERIFIED/complete snapshot is unusable if even one row is malformed.
+ // Do not let null rows throw or let partial process identity data prove absence.
+ const seenPids=new Set();
+ for(const process of processSnapshot.processes){
+  if(!process||typeof process!=='object'||Array.isArray(process)||
+     !Number.isSafeInteger(process.pid)||process.pid<=0||
+     !Number.isSafeInteger(process.createdAtMs)||process.createdAtMs<=0||
+     seenPids.has(process.pid))return false;
+  seenPids.add(process.pid);
+ }
  const identities=[slot.producer,slot.consumer].filter(Boolean);
- if(!slot.producer||slot.state==='CONSUMED'&&!slot.consumer||
-    slot.state==='ABANDONED'&&slot.consumer!==undefined&&slot.consumer!==null&&typeof slot.consumer!=='object')return false;
+ if(!slot.producer||typeof slot.producer!=='object'||Array.isArray(slot.producer)||
+    slot.state==='CONSUMED'&&!slot.consumer||
+    slot.state==='ABANDONED'&&slot.consumer!==undefined&&slot.consumer!==null&&
+      (typeof slot.consumer!=='object'||Array.isArray(slot.consumer)))return false;
  for(const id of identities){
-  if(!Number.isSafeInteger(id.pid)||id.pid<=0||!Number.isSafeInteger(id.createdAtMs)||id.createdAtMs<=0)return false;
-  if(processSnapshot.processes.some(p=>p.pid===id.pid&&p.createdAtMs===id.createdAtMs))return false;
+  if(!id||typeof id!=='object'||Array.isArray(id)||
+     !Number.isSafeInteger(id.pid)||id.pid<=0||
+     !Number.isSafeInteger(id.createdAtMs)||id.createdAtMs<=0)return false;
+  if(seenPids.has(id.pid)&&processSnapshot.processes.some(p=>p.pid===id.pid&&p.createdAtMs===id.createdAtMs))return false;
  }
  return true;
 }
