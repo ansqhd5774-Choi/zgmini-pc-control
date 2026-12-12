@@ -47,7 +47,8 @@ if(Test-Path -LiteralPath $collectionPath){
   if(!$line.Trim()){continue}
   try{
    $x=$line|ConvertFrom-Json
-   if($x.at -and [DateTime]::Parse($x.at) -ge $lastAt.AddMinutes(-2)){
+   $eventAt=Get-Optional $x 'at'
+    if($eventAt -and [DateTime]::Parse($eventAt) -ge $lastAt.AddMinutes(-2)){
     $collection+=,[ordered]@{
      at=$x.at;job=$x.job;status=$x.status;phase=$x.phase
      reason=$x.reason;sourceStatus=$x.sourceStatus;sourceDiagnostic=$x.sourceDiagnostic
