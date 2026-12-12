@@ -1,0 +1,148 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "47480986bd9ddabd74d5fbee0dcf2ecf18e652bb",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "5435f0db174337dc9fc8e3df1f277f7ce753d96e",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "startedAt": "2026-12-12T10:19:35.558Z",
+  "finishedAt": "2026-12-12T10:19:35.560Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48962462336-1-seat-2",
+  "requestId": "pc-1883-writer-publication-evidence-20261212-01",
+  "operation": "writer-publication-evidence-readonly",
+  "seat": 2,
+  "status": "PASS",
+  "code": "ER1_WRITER_METADATA_READONLY",
+  "result": {
+    "status": "PASS",
+    "code": "ER1_WRITER_METADATA_READONLY",
+    "observedAt": "2026-12-12T10:19:12.968Z",
+    "evidenceLevel": "LOCAL_WRITER_AND_OUTPUT_READONLY",
+    "writer": {
+      "at": "2026-12-12T09:37:11.448Z",
+      "source": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "mode": "PUBLISH",
+      "status": "VERIFIED_WITH_GAPS"
+    },
+    "er1Future": {
+      "status": "NO_NEW_OUTPUT",
+      "months": [
+        {
+          "status": "UNCHANGED",
+          "sqliteDays": null,
+          "privateDays": null
+        },
+        {
+          "status": "SAVED_MONTH_INCOMPLETE",
+          "sqliteDays": null,
+          "privateDays": null,
+          "scoreableIssuers": null
+        }
+      ],
+      "failures": []
+    },
+    "er1DecemberInput": {
+      "status": "PASS",
+      "code": "ER1_DEC31_FIXED_METADATA_READONLY",
+      "sqlite": {
+        "state": "READ",
+        "missingDays": [],
+        "invalidDays": []
+      },
+      "privateDays": {
+        "state": "READ",
+        "missingDays": [],
+        "invalidDays": []
+      },
+      "symbols": {
+        "TOL": {
+          "state": "SHAPE_VALID",
+          "validFolders": [],
+          "emptyFolders": [],
+          "invalidFolders": []
+        },
+        "CASY": {
+          "state": "SHAPE_VALID",
+          "validFolders": [],
+          "emptyFolders": [],
+          "invalidFolders": []
+        }
+      },
+      "sourceEligibilityVerified": false,
+      "actualValuesVerified": false,
+      "monthlyCalculationVerified": false,
+      "providerCalls": 0,
+      "dbWrites": 0,
+      "d1Writes": 0,
+      "operationalWrites": 0
+    },
+    "ledger": {
+      "state": "READY",
+      "status": "PARTIAL",
+      "at": "2026-12-12T09:53:04.705Z",
+      "sourceMatchesWriter": true
+    },
+    "w05Sidecars": {
+      "evidenceLevel": "SAVED_LOCAL_WRITER_REPORT_NOT_FRESH_D1_API",
+      "writerAt": "2026-12-12T09:37:11.448Z",
+      "keys": {
+        "wpsfd42": {
+          "status": "ALREADY_STORED",
+          "failureReason": null,
+          "readbackAtWriter": true
+        },
+        "qfr": {
+          "status": "ALREADY_STORED",
+          "failureReason": null,
+          "readbackAtWriter": true
+        },
+        "bea": {
+          "status": "ALREADY_STORED",
+          "failureReason": null,
+          "readbackAtWriter": true
+        }
+      },
+      "providerCalls": 0,
+      "productionVerified": false,
+      "publicApiUiVerified": false
+    },
+    "output": {
+      "state": "READ",
+      "bodySha256": "152a7166d0f820a640b9462a42785c0a84ac899b7c7e29078773990fe0909e82"
+    },
+    "d1": {
+      "matchedToLocal": true,
+      "productionVerified": false,
+      "publicApiUiVerified": false,
+      "observedAt": "2026-12-12T09:51:52.901Z",
+      "d1BodySha256": "152a7166d0f820a640b9462a42785c0a84ac899b7c7e29078773990fe0909e82"
+    },
+    "localOutputVerified": true,
+    "globalLedgerVerified": false,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "sqliteOpened": true
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 31,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "47480986bd9ddabd74d5fbee0dcf2ecf18e652bb",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "c1c6171676bede5dbd0756861b2dbf7cb7903e7364f745e0310319ad49a3cc5c",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
