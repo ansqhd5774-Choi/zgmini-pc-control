@@ -13,8 +13,9 @@ function publicBody(){
   date:new Date(start.getTime()+i*86400000).toISOString().slice(0,10),
   value:48+(i%9),status:'READY'
  }));
- const indicators=Array.from({length:24},(_,i)=>({
-  id:'G'+String(100+i),status:'READY',score:50+i/10,
+ const ids=['G010','G011','G012','G013','G014','G015','G016','G017','G018','G019','G020','G021','G022','G023','G024','G035','G036','G040','G042','G043','G044','G060','G061','G062'];
+ const indicators=ids.map((id,i)=>({
+  id,status:'READY',score:50+i/10,
   source:'Fixture Source',observationDate:'2026-11-30',
   availableAt:'2026-12-01T12:00:00.000Z'
  }));
