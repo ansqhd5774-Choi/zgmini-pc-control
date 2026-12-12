@@ -1,0 +1,130 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "47480986bd9ddabd74d5fbee0dcf2ecf18e652bb",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "5435f0db174337dc9fc8e3df1f277f7ce753d96e",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "startedAt": "2026-12-12T10:22:15.785Z",
+  "finishedAt": "2026-12-12T10:22:15.787Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48962703757-1-seat-4",
+  "requestId": "pc-1883-core-runtime-source-20261212-01",
+  "operation": "core-runtime-source-readonly",
+  "seat": 4,
+  "status": "PASS",
+  "code": "CORE_RUNTIME_SOURCE_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "CORE_RUNTIME_SOURCE_VERIFIED",
+    "evidenceLevel": "TASK_ENGINE_WMI_PROCESS_CHAIN",
+    "runtimeSourceVerified": true,
+    "activeCoreSourceVerified": true,
+    "runningTaskInstances": 1,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false,
+    "operationalWrites": 0,
+    "sourceFileHashesVerified": true,
+    "sourceFileHashCode": null,
+    "beforeFileSha256": [
+      {
+        "path": "lib/earnings-api-calendar.mjs",
+        "sha256": "e48d4ea5da65d2b72b070e54bb41103486e730c38b8c040215388a9b57af39cb"
+      },
+      {
+        "path": "scripts/pc-writer/earnings-api-local.mjs",
+        "sha256": "a686bf736c9a5ae274cd2dc69dd169e93ddab90f72ae273c45e765c788226ce8"
+      },
+      {
+        "path": "scripts/pc-writer/release-calendar.mjs",
+        "sha256": "ed43cf7109b11183de91a3b0a2e2e38a4cd5347014593cb3a00bfbd81ded2a48"
+      }
+    ],
+    "lockOwner": {
+      "status": "VERIFIED_ACTIVE_CORE",
+      "code": "CORE_LOCK_TASK_LINKED_OWNER_VERIFIED"
+    },
+    "sourceIdentity": {
+      "status": "VERIFIED",
+      "sourceSha": "98c38b9eb002a8f5483cc416510902eda716ee06",
+      "approvedSourceSha": "98c38b9eb002a8f5483cc416510902eda716ee06",
+      "manifestSha256": "38bb2a90638ba79610bd56cffef99ca3b8ade61810556cc56afe67f843f3ea7d",
+      "taskDefinitionSha256": "721de2326f827d2d09cfb16b5053e73e46f84ec19e21a3cbfad061e0799e7c39",
+      "files": [
+        {
+          "path": "scripts/pc-writer/local-cycle.mjs",
+          "sha256": "3e85c94772bd77798a687b7097dcb2ed7fb462c3078cf6d2c1092adb75fd738b"
+        },
+        {
+          "path": "scripts/pc-writer/collect-local.mjs",
+          "sha256": "4338888839f8b91081deee5f52be0a0cd3d84fa71e812861b12e35cf50476759"
+        },
+        {
+          "path": "scripts/pc-writer/run-local.mjs",
+          "sha256": "898dc8e51b2e3f4eb19acf83f976697b76bc4b491ac5d7d18b7ea0e6dad9f933"
+        },
+        {
+          "path": "scripts/pc-writer/collection-events.mjs",
+          "sha256": "c0274d73f035b5c7eacbc0f71a39de4104a5443856793b243fdbaad716af2e8c"
+        },
+        {
+          "path": "scripts/pc-writer/core-cycle-id.mjs",
+          "sha256": "a3f3844200cd60cf70f9616e94cfcea7341f55d9d1929cab4ffd16e71d463cc1"
+        },
+        {
+          "path": "scripts/pc-writer/core-origin-runtime.mjs",
+          "sha256": "18a1f623a78e2ce9f8b24ac55c748205b42b72e1754d1e1097c81a2a6ab8b853"
+        },
+        {
+          "path": "scripts/pc-writer/core-origin-wmi.mjs",
+          "sha256": "4ea76b82847a402fc5af2f7376d8613f13600b83a854798df2b2bb0d2da877ce"
+        },
+        {
+          "path": "lib/diagnostic-layer/asset-bubble-r10-raw-evidence-r1.mjs",
+          "sha256": "3b0c92881994375d84f95203126c60dec363a5bb48cf659d551b034d2a2958c9"
+        },
+        {
+          "path": "worker/asset-bubble-r10-raw-r1.mjs",
+          "sha256": "9c651ec732e6b5e94822c279b5baebd47f2502e42082c6779021b14e5894b6ac"
+        },
+        {
+          "path": "lib/release-calendar.mjs",
+          "sha256": "65c42e3e734d768620d2f3d0a488298230ae2858cee7347b72cdbe194311dda2"
+        },
+        {
+          "path": "scripts/pc-writer/release-calendar.mjs",
+          "sha256": "ed43cf7109b11183de91a3b0a2e2e38a4cd5347014593cb3a00bfbd81ded2a48"
+        },
+        {
+          "path": "scripts/pc-writer/earnings-api-local.mjs",
+          "sha256": "a686bf736c9a5ae274cd2dc69dd169e93ddab90f72ae273c45e765c788226ce8"
+        }
+      ]
+    },
+    "taskOrigin": {
+      "taskInstanceIds": []
+    },
+    "collectionWriterSameCycleVerified": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 6,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "47480986bd9ddabd74d5fbee0dcf2ecf18e652bb",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "5772eafce1cfe8453048b8ec3ea8cb368139066a6656687b2a47450298f5a359",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
