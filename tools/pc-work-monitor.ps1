@@ -1704,12 +1704,410 @@ function Show-ZgProviderHealth {
         $provider=$providers[$i]
         $codes=@($provider.Group | ForEach-Object {$_.Code -split ',\s*'} | Sort-Object -Unique)
         $codeText=(@($codes | ForEach-Object {
-            if ($_ -match '^[45]\d\d$') {'HTTP '+$_}
+            if ($_ -match '^[45]\d\d
+# END_ZGMINI_PROVIDER_HEALTH_6837
+
+function Get-ZgV7Frame($Snapshot) {
+    $FrameWidth=120
+    try { $FrameWidth=[math]::Max(40,$Host.UI.RawUI.WindowSize.Width-1) } catch {}
+    Write-Host "ZGmini 전체 PC 작업 모니터 | $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" -ForegroundColor Cyan
+
+    # ZGMINI_GITHUB_RATE_LIMIT_V1
+
+    if (-not (Get-Variable ZgApiMonitor -Scope Script -ErrorAction SilentlyContinue)) {
+
+        $script:ZgApiMonitor = @{
+            Data          = $null
+            LastSuccess   = $null
+            LastAttempt   = [datetime]::MinValue
+            Process       = $null
+            OutputTask    = $null
+            ErrorTask     = $null
+            StartedAt     = $null
+            Status        = 'INITIALIZING'
+            Error         = ''
+            RefreshSeconds = 60
+            TimeoutSeconds = 10
+        }
+    }
+
+    $ApiState = $script:ZgApiMonitor
+    $ApiNow = Get-Date
+
+    try {
+
+        # Collect completed background request.
+
+        if ($null -ne $ApiState.Process) {
+
+            if (
+                $ApiState.Process.HasExited -and
+                $ApiState.OutputTask.IsCompleted -and
+                $ApiState.ErrorTask.IsCompleted
+            ) {
+
+                try {
+
+                    $ApiRaw = $ApiState.OutputTask.GetAwaiter().GetResult()
+                    $ApiError = $ApiState.ErrorTask.GetAwaiter().GetResult()
+
+                    if ($ApiState.Process.ExitCode -ne 0) {
+
+                        $ApiState.Status = 'QUERY_FAILED'
+                        $ApiState.Error = 'GH_EXIT_' + $ApiState.Process.ExitCode
+
+                    } else {
+
+                        $ApiResult = $ApiRaw | ConvertFrom-Json
+
+                        if (
+                            $null -eq $ApiResult.resources.core -or
+                            $null -eq $ApiResult.resources.graphql
+                        ) {
+                            throw 'INVALID_RATE_LIMIT_RESPONSE'
+                        }
+
+                        $ApiState.Data = $ApiResult.resources
+                        $ApiState.LastSuccess = Get-Date
+                        $ApiState.Status = 'OK'
+                        $ApiState.Error = ''
+                    }
+
+                } finally {
+
+                    $ApiState.Process.Dispose()
+                    $ApiState.Process = $null
+                    $ApiState.OutputTask = $null
+                    $ApiState.ErrorTask = $null
+                }
+
+            } elseif (
+                ($ApiNow - $ApiState.StartedAt).TotalSeconds -ge
+                $ApiState.TimeoutSeconds
+            ) {
+
+                try {
+                    if (!$ApiState.Process.HasExited) {
+                        $ApiState.Process.Kill()
+                    }
+                } finally {
+                    $ApiState.Process.Dispose()
+                    $ApiState.Process = $null
+                    $ApiState.OutputTask = $null
+                    $ApiState.ErrorTask = $null
+                    $ApiState.Status = 'QUERY_TIMEOUT'
+                    $ApiState.Error = 'TIMEOUT_10_SECONDS'
+                }
+            }
+        }
+
+        # Start a new request only when the cache interval expires.
+
+        if (
+            $null -eq $ApiState.Process -and
+            ($ApiNow - $ApiState.LastAttempt).TotalSeconds -ge
+            $ApiState.RefreshSeconds
+        ) {
+
+            $ApiState.LastAttempt = $ApiNow
+
+            $ApiInfo = New-Object System.Diagnostics.ProcessStartInfo
+
+            $ApiInfo.FileName = 'C:\Program Files\GitHub CLI\gh.exe'
+            $ApiInfo.Arguments = 'api --hostname github.com rate_limit'
+            $ApiInfo.UseShellExecute = $false
+            $ApiInfo.CreateNoWindow = $true
+            $ApiInfo.RedirectStandardOutput = $true
+            $ApiInfo.RedirectStandardError = $true
+
+            $ApiInfo.EnvironmentVariables['GH_PROMPT_DISABLED'] = '1'
+            $ApiInfo.EnvironmentVariables['GH_NO_UPDATE_NOTIFIER'] = '1'
+            $ApiInfo.EnvironmentVariables['GH_NO_EXTENSION_UPDATE_NOTIFIER'] = '1'
+
+            $ApiProc = New-Object System.Diagnostics.Process
+            $ApiProc.StartInfo = $ApiInfo
+
+            try {
+
+                if (!$ApiProc.Start()) {
+                    throw 'GH_PROCESS_START_FAILED'
+                }
+
+                $ApiState.Process = $ApiProc
+                $ApiState.StartedAt = Get-Date
+                $ApiState.OutputTask = $ApiProc.StandardOutput.ReadToEndAsync()
+                $ApiState.ErrorTask = $ApiProc.StandardError.ReadToEndAsync()
+                $ApiState.Status = 'QUERYING'
+
+            } catch {
+
+                try {
+                    if (!$ApiProc.HasExited) {
+                        $ApiProc.Kill()
+                    }
+                } catch {}
+
+                $ApiProc.Dispose()
+
+                $ApiState.Process = $null
+                $ApiState.OutputTask = $null
+                $ApiState.ErrorTask = $null
+
+                throw
+            }
+        }
+
+    } catch {
+
+        $ApiState.Status = 'QUERY_FAILED'
+        $ApiState.Error = $_.Exception.Message
+
+    }
+
+    # Render GitHub API quota independently.
+
+    try {
+
+        Write-Host ''
+        Write-Host '[GitHub API 실시간 한도]' -ForegroundColor Cyan
+
+        if ($null -ne $ApiState.Data) {
+
+            foreach ($ApiItem in @(
+                @{
+                    Name = 'REST API'
+                    Data = $ApiState.Data.core
+                },
+                @{
+                    Name = 'GraphQL API'
+                    Data = $ApiState.Data.graphql
+                }
+            )) {
+
+                $ApiLimit = [long]$ApiItem.Data.limit
+                $ApiRemaining = [long]$ApiItem.Data.remaining
+                $ApiUsed = $ApiLimit - $ApiRemaining
+
+                $ApiPercent = if ($ApiLimit -gt 0) {
+                    [math]::Round(
+                        100.0 * $ApiRemaining / $ApiLimit,
+                        1
+                    )
+                } else {
+                    0
+                }
+
+                $ApiColor = if ($ApiPercent -ge 50) {
+                    'Green'
+                } elseif ($ApiPercent -ge 20) {
+                    'Yellow'
+                } else {
+                    'Red'
+                }
+
+                $ApiReset = [DateTimeOffset]::FromUnixTimeSeconds(
+                    [long]$ApiItem.Data.reset
+                ).ToOffset([TimeSpan]::FromHours(9))
+
+                $ApiSeconds = [math]::Max(
+                    0,
+                    ($ApiReset - [DateTimeOffset]::UtcNow).TotalSeconds
+                )
+
+                $ApiCountdown = [TimeSpan]::FromSeconds($ApiSeconds)
+
+                $ApiBarLength = 20
+
+                $ApiFilled = [int][math]::Floor(
+                    $ApiBarLength * $ApiPercent / 100
+                )
+
+                $ApiFilled = [math]::Max(
+                    0,
+                    [math]::Min($ApiBarLength, $ApiFilled)
+                )
+
+                $ApiBar = (
+                    ('#' * $ApiFilled) +
+                    ('-' * ($ApiBarLength - $ApiFilled))
+                )
+
+                Write-Host (
+                    '{0,-12} [{1}] {2:N0}/{3:N0} ({4:N1}%)' -f
+                    $ApiItem.Name,
+                    $ApiBar,
+                    $ApiRemaining,
+                    $ApiLimit,
+                    $ApiPercent
+                ) -ForegroundColor $ApiColor
+
+                Write-Host (
+                    '  사용 {0:N0} | 초기화 {1} KST | 남은 {2}분 {3}초' -f
+                    $ApiUsed,
+                    $ApiReset.ToString('HH:mm:ss'),
+                    [math]::Floor($ApiCountdown.TotalMinutes),
+                    $ApiCountdown.Seconds
+                )
+                try {
+                    $Rate=Get-ZgRateTrend $ApiItem.Name $ApiRemaining $ApiItem.Data.reset $ApiState.LastSuccess
+                    if ($ApiRemaining -eq 0) {
+                        Write-Host '  한도 소진 | 실제 요청 시도량 측정 불가' -ForegroundColor Red
+                    } elseif ($ApiSeconds -le 0) {
+                        Write-Host '  초기화 시각 경과 | 신규 조회 필요' -ForegroundColor Yellow
+                    } elseif ($null -ne $Rate) {
+                        $TrendText='  최근 구간 소모 {0:N1}/분 (캐시 기준)' -f $Rate
+                        if ($Rate -gt 0 -and $ApiSeconds -gt 0) {
+                            $EtaMinutes=$ApiRemaining/$Rate
+                            if ($EtaMinutes*60 -lt $ApiSeconds) {
+                                $TrendText+=' | 초기화 전 소진 예상 {0:N1}분' -f $EtaMinutes
+                            } else { $TrendText+=' | 초기화 전 소진 예상 없음' }
+                        }
+                        Write-Host $TrendText -ForegroundColor DarkGray
+                    } else { Write-Host '  소모 속도: 다음 정상 조회 후 산출' -ForegroundColor DarkGray }
+                } catch { Write-Host '  소모 속도 확인 불가' -ForegroundColor Yellow }
+
+            }
+
+            $ApiAge = [math]::Max(
+                0,
+                [math]::Floor(
+                    ((Get-Date) - $ApiState.LastSuccess).TotalSeconds
+                )
+            )
+
+            Write-Host (
+                'API 상태: {0} | 데이터 경과: {1}초 | 조회 주기: 60초' -f
+                $ApiState.Status,
+                $ApiAge
+            ) -ForegroundColor $(if (
+                $ApiState.Status -eq 'OK'
+            ) {
+                'DarkGray'
+            } else {
+                'Yellow'
+            })
+
+        } else {
+
+            Write-Host 'REST API    : 조회값 없음' -ForegroundColor Yellow
+            Write-Host 'GraphQL API : 조회값 없음' -ForegroundColor Yellow
+
+            Write-Host (
+                'API 상태: ' + $ApiState.Status
+            ) -ForegroundColor Yellow
+        }
+
+        if ($ApiState.Error) {
+
+            Write-Host (
+                'API 오류: ' + $ApiState.Error
+            ) -ForegroundColor Red
+        }
+
+        Write-Host ''
+
+    } catch {
+
+        Write-Host (
+            '[GitHub API 표시 오류] ' + $_.Exception.Message
+        ) -ForegroundColor Yellow
+    }
+
+    # END_ZGMINI_GITHUB_RATE_LIMIT_V1
+
+    try { Show-ZgProviderHealth } catch { Write-Host '[공급자 모니터 조회 실패] MONITOR_RENDER_FAILED' -ForegroundColor Yellow }
+    Show-ZgComponentHealth $Snapshot
+
+
+    Write-Host "RAM $($Snapshot.Memory.UsedGB)/$($Snapshot.Memory.TotalGB) GB | 여유 $($Snapshot.Memory.FreeMB) MB | 설치 잠금: $($Snapshot.InstallLeasePresent)"
+    Write-Host "`n[현재 업무·기타 실행] 정기 작업 계보가 확인되지 않은 실행을 포함합니다."
+    $foreground=@($Snapshot.Tasks | Where-Object {$_.Group -eq 'WORK'})
+    if (!$foreground.Count) { Write-Host '현재 관찰된 별도 업무 없음. 정기 반복 작업은 아래에 표시합니다.' }
+    Show-MonitorWorkRows $foreground
+    Write-Host "`n[정기 반복 작업] 예약 작업과 그 하위 실행을 함께 묶습니다."
+    $recurring=@($Snapshot.Tasks | Where-Object {$_.Group -eq 'RECURRING'})
+    if (!$recurring.Count) {Write-Host '현재 관찰된 정기 반복 실행 없음'}
+    foreach ($family in ($recurring | Group-Object ScheduledTask,RecurringRootPID)) {
+        $first=$family.Group[0]
+        $interval='달력 일정'
+        if ($first.RepeatInterval) {
+            try {
+                $duration=[Xml.XmlConvert]::ToTimeSpan(($first.RepeatInterval -split ',')[0])
+                $interval=if ($duration.TotalHours -ge 1) {"$($duration.TotalHours)시간마다"} elseif ($duration.TotalMinutes -ge 1) {"$($duration.TotalMinutes)분마다"} else {"$($duration.TotalSeconds)초마다"}
+            } catch {$interval='등록된 반복 일정'}
+        }
+        $ram=($family.Group | Measure-Object WorkingMB -Sum).Sum
+        $familyStarted=(@($family.Group | Sort-Object StartedAt)[0].StartedAt)
+        $familyTime=([datetime]$familyStarted).ToLocalTime().ToString('MM-dd HH:mm:ss')
+        Write-Host "--- $($first.ScheduledTask) | $interval | 시작 $familyTime | $($family.Count)개 | RAM 합계 ${ram}MB ---" -ForegroundColor DarkCyan
+        Show-MonitorWorkRows $family.Group
+    }
+    Write-Host '[상주 감시·대기 프로세스]'
+    $Snapshot.Tasks | Where-Object {$_.Group -eq 'BACKGROUND'} | Group-Object Role | ForEach-Object {
+        Write-Host ("{0}: {1}개 | PID {2}" -f $_.Name,$_.Count,(($_.Group | ForEach-Object {$_.PID}) -join ','))
+    }
+    Write-Host '[Controller·수신기 상태] 경과 초가 크면 오래된 기록입니다.'
+    $Snapshot.Services | Format-Table -AutoSize | Out-String -Width $FrameWidth | ForEach-Object { Write-Host $_.TrimEnd() }
+    Write-Host '[최근 결과·대기 기록] 과거 결과이며 현재 작업의 완료 증거와 구분합니다.'
+    $Snapshot.RecentRecords | Select-Object Name,Status,Stage,Code,@{n='기록시각';e={([datetime]$_.RecordedAt).ToLocalTime().ToString('MM-dd HH:mm:ss')}} | Format-Table -Wrap -AutoSize | Out-String -Width $FrameWidth | ForEach-Object { Write-Host $_.TrimEnd() }
+    Write-Host '[메모리 상위 앱] WorkingMB=현재 RAM, PrivateMB=전용 커밋(페이지 파일 포함)'
+    $Snapshot.MemoryLeaders | Format-Table -AutoSize | Out-String -Width $FrameWidth | ForEach-Object { Write-Host $_.TrimEnd() }
+    Write-Host '[ZGmini 예약 작업]'
+    $Snapshot.ScheduledTasks | Select-Object Name,State,RepeatInterval,LastRun,NextRun,LastResult | Format-Table -AutoSize | Out-String -Width $FrameWidth | ForEach-Object { Write-Host $_.TrimEnd() }
+    Write-Host "Ctrl+C: 모니터만 종료 | ${IntervalSeconds}초 간격 | 운영 작업 종료·재실행 없음 | 상태 조회 전용"
+}
+# ZGMINI_MONITOR_STABILITY_V7
+function Show-PCWorkSnapshot($Snapshot) {
+    $Frame=@(Get-ZgV7Frame $Snapshot 6>&1)
+    # Clear only after collection; avoid residual lines when the next frame is shorter.
+    try { [Console]::Clear() } catch { Clear-Host }
+    foreach ($Entry in $Frame) {
+        if ($Entry -is [Management.Automation.InformationRecord] -and $Entry.MessageData -is [Management.Automation.HostInformationMessage]) {
+            $M=$Entry.MessageData
+            $ArgsMap=@{Object=$M.Message;NoNewline=[bool]$M.NoNewLine}
+            if ($null -ne $M.ForegroundColor) { $ArgsMap.ForegroundColor=$M.ForegroundColor }
+            if ($null -ne $M.BackgroundColor) { $ArgsMap.BackgroundColor=$M.BackgroundColor }
+            Write-Host @ArgsMap
+        } else { Write-Host ([string]$Entry) }
+    }
+}
+# END_ZGMINI_MONITOR_STABILITY_V7
+if ($LibraryOnly) { return }
+$ZgMonitorMutex=$null
+$ZgMonitorOwnsMutex=$false
+try {
+    if (!$Once -and !$Json) {
+        $ZgMonitorMutex=[System.Threading.Mutex]::new($false,'Local\ZGmini-PC-Work-Monitor-V7')
+        try { $ZgMonitorOwnsMutex=$ZgMonitorMutex.WaitOne(0) }
+        catch [System.Threading.AbandonedMutexException] { $ZgMonitorOwnsMutex=$true }
+        if (!$ZgMonitorOwnsMutex) {
+            Write-Warning 'MONITOR_ALREADY_RUNNING: 기존 모니터 창을 사용하십시오.'
+            return
+        }
+    }
+do {
+    try {
+        $snapshot=Get-PCWorkSnapshot
+        if ($Json) { $snapshot | ConvertTo-Json -Depth 10 -Compress }
+        else { Show-PCWorkSnapshot $snapshot }
+    } catch { Write-Warning '상태 조회에 실패했습니다. 실행 중인 작업에는 영향을 주지 않았습니다.'; if ($Once) { exit 1 } }
+    if (!$Once) { Start-Sleep -Seconds $IntervalSeconds }
+} while (!$Once)
+} finally {
+    if ($null -ne $ZgMonitorMutex) {
+        if ($ZgMonitorOwnsMutex) { $ZgMonitorMutex.ReleaseMutex() }
+        $ZgMonitorMutex.Dispose()
+    }
+}
+) {'HTTP '+$_}
             elseif ($_ -eq 'CODE_UNVERIFIED') {'오류 코드 미확인'}
             else {$_}
         }) -join ', ')
         Write-Host ("- 장애 {0} | {1} | {2}" -f ($i+1),$provider.Name,$codeText) -ForegroundColor Red
     }
+    # Join public functional counts to the exact local, read-only role evidence.
+    # This exposes only rows already returned by the fixed snapshot reader.
+    Show-ZgFunctionalDetails $public
     Write-Host ''
 }
 # END_ZGMINI_PROVIDER_HEALTH_6837
