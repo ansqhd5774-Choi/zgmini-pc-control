@@ -34,6 +34,7 @@ function publicBody(){
   inputSnapshotId:'a'.repeat(64),
   interpretation:'Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight',
   indicators,trend:[{label:DAY,value:52.25}],
+  scoreComparisons:{week:0.9,month:-1.2,threeMonth:-9.8,sixMonth:-9.2,year:7.3},
   growthActualHistory:{historyMode:'STORED_DAILY_GROWTH_R2',
    methodologyVersion:'GROWTH_R2_G16_CANDIDATE_R1',asOfDate:DAY,
    points:[{date:DAY,value:52.25}]},
