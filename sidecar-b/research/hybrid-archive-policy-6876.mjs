@@ -54,10 +54,10 @@ function nativeDecision(input){
 }
 function legacyDecision(input){
  const {legacy,completed,writer,launchReceipt,outer,normalized}=input;
- if(!legacy||legacy.legacyContractVerified!==true||
+ if(!legacy||legacy.legacyContractVerified!==true||legacy.enabled!==true||legacy.collectionTarget!=='pc'||
     !HEX40.test(legacy.head??'')||legacy.head!==legacy.configSource||
     legacy.approvedDescendant!==true||legacy.worktreeClean!==true||
-    legacy.approvedManifestSetVerified!==true)return blocked('LEGACY_RESTORE_NOT_VERIFIED');
+    legacy.approvedManifestSetVerified!==true||legacy.configSha256!==normalized?.configSha256)return blocked('LEGACY_RESTORE_NOT_VERIFIED');
  if(!LEGACY_COMPLETE.has(completed?.status)||completed?.lane!=='core'||completed?.publicationExit!==0||
     completed?.coreCheckoutSourceSha!==legacy.head||!UUID.test(completed?.coreCycleId??''))return blocked('LEGACY_CORE_COMPLETION_NOT_VERIFIED');
  const cycle=completed.coreCycleId;
@@ -85,7 +85,7 @@ function legacyDecision(input){
  * of Legacy: Legacy needs its own invocation receipt from the fixed launcher.
  */
 export function normalizeHybridExecutionMode(input={}){
- const {completed,launchReceipt,legacyInvocationReceipt}=input;
+ const {completed,launchReceipt,legacyInvocationReceipt,legacy}=input;
  if(!completed||completed.lane!=='core'||!HEX40.test(completed.coreCheckoutSourceSha??'')||
     !UUID.test(completed.coreCycleId??'')||!NATIVE_COMPLETE.has(completed.status))
   return Object.freeze({mode:'UNKNOWN',reason:'CORE_COMPLETION_NOT_VERIFIED'});
@@ -112,7 +112,9 @@ export function normalizeHybridExecutionMode(input={}){
  const validLegacy=legacyReceipt?.schema===LEGACY_EXECUTION_SCHEMA&&
   legacyReceipt.status==='CHILD_EXIT_OBSERVED'&&legacyReceipt.exitCode===0&&
   legacyReceipt.taskOriginVerified===true&&legacyReceipt.worktreeClean===true&&
-  legacyReceipt.source===completed.coreCheckoutSourceSha&&HEX40.test(legacyReceipt.source??'')&&
+  legacyReceipt.source===completed.coreCheckoutSourceSha&&
+  CORE_HASH(legacyReceipt.configSha256)&&legacy?.configSha256===legacyReceipt.configSha256&&
+  legacy?.configSource===legacyReceipt.source&&legacy?.enabled===true&&legacy?.collectionTarget==='pc'&&HEX40.test(legacyReceipt.source??'')&&
   UUID.test(legacyReceipt.runId??'')&&legacyReceipt.coreCycleId===completed.coreCycleId&&
   legacyReceipt.coreStatus===completed.status&&legacyReceipt.publicationExit===completed.publicationExit&&
   legacyReceipt.parentPid===completed.coreParentPid&&legacyReceipt.childPid===completed.coreProcessPid&&
@@ -125,7 +127,7 @@ export function normalizeHybridExecutionMode(input={}){
   launchReceipt?.status==='CHILD_EXIT_OBSERVED'&&launchReceipt.exitCode===0&&
   launchReceipt.source===legacyReceipt.source&&launchReceipt.runId===legacyReceipt.runId;
  return Object.freeze(validLegacy
-  ?{mode:'LEGACY',source:legacyReceipt.source,
+  ?{mode:'LEGACY',source:legacyReceipt.source,configSha256:legacyReceipt.configSha256,
     runId:legacyReceipt.runId,coreCycleId:completed.coreCycleId}
   :{mode:'UNKNOWN',reason:'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID'});
 }
