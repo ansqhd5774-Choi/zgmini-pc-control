@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {inspectGrowthPublicReadback} from '../controller/growth-r2-d1-api-readback-readonly.mjs';
+import os from 'node:os';
+import path from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {readGrowthLocalSnapshots,inspectGrowthPublicReadback} from '../controller/growth-r2-d1-api-readback-readonly.mjs';
 
 const day='2026-12-12';
 const stored=Date.parse('2026-12-12T09:10:37.813Z');
@@ -126,4 +129,26 @@ test('dedicated operation is A-grade and does not reuse the W01 probe',()=>{
   {grade:'A',timeoutSeconds:90,resource:'light'});
  assert.match(operations,/inspectGrowthPublicReadback\(dataRoot\)/);
  assert.doesNotMatch(operations,/w01-public-v2-readonly.*growth-r2-d1-api-readback-readonly/s);
+});
+
+test('read-only SQLite reader selects exact current/day inside a read transaction',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'growth-r2-readonly-'));
+ const storage=path.join(root,'pc-writer','storage');
+ fs.mkdirSync(storage,{recursive:true});
+ const filename=path.join(storage,'core.sqlite'),db=new DatabaseSync(filename);
+ try{
+  db.exec('CREATE TABLE market_public_snapshots_v1 (snapshot_key TEXT PRIMARY KEY,body TEXT NOT NULL,stored_at INTEGER NOT NULL)');
+  const insert=db.prepare('INSERT INTO market_public_snapshots_v1(snapshot_key,body,stored_at) VALUES(?,?,?)');
+  insert.run('current',JSON.stringify(body()),stored);
+  insert.run(day,JSON.stringify(body()),stored);
+ }finally{db.close();}
+ const before=fs.readFileSync(filename);
+ const result=readGrowthLocalSnapshots(root);
+ const after=fs.readFileSync(filename);
+ assert.equal(result.state,'READ');
+ assert.equal(result.day,day);
+ assert.equal(result.current.stored_at,stored);
+ assert.equal(result.dated.stored_at,stored);
+ assert.deepEqual(after,before);
+ fs.rmSync(root,{recursive:true,force:true});
 });
