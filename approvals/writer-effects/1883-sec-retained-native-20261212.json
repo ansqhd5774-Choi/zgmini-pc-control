@@ -1,0 +1,46 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "5435f0db174337dc9fc8e3df1f277f7ce753d96e",
+  "preimageIssueNumber": 6893,
+  "preimageRequestId": "pc-18830000-d250-4b81-9c31-202612120001",
+  "preimageManifestPath": "approvals/writer-preimage/1883-sec-retained-native-20261212.json",
+  "preimageManifestSha256": "59a559d504c674aa9d8ecd8848e5ce72c4b2e709f6d1c1c8144ead719e4aaab4",
+  "preimageExecutionSha": "46b587b82e0473b8a9fbde3b794d8c3cb4fbb561",
+  "files": [
+    {
+      "path": "scripts/pc-writer/company-sec-retained-native-publication.mjs",
+      "change": "A",
+      "afterSha256": "77472d98af06ac7e2a7b844d5b84ef43781a5cdcbf4c8eee27dea8deeb62985b"
+    },
+    {
+      "path": "scripts/pc-writer/company-directory-publication.mjs",
+      "change": "M",
+      "afterSha256": "d070abeb3a56d03b071bfcebf3b0a277cc46e49dcbed0835d4e245585b2cba64"
+    },
+    {
+      "path": "scripts/pc-writer/company-directory-publication-store.mjs",
+      "change": "M",
+      "afterSha256": "1fa5d0b97f080693196c985051752bd550888960c24f93d4aaf3ae05e333c1d7"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": "898dc8e51b2e3f4eb19acf83f976697b76bc4b491ac5d7d18b7ea0e6dad9f933",
+      "candidateSha256": "41794a2171625db8bb29e7e7d819d4c89dc6b12e7d3e65e52f751fc4a5a9fcbf",
+      "insertions": [
+        {
+          "anchor": "const originalFetch=globalThis.fetch;",
+          "position": "before",
+          "text": "try{const {preserveSecPublicationRotation}=await import('./company-sec-retained-native-publication.mjs');preserveSecPublicationRotation(base,report);}catch{report.companySecRotationStatus='PRESERVATION_UNVERIFIED';}\n"
+        },
+        {
+          "anchor": "  save(path.join(base,'local-publication-ledger.json'),{status:report.failures?.length?'PARTIAL':'VERIFIED',",
+          "position": "before",
+          "text": "  // #1883: retained SEC only; existing publications retain priority.\n  await attemptOutput(report,'company-sec-retained-publication',async()=>{\n   const {publishNativeCompanySecRetained}=await import('./company-sec-retained-native-publication.mjs');\n   report.companySecRetained=await publishNativeCompanySecRetained({base,remote,coreDb:config.core,now,enabled:true});\n   report.companyDirectory=report.companySecRetained.directory;\n  });\n  report.remote=remote.stats;\n"
+        }
+      ]
+    }
+  ]
+}
