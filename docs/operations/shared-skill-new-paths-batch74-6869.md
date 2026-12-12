@@ -1,0 +1,9 @@
+# #6869 Batch74 maintenance isolation and digest journal
+Controller pin 484f239bbe4ebdb8a9a42bf437098486dedf6b57. Controller baseline 201 reconstructed from B32–35 and B73; three new paths, zero overlaps.
+| Path | Blob | Classification |
+|---|---|---|
+| tests/maintenance-apply.test.mjs | d1fae3a673ce8b6549f2311fe20eeda1a8038a4b | four selected test bodies, not full file audit |
+| tools/source-bundle-register.mjs | 14c784e87c2dbe1aed9b5c19b112718184bcdcec | approval and inventory excerpt, restricted B candidate |
+| tools/supervisor-orphan-six-maintenance-journal.mjs | 196ebc1bb39f5fa50129bbe3a3243bcb423ef19d | full journal body, lease-bound raw digest CAS |
+Maintenance fixtures preserve partial candidate bytes; reject unexpected namespace, hardlinks, traversal, unavailable stat; require nine installed file digest entries; injected isolated ENOSPC proof blocks without pause/stop/switch/restore/replay. Not live proof. Source bundle excerpt exact envelope, approval raw digest, fixed paths, manifest limits, regular-file checks; remaining write path not inspected. Journal read bounds 10..8192, nlink=1, lstat before/after, raw SHA256; wx0600 and fsync file, lease PID/nonce/bootAt, expected digest before and immediately before rename, exact readback and lease recheck. CAS relies on independent lease, not standalone atomic CAS. No directory fsync shown. Temp cleanup unconditional on failed creation; ownership caveat remains. Initial direct write can leave partial file. Separate raw digest from JSON semantic digest, mutable journal from immutable content store. No execution or production change.
+Cumulative 328/3485 (204 Controller,124 product), 3157 remaining; historical denominator. Consolidated index not yet persisted; next construct repository-partitioned index, inspect remaining bundle write path and journal regression tests.
