@@ -1,0 +1,61 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "0f788bf6a6bd8d03c0cc492796b9b0cc66dc8705",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "e6533807ff0c8d6f53197bf49655cfe7a995359f",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "startedAt": "2026-12-12T15:21:59.902Z",
+  "finishedAt": "2026-12-12T15:21:59.903Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48990876230-1-seat-5",
+  "requestId": "pc-1980-cloudflare-deployment-20261213-01",
+  "operation": "w05-cloudflare-deployment-readonly",
+  "seat": 5,
+  "status": "PASS",
+  "code": "CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED",
+    "activeVersions": [
+      {}
+    ],
+    "deploymentIdentityVerified": true,
+    "domainVerified": true,
+    "expectedBuildVersionActive": false,
+    "sourceShaVerified": false,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "sqliteOpened": false,
+    "deployedAt": "2026-12-12T15:07:32.146501Z",
+    "observedAt": "2026-12-12T15:21:30.424Z"
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 9,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "0f788bf6a6bd8d03c0cc492796b9b0cc66dc8705",
+  "cloudflareDeployment": {
+    "activeDeployment": "UNKNOWN",
+    "domainBinding": "UNKNOWN",
+    "pinnedHistoricalBuildVersion": "UNKNOWN",
+    "currentMainSourceMatch": "UNKNOWN",
+    "cloudflareSourceShaAttested": false
+  },
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "8f72286d84ce8cd1fb02a4a9a99054ae9b46c4c619723ecbe85abb5d9ded0f72",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
