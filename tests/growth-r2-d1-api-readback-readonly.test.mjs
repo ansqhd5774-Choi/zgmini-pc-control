@@ -10,6 +10,15 @@ const day='2026-12-12';
 const stored=Date.parse('2026-12-12T09:10:37.813Z');
 const method='GROWTH_R2_G16_CANDIDATE_R1';
 const inputSnapshotId='a'.repeat(64);
+const features=[
+ ['G010','Census M3'],['G011','Census M3'],['G012','Census M3'],['G013','Census M3'],
+ ['G014','Census M3'],['G015','Census M3'],['G016','Census M3'],['G017','Census M3 derived'],
+ ['G018','Census M3 derived'],['G019','Federal Reserve G.17'],['G020','Federal Reserve G.17'],
+ ['G021','Federal Reserve G.17'],['G022','Federal Reserve G.17'],['G023','Federal Reserve G.17'],
+ ['G024','Federal Reserve G.17'],['G035','BLS CES'],['G036','BLS CES'],['G040','BLS CES'],
+ ['G042','BLS CES'],['G043','BLS CES'],['G044','BLS CES'],['G060','Census BFS'],
+ ['G061','Census BFS'],['G062','Census BFS']
+];
 const dateAt=(base,offset)=>new Date(Date.parse(base+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
 function body(){
  const start='2025-12-12';
@@ -29,9 +38,9 @@ function body(){
    {id:'growth',status:'READY',score:52.256758764111694,coverage:24,requiredCoverage:24,
     missingFactors:[],methodologyVersion:method,freshness:'STORED_D1_HISTORY_ONLY',
     inputSnapshotId,interpretation:'Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight',
-    indicators:Array.from({length:24},(_,i)=>({
-     id:'GROWTH_'+String(i+1).padStart(2,'0'),status:'READY',score:50+i/10,
-     observationDate:'2026-11-30',availableAt:'2026-12-01T12:00:00.000Z',source:'BLS'
+    indicators:features.map(([id,source])=>({
+     id,status:'READY',score:52.256758764111694,
+     observationDate:'2026-11-30',availableAt:'2026-12-01T12:00:00.000Z',source
     })),
     trend,
     growthBackcast:{historyMode:'CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT',
@@ -151,4 +160,25 @@ test('read-only SQLite reader selects exact current/day inside a read transactio
  assert.equal(result.dated.stored_at,stored);
  assert.deepEqual(after,before);
  fs.rmSync(root,{recursive:true,force:true});
+});
+
+test('wrong G16 feature identity or weighted score cannot verify',async()=>{
+ const f=fixture();
+ f.b.domains[0].indicators[0].id='G999';
+ let calls=0;
+ const invalidId=await inspectGrowthPublicReadback('/fixed/pc-writer',{
+  localRead:async()=>({state:'READ',day,current:row(f.b),dated:row(f.b)}),
+  queryFixed:async()=>{calls++;return f.remote;},
+  fetchFixed:async()=>{calls++;return {httpStatus:200,body:f.b};}
+ });
+ assert.equal(invalidId.code,'GROWTH_LOCAL_CURRENT_INVALID');
+ assert.equal(calls,0);
+ const g=fixture();g.b.domains[0].indicators[0].score=60;
+ const invalidWeight=await inspectGrowthPublicReadback('/fixed/pc-writer',{
+  localRead:async()=>({state:'READ',day,current:row(g.b),dated:row(g.b)}),
+  queryFixed:async()=>{calls++;return g.remote;},
+  fetchFixed:async()=>{calls++;return {httpStatus:200,body:g.b};}
+ });
+ assert.equal(invalidWeight.code,'GROWTH_LOCAL_CURRENT_INVALID');
+ assert.equal(calls,0);
 });
