@@ -27,6 +27,10 @@ on:
       - 'tests/public-source-ci-guard.test.mjs'
       - 'tests/pc-job-late-label-intake.test.mjs'
       - 'tests/pc-process-inventory-readonly.test.mjs'
+      - 'config/operations.json'
+      - 'controller/operations.mjs'
+      - 'controller/growth-r2-d1-api-readback-readonly.mjs'
+      - 'tests/growth-r2-d1-api-readback-readonly.test.mjs'
       - 'tests/agent-handoff-queue-board.test.mjs'
       - 'tests/agent-handoff-deep-diagnostics.test.mjs'
       - 'tests/agent-handoff-proactive-diagnostics.test.mjs'
@@ -67,6 +71,10 @@ on:
       - 'tests/public-source-ci-guard.test.mjs'
       - 'tests/pc-job-late-label-intake.test.mjs'
       - 'tests/pc-process-inventory-readonly.test.mjs'
+      - 'config/operations.json'
+      - 'controller/operations.mjs'
+      - 'controller/growth-r2-d1-api-readback-readonly.mjs'
+      - 'tests/growth-r2-d1-api-readback-readonly.test.mjs'
       - 'tests/agent-handoff-queue-board.test.mjs'
       - 'tests/agent-handoff-deep-diagnostics.test.mjs'
       - 'tests/agent-handoff-proactive-diagnostics.test.mjs'
@@ -106,7 +114,7 @@ jobs:
         run: node --test --test-concurrency=1 tests/public-source-ci-guard.test.mjs
       - name: Verify Owner identity and fixed PC A admission
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
-        run: node --test --test-concurrency=1 tests/pc-job-late-label-intake.test.mjs tests/controller-audit-public-a-dual-pin.test.mjs tests/pc-process-inventory-readonly.test.mjs tests/report-upload-verified.test.mjs tests/report-temp-retention.test.mjs
+        run: node --test --test-concurrency=1 tests/pc-job-late-label-intake.test.mjs tests/controller-audit-public-a-dual-pin.test.mjs tests/pc-process-inventory-readonly.test.mjs tests/growth-r2-d1-api-readback-readonly.test.mjs tests/report-upload-verified.test.mjs tests/report-temp-retention.test.mjs
       - name: Verify handoff queue source/run provenance and dependent board admission
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/agent-handoff-queue-board.test.mjs
