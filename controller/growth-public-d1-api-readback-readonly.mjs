@@ -95,22 +95,26 @@ function growthDomain(body){
 function growthEvidence(body){
  const d=growthDomain(body);
  if(!d)return {valid:false,code:'GROWTH_DOMAIN_MISSING'};
- if(d.status!=='READY'||d.methodologyVersion!==METHOD||d.freshness!=='STORED_D1_HISTORY_ONLY'||
-  !strictDay(d.asOfDate)||d.asOfDate!==body.asOfDate||!score(d.score)||
-  !Array.isArray(d.missingFactors)||d.missingFactors.length!==0||
-  typeof d.interpretation!=='string'||
-  !d.interpretation.startsWith('Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight')||
-  !Array.isArray(d.indicators)||d.indicators.length!==GROWTH_FEATURE_IDS.length||
-  !Array.isArray(d.trend)||d.trend.length<1||d.trend.length>367)
-  return {valid:false,code:'GROWTH_CURRENT_CONTRACT_INVALID'};
+ const asOf=body.asOfDate;
+ const currentFailures=[];
+ if(d.status!=='READY')currentFailures.push('STATUS');
+ if(d.methodologyVersion!==METHOD)currentFailures.push('METHODOLOGY');
+ if(d.freshness!=='STORED_D1_HISTORY_ONLY')currentFailures.push('FRESHNESS');
+ if(!strictDay(asOf))currentFailures.push('ENVELOPE_AS_OF');
+ if(!score(d.score))currentFailures.push('SCORE');
+ if(!Array.isArray(d.missingFactors)||d.missingFactors.length!==0)currentFailures.push('MISSING_FACTORS');
+ if(typeof d.interpretation!=='string'||!d.interpretation.startsWith('Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight'))currentFailures.push('INTERPRETATION');
+ if(!Array.isArray(d.indicators)||d.indicators.length!==GROWTH_FEATURE_IDS.length)currentFailures.push('INDICATOR_COUNT');
+ if(!Array.isArray(d.trend)||d.trend.length<1||d.trend.length>367)currentFailures.push('TREND_COUNT');
+ if(currentFailures.length)return {valid:false,code:'GROWTH_CURRENT_CONTRACT_INVALID',failed:currentFailures};
  let weighted=0;
- const cutoff=Date.parse(d.asOfDate+'T23:59:59.999Z');
+ const cutoff=Date.parse(asOf+'T23:59:59.999Z');
  for(let i=0;i<GROWTH_FEATURES.length;i++){
   const [id,source,weight]=GROWTH_FEATURES[i],x=d.indicators[i];
   const available=typeof x?.availableAt==='string'&&Number.isFinite(Date.parse(x.availableAt))?
    Date.parse(x.availableAt):NaN;
   if(x?.id!==id||x.status!=='READY'||x.source!==source||
-   !score(x.score)||!strictDay(x.observationDate)||x.observationDate>d.asOfDate||
+   !score(x.score)||!strictDay(x.observationDate)||x.observationDate>asOf||
    !Number.isFinite(available)||available>cutoff||
    releaseDeadline(x.availableAt,2).getTime()<cutoff)
    return {valid:false,code:'GROWTH_FACTOR_SET_INVALID'};
@@ -121,32 +125,32 @@ function growthEvidence(body){
  let previous='';
  for(const p of d.trend){
   const date=p?.label??p?.date, value=p?.value===null?null:(p?.value??p?.score);
-  if(!strictDay(date)||date> d.asOfDate||date<=previous||!(value===null||score(value)))
+  if(!strictDay(date)||date> asOf||date<=previous||!(value===null||score(value)))
    return {valid:false,code:'GROWTH_TREND_INVALID'};
   previous=date;
  }
- const asOfDate=new Date(d.asOfDate+'T00:00:00.000Z');
+ const asOfDate=new Date(asOf+'T00:00:00.000Z');
  const startYear=asOfDate.getUTCFullYear()-1,startMonth=asOfDate.getUTCMonth();
  const startDay=Math.min(asOfDate.getUTCDate(),new Date(Date.UTC(startYear,startMonth+1,0)).getUTCDate());
  const start=new Date(Date.UTC(startYear,startMonth,startDay)).toISOString().slice(0,10);
  const actual=d.growthActualHistory;
  if(actual?.historyMode!==ACTUAL_MODE||actual.methodologyVersion!==METHOD||
-  actual.asOfDate!==d.asOfDate||!Array.isArray(actual.points)||
+  actual.asOfDate!==asOf||!Array.isArray(actual.points)||
   actual.points.length<1||actual.points.length>367)
   return {valid:false,code:'GROWTH_ACTUAL_HISTORY_INVALID'};
  previous='';
  for(const p of actual.points){
-  if(!strictDay(p?.date)||p.date<start||p.date>d.asOfDate||p.date<=previous||!score(p.value))
+  if(!strictDay(p?.date)||p.date<start||p.date>asOf||p.date<=previous||!score(p.value))
    return {valid:false,code:'GROWTH_ACTUAL_POINT_INVALID'};
   previous=p.date;
  }
- if(previous!==d.asOfDate||actual.points.at(-1)?.value!==d.score)
+ if(previous!==asOf||actual.points.at(-1)?.value!==d.score)
   return {valid:false,code:'GROWTH_ACTUAL_CURRENT_MISMATCH'};
  const backcast=d.growthBackcast;
- const expected=(Date.parse(d.asOfDate+'T00:00:00.000Z')-Date.parse(start+'T00:00:00.000Z'))/86400000;
+ const expected=(Date.parse(asOf+'T00:00:00.000Z')-Date.parse(start+'T00:00:00.000Z'))/86400000;
  if(backcast?.historyMode!==BACKCAST_MODE||backcast.policy!==BACKCAST_POLICY||
   backcast.lookAheadSafe!==false||backcast.methodologyVersion!==METHOD||
-  backcast.asOfDate!==d.asOfDate||backcast.inputSnapshotId!==d.inputSnapshotId||
+  backcast.asOfDate!==asOf||backcast.inputSnapshotId!==d.inputSnapshotId||
   !/^[a-f0-9]{64}$/.test(d.inputSnapshotId??'')||
   !Array.isArray(backcast.points)||backcast.points.length!==expected)
   return {valid:false,code:'GROWTH_REFERENCE_HISTORY_INVALID'};
@@ -160,7 +164,7 @@ function growthEvidence(body){
  }
  return {
   valid:true,code:'GROWTH_R2_CONTRACT_VERIFIED',
-  asOfDate:d.asOfDate,score:d.score,indicatorCount:d.indicators.length,
+  asOfDate:asOf,score:d.score,indicatorCount:d.indicators.length,
   actualHistoryCount:actual.points.length,referenceHistoryCount:backcast.points.length,
   displayDays:expected+1,
   notPit:backcast.historyMode===BACKCAST_MODE&&backcast.lookAheadSafe===false
