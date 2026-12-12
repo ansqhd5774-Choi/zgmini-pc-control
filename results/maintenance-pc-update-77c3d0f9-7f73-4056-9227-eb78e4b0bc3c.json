@@ -1,0 +1,16 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-77c3d0f9-7f73-4056-9227-eb78e4b0bc3c",
+  "targetControllerSha": "46b587b82e0473b8a9fbde3b794d8c3cb4fbb561",
+  "effectSuccessorOf": "pc-update-dcb59ea3-a8a8-4635-876a-0f10c1158375",
+  "effectSuccessorIssueNumber": 6879,
+  "effectSuccessorEvidenceSha256": "5a377e4c4f78f737fea27726cbf93c57c3dea822887e6cdc4e9954776297c1c3",
+  "status": "BLOCKED",
+  "code": "CONTROLLER_NEW_OPERATION_NOT_READONLY_A",
+  "lastPass": "BLOCKED",
+  "firstFail": "RECEIVED",
+  "actualControllerSha": "fd0b6ddaefcf3399efc9f6322f699216ad353bee",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": true
+}
