@@ -27,9 +27,11 @@ function Invoke-Git([string[]]$gitArgs){
  $p=New-Object System.Diagnostics.Process
  $p.StartInfo=$psi
  if(!$p.Start()){throw 'GIT_PROCESS_START_FAILED'}
- $stdout=$p.StandardOutput.ReadToEnd()
- $stderr=$p.StandardError.ReadToEnd()
+ $stdoutTask=$p.StandardOutput.ReadToEndAsync()
+ $stderrTask=$p.StandardError.ReadToEndAsync()
  $p.WaitForExit()
+ $stdout=$stdoutTask.Result
+ $stderr=$stderrTask.Result
  $lines=@()
  if($stdout.Length -gt 0){$lines=@($stdout -split "\r?\n"|Where-Object{$_ -ne ''})}
  return [pscustomobject]@{ExitCode=$p.ExitCode;Lines=[string[]]$lines;Error=$stderr}
@@ -82,14 +84,15 @@ if($approvedExists){
  $names=Invoke-Git @('diff','--name-status',"$Approved...$head")
  $stat=Invoke-Git @('diff','--stat',"$Approved...$head")
  $log=Invoke-Git @('log','--oneline','--decorate','--max-count=20',"$Approved..$head")
- foreach($r in @($a,$b,$counts,$base,$names,$stat,$log)){
-  if($r.ExitCode -gt 1 -or ($r.ExitCode -ne 0 -and $r -in @($counts,$base,$names,$stat,$log))){throw ('GIT_COMPARISON_FAILED: '+$r.Error)}
- }
+ if($a.ExitCode -notin @(0,1) -or $b.ExitCode -notin @(0,1)){throw 'ANCESTRY_COMMAND_FAILED'}
+ if($base.ExitCode -notin @(0,1)){throw 'MERGE_BASE_COMMAND_FAILED'}
+ foreach($r in @($counts,$names,$stat,$log)){if($r.ExitCode -ne 0){throw ('GIT_COMPARISON_FAILED: '+$r.Error)}}
  $report.approvedCommit=$approvedMeta.Lines -join [Environment]::NewLine
  $report.approvedIsAncestor=($a.ExitCode -eq 0)
  $report.currentIsAncestorOfApproved=($b.ExitCode -eq 0)
  $report.leftRightCounts=if($counts.Lines.Count){$counts.Lines[0]}else{$null}
- $report.mergeBase=if($base.Lines.Count){$base.Lines[0]}else{$null}
+ $report.mergeBase=if($base.ExitCode -eq 0 -and $base.Lines.Count){$base.Lines[0]}else{$null}
+ $report.hasCommonAncestor=($base.ExitCode -eq 0)
  $report.changedFiles=$names.Lines
  $report.diffStat=$stat.Lines
  $report.aheadCommits=$log.Lines
