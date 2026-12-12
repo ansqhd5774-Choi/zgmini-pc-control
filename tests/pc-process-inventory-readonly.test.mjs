@@ -5353,3 +5353,18 @@ test('6661 original receipt is scoped to approved installer bytes, bounded error
   assert.throws(()=>authenticateProcess(requested,env,'handoff'));
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('Growth R2 public D1/API parity probe is admitted only as its fixed operating A scope',()=>{
+ const e=event(),raw={...JSON.parse(e.issue.body),probe:'growth-r2-public-readonly'};
+ const scoped={...e,issue:{...e.issue,body:JSON.stringify(raw)}};
+ const admitted=authenticateProcess(scoped,env,'operating');
+ assert.equal(admitted.growthR2PublicReadonly,true);
+ assert.throws(()=>authenticateProcess(scoped,env,'handoff'));
+ for(const bad of [
+  {...raw,probe:'w01-public-v2-readonly',path:'E:/outside'},
+  {...raw,probe:'growth-r2-public-readonly',command:'arbitrary'},
+  {...raw,probe:'other-domain-readonly'},
+  {...raw,requestId:'../../outside'}
+ ])assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,body:JSON.stringify(bad)}},env,'operating'));
+ assert.equal(authenticateProcess(e,env,'operating').growthR2PublicReadonly,undefined);
+});
