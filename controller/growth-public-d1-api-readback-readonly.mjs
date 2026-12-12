@@ -35,8 +35,9 @@ const GROWTH_FEATURES=Object.freeze([
 const GROWTH_FEATURE_IDS=Object.freeze(GROWTH_FEATURES.map(x=>x[0]));
 function releaseDeadline(value,months){
  const date=new Date(value),m=date.getUTCMonth()+months;
- return new Date(Date.UTC(date.getUTCFullYear()+Math.floor(m/12),((m%12)+12)%12,
-  date.getUTCDate(),23,59,59,999));
+ const year=date.getUTCFullYear()+Math.floor(m/12),month=((m%12)+12)%12;
+ const day=Math.min(date.getUTCDate(),new Date(Date.UTC(year,month+1,0)).getUTCDate());
+ return new Date(Date.UTC(year,month,day,23,59,59,999));
 }
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const score=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100;
