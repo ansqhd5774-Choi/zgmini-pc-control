@@ -18,6 +18,7 @@ on:
       - 'tests/controller-audit-lineage-approval.test.mjs'
       - 'tests/controller-audit-source-workflow.test.mjs'
       - 'tests/controller-cline-development-child-failure-diagnostic.test.mjs'
+      - 'tests/core-status-collection-readonly.test.mjs'
       - 'approvals/controller-updates/cde1dd372210e4658ae348cb9e2577967cb11634.json'
       - 'approvals/controller-selective-targets/cde1dd372210e4658ae348cb9e2577967cb11634.json'
       - '.github/workflows/controller-audit-contract-source-tests.yml'
@@ -75,3 +76,5 @@ jobs:
           tests/controller-preswitch-reconcile.test.mjs
       - name: Run Cline bounded child diagnostics regression
         run: node --test tests/controller-cline-development-child-failure-diagnostic.test.mjs
+      - name: Run Core collection checkpoint projection regression
+        run: node --test tests/core-status-collection-readonly.test.mjs

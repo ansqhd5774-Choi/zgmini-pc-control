@@ -242,6 +242,152 @@ function r6CollectionProjection(raw){
   groups:rows(raw.groups,false),plannedGroups:rows(raw.plannedGroups,true),
   ...(storedRelease?{lastStoredDolRelease:storedRelease}:{})};
 }
+const COLLECTION_REPORT_STATES=new Set([
+ 'COMPLETE','PARTIAL','FAILED','ERROR','SOURCE_FAILED','COLLECTION_OUTCOME_UNKNOWN'
+]);
+const COLLECTION_LANES=new Set(['core','korea','cnn-minute']);
+const COLLECTION_JOBS=new Set([
+ 'public-feed','macroCredit','macro','rates','credit','supply','fundFlows',
+ 'bisDsr','bisTc','earnings','consumption','inflation','employment','growth'
+]);
+const COLLECTION_FEED_KEYS=new Set(['fear-greed','core-pce']);
+const COLLECTION_FEED_STATES=new Set([
+ 'COMPLETE','PARTIAL','FAILED','SOURCE_FAILED','CACHED','COOLDOWN','SKIPPED'
+]);
+const COLLECTION_ERROR_NAMES=new Set([
+ 'Error','TypeError','SyntaxError','RangeError','TimeoutError','AbortError'
+]);
+const COLLECTION_ERROR_CODES=new Set([
+ 'ETIMEDOUT','ECONNRESET','ECONNREFUSED','ENOTFOUND','EAI_AGAIN',
+ 'SQLITE_BUSY','SQLITE_ERROR','ERR_SQLITE_ERROR','ERR_INVALID_ARG_TYPE',
+ 'ERR_OUT_OF_RANGE','LOCAL_PROVIDER_NETWORK_ERROR',
+ 'GROWTH_CENSUS_TRANSPORT_FAILED','GROWTH_CENSUS_HTTP_500',
+ 'GROWTH_CENSUS_HTTP_502','GROWTH_CENSUS_HTTP_503','GROWTH_CENSUS_HTTP_504'
+]);
+const collectionSafeState=value=>typeof value==='string'&&
+ /^[A-Z][A-Z0-9_]{0,79}$/.test(value)&&
+ !/(TOKEN|SECRET|PASSWORD|AUTH|URL|CREDENTIAL)/.test(value)?value:null;
+const collectionCount=value=>Number.isSafeInteger(value)&&value>=0&&value<=100000?value:null;
+const collectionHttpStatus=value=>Number.isInteger(value)&&value>=100&&value<=599?value:null;
+function collectionFailureProjection(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+ const name=COLLECTION_ERROR_NAMES.has(raw.name)?raw.name:null;
+ const code=COLLECTION_ERROR_CODES.has(raw.code)?raw.code:null;
+ const location=raw.location&&typeof raw.location==='object'&&!Array.isArray(raw.location)
+  ?raw.location:null;
+ const moduleName=typeof location?.module==='string'&&
+  /^(worker|lib|scripts\/pc-writer)\/[A-Za-z0-9_./-]{1,180}\.(mjs|js|ts)$/.test(location.module)&&
+  !location.module.includes('..')?location.module:null;
+ const line=Number.isSafeInteger(location?.line)&&location.line>0&&location.line<=100000
+  ?location.line:null;
+ const column=Number.isSafeInteger(location?.column)&&location.column>0&&location.column<=100000
+  ?location.column:null;
+ const out={};
+ if(name)out.name=name;
+ if(code)out.code=code;
+ if(moduleName&&line!==null&&column!==null)out.location={module:moduleName,line,column};
+ return Object.keys(out).length?out:null;
+}
+function collectionSourceDiagnosticProjection(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+ if(raw.provider==='BLS'){
+  const out={provider:'BLS'};
+  const attempts=Number.isSafeInteger(raw.attempts)&&raw.attempts>=0&&raw.attempts<=2
+   ?raw.attempts:null;
+  const httpStatus=collectionHttpStatus(raw.httpStatus);
+  if(attempts!==null)out.attempts=attempts;
+  if(httpStatus!==null)out.httpStatus=httpStatus;
+  if(typeof raw.registered==='boolean')out.registered=raw.registered;
+  return out;
+ }
+ if(raw.provider==='FRED'){
+  const out={provider:'FRED'};
+  for(const key of ['requested','ready']){
+   const value=collectionCount(raw[key]);
+   if(value!==null)out[key]=value;
+  }
+  if(Array.isArray(raw.missing))out.missingCount=Math.min(raw.missing.length,128);
+  if(Array.isArray(raw.failed)){
+   out.failed=raw.failed.slice(0,12).flatMap(item=>{
+    if(!item||typeof item!=='object'||Array.isArray(item))return [];
+    const entry={};
+    const status=collectionSafeState(item.status);
+    const networkCode=COLLECTION_ERROR_CODES.has(item.networkCode)?item.networkCode:null;
+    const httpStatus=collectionHttpStatus(item.httpStatus);
+    const requestCount=collectionCount(item.requestCount);
+    const durationMs=collectionCount(item.durationMs);
+    if(status)entry.status=status;
+    if(httpStatus!==null)entry.httpStatus=httpStatus;
+    if(networkCode)entry.networkCode=networkCode;
+    if(requestCount!==null)entry.requestCount=requestCount;
+    if(durationMs!==null)entry.durationMs=durationMs;
+    return Object.keys(entry).length?[entry]:[];
+   });
+  }
+  return out;
+ }
+ return null;
+}
+function collectionCheckpointProjection(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+ const out={status:COLLECTION_REPORT_STATES.has(raw.status)?raw.status:null};
+ if(COLLECTION_LANES.has(raw.lane))out.lane=raw.lane;
+ if(COLLECTION_JOBS.has(raw.job))out.job=raw.job;
+ const attempted=collectionCount(raw.attempted);
+ if(attempted!==null)out.attempted=attempted;
+ const at=r6Time(raw.at);
+ if(at)out.at=at;
+ for(const key of ['reason','phase','sourceStatus']){
+  const value=collectionSafeState(raw[key]);
+  if(value)out[key]=value;
+ }
+ if(Array.isArray(raw.feeds)){
+  out.feeds=raw.feeds.slice(0,6).flatMap(item=>{
+   if(!item||typeof item!=='object'||Array.isArray(item)||
+      !COLLECTION_FEED_KEYS.has(item.key)||!COLLECTION_FEED_STATES.has(item.status))return [];
+   return [{key:item.key,status:item.status}];
+  });
+ }
+ const failure=collectionFailureProjection(raw.failureDiagnostic);
+ if(failure)out.failureDiagnostic=failure;
+ const source=collectionSourceDiagnosticProjection(raw.sourceDiagnostic);
+ if(source)out.sourceDiagnostic=source;
+ const quota=raw.quota&&typeof raw.quota==='object'&&!Array.isArray(raw.quota)?raw.quota:null;
+ if(quota){
+  const projected={};
+  if(quota.mode==='observe'||quota.mode==='enforce')projected.mode=quota.mode;
+  for(const key of ['guarded','warnings']){
+   const value=collectionCount(quota[key]);
+   if(value!==null)projected[key]=value;
+  }
+  if(Object.keys(projected).length)out.quota=projected;
+ }
+ const providerDiagnosticWriteFailures=collectionCount(raw.providerDiagnosticWriteFailures);
+ if(providerDiagnosticWriteFailures!==null)
+  out.providerDiagnosticWriteFailures=providerDiagnosticWriteFailures;
+ const sideLanes=[
+  ['sectorFearGreedEtf',new Set(['COMPLETE','FAILED_PREVIOUS_DATA_PRESERVED',
+   'FAILED_PREVIOUS_INPUTS_PRESERVED','RETIRED_LEGACY_ALPACA','SKIPPED_KOREA_LANE'])],
+  ['releaseCalendar',new Set(['READY','COMPLETE','PARTIAL','FAILED_PRESERVE_EXISTING',
+   'SKIPPED_KOREA_LANE','UNAVAILABLE'])],
+  ['deltaScreener',new Set(['STORED','UNCHANGED','ALREADY_STORED',
+   'FAILED_PREVIOUS_INPUT_PRESERVED','FAILED_PREVIOUS_INPUTS_PRESERVED',
+   'SKIPPED_KOREA_LANE','UNAVAILABLE'])]
+ ];
+ for(const [key,allowed] of sideLanes){
+  const value=raw[key];
+  if(!value||typeof value!=='object'||Array.isArray(value))continue;
+  const projected={};
+  if(allowed.has(value.status))projected.status=value.status;
+  const requests=collectionCount(value.providerRequests);
+  if(requests!==null)projected.providerRequests=requests;
+  const code=collectionSafeState(value.code);
+  if(code)projected.code=code;
+  if(Object.keys(projected).length)out[key]=projected;
+ }
+ return out;
+}
+
 function r6LocalResultReadback(root,checksum,asOfDate,sourceStoredAt){
  if(!/^[a-f0-9]{64}$/.test(checksum??''))return 'NO_HASH';
  const folder=path.join(root,'employment-r6-public-results');
@@ -298,6 +444,8 @@ export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIr
   const s=fs.statSync(p);let data;try{data=JSON.parse(fs.readFileSync(p));}catch{data={};}
   out.checkpoints[file]={exists:true,modifiedAt:s.mtime.toISOString(),bytes:s.size,status:typeof data.status==='string'&&/^[A-Z0-9_:-]{1,80}$/.test(data.status)?data.status:null};
   if(file==='local-collection-last-run.json'){
+   const collection=collectionCheckpointProjection(data);
+   if(collection)out.checkpoints[file].collection=collection;
    const employmentR6=r6CollectionProjection(data.employmentR6Collection);
    if(employmentR6)out.checkpoints[file].employmentR6=employmentR6;
   }
