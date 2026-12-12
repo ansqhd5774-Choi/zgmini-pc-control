@@ -45,6 +45,6 @@ $rows=@(Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='wscript.
  receiptEntryCount=$entries.Count;receiptEntries=$entries
  relatedProcessCount=$rows.Count
  commandLinesRedacted=$true
- relatedProcesses=@($rows|ForEach-Object{$line=[string]$_.CommandLine;$bytes=[Text.Encoding]::UTF8.GetBytes($line);$hash=[Security.Cryptography.SHA256]::Create();try{$lineHash=[BitConverter]::ToString($hash.ComputeHash($bytes)).Replace('-','').ToLowerInvariant()}finally{$hash.Dispose()};[ordered]@{pid=[int]$_.ProcessId;parentPid=[int]$_.ParentProcessId;createdAt=$_.CreationDate.ToUniversalTime().ToString('o');name=$_.Name;commandLineSha256=$lineHash;hasCoreEntry=($line -match 'core-release-entry\\.mjs');hasLeafVbs=($line -match 'run-local-core\\.vbs');hasArchiveRunner=($line -match 'archive-run\\.mjs')}})
+ relatedProcesses=@($rows|ForEach-Object{$line=[string]$_.CommandLine;$bytes=[Text.Encoding]::UTF8.GetBytes($line);$hash=[Security.Cryptography.SHA256]::Create();try{$lineHash=[BitConverter]::ToString($hash.ComputeHash($bytes)).Replace('-','').ToLowerInvariant()}finally{$hash.Dispose()};[ordered]@{pid=[int]$_.ProcessId;parentPid=[int]$_.ParentProcessId;createdAt=$_.CreationDate.ToUniversalTime().ToString('o');name=$_.Name;commandLineSha256=$lineHash;hasCoreEntry=($line -match 'core-release-entry\.mjs');hasLeafVbs=($line -match 'run-local-core\.vbs');hasArchiveRunner=($line -match 'archive-run\.mjs')}})
  writes=0;taskStarts=0;databaseWrites=0;providerCalls=0
 }|ConvertTo-Json -Depth 8
