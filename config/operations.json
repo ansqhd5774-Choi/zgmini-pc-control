@@ -75,7 +75,8 @@
     "earnings-bea-unit-archive-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "earnings-bea-nipa-capture-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "w05-wpsfd42-service-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
-    "inflation19-d1-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"}
+    "inflation19-d1-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "cline-development-proposal": {"grade":"A","timeoutSeconds":240,"resource":"heavy","minimumFreeMiB":1536}
   },
   "mutationsEnabled": false,
   "maxHeavyJobs": 1,

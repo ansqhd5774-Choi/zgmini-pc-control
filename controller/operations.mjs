@@ -309,6 +309,213 @@ export async function runOperation(request,context){
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
  if(request.operation==='process-inventory-readonly'){const result=await inspectProcessInventoryReadonly(context.processInventoryOptions??{}),native=nativeCoreForDataRoot(dataRoot);return native&&native.mode!=='LEGACY'?{...result,nativeCore:native}:result;}
  if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
+ if(request.operation==='cline-development-proposal'){
+  const scope=context.approvedDevelopmentScope;
+
+  const blocked=code=>({
+   status:'BLOCKED',
+   code,
+   operationalWrites:0,
+   modelInferenceCalls:0,
+   providerCalls:0,
+   d1Writes:0
+  });
+
+  if(scope?.status!=='PASS'||
+     scope?.code!=='DEV_APPROVAL_MANIFEST_VERIFIED'){
+   return blocked('DEV_APPROVAL_STAGE_UNVERIFIED');
+  }
+
+  const approved=scope.request;
+
+  if(approved?.requestId!==request.requestId||
+     approved.sourceRepository!==request.sourceRepository||
+     approved.sourceSha!==request.sourceSha||
+     approved.targetBranch!==request.sourceBranch||
+     scope.provenance?.manifestSha256!==
+       request.developmentManifestSha256){
+   return blocked('DEV_WORKER_APPROVAL_BINDING_MISMATCH');
+  }
+
+  const {validateDevelopmentRequest}=await import(
+   './cline-development-request-contract.mjs'
+  );
+
+  if(validateDevelopmentRequest(
+   approved,scope.spec
+  ).status!=='CONTRACT_VALID'){
+   return blocked('DEV_WORKER_CONTRACT_REJECTED');
+  }
+
+   // R8: acquire only approved originals, invoke the fixed
+  // development Host, and return a structured result.
+  // The Child's real SDK authorization block remains intact.
+
+  const {loadPinnedSdk}=await import(
+   './cline-development-sdk-integrity.mjs'
+  );
+
+  const sdk=await loadPinnedSdk();
+
+  if(sdk.status!=='PASS'){
+   return blocked('DEV_SDK_INTEGRITY_FAILED');
+  }
+
+  const {acquireDevelopmentOriginals}=await import(
+   './cline-development-source-reader.mjs'
+  );
+
+  const acquired=await acquireDevelopmentOriginals(
+   approved,scope.spec
+  );
+
+  if(acquired?.status!=='PASS'){
+   const sourceCode=acquired?.code;
+
+   return blocked(
+    typeof sourceCode==='string'&&
+    /^SOURCE_[A-Z0-9_]{1,80}$/.test(sourceCode)
+     ?sourceCode:'DEV_SOURCE_ACQUISITION_FAILED'
+   );
+  }
+
+  const {runDevelopmentHost}=await import(
+   './cline-development-host.mjs'
+  );
+
+  const {bindApprovedDevelopmentInput}=await import('./cline-development-approved-input.mjs');
+    const bound=bindApprovedDevelopmentInput(request,scope,acquired.originals);
+    if(bound.status!=='INPUT_BOUND'){
+      return blocked('DEV_APPROVED_INPUT_BINDING_FAILED');
+    }
+    const hostResult=await runDevelopmentHost(
+      bound.input,workspace,
+      context.controllerDevelopmentExecution===true
+    );
+
+  if(hostResult?.status==='STATE_UNKNOWN'){
+   return {
+    ...blocked('DEV_HOST_TERMINATION_UNVERIFIED'),
+     modelInferenceCalls:null,
+     providerCalls:null,
+    status:'STATE_UNKNOWN',
+    terminationVerified:false,
+    hostPid:Number.isSafeInteger(hostResult.hostPid)&&
+     hostResult.hostPid>0?hostResult.hostPid:null
+   };
+  }
+
+  if(hostResult?.status!=='COMPLETED'||
+     hostResult.terminationVerified!==true||
+     hostResult.cleanupFailed===true){
+   return {
+    ...blocked('DEV_HOST_EXECUTION_FAILED'),
+     modelInferenceCalls:null,
+     providerCalls:null,
+    terminationVerified:
+     hostResult?.terminationVerified===true
+   };
+  }
+
+  let child;
+
+  try{
+   child=JSON.parse(hostResult.stdout);
+  }catch{
+   return {
+    ...blocked('DEV_CHILD_RESULT_INVALID'),
+     modelInferenceCalls:null,
+     providerCalls:null,
+    terminationVerified:true
+   };
+  }
+
+  // Do not publish child stdout, source bytes, instructions,
+  // or patch contents in the Controller result.
+  if(child?.status==='BLOCKED'&&
+     child.code==='APPROVAL_BINDING_NOT_READY'){
+   return {
+    ...blocked('APPROVAL_BINDING_NOT_READY'),
+    terminationVerified:true,
+    sourceVerified:true
+   };
+  }
+
+  if(child?.status==='ADAPTER_PROPOSAL_VALID'){
+    const {validateDevelopmentResult}=await import(
+     './cline-development-result-contract.mjs'
+    );
+
+    const checked=validateDevelopmentResult(
+     bound.input,child
+    );
+
+    if(checked.status!=='RESULT_VALID'){
+     return {
+      ...blocked('DEV_CHILD_RESULT_VALIDATION_FAILED'),
+      modelInferenceCalls:null,
+      providerCalls:null,
+      terminationVerified:true,
+      sourceVerified:true
+     };
+    }
+
+    if(context.controllerDevelopmentExecution!==true){
+      return {
+       ...blocked('DEV_RESULT_AUTHORITY_UNVERIFIED'),
+       modelInferenceCalls:null,
+       providerCalls:null,
+       terminationVerified:true,
+       sourceVerified:true
+      };
+     }
+
+     const {storeDevelopmentProposal}=await import(
+      './cline-development-proposal-store.mjs'
+     );
+
+     const stored=storeDevelopmentProposal(
+      workspace,bound.input,child
+     );
+
+     if(stored.status!=='PROPOSAL_STORED'){
+      return {
+       ...blocked(stored.code),
+       modelInferenceCalls:null,
+       providerCalls:null,
+       terminationVerified:true,
+       sourceVerified:true,
+       proposalValidated:true
+      };
+     }
+
+     return {
+      status:'PASS',
+      code:'DEV_PROPOSAL_LOCAL_VERIFIED',
+      operationalWrites:0,
+      d1Writes:0,
+      modelInferenceCalls:null,
+      providerCalls:null,
+      agentIterations:checked.agentIterations,
+      provider:checked.provider,
+      model:checked.model,
+      durationMs:checked.durationMs,
+      terminationVerified:true,
+      sourceVerified:true,
+      proposalValidated:true,
+      proposalOnly:true,
+      proposal:stored
+     };
+   }
+
+   return {
+    ...blocked('DEV_CHILD_RESULT_NOT_AUTHORIZED'),
+     modelInferenceCalls:null,
+     providerCalls:null,
+    terminationVerified:true
+   };
+ }
+
  if(request.operation==='cline-communication-readonly')return inspectClineCommunicationReadonly(context.clineCommunicationOptions??{});
  if(request.operation==='cline-fixed-communication')return runClineFixedCommunication(context.clineFixedCommunicationOptions??{});
  if(request.operation==='controller-operating-audit-readonly')return inspectControllerOperatingAuditReadonly();

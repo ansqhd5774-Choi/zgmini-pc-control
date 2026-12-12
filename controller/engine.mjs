@@ -32,7 +32,18 @@ function noteUnavailableProtection(report,error,phase){
   report.protectedProbeReason=error.probeReason;
 }
 export const independentExecutionVersion=1;
-export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence,fixture=false,terminateTree=null,terminationGraceMs=5000,fixtureFreeMiB=null,fixtureMemoryWaitMs=20,fixtureMemoryPollMs=2,approvedPreimageScope=null,independentAuthority=null}={}){
+
+// Only the fixed development operation may propagate
+// a nested Host termination recovery requirement.
+export function developmentTerminationUncertain(
+ operation,result
+){
+ return operation==='cline-development-proposal'&&
+  result?.status==='STATE_UNKNOWN'&&
+  result?.code==='DEV_HOST_TERMINATION_UNVERIFIED'&&
+  result?.terminationVerified===false;
+}
+export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence,fixture=false,terminateTree=null,terminationGraceMs=5000,fixtureFreeMiB=null,fixtureMemoryWaitMs=20,fixtureMemoryPollMs=2,approvedPreimageScope=null,approvedDevelopmentScope=null,independentAuthority=null}={}){
  need(Number.isInteger(seat)&&seat>=1&&seat<=policy.seats,'SEAT_NOT_ALLOWED');need(/^\d{1,20}$/.test(String(runId)),'RUN_ID');
  const workspaceId=`run-${runId}-${attempt}-seat-${seat}`,workspace=path.join(root,'jobs',workspaceId);fs.mkdirSync(workspace,{recursive:true});
  const start=Date.now(),report={schema:'ZGMINI_PC_RESULT_V1',jobId:workspaceId,requestId:typeof raw?.requestId==='string'&&/^[a-z0-9-]{8,80}$/.test(raw.requestId)?raw.requestId:null,startedAt:new Date(start).toISOString(),controlRepository:policy.controlRepository,controlSourceSha:host.controllerSourceSha,sourceRepository:policy.sourceRepository,requestedSourceSha:/^[a-f0-9]{40}$/.test(raw?.sourceSha??'')?raw.sourceSha:null,sourceBranch:typeof raw?.sourceBranch==='string'&&/^[a-zA-Z0-9_./-]{1,160}$/.test(raw.sourceBranch)?raw.sourceBranch:null,operation:Object.hasOwn(policy.operations,raw?.operation)?raw.operation:'NOT_ALLOWED',seat,status:'BLOCKED',code:'PREFLIGHT_NOT_COMPLETED',lastPass:'REQUEST_RECEIVED',firstFail:null,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,controlWorkspaceWrites:true};
@@ -94,6 +105,8 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   preflightOperation='WORKER_INPUT_WRITE';
   const input=path.join(workspace,'input.json'),output=path.join(workspace,'worker-result.json');
   writeJson(input,{request,context:{workspace,workspaceId,dataRoot:host.dataRoot,policy,host,seat,approvedPreimageScope,
+   ...(request.operation==='cline-development-proposal'
+    ?{approvedDevelopmentScope,controllerDevelopmentExecution:true}:{}),
    skipProtectedTaskObservation:isolatedRead&&!before&&request.operation==='core-status',
    ...(request.operation==='core-status'&&before?{protectedTaskHashes:before.tasks}:{}),
    ...(request.operation==='core-status'?{retiredTaskHash}:{}),
@@ -104,13 +117,59 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     preflightOperation='INDEPENDENT_WATCHDOG_OWNERSHIP';assertIndependentWatchdogOwner(root,independentAuthority);
     report.executionRoute='INDEPENDENT_WATCHDOG';
    }else{preflightOperation='SUPERVISOR_OWNERSHIP';assertSupervisorOwner(root,host);}
+   // Persist the development claim before Worker spawn.
+   if(request.operation==='cline-development-proposal'){
+    report.providerCalls=null;
+    report.modelInferenceCalls=null;
+    preflightOperation='WORKER_START_CLAIM';writeJson(ledger,{payloadSha,report:{...report,status:'STATE_UNKNOWN',code:'WORKER_START_OUTCOME_UNVERIFIED',phase:'WORKER_START',failureOperation:'WORKER_START',nextAction:'RECONCILE_WORKER_START_BEFORE_RETRY'}});
+   }
    preflightOperation='WORKER_EXECUTION';const childResult=await new Promise(resolve=>{
    const env={SystemRoot:process.env.SystemRoot,ComSpec:process.env.ComSpec,PATH:path.dirname(process.execPath),TEMP:workspace,TMP:workspace};
+   if(request.operation==='cline-development-proposal'){
+    env.DO_NOT_TRACK='1';
+    env.CLINE_TELEMETRY_DISABLED='1';
+   }
    const child=spawn(process.execPath,[worker,input,output],{env,cwd:workspace,windowsHide:true,stdio:'ignore'});let timedOut=false,settled=false,grace;
    const timer=setTimeout(()=>{timedOut=true;grace=setTimeout(()=>{if(!settled){settled=true;child.unref();resolve({code:null,timedOut:true,terminationUnknown:true,pid:child.pid});}},terminationGraceMs);if(child.pid){if(terminateTree)try{terminateTree(child.pid);}catch{}else if(process.platform==='win32')try{execFileSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore',timeout:10000});}catch{}else child.kill('SIGKILL');}},ms);
-   child.on('error',()=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(grace);resolve({code:-1,timedOut});});child.on('exit',code=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(grace);resolve({code,timedOut});});
+   child.on('error',()=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(grace);resolve({code:-1,timedOut,pid:child.pid??null});});child.on('exit',code=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(grace);resolve({code,timedOut,pid:child.pid??null});});
   });
   report.lastPass='ALLOWLISTED_WORKER_STARTED';report.exitCode=childResult.code;
+
+  // Development may contain an active nested process.
+  // A Worker exit or timeout alone is not tree termination proof.
+  if(request.operation==='cline-development-proposal'&&
+     Number.isSafeInteger(childResult.pid)&&
+     childResult.pid>0){
+
+   let receiptValid=false;
+
+   if(!childResult.timedOut&&
+      !childResult.terminationUnknown){
+
+    try{
+     const candidate=JSON.parse(
+      fs.readFileSync(output,'utf8')
+     );
+
+     receiptValid=(
+      candidate!==null&&
+      typeof candidate==='object'&&
+      !Array.isArray(candidate)&&
+      ['PASS','FAIL','BLOCKED','STATE_UNKNOWN']
+       .includes(candidate.status)&&
+      typeof candidate.code==='string'&&
+      /^[A-Z0-9_]{1,100}$/.test(candidate.code)
+     );
+
+    }catch{
+     receiptValid=false;
+    }
+   }
+
+   if(childResult.timedOut||!receiptValid){
+    childResult.terminationUnknown=true;
+   }
+  }
   if(childResult.terminationUnknown){uncertainChild=true;report.resourceLeasesRetained=true;report.status='STATE_UNKNOWN';report.code='WORKER_TERMINATION_UNVERIFIED';report.firstFail='OWN_WORKER_TERMINATION';report.workerPid=childResult.pid;report.next='RECONCILE_WORKER_AND_RETAIN_RESOURCE_LEASES';}
   else if(childResult.timedOut){
    report.status='FAIL';report.code='JOB_EXECUTION_TIMEOUT';report.firstFail='OWN_WORKER_TIMEOUT';
@@ -123,8 +182,41 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     if(lastStage)report.workerLastEnteredStage=lastStage;
    }
   }
-  else if(fs.existsSync(output)){preflightOperation='WORKER_RESULT_PARSE';const result=JSON.parse(fs.readFileSync(output));Object.assign(report,{status:result.status,code:result.code,result,sqliteOpened:result.sqliteOpened===true});report.lastPass=result.status==='PASS'?'ALLOWLISTED_OPERATION_COMPLETED':report.lastPass;report.firstFail=result.status==='PASS'?null:'ALLOWLISTED_OPERATION';}
+  else if(fs.existsSync(output)){preflightOperation='WORKER_RESULT_PARSE';const result=JSON.parse(fs.readFileSync(output));Object.assign(report,{status:result.status,code:result.code,result,sqliteOpened:result.sqliteOpened===true});
+   if(request.operation==='cline-development-proposal'){
+    report.providerCalls=Number.isSafeInteger(result.providerCalls)
+     ?result.providerCalls:null;
+    report.modelInferenceCalls=Number.isSafeInteger(result.modelInferenceCalls)
+     ?result.modelInferenceCalls:null;
+   }report.lastPass=result.status==='PASS'?'ALLOWLISTED_OPERATION_COMPLETED':report.lastPass;report.firstFail=result.status==='PASS'?null:'ALLOWLISTED_OPERATION';}
   else{report.status='FAIL';report.code='WORKER_RESULT_MISSING';report.firstFail='RESULT_FILE';}
+
+  // The Worker can finish while its nested development
+  // Host termination remains unverified.
+  // Retain the existing request, seat and resource leases.
+  if(developmentTerminationUncertain(
+   request.operation,report.result
+  )){
+   uncertainChild=true;
+
+   report.resourceLeasesRetained=true;
+   report.status='STATE_UNKNOWN';
+   report.code='WORKER_TERMINATION_UNVERIFIED';
+   report.firstFail='OWN_WORKER_TERMINATION';
+
+   report.nestedTerminationCode=
+    'DEV_HOST_TERMINATION_UNVERIFIED';
+
+   report.workerPid=null;
+
+   if(Number.isSafeInteger(report.result.hostPid)&&
+      report.result.hostPid>0){
+    report.developmentHostPid=report.result.hostPid;
+   }
+
+   report.next=
+    'RECONCILE_WORKER_AND_RETAIN_RESOURCE_LEASES';
+  }
   preflightOperation='POSTCHECK';let after;
   try{after=protectedState(host.dataRoot,{includeWriterFiles,queryTask:task=>{
    try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
@@ -196,7 +288,7 @@ report.status='BLOCKED';const baseCode=errorCode(error);report.code=baseCode==='
   if(report.code==='MEMORY_WAIT_ALREADY_ACTIVE')Object.assign(report,{phase:'PREVALIDATION',failureOperation:'MEMORY_WAIT_LEASE_ACQUIRE',mutationStarted:false,affectedScope:'OWN_REQUEST_ONLY',nextAction:'WAIT_FOR_EXISTING_MEMORY_WAITER_NO_LOCK_DELETION',firstFail:'MEMORY_ADMISSION'});
   }
  }
- finally{if(uncertainChild){report.resourceLeasesRetained=true;const marker=path.join(workspace,'RECOVERY_REQUIRED.json');writeJson(marker,{requestId:report.requestId,workerPid:report.workerPid,reason:'WORKER_TERMINATION_UNVERIFIED'});}else{releaseMemoryWait?.();releaseResource?.();releaseSeat?.();releaseRequest?.();}}
+ finally{if(uncertainChild){report.resourceLeasesRetained=true;const marker=path.join(workspace,'RECOVERY_REQUIRED.json');writeJson(marker,{requestId:report.requestId,workerPid:report.workerPid,...(report.nestedTerminationCode==='DEV_HOST_TERMINATION_UNVERIFIED'?{nestedTerminationCode:report.nestedTerminationCode,developmentHostPid:report.developmentHostPid??null}:{}),reason:'WORKER_TERMINATION_UNVERIFIED'});}else{releaseMemoryWait?.();releaseResource?.();releaseSeat?.();releaseRequest?.();}}
  return finalize();
  function finalize(){report.finishedAt=new Date().toISOString();report.durationMs=Date.now()-start;const file=path.join(workspace,'RESULT.json');writeJson(file,report);fs.writeFileSync(path.join(workspace,'RESULT.txt'),Object.entries(report).filter(([k])=>k!=='result'&&k!=='prior').map(([k,v])=>`${k}=${typeof v==='object'?JSON.stringify(v):v}`).join('\r\n')+'\r\n');return {report,file,workspace,...(reuseCleanupProof?{reuseCleanupProof}:{})};}
 }

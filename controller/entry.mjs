@@ -59,6 +59,7 @@ try{
  // The preimage module is optional. Ordinary PC operations must not depend
  // on loading its files, while scoped requests still fail closed and retain
  // their distinct PREIMAGE_STAGE_IMPORT receipt if its import is unavailable.
+
  let approvedPreimageScope=null;
  if(Object.hasOwn(raw,'preimageManifestPath')){
   importFailureStage='PREIMAGE_STAGE_IMPORT';
@@ -67,9 +68,53 @@ try{
  }
  // Delay engine/operations loading until inside the error receipt boundary.
  // Missing selective-overlay imports must still produce an uploadable BLOCKED result.
+ let approvedDevelopmentScope=null;
+
+ if(raw.operation==='cline-development-proposal'){
+  importFailureStage='DEV_APPROVAL_STAGE_IMPORT';
+
+  const required=[
+   'controller/cline-development-adapter.mjs',
+   'controller/cline-development-approval.mjs',
+   'controller/cline-development-approved-input.mjs',
+   'controller/cline-development-child.mjs',
+   'controller/cline-development-host.mjs',
+   'controller/cline-development-manifest-reader.mjs',
+   'controller/cline-development-patch-validator.mjs',
+   'controller/cline-development-proposal-store.mjs',
+   'controller/cline-development-request-contract.mjs',
+   'controller/cline-development-result-contract.mjs',
+   'controller/cline-development-sdk-integrity.mjs',
+   'controller/cline-development-sdk.mjs',
+   'controller/cline-development-source-reader.mjs',
+   'controller/cline-development-stage.mjs',
+   'controller/cline-development-stager.mjs'
+  ];
+
+  need(required.every(rel=>
+   /^[a-f0-9]{64}$/.test(host.controllerFiles?.[rel]??'')
+  ),'DEV_STAGE_SOURCE_NOT_ATTESTED');
+
+  const {readStagedDevelopmentApproval}=await import(
+   './cline-development-stage.mjs'
+  );
+
+  approvedDevelopmentScope=
+   await readStagedDevelopmentApproval({
+    raw,
+    env:process.env,
+    issueNumber:event.issue.number
+   });
+
+  need(
+   approvedDevelopmentScope?.status==='PASS',
+   'DEV_APPROVAL_STAGE_UNVERIFIED'
+  );
+ }
+
  importFailureStage='ENGINE_IMPORT';
  const {executeJob}=await import('./engine.mjs');
- const result=await executeJob(raw,{root,policy,host,seat,runId,attempt,approvedPreimageScope});
+ const result=await executeJob(raw,{root,policy,host,seat,runId,attempt,approvedPreimageScope,approvedDevelopmentScope});
  writeJson(pointer,{...result,issueNumber:event.issue.number});console.log(JSON.stringify(publicJobLogEnvelope(result.report,event?.repository?.private)));process.exitCode=result.report.status==='FAIL'?1:0;
 }catch(error){
  const missingModule=error?.code==='ERR_MODULE_NOT_FOUND'||error?.code==='MODULE_NOT_FOUND';
