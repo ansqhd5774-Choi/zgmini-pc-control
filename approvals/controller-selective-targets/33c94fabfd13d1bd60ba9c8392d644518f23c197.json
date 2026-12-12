@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "47480986bd9ddabd74d5fbee0dcf2ecf18e652bb",
+  "targetSha": "33c94fabfd13d1bd60ba9c8392d644518f23c197",
+  "sourceMainSha": "33c94fabfd13d1bd60ba9c8392d644518f23c197",
+  "targetBranch": "codex/6568-child-failure-diagnostics-20261212",
+  "customPaths": [
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "571c3e380d2a67637c1600657adeea20c47f5acedf30ccca07901eb6b8812342"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/33c94fabfd13d1bd60ba9c8392d644518f23c197"
+}
