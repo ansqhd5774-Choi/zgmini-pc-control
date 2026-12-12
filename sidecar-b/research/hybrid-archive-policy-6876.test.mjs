@@ -72,7 +72,7 @@ const legacyCompletionSha='a'.repeat(64);
 function legacyFixture(overrides={}) {
  const legacyInvocation={
   schema:'ZGMINI_LEGACY_CORE_INVOCATION_V1',status:'CHILD_EXIT_OBSERVED',
-  exitCode:0,taskOriginVerified:true,worktreeClean:true,source:legacyHead,runId,coreCycleId,
+  exitCode:0,taskOriginVerified:true,worktreeClean:true,source:legacyHead,configSha256:'9'.repeat(64),runId,coreCycleId,
   parentPid:legacyParentPid,parentCreatedAtMs:legacyParentCreatedAt,
   childPid:legacyChildPid,childCreatedAtMs:legacyChildCreatedAt,
   childParentPid:legacyParentPid,coreCycleStartedAt:legacyCycleStartedAt,
