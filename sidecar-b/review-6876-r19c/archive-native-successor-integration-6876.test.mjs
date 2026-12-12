@@ -32,28 +32,40 @@ test('successor contract is imported only by review Archive candidate',()=>{
  assert.doesNotMatch(launcher,/archive-native-successor-contract-6876/);
 });
 
-test('Native duplicate skip is gated by same-outer identity and separated source contract',()=>{
- assert.match(archive,/compareInvocation\(\{\.\.\.r,consumer\}\)\.eligible/);
- assert.match(archive,/evaluateArchiveDuplicateHandoff\(/);
+test('Archive-only verifier checks approved Legacy overlay ancestry and Native cycle',()=>{
+ assert.match(archive,/function verifyArchiveNativeHandoff6876\(record,consumer,io\)/);
  assert.match(archive,/merge-base','--is-ancestor',LEGACY_APPROVED_BASELINE_6876/);
+ assert.match(archive,/Approved Writer B exact manifest file overlay/);
  assert.match(archive,/nativeSelection:cfg\.coreRelease/);
  assert.match(archive,/writer,\s*publication,/);
+ assert.match(archive,/evaluateArchiveDuplicateHandoff\(/);
  assert.match(archive,/decision\.eligible===true&&decision\.skipDuplicateArchive===true/);
 });
 
-test('Native completion, launch receipt, Writer cycle and publication are all bound',()=>{
- const fixed=archive.slice(archive.indexOf('function fixedReceiptMatches'),archive.indexOf('\n }\n function produce',archive.indexOf('function fixedReceiptMatches')));
- for(const text of [
-  "actual.status!=='CHILD_EXIT_OBSERVED'",
-  'actual.exitCode!==0',
+test('shared consume is fail-closed and requires Archive-supplied verifier',()=>{
+ const shared=handoff(archive);
+ assert.match(shared,/function consume\(verifyReceipt=\(\)=>false\)/);
+ assert.match(shared,/verifyReceipt\(r,consumer,context\)!==true/);
+ assert.match(archive,/archiveHandoff6876\.consume\(verifyArchiveNativeHandoff6876\)/);
+ assert.match(archive,/&& !activeCycle\(\)/);
+});
+
+test('Core/Writer/Publication evidence and process timeline are all passed to pure contract',()=>{
+ const start=archive.indexOf('function verifyArchiveNativeHandoff6876');
+ const end=archive.indexOf('\nexport async function run',start);
+ const verifier=archive.slice(start,end);
+ for(const token of [
   "local-core-completed-last-run.json",
+  "local-core-release-last-run.json",
   "local-writer-last-run.json",
   "local-publication-ledger.json",
-  'LEGACY_APPROVED_BASELINE_6876',
-  'producerProcessCreatedAt:r.producer.processCreatedMs',
-  'consumerProcessCreatedAt:consumer.processCreatedMs',
- ]) assert.ok(fixed.includes(text),'missing binding: '+text);
+  "producerProcessCreatedAt:record.producer.processCreatedMs",
+  "consumerProcessCreatedAt:consumer.processCreatedMs",
+  "legacyHead",
+  "nativeSelection:cfg.coreRelease",
+ ]) assert.ok(verifier.includes(token),'missing binding: '+token);
 });
+
 
 test('Legacy and Native SHA roles are distinct; V3 pin is not rewritten',()=>{
  assert.match(archive,/const APPROVED='c8ed53a3991212dd1778742cda8a86ac133e0796'/);
