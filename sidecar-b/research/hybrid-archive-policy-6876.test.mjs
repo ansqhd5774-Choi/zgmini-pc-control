@@ -151,11 +151,28 @@ test('Native execution mode is derived from the exact nested Core release receip
  });
 });
 
-test('Legacy execution mode is derived only from the explicit same-cycle launcher receipt',()=>{
+test('Legacy execution mode is derived from the nested fixed-launcher receipt and exact Core identities',()=>{
  const f=legacyFixture();
+ delete f.legacyInvocationReceipt;
  assert.deepEqual(normalizeHybridExecutionMode(f),{
   mode:'LEGACY',source:legacyHead,runId,coreCycleId:cycleId,
  });
+});
+
+test('Legacy invocation receipt must match the real parent and child PID identities',()=>{
+ const f=legacyFixture({legacyInvocationReceipt:{parentPid:legacyParentPid+1}});
+ assert.equal(normalizeHybridExecutionMode(f).reason,'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID');
+});
+
+test('Legacy invocation receipt must match the completion file hash and final timestamp',()=>{
+ const f=legacyFixture({legacyInvocationReceipt:{completionFileSha256:'invalid'}});
+ assert.equal(normalizeHybridExecutionMode(f).mode,'UNKNOWN');
+});
+
+test('Legacy Archive remains eligible when the same-cycle Writer reports verified gaps',()=>{
+ const d=decideHybridArchive(legacyFixture({writer:{status:'VERIFIED_WITH_GAPS'}}));
+ assert.equal(d.mode,'LEGACY_PRESERVE');
+ assert.equal(d.action,'RUN_LEGACY_ARCHIVE');
 });
 
 test('absence of a Native selector never implies Legacy mode',()=>{
