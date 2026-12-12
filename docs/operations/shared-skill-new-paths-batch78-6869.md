@@ -1,0 +1,10 @@
+# #6869 Batch78 receiver routing and recovery contracts
+Controller pin 484f239bbe4ebdb8a9a42bf437098486dedf6b57. Index B75 204 plus B75–77 four =208. Three new paths absent from index and prior deltas.
+| Path | Blob | Classification |
+|---|---|---|
+| tests/maintenance-route-integration.test.mjs | 0f51d2f1a8edbe2f3ec2303b8c7912bf57c21090 | four route test bodies inspected |
+| tests/maintenance-handoff.test.mjs | 609da7a61e4cd8d60f6a1aedb274938c331ba142 | selected backup and reservation tests |
+| tests/independent-recovery-lane.test.mjs | 3c3f47141a8b3c3fe786b37c9074e618ab781eb3 | declaration inventory and selected bound CAS lease tests |
+Receiver selects source-bundle-status and source-bundle-apply, fixed request-id and manifest-file arguments, reads approval from main by digest path. Update command checks argument grammar and invokes applySourceBundleOnly. Package loader fixes approved path, actor, operation, repository, raw decoded bytes <=65536 and digest, fresh open issue/title/label/not PR and exact body, installed SHA, parsed manifest equality. Status reads host digest and backup markers. Route fixture mocks updater/GitHub; asserts status then apply, exact raw package, duplicate suppression, bad hash/title denial, legacy status routes preserved. No live execution.
+Handoff tests cover ENOSPC backup failure receipt with held lock, injected owner write EIO leaves recovery marker and blocks new reservation, owner drift refuses release. Independent recovery selected #6705 tests show bound CAS lease refuses release with recovery marker and archives exact owner without moving later legacy lease. These are distinct contracts, not proof that source-bundle caller handles failed recovery-marker write. B77 caveat remains open. No tests run or production changes.
+Cumulative 335/3485 (211 Controller,124 product), 3150 remaining; historical denominator. Next inspect actual bound CAS lease and handoff reservation implementations and compare marker/ownership contracts; partial files remain partial.
