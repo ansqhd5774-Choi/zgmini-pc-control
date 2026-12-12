@@ -8,11 +8,11 @@ $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $Node='E:\ZGmini\runtime\node.exe'
 $Repo='ansqhd5774-Choi/zgmini-pc-control'
-$Pin='0bc8f6c19af5e39aed9adbd8bdee2f79e18af2c0'
+$Pin='a70f2377214b72c4b67f0cae4acde1fdab05be84'
 $Temp=Join-Path $env:TEMP ('ZGMINI-6876-HYBRID-POLICY-'+[guid]::NewGuid().ToString('N'))
 $Files=@(
  @{Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Blob='c6f6af750992b73eb84bd48e7dd9847d41899f14'}
- @{Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Blob='7ff08e4967366b046b5ae11b1ab878bc6d7bb47c'}
+ @{Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Blob='b8493fe8219f28f54e2ff856ec21973fa71d67f3'}
 )
 $Verified=0;$Syntax=0;$TestExit=99;$Output=@()
 try {
