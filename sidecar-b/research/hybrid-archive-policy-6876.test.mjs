@@ -12,6 +12,7 @@ const requestId='22720000-6912-4e7c-9a51-202612120007';
 const manifestSha256='6d81588d54c3fc59faaac3b1812dd2abc34da79130b131e728956f4241331664';
 const runId='398d202b-2b47-45d0-ab96-d744f44101ea';
 const cycleId='8813b946-fcc3-41d8-9095-0066ae117afe';
+const coreCycleId=cycleId;
 
 function nativeFixture(overrides={}) {
  const input={
@@ -20,8 +21,8 @@ function nativeFixture(overrides={}) {
   completed:{
    executionMode:'NATIVE',status:'COMPLETE',collectionStatus:'COMPLETE',publicationExit:0,
    coreCheckoutSourceSha:nativeSource,coreCycleId:cycleId,
-   coreReleaseExecution:{source:nativeSource,requestId,manifestSha256,activationId:requestId,
-    runId,pid:48400,nativeOriginVerified:true},
+   coreReleaseExecution:{runId,pid:48400,nativeOriginVerified:true,
+    coreRelease:{source:nativeSource,requestId,manifestSha256,activationId:requestId}},
    coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,
     writer:{source:nativeSource,status:'VERIFIED',mode:'PUBLISH'}},
   },
@@ -36,7 +37,25 @@ function nativeFixture(overrides={}) {
   ...input,...overrides,
   legacy:{...input.legacy,...(overrides.legacy??{})},
   nativeSelection:{...input.nativeSelection,...(overrides.nativeSelection??{})},
-  completed:{...input.completed,...(overrides.completed??{})},
+  completed:{
+   ...input.completed,...(overrides.completed??{}),
+   coreReleaseExecution:{
+    ...input.completed.coreReleaseExecution,
+    ...(overrides.completed?.coreReleaseExecution??{}),
+    coreRelease:{
+     ...input.completed.coreReleaseExecution.coreRelease,
+     ...(overrides.completed?.coreReleaseExecution?.coreRelease??{}),
+    },
+   },
+   coreResultLineage:{
+    ...input.completed.coreResultLineage,
+    ...(overrides.completed?.coreResultLineage??{}),
+    writer:{
+     ...input.completed.coreResultLineage.writer,
+     ...(overrides.completed?.coreResultLineage?.writer??{}),
+    },
+   },
+  },
   writer:{...input.writer,...(overrides.writer??{})},
   publication:{...input.publication,...(overrides.publication??{})},
   launchReceipt:{...input.launchReceipt,...(overrides.launchReceipt??{})},
