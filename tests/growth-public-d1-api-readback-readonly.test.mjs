@@ -85,7 +85,7 @@ test('D1 dated snapshot difference is independently detected',async()=>{
 });
 
 test('public API Growth projection mismatch is distinguished from raw D1 row parity',async()=>{
- const f=fixture();f.api.body.domains[0].score=52.5;
+ const f=fixture();f.api.body.domains[0].interpretation+='; public projection changed';
  const r=await call(f);
  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_PUBLIC_API_MISMATCH');
  assert.equal(r.checks.d1CurrentMatchesLocal,true);
