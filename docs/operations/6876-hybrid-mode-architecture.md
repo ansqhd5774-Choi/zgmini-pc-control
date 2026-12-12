@@ -32,7 +32,7 @@
 
 ### 실행 모드 정규화 주의
 
-위 실행 상태 기계가 요구하는 executionMode는 임의로 raw JSON에 새 필드가 이미 존재한다고 가정하는 값이 아니다. 실제 Core 완료 기록의 기존 schema와 해당 버전의 실행 경로를 조사한 후, 검증된 source/receipt/process lineage로 NATIVE 또는 LEGACY를 정규화하는 adapter 출력이다. Raw completed record에 mode 필드가 없다면, Native nested execution proof의 유무만으로 Legacy라고 단정하지 않는다. 그 경우는 UNKNOWN으로 보류하고, Legacy runner의 명시적 실행 영수증·동일 Cycle·실제 restore source를 확인할 수 있는 증거가 확보된 이후에만 LEGACY_PRESERVE를 허용한다. Adapter가 실제 Windows 원자료 fixture로 검증되기 전까지 pure policy는 연구용이다.
+실제 Core 완료 기록에는 실행 모드를 직접 나타내는 executionMode 필드가 없다. Core 완료 보고서는 lane, status, coreCheckoutSourceSha, coreCycleId 및 선택적인 coreReleaseExecution을 기록한다. Native는 coreReleaseExecution.schema=ZGMINI_CORE_RELEASE_EXECUTION_V1, 중첩 coreRelease.{source,requestId,manifestSha256,activationId}, nativeOriginVerified, runId와 같은 실행의 launch receipt가 일치할 때만 정규화한다. Legacy는 Native 증거가 없다는 사실만으로 추정하지 않는다. 고정 Native Entry가 Legacy 분기에서 발행하는 ZGMINI_LEGACY_CORE_INVOCATION_V1 receipt가 taskOriginVerified=true, source, runId, coreCycleId 및 CHILD_EXIT_OBSERVED/exitCode 0으로 Core 완료 보고서와 launch receipt에 결속될 때만 정규화한다. 현재 기존 Launcher에는 이 Legacy 전용 영수증을 발행하는 구현이 없으므로, 실제 Legacy 분기는 아직 UNKNOWN으로 차단된다. 순수 어댑터가 이 영수증 스키마를 시험하더라도 실제 발행자와 Windows 원자료 연결이 구현·검증되기 전에는 Legacy Archive를 실행하지 않는다.
 
 ## 3. 세 갈래 실행 상태 기계
 
