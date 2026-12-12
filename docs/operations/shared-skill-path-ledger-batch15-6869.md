@@ -1,0 +1,89 @@
+# #6869 deduplicated targeted path ledger batch 15
+Explicit body-review records batches 1–13, excluding P1 supplemental paths not yet reconciled. Blob identities resolved from pinned trees; no runtime claim.
+{"pins":{"zgmini-pc-control":"484f239bbe4ebdb8a9a42bf437098486dedf6b57","zgmini":"584c3aec41edb91ca0b3a51c467fcddc9efa9022"},"counts":[{"p":"zgmini-pc-control","total":1313,"mjs":1309,"covered":63,"truncated":false},{"p":"zgmini","total":2511,"mjs":2176,"covered":18,"truncated":false}],"unique":81,"missing":0}
+
+| Repository | Path | Pinned blob | Review batches |
+|---|---|---|---|
+| zgmini-pc-control | agent-handoff/comment-ledger.mjs | 7b2957d4ae4a4932e1e6054007043ee5aa713fd0 | node-core-batch2 |
+| zgmini-pc-control | agent-handoff/result-broker.mjs | faab9e65432e3e18227ac185cae3e58ca0a676c1 | node-core-batch1 |
+| zgmini-pc-control | agent-handoff/result-contract.mjs | 764bcf5f4f7366fc5a4ebf35c22395940a752a12 | node-core-batch1 |
+| zgmini-pc-control | agent-handoff/result-receipts.mjs | 23dd9a321099ddb2467aba059f9b4f2fc9040d9c | node-core-batch2 |
+| zgmini-pc-control | ci-approval/approval-source-integrity.mjs | 8295f864ea34025d6dd646086bcbbaec04137689 | recovery-batch12 |
+| zgmini-pc-control | ci-approval/ci-execution-identity.mjs | cc78a7b34a539d9598cf554c4981f6126f4c4fdc | recovery-batch12 |
+| zgmini-pc-control | controller/cline-development-approval.mjs | 5d109e44af044c2a331d9ab5292e90ca34c46981 | recovery-batch12 |
+| zgmini-pc-control | controller/cline-development-manifest-reader.mjs | 427f5d6cd5932a8677cd97d3b889bb32338b9bb4 | contract-batch10 |
+| zgmini-pc-control | controller/cnn-public-d1-api-readback-readonly.mjs | 29d3392214c3f673f97646d620d312779d02be18 | operation-batch7 |
+| zgmini-pc-control | controller/common.mjs | c30be898dd62daf9413628ba3111991bb8921763 | node-core-batch1 |
+| zgmini-pc-control | controller/consumption-r5-d1-api-readback-readonly.mjs | a6eb90a66f47485f02bdd451d56dafa4a3da35f8 | dependency-batch8 |
+| zgmini-pc-control | controller/core-native-readonly.mjs | 0f85f2d68b89815c543db1c5dcea463973dc7151 | dependency-batch8 |
+| zgmini-pc-control | controller/core-runtime-source-readonly.mjs | 2f2b6c883561cb773441e56e56d455e9f03a1e19 | operation-batch7 |
+| zgmini-pc-control | controller/core-source-context.mjs | 8b98ad6db7d6348524c7326b7fdaeb7c108da058 | dependency-batch8,node-core-batch2 |
+| zgmini-pc-control | controller/employment-r6-d1-readback-readonly.mjs | 3acd740f2ed74566563e37646794cb7c2535644e | dependency-batch8 |
+| zgmini-pc-control | controller/engine.mjs | 914f679e886be0554e9c6cbccd1ddf118937586a | node-core-batch1 |
+| zgmini-pc-control | controller/fear-greed-archive-readonly.mjs | da8f49c5904e3453141c64b2a692182606fbab15 | operation-batch7 |
+| zgmini-pc-control | controller/fixed-readonly-bytes.mjs | 94927a3f937a44f40e9867ca83aa54f8763e8cfa | dependency-batch8,node-core-batch1 |
+| zgmini-pc-control | controller/inflation-r2-d1-readback-readonly.mjs | 088a60c36f82c435e687ce11c50e1919170a5272 | dependency-batch8 |
+| zgmini-pc-control | controller/inflation19-d1-readback-readonly.mjs | 0c74595b8f94e1e4fca521a230d823f2b089972f | dependency-batch8 |
+| zgmini-pc-control | controller/inflation7-d1-readback-readonly.mjs | 1b0c8692c887362a020f2cc2b097ded8819bf62b | dependency-batch8 |
+| zgmini-pc-control | controller/ionq-d1-readback-readonly.mjs | ed9a6cdcb4507788b2be41b4c85de28d552876f3 | dependency-batch8 |
+| zgmini-pc-control | controller/issue-lifecycle-process-evidence.mjs | f13e8687d996f0def8d30b6d37f3963e3fb64781 | contract-batch10 |
+| zgmini-pc-control | controller/issue-lifecycle-review-evidence.mjs | 385ad8b0d69fdc2f9f5b916f0cb40892af8d6132 | contract-batch10 |
+| zgmini-pc-control | controller/market-r54-d1-api-readback-readonly.mjs | 06ab7000a9f3cae8bd8529e314869f4d0f3e31d2 | dependency-batch8 |
+| zgmini-pc-control | controller/memory-admission.mjs | 4a752f9cf8e2eb1cc15c0f084ea05a5e67687df1 | node-core-batch1 |
+| zgmini-pc-control | controller/operations.mjs | 56d08ee9fe8d7fd5192f93931ab429443246996d | node-core-batch1 |
+| zgmini-pc-control | controller/pc-source-readonly.mjs | a543c74b0e13a1d65127bd93b03f51e083bc9802 | operation-batch7 |
+| zgmini-pc-control | controller/policy-cas-readonly.mjs | fdc436f946dcfbbe54b8a5c3c368eb4a261ebaa8 | contract-batch10 |
+| zgmini-pc-control | controller/preimage-manifest-contract.mjs | 95ec61a6291e1426befbca89c96f11863c0a57ba | contract-batch10,node-core-batch1 |
+| zgmini-pc-control | controller/preimage-manifest-stager.mjs | c01d0c6c8239deccbf5dc1de0b4e18491838c826 | contract-batch10 |
+| zgmini-pc-control | controller/report-temp-retention.mjs | 904175ea079d1be69a3026480d7659ebaca891a0 | node-core-batch2 |
+| zgmini-pc-control | controller/report-upload-atomic.mjs | dc42c5feec1a2466fded2be2e81ac26a7a775243 | contract-batch10,node-core-batch1 |
+| zgmini-pc-control | controller/report-upload-verified.mjs | a8f6c90b23ee43661337d0016ddfaad591cd3736 | delivery-batch11,node-core-batch1 |
+| zgmini-pc-control | controller/sector-r3-d1-api-readback-readonly.mjs | af37c24c59e298b43561f0a87f59081138332fce | dependency-batch8 |
+| zgmini-pc-control | controller/shared-resource-release-readonly.mjs | 94e46e9328697fb076cd397011498161d5427f3e | operation-batch7 |
+| zgmini-pc-control | controller/supervisor.mjs | b783b1c81fe49759857b31f8be7decc046647bbd | node-core-batch2 |
+| zgmini-pc-control | controller/upload.mjs | 9e0fab4e6b219629d44c01ed4cabf0b5f8436d86 | node-core-batch1 |
+| zgmini-pc-control | controller/w05-five-key-d1-api-readback-readonly.mjs | a0ebb756fe0e641b27bdd2db8ccc9592c1dc28ab | dependency-batch8 |
+| zgmini-pc-control | controller/w06-fixed-receipt-readonly.mjs | b78f8b28384159158fe265de709f93cfffa53754 | contract-batch10 |
+| zgmini-pc-control | controller/worker.mjs | 1e96ab2a3edd1dc29c6e5fdf854f34a306588956 | node-core-batch2 |
+| zgmini-pc-control | controller/writer-publication-evidence-readonly.mjs | fa8246946dc0ebd21aaf735b88212a7420729eec | operation-batch7 |
+| zgmini-pc-control | tests/completed-recovery-claim.test.mjs | 432b0f2b23f992904e5004b660799d0d7d3b3196 | lock-claim-batch13 |
+| zgmini-pc-control | tests/core-native-readonly.test.mjs | e5aea1005dd5643ad9c3ecc926b7a15e19b61d3c | symbol-batch9 |
+| zgmini-pc-control | tests/core-source-context.test.mjs | cb4f0ec69b96d4aa4fdc72f228cb7b13d47ba457 | symbol-batch9 |
+| zgmini-pc-control | tests/employment-r6-d1-readback-readonly.test.mjs | 964f4e1ddeaa885aa42af1be0fcf14b1309e08e2 | symbol-batch9 |
+| zgmini-pc-control | tests/fixed-readonly-bytes.test.mjs | 83d22e2bf1aeb043209304a5a39e2c463f2adba3 | symbol-batch9 |
+| zgmini-pc-control | tests/issue-lifecycle-process-evidence.test.mjs | dd62eae03e5d89f5719285f4dccb74272f8fa36c | delivery-batch11 |
+| zgmini-pc-control | tests/issue-lifecycle-review-evidence.test.mjs | 2fe85e9a17e1def822de2e763f1e16cea6e6da57 | delivery-batch11 |
+| zgmini-pc-control | tests/maintenance-lock.test.mjs | a53b5eb5c2c94e270b05cd4a1843a82fd32d03ed | lock-claim-batch13 |
+| zgmini-pc-control | tests/maintenance-recovery-plan.test.mjs | d3f65f063a057a36f3645ce1486c84fa8134ccae | lock-claim-batch13 |
+| zgmini-pc-control | tests/report-upload-verified.test.mjs | 322ba8e80ef54c100a4355fca537b5b5c05249b5 | delivery-batch11 |
+| zgmini-pc-control | tools/completed-recovery-claim.mjs | aaf62166490543e7d1793b576aef147bd479c0e4 | recovery-batch12 |
+| zgmini-pc-control | tools/independent-cas-receipt-store.mjs | 2f212d7080d35e855bda7ca7a656aefc4250147b | node-core-batch2 |
+| zgmini-pc-control | tools/independent-recovery-lane.mjs | ab764015c71560aaba61b8b87e32b8b4bb819725 | recovery-batch12 |
+| zgmini-pc-control | tools/independent-writer/fixed-readonly-bytes.mjs | 94927a3f937a44f40e9867ca83aa54f8763e8cfa | node-core-batch2 |
+| zgmini-pc-control | tools/independent-writer/preimage-manifest-contract.mjs | 95ec61a6291e1426befbca89c96f11863c0a57ba | node-core-batch2 |
+| zgmini-pc-control | tools/maintenance-contract.mjs | 809f0ea956cf737b55527eea724c7a541d40e4df | node-core-batch2 |
+| zgmini-pc-control | tools/maintenance-lock.mjs | dd5a7cee1b828d3eb7c2f0860856b7dac519a779 | node-core-batch2,recovery-batch12 |
+| zgmini-pc-control | tools/maintenance-recovery-plan.mjs | a088167d6579f36331dbd523d47a53d7e907d6e9 | recovery-batch12 |
+| zgmini-pc-control | tools/pc-job-request.mjs | 0890772d2bdfbe9ae792ba0d477ca837a6790483 | node-core-batch2 |
+| zgmini-pc-control | tools/writer-request.mjs | 206eef38fa9a43c75224de4e10cb1e40a7caf470 | node-core-batch2 |
+| zgmini-pc-control | writer-b/release-activation-journal.mjs | 0462c88eec18787d9f23c0469d527a4493757b88 | recovery-batch12 |
+| zgmini | scripts/pc-writer/collection-publication-policy.mjs | c618b8ff808f4db97aa77290b4e8e53951af23c1 | node-product-batch3 |
+| zgmini | scripts/pc-writer/core-release-native.mjs | 09347ac6e56a331a69e795b762b5620e1eb03683 | node-product-batch3 |
+| zgmini | scripts/pc-writer/functional-provider-runtime.mjs | 922d99eac5211958332ba604b17e481eb513c4b1 | node-product-batch3 |
+| zgmini | scripts/pc-writer/independent-publication.mjs | 48141fc18348d9d09fdba6fddd02a67c0061b1e6 | node-product-batch3 |
+| zgmini | scripts/pc-writer/market-publication-safety.mjs | e63ea8623fe4ca9d301d0c8845cd4c0b4644b4df | node-product-batch3 |
+| zgmini | scripts/pc-writer/progressive-publication.mjs | 1eeea79d794c1d6b735e27ac25b9c4080faa07c3 | node-product-batch3 |
+| zgmini | scripts/pc-writer/publication-guard.mjs | 5a408f65ac2bd3412097c8fc7b259a7fac3cb9b5 | node-product-batch3 |
+| zgmini | scripts/pc-writer/publication-guard.test.mjs | ab94ab269fa318cff0650db5d7fada329b370232 | test-evidence-batch5 |
+| zgmini | scripts/pc-writer/read-publication-readback.mjs | bf28ba0d8ab06814d200ac54665c11c492e2629f | node-product-batch3 |
+| zgmini | scripts/pc-writer/run-local.mjs | 7fe8c6f2a76d666399d7410b9751d9dd2a8e401a | node-product-batch3 |
+| zgmini | tests/functional-provider-counts.test.mjs | d47213e4a333ba47c9e954940e693874bc2bd148 | test-evidence-batch5 |
+| zgmini | tests/functional-provider-publication.test.mjs | 31adf1953e9882d47a669fedc91cb727c2e82050 | test-evidence-batch5 |
+| zgmini | tests/functional-provider-runtime.test.mjs | 98ea79a97ba41a6d2c34422a8c66a050d5d9f043 | test-evidence-batch5 |
+| zgmini | tests/functional-provider-stored-proofs.test.mjs | 94bd7d633f57561272bee4918aad8baae40f1878 | test-evidence-batch5 |
+| zgmini | worker/collection-input-safety.mjs | 1c9721898bdd1cdc124dff7598ff4f17aefe1170 | node-product-batch3 |
+| zgmini | worker/collection-result-contract.mjs | 6311f4fd0fd23f454d15e174e862bca09d19bb10 | node-product-batch3 |
+| zgmini | worker/market-publication-validation.mjs | a4526de473eb45c1e8e11a76835dc4f1920aa206 | node-product-batch3 |
+| zgmini | worker/public-feed-input-safety.mjs | bee757e3bbfd24345c4ae827ee60a3966f649c55 | node-product-batch3 |
+
+Historical revision comparisons not counted as new paths. Denominator mjs-only vs broader JS/TS explicitly separate; previous 3495 not assumed equivalent. No production changes.
