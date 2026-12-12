@@ -73,6 +73,61 @@ async function main(env=process.env){
  verifyInstalledStageSource(root,host);
  const policy=JSON.parse(fs.readFileSync(path.join(runRoot,'../config/operations.json'),'utf8'));
  const event=JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH,'utf8'));
+ let developmentRequest=null;
+
+ try{
+  developmentRequest=JSON.parse(event?.issue?.body??'');
+ }catch{}
+
+ if(developmentRequest?.operation==='cline-development-proposal'){
+  try{
+   const required=[
+    'controller/cline-development-approval.mjs',
+    'controller/cline-development-stage.mjs',
+    'controller/cline-development-manifest-reader.mjs',
+    'controller/cline-development-stager.mjs',
+    'controller/cline-development-sdk-integrity.mjs',
+    'controller/cline-development-request-contract.mjs',
+    'controller/cline-development-patch-validator.mjs',
+    'controller/cline-development-adapter.mjs',
+    'controller/cline-development-sdk.mjs'
+   ];
+
+   if(!required.every(rel=>
+    /^[a-f0-9]{64}$/.test(host.controllerFiles?.[rel]??'')
+   )){
+    stop('DEV_STAGE_SOURCE_NOT_ATTESTED');
+   }
+
+   attestOwnerPcJobEvent(event,env,policy);
+   validateRequest(developmentRequest,policy);
+
+   const {runDevelopmentStager}=await import(
+    './cline-development-stager.mjs'
+   );
+
+   const staged=await runDevelopmentStager({
+    env,event,policy
+   });
+
+   const code=/^DEV_[A-Z0-9_]{1,90}$/.test(
+    staged?.code??''
+   )?staged.code:'DEV_STAGE_BLOCKED';
+
+   process.stdout.write(code+'\n');
+   return;
+
+  }catch(error){
+   const code=/^DEV_[A-Z0-9_]{1,90}$/.test(
+    error?.code??''
+   )?error.code:'DEV_STAGE_BLOCKED';
+
+   process.stdout.write(code+'\n');
+   process.exitCode=1;
+   return;
+  }
+ }
+
  output=await stagePreimageManifest({env,event,policy});
  }catch(error){output=blockedPayload(error.code);}
  if(output){

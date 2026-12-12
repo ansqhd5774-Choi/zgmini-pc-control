@@ -14,7 +14,7 @@ test('missing engine dependency or host manifest yields uploadable BLOCKED point
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-entry-import-'));
  try{
   fs.mkdirSync(path.join(root,'controller'));
-  for(const file of ['entry.mjs','common.mjs','preimage-manifest-contract.mjs'])
+  for(const file of ['entry.mjs','common.mjs','preimage-manifest-contract.mjs','core-native-readonly.mjs','core-source-context.mjs','fixed-readonly-bytes.mjs'])
    fs.copyFileSync(path.join(controller,file),path.join(root,'controller',file));
   // Reproduce a selectively installed engine with an absent transitive import.
   fs.writeFileSync(path.join(root,'controller','engine.mjs'),
@@ -31,7 +31,7 @@ test('missing engine dependency or host manifest yields uploadable BLOCKED point
    'controller/entry.mjs','controller/fear-greed-archive-readonly.mjs',
    'controller/operations.mjs','controller/supervisor.mjs',
    'controller/upload.mjs','controller/report-upload-atomic.mjs','controller/worker.mjs',
-   'controller/preimage-manifest-contract.mjs','controller/preimage-manifest-stager.mjs'];
+   'controller/preimage-manifest-contract.mjs','controller/preimage-manifest-stager.mjs','controller/core-native-readonly.mjs','controller/core-source-context.mjs','controller/fixed-readonly-bytes.mjs'];
   // Only the engine import graph executes in this isolated failure fixture.
   for(const rel of paths){
    const file=path.join(root,rel);
@@ -62,6 +62,9 @@ test('missing engine dependency or host manifest yields uploadable BLOCKED point
    encoding:'utf8',env
   });
   assert.equal(out.status,1,out.stderr);
+  assert.ok(fs.existsSync(path.join(root,'reports',
+   `${runId}-1-${seat}.json`)),
+   `ENTRY_RECEIPT_MISSING\nSTDERR:\n${out.stderr}\nSTDOUT:\n${out.stdout}`);
   const pointer=JSON.parse(fs.readFileSync(path.join(root,'reports',
    `${runId}-1-${seat}.json`),'utf8'));
   assert.equal(pointer.issueNumber,2506);

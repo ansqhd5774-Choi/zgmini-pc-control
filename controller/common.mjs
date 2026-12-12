@@ -199,6 +199,8 @@ export function validateRequest(request,policy){
  need(request&&typeof request==='object'&&!Array.isArray(request),'REQUEST_OBJECT');
  const keys=['schema','requestId','chatId','operation','sourceRepository','sourceBranch','sourceSha'];
  const extra=['preimageManifestPath','preimageManifestSha256'];
+ const devExtra=['developmentManifestPath','developmentManifestSha256'];
+ const devScoped=request.operation==='cline-development-proposal';
  const scoped=request.operation==='writer-install-preimage-readonly'&&
   Object.keys(request).length===keys.length+extra.length&&
   extra.every(k=>Object.hasOwn(request,k));
@@ -212,10 +214,11 @@ export function validateRequest(request,policy){
   Object.hasOwn(request,'pit0408Private');
  need(!(pit04&&pit0605)&&!(pit0605&&pit0408Private)
   &&(!pit0408Private||(pit04&&request.pit04Offset===0))
-  &&Object.keys(request).length===keys.length+(scoped?extra.length:0)
+  &&Object.keys(request).length===keys.length+(scoped?extra.length:0)+(devScoped?devExtra.length:0)
     +(pit04?1:0)+(pit0605?1:0)+(pit0408Private?1:0)
   &&keys.every(k=>Object.hasOwn(request,k))
-  &&Object.keys(request).every(k=>keys.includes(k)||(scoped&&extra.includes(k))
+  &&(!devScoped||devExtra.every(k=>Object.hasOwn(request,k)))
+  &&Object.keys(request).every(k=>keys.includes(k)||(scoped&&extra.includes(k))||(devScoped&&devExtra.includes(k))
     ||(pit04&&k==='pit04Offset')||(pit0605&&k==='pit0605Raw')
     ||(pit0408Private&&k==='pit0408Private')),
   'REQUEST_FIELDS');
@@ -230,6 +233,22 @@ export function validateRequest(request,policy){
   need(typeof request.preimageManifestSha256==='string'&&
    /^[0-9a-f]{64}$/.test(request.preimageManifestSha256),
    'PREIMAGE_MANIFEST_SHA');
+ }
+ if(devScoped){
+  need(typeof request.developmentManifestPath==='string'&&
+   request.developmentManifestPath===
+    'approvals/cline-development/'+request.requestId+'.json',
+   'DEV_INTAKE_MANIFEST_PATH');
+  need(typeof request.developmentManifestSha256==='string'&&
+   /^[a-f0-9]{64}$/.test(request.developmentManifestSha256),
+   'DEV_INTAKE_MANIFEST_SHA');
+  need(typeof request.sourceBranch==='string'&&
+   /^codex\/[A-Za-z0-9_.-]+$/.test(request.sourceBranch)&&
+   !request.sourceBranch.includes('..')&&
+   !request.sourceBranch.startsWith('codex/.')&&
+   !request.sourceBranch.endsWith('.')&&
+   !request.sourceBranch.endsWith('.lock'),
+   'DEV_INTAKE_SOURCE');
  }
  need(request.schema==='ZGMINI_PC_JOB_V1','REQUEST_SCHEMA');
  need(/^[a-z0-9][a-z0-9-]{7,79}$/.test(request.requestId),'REQUEST_ID');

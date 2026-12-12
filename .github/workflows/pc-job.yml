@@ -143,7 +143,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Stage approved read-only preimage scope
-        if: steps.installed_controller.outcome == 'success' && contains(github.event.issue.body, 'preimageManifestPath')
+        if: steps.installed_controller.outcome == 'success' && (contains(github.event.issue.body, 'preimageManifestPath') || contains(github.event.issue.body, 'developmentManifestPath'))
         # The fixed Controller entry must still produce a BLOCKED JSON/TXT
         # when staging itself fails before an attestable scope is available.
         continue-on-error: true
