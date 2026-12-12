@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-dcb59ea3-a8a8-4635-876a-0f10c1158375",
+  "targetControllerSha": "46b587b82e0473b8a9fbde3b794d8c3cb4fbb561",
+  "status": "BLOCKED",
+  "code": "CONTROL_DIRTY",
+  "lastPass": "BLOCKED",
+  "firstFail": "RECEIVED",
+  "actualControllerSha": "fd0b6ddaefcf3399efc9f6322f699216ad353bee",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": true
+}
