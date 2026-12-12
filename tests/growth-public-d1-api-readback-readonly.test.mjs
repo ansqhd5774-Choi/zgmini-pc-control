@@ -30,7 +30,7 @@ function publicBody(){
  }));
  const domain={
   id:'growth',status:'READY',methodologyVersion:'GROWTH_R2_G16_CANDIDATE_R1',
-  freshness:'STORED_D1_HISTORY_ONLY',asOfDate:DAY,score:52.25,missingFactors:[],
+  freshness:'STORED_D1_HISTORY_ONLY',score:52.25,missingFactors:[],
   inputSnapshotId:'a'.repeat(64),
   interpretation:'Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight',
   indicators,trend:[{label:DAY,value:52.25}],
@@ -70,7 +70,8 @@ test('Growth A readback proves local/D1 raw current-day and public Growth projec
   apiGrowthContractValid:true,apiGrowthMatchesD1Current:true,apiStoredAtMatchesD1:true,
   localGenerationStable:true,publicSnapshotFresh:true
  });
- assert.equal(r.growth.valid,true);assert.equal(r.growth.indicatorCount,24);
+ assert.equal(r.growth.valid,true);assert.equal(r.growth.asOfDate,DAY);assert.equal(r.growth.indicatorCount,24);
+ assert.equal(Object.hasOwn(f.body.domains[0],'asOfDate'),false);
  assert.equal(r.growth.actualHistoryCount,1);assert.equal(r.growth.referenceHistoryCount,365);
  assert.equal(r.growth.displayDays,366);assert.equal(r.growth.notPit,true);
  assert.equal(r.operationalWrites,0);assert.equal(r.providerCalls,0);
