@@ -93,8 +93,8 @@ function legacyFixture(overrides={}) {
    coreCycleStartedAt:legacyCycleStartedAt,at:legacyCompletedAt,
    coreOriginEvidence:'TASK_ENGINE_WMI_CAPTURED_AT_START',
    coreOriginCode:'CORE_TASK_ENGINE_CAPTURED_AT_START'},
-  legacy:{head:legacyHead,configSource:legacyHead,
-   approvedDescendant:true,approvedManifestSetVerified:true,
+  legacy:{head:legacyHead,configSource:legacyHead,enabled:true,collectionTarget:'pc',
+   configSha256:'9'.repeat(64),approvedDescendant:true,approvedManifestSetVerified:true,
    legacyContractVerified:true,worktreeClean:true},
   writer:{source:legacyHead,status:'VERIFIED',mode:'PUBLISH',coreCycleId},
   legacyInvocationReceipt:legacyInvocation,
@@ -155,7 +155,7 @@ test('Legacy execution mode is derived from the nested fixed-launcher receipt an
  const f=legacyFixture();
  delete f.legacyInvocationReceipt;
  assert.deepEqual(normalizeHybridExecutionMode(f),{
-  mode:'LEGACY',source:legacyHead,runId,coreCycleId:cycleId,
+  mode:'LEGACY',source:legacyHead,configSha256:'9'.repeat(64),runId,coreCycleId:cycleId,
  });
 });
 
@@ -164,6 +164,20 @@ test('Legacy Archive mode rejects a receipt from a dirty Legacy checkout',()=>{
  f.legacyInvocationReceipt.worktreeClean=false;
  delete f.legacyInvocationReceipt;
  f.launchReceipt.legacyInvocation.worktreeClean=false;
+ assert.equal(normalizeHybridExecutionMode(f).mode,'UNKNOWN');
+});
+
+test('Legacy classification requires the same fixed PC config and execution source',()=>{
+ const badHash=legacyFixture({legacy:{configSha256:'8'.repeat(64)}});
+ assert.equal(normalizeHybridExecutionMode(badHash).mode,'UNKNOWN');
+ const badMode=legacyFixture({legacy:{enabled:false}});
+ assert.equal(normalizeHybridExecutionMode(badMode).mode,'UNKNOWN');
+ const badTarget=legacyFixture({legacy:{collectionTarget:'remote'}});
+ assert.equal(normalizeHybridExecutionMode(badTarget).mode,'UNKNOWN');
+});
+
+test('Legacy invocation receipt must contain a stable config content hash',()=>{
+ const f=legacyFixture({legacyInvocationReceipt:{configSha256:'invalid'}});
  assert.equal(normalizeHybridExecutionMode(f).mode,'UNKNOWN');
 });
 
