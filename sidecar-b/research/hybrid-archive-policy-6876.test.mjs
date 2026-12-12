@@ -175,7 +175,7 @@ test('Native origin and exact run identity are mandatory',()=>{
  assert.equal(decideHybridArchive(nativeFixture({completed:{
   coreReleaseExecution:{nativeOriginVerified:false},
  }})).reason,'NATIVE_EXECUTION_RECEIPT_MISMATCH');
- assert.equal(decideHybridArchive(nativeFixture({launchReceipt:{runId:'498d202b-2b47-45d0-ab96-d744f44101ea'}})).reason,'NATIVE_LAUNCH_RECEIPT_MISMATCH');
+ assert.equal(decideHybridArchive(nativeFixture({launchReceipt:{runId:'498d202b-2b47-45d0-ab96-d744f44101ea'}})).reason,'NATIVE_EXECUTION_RECEIPT_MISMATCH');
 });
 
 test('Native Core Cycle and Writer Cycle must match',()=>{
@@ -214,7 +214,7 @@ test('PARTIAL with missing required effect blocks Native retirement',()=>{
 
 test('Core exit failure never becomes a retirement success',()=>{
  const d=decideHybridArchive(nativeFixture({launchReceipt:{exitCode:2}}));
- assert.equal(d.reason,'NATIVE_LAUNCH_RECEIPT_MISMATCH');
+ assert.equal(d.reason,'NATIVE_EXECUTION_RECEIPT_MISMATCH');
 });
 
 test('consumed slot is not reclaimable while either original process identity is alive',()=>{
