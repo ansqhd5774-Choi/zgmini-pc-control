@@ -48,7 +48,8 @@ export function evaluateArchiveDuplicateHandoff(input = {}) {
 
   if (!legacy || legacy.approvedBaseline !== LEGACY_APPROVED_BASELINE_6876 ||
       !HEX40.test(legacy.head ?? '') || legacy.configSource !== legacy.head ||
-      legacy.approvedDescendant !== true || legacy.worktreeClean !== true) {
+      legacy.approvedDescendant !== true || legacy.worktreeClean !== true ||
+      legacy.enabled !== true || legacy.collectionTarget !== 'pc') {
     return rejected('LEGACY_SOURCE_NOT_APPROVED');
   }
 
