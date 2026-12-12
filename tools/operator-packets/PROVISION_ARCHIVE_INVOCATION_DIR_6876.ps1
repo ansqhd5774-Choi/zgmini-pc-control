@@ -106,13 +106,3 @@ $serviceNow=Get-CimInstance Win32_Service -Filter "Name='Schedule'"
  providerCalls=0
  taskStarts=0
 }|ConvertTo-Json -Depth 6
-}catch{
- # Remove only the exact directory created by this invocation, only if still empty.
- try{
-  if(Test-Path -LiteralPath $ReceiptPath -PathType Container){
-   $children=@(Get-ChildItem -LiteralPath $ReceiptPath -Force)
-   if($children.Count -eq 0){[IO.Directory]::Delete($ReceiptPath,$false)}
-  }
- }catch{}
- throw
-}
