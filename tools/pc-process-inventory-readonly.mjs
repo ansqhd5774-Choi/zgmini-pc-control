@@ -5225,6 +5225,7 @@ export function toText(r){
   ...(r.activeTaskActionFingerprints?['activeTaskActionFingerprints='+JSON.stringify(r.activeTaskActionFingerprints)]:[]),
   ...(r.w06CurrentPoint?['w06CurrentPoint='+JSON.stringify(r.w06CurrentPoint)]:[]),
   ...(r.w01PublicV2?['w01PublicV2='+JSON.stringify(r.w01PublicV2)]:[]),
+  ...(r.growthPublicV2?['growthPublicV2='+JSON.stringify(r.growthPublicV2)]:[]),
   ...(r.s6PredrainInputs?[
    's6PredrainLeaseCount='+(r.s6PredrainInputs.relatedLeaseCount??'UNKNOWN'),
    's6PredrainPendingWorkCount='+(r.s6PredrainInputs.pendingWorkCount??'UNKNOWN'),
