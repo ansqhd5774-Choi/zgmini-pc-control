@@ -1,0 +1,112 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "fd0b6ddaefcf3399efc9f6322f699216ad353bee",
+  "targetSha": "81b98a60fe25084b32e4a3476bb3d74de1b6ca87",
+  "sourceMainSha": "ac9f7baff53a2a7c7f0503e0b75e172aa6ab1f2e",
+  "targetBranch": "codex/6568-child-failure-runtime-20261212",
+  "customPaths": [
+    "config/operations.json",
+    "controller/engine.mjs",
+    "controller/entry.mjs",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "3aae6746d6607281fd2b46a4c39c88f7a9d5ac5c32b7850db8c197972dfcc543"
+    },
+    {
+      "path": "controller/cline-development-adapter.mjs",
+      "sha256": "328c1558afc290003c91235521540bb4754baac7a100a351334cdeafae956f54"
+    },
+    {
+      "path": "controller/cline-development-approval.mjs",
+      "sha256": "cdb0a784a1752950ff8c5cc527ee9c4f885981e3e140175f14040bc2d85bfb93"
+    },
+    {
+      "path": "controller/cline-development-approved-input.mjs",
+      "sha256": "4ee8cd8c9fb43749b83d0fc5c97ae38e2ae40e093760281e3d81f5b77fcd0366"
+    },
+    {
+      "path": "controller/cline-development-child.mjs",
+      "sha256": "6adce1beaad62df3f6b666089e7e595395b169362cd3fa04930cbcd5522310d1"
+    },
+    {
+      "path": "controller/cline-development-delivery-recovery.mjs",
+      "sha256": "65a03fe3ca6ffa72e1147f698ca7b44c905856ba0fd062fe3f773fcfc464fd2f"
+    },
+    {
+      "path": "controller/cline-development-host.mjs",
+      "sha256": "312f4bbd2b50581495e716363b7481f0e1734b5c7ae0a075813e7a76047a89aa"
+    },
+    {
+      "path": "controller/cline-development-manifest-reader.mjs",
+      "sha256": "e1eb4fdae5065100de2b3a09fa7af18687b622a645dbcbeed4c0636fbb13e714"
+    },
+    {
+      "path": "controller/cline-development-patch-validator.mjs",
+      "sha256": "532a388f61721cb7f7d8e112f55378f637b57dfebdeb304709199d4200e9423c"
+    },
+    {
+      "path": "controller/cline-development-private-delivery.mjs",
+      "sha256": "f24028e9e1ce448612aaf173e4878d5440257d9083b1d16243a7330472176894"
+    },
+    {
+      "path": "controller/cline-development-proposal-store.mjs",
+      "sha256": "b9833f4d955cbac8b9a4066f777f184f07c21ef765c900940d8e92733eee54cc"
+    },
+    {
+      "path": "controller/cline-development-request-contract.mjs",
+      "sha256": "ee3299f28deb86843af431cce040ad894aede1a033627495b00ebf15ec599cc3"
+    },
+    {
+      "path": "controller/cline-development-result-contract.mjs",
+      "sha256": "12039af686028eba6430dbbd502151379fc7113bb7482995aab66c2016fb5093"
+    },
+    {
+      "path": "controller/cline-development-sdk-integrity.mjs",
+      "sha256": "88832fd51f2fd4bcb6b5fd5f5f8419d6d3272472559b4c17eaac9ac030b0c2eb"
+    },
+    {
+      "path": "controller/cline-development-sdk.mjs",
+      "sha256": "d0549df4b7aea52d0537ed2b63915717e826aa75a3ab7522592f2024f93acf08"
+    },
+    {
+      "path": "controller/cline-development-source-reader.mjs",
+      "sha256": "2efc9974f8124c2fa664bb60b858606d972f01c9e4ea540d201469de88d7149d"
+    },
+    {
+      "path": "controller/cline-development-stage.mjs",
+      "sha256": "774e921bd1f415b47e0901f1de5d0d1cf0f3477c445b912ed8bb6a7e7cab9560"
+    },
+    {
+      "path": "controller/cline-development-stager.mjs",
+      "sha256": "490998cbff859ef6bc62c41514b47bfd170905f58bf38ffeabcf697e83bc38bc"
+    },
+    {
+      "path": "controller/common.mjs",
+      "sha256": "b8ec848dbe1e96e6d90d219557578ddf83986e6e7815c0c573c05961c2b557d5"
+    },
+    {
+      "path": "controller/engine.mjs",
+      "sha256": "a0945dcda9ea1cf0f5e7703a358226c5578d79a8b41971f241c75904a7b23a6c"
+    },
+    {
+      "path": "controller/entry.mjs",
+      "sha256": "e1f53c0d806a4479b23b1c512beaf0d080abf15d95d962b7355fdd8a4f036786"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "571c3e380d2a67637c1600657adeea20c47f5acedf30ccca07901eb6b8812342"
+    },
+    {
+      "path": "controller/preimage-manifest-stager.mjs",
+      "sha256": "7c2e5266f0adc30e680530a6a784318372ab8dc46cb81ddb6a47dbee26d9e468"
+    },
+    {
+      "path": "controller/upload.mjs",
+      "sha256": "a6ccc53f581cbce0f824eea27fd8f883f9f8b979bd38ddbe51e78c048bcf5c20"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/1"
+}
