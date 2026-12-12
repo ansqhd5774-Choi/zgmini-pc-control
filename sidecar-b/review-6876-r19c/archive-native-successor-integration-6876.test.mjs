@@ -78,7 +78,7 @@ test('Legacy and Native SHA roles are distinct; V3 pin is not rewritten',()=>{
 
 test('failed successor proof falls through to the existing explicit V3 preflight block',()=>{
  const runStart=archive.indexOf('export async function run(');
- const skip=archive.indexOf('archiveHandoff6876.consume()',runStart);
+ const skip=archive.indexOf('archiveHandoff6876.consume(verifyArchiveNativeHandoff6876)',runStart);
  const preflight=archive.indexOf('const cfg=approvedCheck()',runStart);
  assert.ok(skip>runStart&&preflight>skip);
  assert.match(archive.slice(skip,preflight),/report\.status='RETIRED_NATIVE_DUPLICATE'/);
