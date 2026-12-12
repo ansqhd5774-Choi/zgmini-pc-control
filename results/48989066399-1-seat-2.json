@@ -1,0 +1,60 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "0f788bf6a6bd8d03c0cc492796b9b0cc66dc8705",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "e4dd1b2769ee23664bba92426a9db78a3a9e661d",
+  "sourceBranch": "codex/6568-gpt-chat-dispatch-20261212",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": null,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "startedAt": "2026-12-12T15:03:49.050Z",
+  "finishedAt": "2026-12-12T15:07:05.376Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48989066399-1-seat-2",
+  "requestId": "pc-6568-gpt-chat-dispatch-20261212-01",
+  "operation": "cline-development-proposal",
+  "seat": 2,
+  "status": "PASS",
+  "code": "DEV_PROPOSAL_LOCAL_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "DEV_PROPOSAL_LOCAL_VERIFIED",
+    "operationalWrites": 0,
+    "d1Writes": 0,
+    "modelInferenceCalls": null,
+    "providerCalls": null,
+    "durationMs": 114428,
+    "terminationVerified": true,
+    "sourceVerified": true,
+    "proposalValidated": true,
+    "proposalOnly": true,
+    "proposal": {
+      "status": "PROPOSAL_STORED",
+      "code": "DEV_PROPOSAL_LOCAL_VERIFIED",
+      "sha256": "cbe557e817e0eb2c8cc64f957b70d0edccdb0b9112bb7a035c44e0580289637d",
+      "bytes": 1661,
+      "changesCount": 1,
+      "proposalOnly": true
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 4,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "0f788bf6a6bd8d03c0cc492796b9b0cc66dc8705",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "e8b087ad8f32de99a98617e3973fb4705f7ba4ffa2baff912621f8c045fc9ebc",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
