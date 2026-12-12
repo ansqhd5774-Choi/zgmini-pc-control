@@ -205,3 +205,5 @@ GitHub 직접 접속이 DNS 제한으로 실패한 동일 실행 환경에서는
 **2026-12-04 공통 연구 실행:** 저장자료를 읽는 새로운 연구 export는 [공통 연구 실행 계약](docs/operations/independent-research-execution.md)의 `pc-independent-research`를 사용한다. 불변 source SHA·함수·인자·입력 읽기 범위를 요청에 담고 작업별 Controller 등록/설치·지원 요청 대기를 반복하지 않는다. 기존 쓰기·게시·복구는 기존 효과별 경로를 유지한다. 실제 실행 결과 회수 전에는 기능 완료나 데이터 부족을 단정하지 않는다.
 
 **2026-12-04 상세 연구 결과 전달:** [공통 연구 실행·회수](docs/operations/independent-research-execution.md)의 비공개 저장소 전달을 사용한다. 공개 RESEARCH_RESULT의 privateDelivery.repository/path를 GitHub fetch_file로 읽으면 value 전체를 회수한다. 실행 성공만으로 상세 결과 수신 완료를 선언하지 않는다. 함수·결과 필드별 재등록/재설치와 기존 계산 재실행 없이 보존 결과 전달만 재개한다.
+
+**시운전 종료·정규 운영 전환(2026-12-13):** 요청 범위 실제 기능 검증 완료 후 원장·Issue/PR을 정리하고 종료한다. 미래 반복 검증·비차단 개선은 추가 Gate가 아니다. 필수 기능 실패와 안전·무결성 위험은 제외하며 미입증 범위는 명시한다. [공통 정본](docs/PC_AUTOMATION_STANDARD.md#시운전-종료와-정규-운영-전환--2026-12-13-사용자-확정)을 따른다.
