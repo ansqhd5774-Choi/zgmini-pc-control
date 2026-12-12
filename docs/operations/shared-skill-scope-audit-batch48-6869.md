@@ -1,0 +1,10 @@
+# #6869 Batch48 scope and source-of-truth audit
+Issue #6869 current body is controlling scope: information collection and design only; no operating adoption or execution request; no PC install, workflow, operation, controller, runner, schedule, or production changes. Earlier batch summaries that imply broader execution/approval are subordinate and must not override this.
+Pinned branch codex/shared-skill-library-20261212 source reads:
+- config/operations.json blob 1bdf831c7c6f57b19f57bb2da9d7f8112bb79d11: schema ZGMINI_PC_OPERATIONS_V1, 77 registered operations at this pin. A-grade registration is not proof that each operation is a reusable general skill.
+- controller/operations.mjs blob 56d08ee9fe8d7fd5192f93931ab429443246996d: 83 imports, 11 exports, 79 .mjs references; static inventory only, not full operation execution map.
+- docs/SUCCESS_EVIDENCE_REUSE.md blob 58ea96330704ed6d604968c2149a608846a661e9: existing successful evidence chain and reuse criteria; do not duplicate evidence or create new gates.
+- docs/operations/controller-operation-runbook.md blob e6a554b66bc0d56e3441a9aedb48000181c34900: prefer existing execution route; capability gaps do not justify new adapters or gates.
+- Product package.json at pin 584c3aec41edb91ca0b3a51c467fcddc9efa9022 blob b45162295d38683d9d8014b9db501ecc8d7a2614 confirms Node test scripts exist, but no test was run in this information-only batch.
+Historical reconciliation unchanged: 293/3485 (8.41%) provisional only; 257 unique named paths in available ledgers, 36 controller credits not enumerated from missing B33–35 records, denominator 3485 unverified. Controller 199 reported, product 94 derived after B44/B45 duplicate. This is not a certified full inventory.
+Current six issue workstreams remain information/design checklists, not production gates. Next work should reconstruct a source-backed inventory using available repository tree/history capabilities, separately cover PowerShell/CMD/Node and successful/failure evidence, then design minimal discoverable skill metadata without duplicating operations contracts. No production files changed.
