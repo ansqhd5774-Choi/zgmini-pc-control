@@ -19,3 +19,7 @@
 
 원본 #6879, 이미 등록된 후속 요청 #6880, 승인 #6878을 재사용한다. #6881은 결함 처리 원장이며 실행 요청이 아니다. 소스 구현·CI와 운영 반영·실제 설치 성공은 구분한다. 실제 결과 확보 전에는 이 문서를 설치 완료 증거로 사용하지 않는다.
 오류 이름별 새 허용목록을 만들지 않는다. 현재 clean/CAS/무변경 증거 확인 뒤에도 기존 updater의 전체 validate를 다시 거치므로, 해소되지 않은 정책은 변경 전에 그대로 중단한다. #6880의 Cline 신규 B급 operation 정책 거부는 #6568 범위이며 이 개선이 해당 권한을 부여하지 않는다.
+
+## 2026-12-12 실제 승인 경로 검증
+
+PR #6882·#6885 구현과 Receiver 85b641b 운영 반영을 확인했다. Windows 유지보수 회귀는 417/417 PASS다. 기존 #6880이 #6879의 동일 승인 효과를 이어받아 실제 validate까지 진행했으며 원본 4개 기록의 해시가 보존됐다. #6880의 최종 결과는 CONTROLLER_NEW_OPERATION_NOT_READONLY_A / PREVALIDATION_UNTOUCHED_VERIFIED이며 설치 성공이 아니다. Cline 신규 B급 operation 정책은 #6568에서 처리한다. 추가 설치 요청을 만들거나 정책을 우회하지 않는다. Watchdog는 코드·19모듈을 보존하고 실제 Receiver manifest 연결만 갱신한다. [최종 운영 증거·원장](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6881)을 따른다.
