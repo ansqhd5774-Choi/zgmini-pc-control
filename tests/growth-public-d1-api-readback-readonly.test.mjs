@@ -30,13 +30,10 @@ function publicBody(){
  }));
  const domain={
   id:'growth',status:'READY',methodologyVersion:'GROWTH_R2_G16_CANDIDATE_R1',
-  freshness:'STORED_D1_HISTORY_ONLY',asOfDate:DAY,score:52.25,missingFactors:[],
+  freshness:'STORED_D1_HISTORY_ONLY',score:52.25,missingFactors:[],
   inputSnapshotId:'a'.repeat(64),
   interpretation:'Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight',
   indicators,trend:[{label:DAY,value:52.25}],
-  growthActualHistory:{historyMode:'STORED_DAILY_GROWTH_R2',
-   methodologyVersion:'GROWTH_R2_G16_CANDIDATE_R1',asOfDate:DAY,
-   points:[{date:DAY,value:52.25}]},
   growthBackcast:{historyMode:'CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT',
    policy:'GROWTH_R2_DAILY_OBSERVATION_REFERENCE_V1',lookAheadSafe:false,
    methodologyVersion:'GROWTH_R2_G16_CANDIDATE_R1',asOfDate:DAY,
@@ -45,12 +42,17 @@ function publicBody(){
  return {status:'SUCCESS',asOfDate:DAY,domains:[domain]};
 }
 function fixture(){
- const body=publicBody(),raw=JSON.stringify(body);
- const row={body:raw,stored_at:STORED_AT};
- const local={current:{...row},day:{...row},storageDay:DAY,sqliteOpened:true};
- const remote={current:{...row},day:{...row}};
- const api={httpStatus:200,body:structuredClone(body),bodyHash:hash(raw),storedAt:ISO};
- return {body,raw,row,local,remote,api};
+ const publicValue=publicBody(),publicRaw=JSON.stringify(publicValue);
+ const localValue=structuredClone(publicValue);
+ localValue.domains[0].growthActualHistory={historyMode:'STORED_DAILY_GROWTH_R2',
+  methodologyVersion:'GROWTH_R2_G16_CANDIDATE_R1',asOfDate:DAY,
+  points:[{date:DAY,value:52.25}]};
+ const localRaw=JSON.stringify(localValue),localRow={body:localRaw,stored_at:STORED_AT};
+ const publicRow={body:publicRaw,stored_at:STORED_AT};
+ const local={current:{...localRow},day:{...localRow},storageDay:DAY,sqliteOpened:true};
+ const remote={current:{...publicRow},day:{...publicRow}};
+ const api={httpStatus:200,body:structuredClone(publicValue),bodyHash:hash(publicRaw),storedAt:ISO};
+ return {publicValue,publicRaw,localValue,localRaw,localRow,publicRow,local,remote,api};
 }
 const root='E:/ZGmini/data';
 const call=async(f,overrides={})=>inspectGrowthPublicReadback(root,{
@@ -61,45 +63,61 @@ const call=async(f,overrides={})=>inspectGrowthPublicReadback(root,{
  ...overrides
 });
 
-test('Growth A readback proves local/D1 raw current-day and public Growth projection equality',async()=>{
+test('Growth A readback verifies local actual history plus D1 current/day and public projection parity',async()=>{
  const f=fixture(),r=await call(f);
- assert.equal(r.status,'PASS',JSON.stringify(r));assert.equal(r.code,'GROWTH_D1_API_LOCAL_CURRENT_DAY_MATCHED');
+ assert.equal(r.status,'PASS',JSON.stringify(r));
+ assert.equal(r.code,'GROWTH_D1_API_LOCAL_PUBLIC_PROJECTION_MATCHED');
  assert.deepEqual(r.checks,{
-  localCurrentPresent:true,localDayPresent:true,localCurrentDayMatch:true,
-  d1CurrentPresent:true,d1DayPresent:true,d1CurrentMatchesLocal:true,d1DayMatchesLocal:true,
-  apiGrowthContractValid:true,apiGrowthMatchesD1Current:true,apiStoredAtMatchesD1:true,
-  localGenerationStable:true,publicSnapshotFresh:true
+  localCurrentPresent:true,localDayPresent:true,localGrowthValid:true,localActualHistoryValid:true,
+  localCurrentDayRawMatch:true,d1CurrentPresent:true,d1DayPresent:true,d1CurrentDayRawMatch:true,
+  d1CurrentGrowthValid:true,d1DayGrowthValid:true,d1CurrentMatchesLocalPublicProjection:true,
+  d1DayMatchesLocalPublicProjection:true,apiGrowthValid:true,apiGrowthMatchesD1Current:true,
+  apiStoredAtMatchesD1:true,publicSnapshotFresh:true,localGenerationStable:true
  });
  assert.equal(r.growth.valid,true);assert.equal(r.growth.indicatorCount,24);
  assert.equal(r.growth.actualHistoryCount,1);assert.equal(r.growth.referenceHistoryCount,365);
  assert.equal(r.growth.displayDays,366);assert.equal(r.growth.notPit,true);
+ assert.equal(r.rawParity.localCurrentEqualsD1Current,false);
+ assert.equal(r.rawParity.localDayEqualsD1Day,false);
+ assert.equal(r.rawParity.apiBytesEqualD1Current,true);
  assert.equal(r.operationalWrites,0);assert.equal(r.providerCalls,0);
  assert.equal(r.d1Writes,0);assert.equal(r.automaticRetries,0);
- assert.equal(JSON.stringify(r).includes(f.raw),false);
- assert.equal(JSON.stringify(r).includes(hash(f.raw)),false);
+ assert.equal(JSON.stringify(r).includes(f.localRaw),false);
+ assert.equal(JSON.stringify(r).includes(hash(f.localRaw)),false);
+ assert.equal(JSON.stringify(r).includes(hash(f.publicRaw)),false);
 });
 
-test('D1 current body-byte difference is not hidden by equal Growth values',async()=>{
+test('D1 current and dated rows must be byte-identical for one as-of day',async()=>{
  const f=fixture();f.remote.current.body+=' ';
  const r=await call(f);
- assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_D1_BODY_MISMATCH');
- assert.equal(r.checks.d1CurrentMatchesLocal,false);
+ assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_D1_CURRENT_DAY_RAW_MISMATCH');
+ assert.equal(r.checks.d1CurrentDayRawMatch,false);
  assert.equal(r.operationalWrites,0);assert.equal(r.d1Writes,0);
 });
 
-test('D1 dated snapshot difference is independently detected',async()=>{
- const f=fixture();f.remote.day.body=JSON.stringify({...f.body,asOfDate:'2026-12-11'});
+test('D1 dated snapshot with a different as-of date fails closed',async()=>{
+ const f=fixture();f.remote.day.body=JSON.stringify({...f.publicValue,asOfDate:'2026-12-11'});
  const r=await call(f);
- assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_D1_BODY_MISMATCH');
- assert.equal(r.checks.d1DayMatchesLocal,false);
+ assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_D1_CURRENT_DAY_RAW_MISMATCH');
 });
 
-test('public API Growth projection mismatch is distinguished from raw D1 row parity',async()=>{
- const f=fixture();f.api.body.domains[0].interpretation+='; public projection changed';
+test('D1 current/day public projection must match the local Growth projection',async()=>{
+ const f=fixture();
+ const changed=structuredClone(f.publicValue);
+ changed.domains[0].interpretation+='; changed projection';
+ f.remote={current:{body:JSON.stringify(changed),stored_at:STORED_AT},day:{body:JSON.stringify(changed),stored_at:STORED_AT}};
+ const r=await call(f);
+ assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_D1_PUBLIC_PROJECTION_MISMATCH');
+ assert.equal(r.checks.d1CurrentGrowthValid,true);
+ assert.equal(r.checks.d1CurrentMatchesLocalPublicProjection,false);
+});
+
+test('public API Growth projection mismatch is distinguished from D1 row parity',async()=>{
+ const f=fixture();f.api.body.domains[0].interpretation+='; api changed';
  const r=await call(f);
  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_PUBLIC_API_MISMATCH');
- assert.equal(r.checks.d1CurrentMatchesLocal,true);
- assert.equal(r.checks.apiGrowthContractValid,true);
+ assert.equal(r.checks.d1CurrentMatchesLocalPublicProjection,true);
+ assert.equal(r.checks.apiGrowthValid,true);
  assert.equal(r.checks.apiGrowthMatchesD1Current,false);
 });
 
@@ -111,11 +129,19 @@ test('public API timestamp mismatch is not treated as a same-snapshot match',asy
  assert.equal(r.checks.apiStoredAtMatchesD1,false);
 });
 
+test('API JSON serialization may differ while the Growth projection and snapshot time match',async()=>{
+ const f=fixture();f.api.bodyHash=hash(f.publicRaw+' ');
+ const r=await call(f);
+ assert.equal(r.status,'PASS',JSON.stringify(r));
+ assert.equal(r.rawParity.apiBytesEqualD1Current,false);
+ assert.equal(r.checks.apiGrowthMatchesD1Current,true);
+});
+
 test('HTTP unavailable is bounded and never represented as D1 success',async()=>{
  const f=fixture();f.api={httpStatus:503,body:null,bodyHash:null,storedAt:null};
  const r=await call(f);
  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_PUBLIC_API_UNAVAILABLE');
- assert.equal(r.checks.d1CurrentMatchesLocal,true);
+ assert.equal(r.checks.d1CurrentMatchesLocalPublicProjection,true);
  assert.equal(r.operationalWrites,0);assert.equal(r.automaticRetries,0);
 });
 
@@ -125,11 +151,11 @@ test('missing D1 row fails closed',async()=>{
  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_D1_SNAPSHOT_MISSING');
 });
 
-test('invalid Growth methodology or incomplete feature coverage fails closed',async()=>{
+test('invalid Growth methodology fails closed',async()=>{
  const f=fixture();f.api.body.domains[0].methodologyVersion='OTHER';
  const r=await call(f);
  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_PUBLIC_API_DOMAIN_INVALID');
- assert.equal(r.checks.apiGrowthContractValid,false);
+ assert.equal(r.checks.apiGrowthValid,false);
 });
 
 test('a local generation change during the read is STATE_UNKNOWN, with no retries',async()=>{
@@ -142,12 +168,12 @@ test('a local generation change during the read is STATE_UNKNOWN, with no retrie
  assert.equal(r.automaticRetries,0);
 });
 
-test('Growth validator requires the complete non-PIT reference and actual history contracts',async()=>{
+test('Growth local verifier requires actual history and rejects a PIT-unsafe backcast',async()=>{
  const f=fixture();f.local.current.body=JSON.stringify({
-  ...f.body,domains:[{...f.body.domains[0],growthBackcast:{...f.body.domains[0].growthBackcast,lookAheadSafe:true}}]
+  ...f.localValue,domains:[{...f.localValue.domains[0],
+   growthBackcast:{...f.localValue.domains[0].growthBackcast,lookAheadSafe:true}}]
  });
  f.local.day={...f.local.current};
- f.remote={current:{...f.local.current},day:{...f.local.day}};
  const r=await call(f);
  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_LOCAL_BODY_CONTRACT_INVALID');
 });
