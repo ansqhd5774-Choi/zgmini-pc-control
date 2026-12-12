@@ -194,3 +194,15 @@ test('bad public status, future snapshot date, or trend mismatch fails validatio
   assert.equal(r.code,'LOCAL_GROWTH_INVALID');
  }
 });
+
+test('calendar dates require real YYYY-MM-DD values and reject rollover dates',async()=>{
+ for(const invalidDay of ['2026-02-30','2026-2-3','2027-01-01']){
+  const invalid=JSON.stringify({...body(),asOfDate:invalidDay});
+  const setup=fixed();
+  setup.localRead=async()=>({state:'READ',storageDay:DAY,
+   current:{body:invalid,stored_at:STORED},day:{body:invalid,stored_at:STORED}});
+  const r=await inspectGrowthPublicReadback('E:/ZGmini/data',setup);
+  assert.equal(r.status,'STATE_UNKNOWN');
+  assert.equal(r.code,'LOCAL_GROWTH_INVALID');
+ }
+});
