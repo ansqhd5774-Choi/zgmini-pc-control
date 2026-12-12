@@ -59,7 +59,7 @@ function growthDomain(body){
    (i>0&&d.trend[i-1].label>=p.label))return null;
  }
  const last=d.trend.at(-1);
- if(last.label>body.asOfDate||last.label.slice(0,7)!==body.asOfDate.slice(0,7))return null;
+ if(last.label!==body.asOfDate||last.value!==d.score)return null;
  return {snapshotDate:body.asOfDate,score:d.score,methodologyVersion:d.methodologyVersion,
   coverage:d.coverage,indicatorCount:d.indicators.length,trendPointCount:d.trend.length};
 }
