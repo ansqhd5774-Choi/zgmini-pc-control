@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_CLINE_APPROVAL_V1",
+  "status": "APPROVED",
+  "scope": "PROPOSAL_ONLY",
+  "request": {
+    "schema": "ZGMINI_CLINE_DEVELOPMENT_REQUEST_V1",
+    "requestId": "pc-6568-cline-global-rules-20261212-01",
+    "issueNumber": 6913,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "e4dd1b2769ee23664bba92426a9db78a3a9e661d",
+    "targetBranch": "codex/6568-cline-global-rules-20261212",
+    "operation": "development-patch",
+    "allowedFiles": [
+      "docs/CLINE_GLOBAL_RULES.md"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Update only docs/CLINE_GLOBAL_RULES.md. Append exactly two concise Korean bullet points immediately after the line beginning '- Full standard:'. First: distinguish the interactive auto-free router (VSCode-AI-Router) from the separate Controller-managed development proposal operation. Second: describe its safeguards: Owner-authenticated pc-job plus matching ZGMINI_CLINE_APPROVAL_V1 manifest; exact approved source/branch/files; fixed local Ollama qwen3:8b with one SDK iteration and proposal-only validation; no patch application, arbitrary commands, or operational writes; execution PASS is separate from private DELIVERED and requires existing user-session recovery plus remote hash readback. Do not change other text, files, settings, code, tests, or workflows. Keep both bullets brief."
+  },
+  "spec": {
+    "requestId": "pc-6568-cline-global-rules-20261212-01",
+    "issueNumber": 6913,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "e4dd1b2769ee23664bba92426a9db78a3a9e661d",
+    "targetBranch": "codex/6568-cline-global-rules-20261212",
+    "operation": "development-patch",
+    "approvedAllowedFiles": [
+      "docs/CLINE_GLOBAL_RULES.md"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Update only docs/CLINE_GLOBAL_RULES.md. Append exactly two concise Korean bullet points immediately after the line beginning '- Full standard:'. First: distinguish the interactive auto-free router (VSCode-AI-Router) from the separate Controller-managed development proposal operation. Second: describe its safeguards: Owner-authenticated pc-job plus matching ZGMINI_CLINE_APPROVAL_V1 manifest; exact approved source/branch/files; fixed local Ollama qwen3:8b with one SDK iteration and proposal-only validation; no patch application, arbitrary commands, or operational writes; execution PASS is separate from private DELIVERED and requires existing user-session recovery plus remote hash readback. Do not change other text, files, settings, code, tests, or workflows. Keep both bullets brief."
+  }
+}
