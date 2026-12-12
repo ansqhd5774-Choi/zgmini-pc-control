@@ -14,10 +14,30 @@ const METHOD='GROWTH_R2_G16_CANDIDATE_R1';
 const BACKCAST_POLICY='GROWTH_R2_DAILY_OBSERVATION_REFERENCE_V1';
 const ACTUAL_MODE='STORED_DAILY_GROWTH_R2';
 const BACKCAST_MODE='CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT';
-const GROWTH_FEATURE_IDS=Object.freeze([
- 'G010','G011','G012','G013','G014','G015','G016','G017','G018','G019','G020','G021',
- 'G022','G023','G024','G035','G036','G040','G042','G043','G044','G060','G061','G062'
+const GROWTH_FEATURES=Object.freeze([
+ ['G010','Census M3',0.010416666666666666],['G011','Census M3',0.010416666666666666],
+ ['G012','Census M3',0.010416666666666666],['G013','Census M3',0.010416666666666666],
+ ['G014','Census M3',0.010416666666666666],['G015','Census M3',0.08333333333333333],
+ ['G016','Census M3',0.010416666666666666],['G017','Census M3 derived',0.010416666666666666],
+ ['G018','Census M3 derived',0.010416666666666666],
+ ['G019','Federal Reserve G.17',0.020833333333333332],
+ ['G020','Federal Reserve G.17',0.020833333333333332],
+ ['G021','Federal Reserve G.17',0.020833333333333332],
+ ['G022','Federal Reserve G.17',0.020833333333333332],
+ ['G023','Federal Reserve G.17',0.041666666666666664],
+ ['G024','Federal Reserve G.17',0.041666666666666664],
+ ['G035','BLS CES',0.03333333333333333],['G036','BLS CES',0.03333333333333333],
+ ['G040','BLS CES',0.03333333333333333],['G042','BLS CES',0.03333333333333333],
+ ['G043','BLS CES',0.03333333333333333],['G044','BLS CES',0.16666666666666666],
+ ['G060','Census BFS',0.1111111111111111],['G061','Census BFS',0.1111111111111111],
+ ['G062','Census BFS',0.1111111111111111]
 ]);
+const GROWTH_FEATURE_IDS=Object.freeze(GROWTH_FEATURES.map(x=>x[0]));
+function releaseDeadline(value,months){
+ const date=new Date(value),m=date.getUTCMonth()+months;
+ return new Date(Date.UTC(date.getUTCFullYear()+Math.floor(m/12),((m%12)+12)%12,
+  date.getUTCDate(),23,59,59,999));
+}
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const score=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100;
 const strictDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&
@@ -83,15 +103,21 @@ function growthEvidence(body){
   !Array.isArray(d.indicators)||d.indicators.length!==GROWTH_FEATURE_IDS.length||
   !Array.isArray(d.trend)||d.trend.length<1||d.trend.length>367)
   return {valid:false,code:'GROWTH_CURRENT_CONTRACT_INVALID'};
- for(let i=0;i<GROWTH_FEATURE_IDS.length;i++){
-  const x=d.indicators[i];
-  if(x?.id!==GROWTH_FEATURE_IDS[i]||x.status!=='READY'||
-   !score(x.score)||typeof x.source!=='string'||!x.source||
-   !strictDay(x.observationDate)||x.observationDate>d.asOfDate||
-   typeof x.availableAt!=='string'||!Number.isFinite(Date.parse(x.availableAt))||
-   Date.parse(x.availableAt)>Date.parse(d.asOfDate+'T23:59:59.999Z'))
+ let weighted=0;
+ const cutoff=Date.parse(d.asOfDate+'T23:59:59.999Z');
+ for(let i=0;i<GROWTH_FEATURES.length;i++){
+  const [id,source,weight]=GROWTH_FEATURES[i],x=d.indicators[i];
+  const available=typeof x?.availableAt==='string'&&Number.isFinite(Date.parse(x.availableAt))?
+   Date.parse(x.availableAt):NaN;
+  if(x?.id!==id||x.status!=='READY'||x.source!==source||
+   !score(x.score)||!strictDay(x.observationDate)||x.observationDate>d.asOfDate||
+   !Number.isFinite(available)||available>cutoff||
+   releaseDeadline(x.availableAt,2).getTime()<cutoff)
    return {valid:false,code:'GROWTH_FACTOR_SET_INVALID'};
+  weighted+=x.score*weight;
  }
+ if(Math.abs(weighted-d.score)>1e-6)
+  return {valid:false,code:'GROWTH_WEIGHTED_SCORE_INVALID'};
  let previous='';
  for(const p of d.trend){
   const date=p?.label??p?.date, value=p?.value===null?null:(p?.value??p?.score);
@@ -125,8 +151,9 @@ function growthEvidence(body){
   !Array.isArray(backcast.points)||backcast.points.length!==expected)
   return {valid:false,code:'GROWTH_REFERENCE_HISTORY_INVALID'};
  previous='';
- for(const p of backcast.points){
-  if(!strictDay(p?.date)||p.date<=previous||p.date<start||p.date>=d.asOfDate||
+ for(let i=0;i<backcast.points.length;i++){
+  const p=backcast.points[i],expectedDate=new Date(Date.parse(start+'T00:00:00.000Z')+i*86400000).toISOString().slice(0,10);
+  if(!strictDay(p?.date)||p.date!==expectedDate||
    !(p.status==='READY'&&score(p.value)||p.status==='PARTIAL'&&p.value===null))
    return {valid:false,code:'GROWTH_REFERENCE_POINT_INVALID'};
   previous=p.date;
