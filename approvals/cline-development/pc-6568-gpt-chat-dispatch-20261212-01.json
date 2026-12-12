@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_CLINE_APPROVAL_V1",
+  "status": "APPROVED",
+  "scope": "PROPOSAL_ONLY",
+  "request": {
+    "schema": "ZGMINI_CLINE_DEVELOPMENT_REQUEST_V1",
+    "requestId": "pc-6568-gpt-chat-dispatch-20261212-01",
+    "issueNumber": 7025,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "e4dd1b2769ee23664bba92426a9db78a3a9e661d",
+    "targetBranch": "codex/6568-gpt-chat-dispatch-20261212",
+    "operation": "development-patch",
+    "allowedFiles": [
+      "docs/CLINE_GLOBAL_RULES.md"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Update only docs/CLINE_GLOBAL_RULES.md. Add one concise Korean bullet immediately after the line beginning '- Full standard:' that describes the normal GPT-chat-to-Cline dispatch: GPT defines the exact task and scope, creates one Owner-authenticated pc-job Issue with the canonical title 'pc-job', label 'pc-job', compact ZGMINI_PC_JOB_V1 JSON, and matching ZGMINI_CLINE_APPROVAL_V1 manifest; the existing Controller admits and runs Cline with local Ollama; result JSON/TXT and private artifact are returned and independently read back by GPT. State clearly that scheduled monitoring is result discovery, not the dispatch mechanism. Do not change other text, files, settings, code, tests, or workflows. No patch application, arbitrary commands, or operational writes."
+  },
+  "spec": {
+    "requestId": "pc-6568-gpt-chat-dispatch-20261212-01",
+    "issueNumber": 7025,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "e4dd1b2769ee23664bba92426a9db78a3a9e661d",
+    "targetBranch": "codex/6568-gpt-chat-dispatch-20261212",
+    "operation": "development-patch",
+    "approvedAllowedFiles": [
+      "docs/CLINE_GLOBAL_RULES.md"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Update only docs/CLINE_GLOBAL_RULES.md. Add one concise Korean bullet immediately after the line beginning '- Full standard:' that describes the normal GPT-chat-to-Cline dispatch: GPT defines the exact task and scope, creates one Owner-authenticated pc-job Issue with the canonical title 'pc-job', label 'pc-job', compact ZGMINI_PC_JOB_V1 JSON, and matching ZGMINI_CLINE_APPROVAL_V1 manifest; the existing Controller admits and runs Cline with local Ollama; result JSON/TXT and private artifact are returned and independently read back by GPT. State clearly that scheduled monitoring is result discovery, not the dispatch mechanism. Do not change other text, files, settings, code, tests, or workflows. No patch application, arbitrary commands, or operational writes."
+  }
+}
