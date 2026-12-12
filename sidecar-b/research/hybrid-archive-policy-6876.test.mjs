@@ -1,0 +1,231 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  decideHybridArchive,
+  isHybridSlotReclaimable,
+  planHybridSlotReservation,
+} from './hybrid-archive-policy-6876.mjs';
+
+const legacyHead='72e78ff9fa311840b573973198db2a48fdda76ad';
+const nativeSource='477ef911035099844d1524ea223adaef9bb7ba1b';
+const requestId='22720000-6912-4e7c-9a51-202612120007';
+const manifestSha256='6d81588d54c3fc59faaac3b1812dd2abc34da79130b131e728956f4241331664';
+const runId='398d202b-2b47-45d0-ab96-d744f44101ea';
+const cycleId='8813b946-fcc3-41d8-9095-0066ae117afe';
+
+function nativeFixture(overrides={}) {
+ const input={
+  legacy:{head:legacyHead,configSource:legacyHead,approvedDescendant:true,worktreeClean:true,legacyContractVerified:true},
+  nativeSelection:{source:nativeSource,requestId,manifestSha256,activationId:requestId},
+  completed:{
+   executionMode:'NATIVE',status:'COMPLETE',collectionStatus:'COMPLETE',publicationExit:0,
+   coreCheckoutSourceSha:nativeSource,coreCycleId:cycleId,
+   coreReleaseExecution:{source:nativeSource,requestId,manifestSha256,activationId:requestId,
+    runId,pid:48400,nativeOriginVerified:true},
+   coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,
+    writer:{source:nativeSource,status:'VERIFIED',mode:'PUBLISH'}},
+  },
+  writer:{source:nativeSource,status:'VERIFIED',mode:'PUBLISH',coreCycleId:cycleId},
+  publication:{source:nativeSource,status:'VERIFIED',coreCycleId:cycleId},
+  launchReceipt:{source:nativeSource,status:'CHILD_EXIT_OBSERVED',exitCode:0,runId},
+  outer:{sameInvocationVerified:true,activeCoreCycle:false,producerCreatedAtMs:1000,consumerCreatedAtMs:2000},
+  requiredEffects:[{name:'cnn-observation',required:true,status:'VERIFIED'},
+   {name:'composite-publication',required:true,status:'VERIFIED'}],
+ };
+ return {
+  ...input,...overrides,
+  legacy:{...input.legacy,...(overrides.legacy??{})},
+  nativeSelection:{...input.nativeSelection,...(overrides.nativeSelection??{})},
+  completed:{...input.completed,...(overrides.completed??{})},
+  writer:{...input.writer,...(overrides.writer??{})},
+  publication:{...input.publication,...(overrides.publication??{})},
+  launchReceipt:{...input.launchReceipt,...(overrides.launchReceipt??{})},
+  outer:{...input.outer,...(overrides.outer??{})},
+ };
+}
+function legacyFixture(overrides={}) {
+ const input={
+  completed:{executionMode:'LEGACY',status:'COMPLETE',coreCheckoutSourceSha:legacyHead,
+   coreCycleId,runId,publicationExit:0},
+  legacy:{executionMode:'LEGACY',head:legacyHead,configSource:legacyHead,
+   approvedDescendant:true,approvedManifestSetVerified:true,
+   legacyContractVerified:true,worktreeClean:true},
+  writer:{source:legacyHead,status:'VERIFIED',mode:'LEGACY_ARCHIVE_COMPATIBLE',coreCycleId},
+  launchReceipt:{source:legacyHead,status:'CHILD_EXIT_OBSERVED',exitCode:0,runId},
+  outer:{sameInvocationVerified:true,activeCoreCycle:false,producerCreatedAtMs:1000,consumerCreatedAtMs:2000},
+ };
+ return {
+  ...input,...overrides,
+  completed:{...input.completed,...(overrides.completed??{})},
+  legacy:{...input.legacy,...(overrides.legacy??{})},
+  writer:{...input.writer,...(overrides.writer??{})},
+  launchReceipt:{...input.launchReceipt,...(overrides.launchReceipt??{})},
+  outer:{...input.outer,...(overrides.outer??{})},
+ };
+}
+
+test('verified Native execution retires only duplicate Archive work',()=>{
+ const d=decideHybridArchive(nativeFixture());
+ assert.equal(d.mode,'NATIVE_VERIFIED');
+ assert.equal(d.action,'RETIRE_DUPLICATE_ARCHIVE');
+ assert.equal(d.receiptStatus,'RETIRED_NATIVE_DUPLICATE');
+ assert.equal(d.executionAuthorized,false);
+});
+
+test('verified Legacy execution preserves the original Archive work',()=>{
+ const d=decideHybridArchive(legacyFixture());
+ assert.equal(d.mode,'LEGACY_PRESERVE');
+ assert.equal(d.action,'RUN_LEGACY_ARCHIVE');
+ assert.equal(d.receiptStatus,'LEGACY_ARCHIVE_CONTINUED');
+ assert.equal(d.executionAuthorized,false);
+});
+
+test('absence of a Native selector never implies Legacy mode',()=>{
+ const d=decideHybridArchive({completed:{status:'COMPLETE'}});
+ assert.equal(d.mode,'UNKNOWN_OR_FAILED');
+ assert.equal(d.reason,'EXECUTION_MODE_NOT_PROVEN');
+});
+
+test('Native selection without exact completion cannot fall back to Legacy',()=>{
+ const d=decideHybridArchive({...legacyFixture(),nativeSelection:{source:nativeSource}});
+ assert.equal(d.mode,'UNKNOWN_OR_FAILED');
+ assert.equal(d.reason,'EXECUTION_MODE_NOT_PROVEN');
+});
+
+test('Legacy completion is rejected when current execution mode is unknown',()=>{
+ const d=decideHybridArchive(legacyFixture({completed:{executionMode:'UNKNOWN'}}));
+ assert.equal(d.mode,'UNKNOWN_OR_FAILED');
+});
+
+test('Legacy approved-manifest evidence is mandatory',()=>{
+ const d=decideHybridArchive(legacyFixture({legacy:{approvedManifestSetVerified:false}}));
+ assert.equal(d.reason,'LEGACY_RESTORE_NOT_VERIFIED');
+});
+
+test('Legacy must preserve the exact Legacy HEAD/config relationship',()=>{
+ const d=decideHybridArchive(legacyFixture({legacy:{configSource:nativeSource}}));
+ assert.equal(d.reason,'LEGACY_RESTORE_NOT_VERIFIED');
+});
+
+test('Legacy must have a clean approved worktree',()=>{
+ const d=decideHybridArchive(legacyFixture({legacy:{worktreeClean:false}}));
+ assert.equal(d.reason,'LEGACY_RESTORE_NOT_VERIFIED');
+});
+
+test('Native source, request, manifest and activation must match',()=>{
+ const cases=[
+  {nativeSelection:{source:legacyHead}},
+  {nativeSelection:{requestId:'invalid'}},
+  {nativeSelection:{manifestSha256:'bad'}},
+  {nativeSelection:{activationId:'32720000-6912-4e7c-9a51-202612120007'}},
+ ];
+ for(const patch of cases)assert.equal(decideHybridArchive(nativeFixture(patch)).mode,'UNKNOWN_OR_FAILED');
+});
+
+test('Native completed checkout must match the selected Native source',()=>{
+ const d=decideHybridArchive(nativeFixture({completed:{coreCheckoutSourceSha:legacyHead}}));
+ assert.equal(d.reason,'NATIVE_COMPLETION_NOT_VERIFIED');
+});
+
+test('Native origin and exact run identity are mandatory',()=>{
+ assert.equal(decideHybridArchive(nativeFixture({completed:{
+  coreReleaseExecution:{nativeOriginVerified:false},
+ }})).reason,'NATIVE_COMPLETION_NOT_VERIFIED');
+ assert.equal(decideHybridArchive(nativeFixture({launchReceipt:{runId:'498d202b-2b47-45d0-ab96-d744f44101ea'}})).reason,'NATIVE_LAUNCH_RECEIPT_MISMATCH');
+});
+
+test('Native Core Cycle and Writer Cycle must match',()=>{
+ const d=decideHybridArchive(nativeFixture({writer:{coreCycleId:'9813b946-fcc3-41d8-9095-0066ae117afe'}}));
+ assert.equal(d.reason,'NATIVE_WRITER_MISMATCH');
+});
+
+test('Native Publication must match the selected source and Cycle',()=>{
+ const d=decideHybridArchive(nativeFixture({publication:{source:legacyHead}}));
+ assert.equal(d.reason,'NATIVE_PUBLICATION_MISMATCH');
+});
+
+test('Native outer invocation must be proven and no Core cycle may remain active',()=>{
+ assert.equal(decideHybridArchive(nativeFixture({outer:{sameInvocationVerified:false}})).reason,'OUTER_INVOCATION_NOT_VERIFIED');
+ assert.equal(decideHybridArchive(nativeFixture({outer:{activeCoreCycle:true}})).reason,'OUTER_INVOCATION_NOT_VERIFIED');
+});
+
+test('PARTIAL collection is not a global gate when required Native effects are verified',()=>{
+ const d=decideHybridArchive(nativeFixture({completed:{status:'COMPLETE_WITH_COLLECTION_GAPS',collectionStatus:'PARTIAL'}}));
+ assert.equal(d.mode,'NATIVE_VERIFIED');
+ assert.equal(d.collectionStatus,'PARTIAL');
+});
+
+test('missing required feature publication blocks Native retirement',()=>{
+ const d=decideHybridArchive(nativeFixture({requiredEffects:[{name:'composite-publication',required:true,status:'UNKNOWN'}]}));
+ assert.equal(d.reason,'REQUIRED_NATIVE_EFFECT_NOT_VERIFIED');
+});
+
+test('PARTIAL with missing required effect blocks Native retirement',()=>{
+ const d=decideHybridArchive(nativeFixture({
+  completed:{status:'COMPLETE_WITH_COLLECTION_GAPS',collectionStatus:'PARTIAL'},
+  requiredEffects:[{name:'composite-publication',required:true,status:'MISSING'}],
+ }));
+ assert.equal(d.reason,'REQUIRED_NATIVE_EFFECT_NOT_VERIFIED');
+});
+
+test('Core exit failure never becomes a retirement success',()=>{
+ const d=decideHybridArchive(nativeFixture({launchReceipt:{exitCode:2}}));
+ assert.equal(d.reason,'NATIVE_LAUNCH_RECEIPT_MISMATCH');
+});
+
+test('consumed slot is not reclaimable while either original process identity is alive',()=>{
+ const slot={state:'CONSUMED',producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}};
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',processes:[{pid:20,createdAtMs:100}]}),false);
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',processes:[{pid:21,createdAtMs:200}]}),false);
+});
+
+test('slot is not reclaimable when process enumeration is unknown',()=>{
+ const slot={state:'CONSUMED',producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}};
+ assert.equal(isHybridSlotReclaimable(slot,{status:'UNKNOWN',processes:[]}),false);
+ assert.equal(isHybridSlotReclaimable(slot,null),false);
+});
+
+test('PID reuse with different creation time does not retain an old process identity',()=>{
+ const slot={state:'CONSUMED',producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}};
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',processes:[{pid:20,createdAtMs:999},{pid:21,createdAtMs:888}]}),true);
+});
+
+test('abandoned slot with producer still alive is retained',()=>{
+ const slot={state:'ABANDONED',producer:{pid:20,createdAtMs:100},consumer:null};
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',processes:[{pid:20,createdAtMs:100}]}),false);
+});
+
+test('active and ambiguous slots are never reclaimed',()=>{
+ for(const state of ['RESERVED','PRODUCED','CLAIMED','UNKNOWN']){
+  assert.equal(isHybridSlotReclaimable({state,producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}},
+   {status:'VERIFIED',processes:[]}),false);
+ }
+});
+
+test('slot reservation reuses only terminal stale slots',()=>{
+ const slots=[
+  {state:'CLAIMED',producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}},
+  {state:'CONSUMED',producer:{pid:30,createdAtMs:300},consumer:{pid:31,createdAtMs:400}},
+ ];
+ const plan=planHybridSlotReservation(slots,{capacity:2,processSnapshot:{status:'VERIFIED',processes:[{pid:20,createdAtMs:100}]}});
+ assert.deepEqual(plan,{status:'SLOT_AVAILABLE',slotIndex:1,requiresReclaim:true,atomicCreateRequired:true});
+});
+
+test('full capacity blocks when every slot is active or ambiguous',()=>{
+ const slots=Array.from({length:256},(_,i)=>({state:'CLAIMED',producer:{pid:i+1,createdAtMs:100+i},consumer:{pid:i+1000,createdAtMs:2000+i}}));
+ const plan=planHybridSlotReservation(slots,{capacity:256,processSnapshot:{status:'VERIFIED',processes:slots.flatMap(s=>[s.producer,s.consumer])}});
+ assert.equal(plan.status,'BLOCKED');
+ assert.equal(plan.reason,'CAPACITY_FULL_OR_EVIDENCE_ACTIVE');
+});
+
+test('257 existing slots is an integrity failure, not a cleanup request',()=>{
+ const slots=Array.from({length:257},()=>({state:'UNKNOWN'}));
+ assert.equal(planHybridSlotReservation(slots,{capacity:256}).reason,'CAPACITY_INVENTORY_OVERFLOW');
+});
+
+test('first free slot is reserved atomically without global locking',()=>{
+ const plan=planHybridSlotReservation([null,{state:'CLAIMED'}],{capacity:256});
+ assert.equal(plan.status,'SLOT_AVAILABLE');
+ assert.equal(plan.slotIndex,0);
+ assert.equal(plan.atomicCreateRequired,true);
+});
