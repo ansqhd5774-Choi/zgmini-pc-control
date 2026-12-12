@@ -260,11 +260,11 @@ function observeWindowsArchiveIdentity(role){
    if(dirty)return false;
    execFileSync('git',['merge-base','--is-ancestor',LEGACY_APPROVED_BASELINE_6876,legacyHead],{cwd:SRC,windowsHide:true,stdio:'ignore'});
    const overlayLog=execFileSync('git',['log','--reverse','--format=%H%x09%P%x09%s',LEGACY_APPROVED_BASELINE_6876+'..'+legacyHead],{cwd:SRC,encoding:'utf8',windowsHide:true}).trim();
-   const overlayRows=overlayLog?overlayLog.split(/\\r?\\n/):[];
+   const overlayRows=overlayLog?overlayLog.split(/\r?\n/):[];
    if(overlayRows.length>512)return false;
    let previous=LEGACY_APPROVED_BASELINE_6876;
    for(const row of overlayRows){
-    const first=row.indexOf('\\t'),second=row.indexOf('\\t',first+1);
+    const first=row.indexOf('\t'),second=row.indexOf('\t',first+1);
     if(first!==40||second<0)return false;
     const commit=row.slice(0,first),parent=row.slice(first+1,second),subject=row.slice(second+1);
     if(parent!==previous||subject!=='Approved Writer B exact manifest file overlay')return false;
