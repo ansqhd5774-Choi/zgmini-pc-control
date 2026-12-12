@@ -1,0 +1,16 @@
+# #6869 Batch49 language and reuse inventory
+Pinned source branch codex/shared-skill-library-20261212. Issue scope is information/design only; no installation, workflow, operation execution, or production changes.
+## Existing operation registry
+config/operations.json blob 1bdf831c7c6f57b19f57bb2da9d7f8112bb79d11: 77 entries, all grade A; 70 light / 7 heavy; timeout values 5,30,60,90,180,240 seconds. Grade A is a registry admission grade, not a general reusable-skill certification. Registry contains operation identifiers plus grade/timeout/resource, not full input/output schemas.
+## Language and role findings
+- PowerShell: tools/pc-work-monitor.ps1 blob 6d847b8568a5124af1c6df82d57535e7dc996ba3 is a useful read-only observer candidate. It has bounded JSON reads (262144 bytes), reparse-point rejection, bounded cache (150), and strict reported progress typing. It is not a general shell helper; retain read-only scope and file/path guards.
+- Node.js: tools/runner-watchdog.mjs blob b91a2a92551d3185d326842ce689ca1a3ffb581b coordinates independent recovery and registered A/B/C execution, with fixed paths, allowlisted handoff files and strict schema/identity checks. It is orchestration/control-plane, not a generic reusable task skill.
+- Node.js pure contract: tools/maintenance-contract.mjs blob 809f0ea956cf737b55527eea724c7a541d40e4df explicitly never runs shell, downloads, installs or edits PC; candidate for reusable validation pattern only, while its maintenance policy remains domain-specific.
+- CMD/BAT: search found command-shell invocation references in Node/VBS/Windows tests, but no standalone reusable .cmd/.bat source was confirmed. Treat as not yet inventoried, not zero files.
+## Reuse classifications
+1. Candidate generic patterns: bounded JSON file read, symlink/reparse rejection, strict schema/allowlist validation, deterministic SHA-256 evidence, bounded timeout/resource declaration, read-only observer pattern.
+2. Existing operation-specific assets: operation identifiers, A/B/C routing, maintenance admission and handoff contracts, Writer publication/recovery workflows.
+3. Exclude from generic library: arbitrary shell execution, fixed production paths, credentials/identity, one-off incident scripts, approval/installation transitions, provider-specific business formulas.
+## Metadata design (draft only)
+Skill metadata should be a documentation/index layer, not a second execution registry: id, summary, language, source path + immutable blob SHA, input/output contract reference, dependencies, read/write/network effects, required permission, timeout/resource class, validation/test evidence, failure codes, compatibility and deprecation. Execution authority remains existing operation registry and Controller allowlist. A skill entry alone grants no execution permission.
+No test execution and no path-count credit in this batch; no denominator certification. Historical count remains provisional 293/3485 (8.41%); 36 Controller entries and denominator are unverified. Next inspect real operation request schemas/dispatch boundary and identify representative successful/failed evidence without exposing secrets; then refine metadata against actual operation contracts.
