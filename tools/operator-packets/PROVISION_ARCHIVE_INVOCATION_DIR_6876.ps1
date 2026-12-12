@@ -30,7 +30,8 @@ function Get-SafeIdentity([string]$path){
  $resolved=[IO.Path]::GetFullPath((Resolve-Path -LiteralPath $path).Path)
  if($resolved -ine $full){Stop-S 'REALPATH_DRIFT_STOP'}
  $acl=Get-Acl -LiteralPath $path
- $sddlHash=[BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($acl.Sddl))).Replace('-','').ToLowerInvariant()
+ $sha=[Security.Cryptography.SHA256]::Create()
+ try{$sddlHash=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($acl.Sddl))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
  $ownerSid=Resolve-Sid $acl.Owner
  if($ownerSid -cne $ExpectedTaskSid){Stop-S 'OWNER_SID_MISMATCH'}
  if($acl.AreAccessRulesProtected){Stop-S 'ACL_INHERITANCE_CHANGED'}
