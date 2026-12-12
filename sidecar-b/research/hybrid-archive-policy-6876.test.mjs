@@ -72,7 +72,7 @@ const legacyCompletionSha='a'.repeat(64);
 function legacyFixture(overrides={}) {
  const legacyInvocation={
   schema:'ZGMINI_LEGACY_CORE_INVOCATION_V1',status:'CHILD_EXIT_OBSERVED',
-  exitCode:0,taskOriginVerified:true,source:legacyHead,runId,coreCycleId,
+  exitCode:0,taskOriginVerified:true,worktreeClean:true,source:legacyHead,runId,coreCycleId,
   parentPid:legacyParentPid,parentCreatedAtMs:legacyParentCreatedAt,
   childPid:legacyChildPid,childCreatedAtMs:legacyChildCreatedAt,
   childParentPid:legacyParentPid,coreCycleStartedAt:legacyCycleStartedAt,
@@ -157,6 +157,14 @@ test('Legacy execution mode is derived from the nested fixed-launcher receipt an
  assert.deepEqual(normalizeHybridExecutionMode(f),{
   mode:'LEGACY',source:legacyHead,runId,coreCycleId:cycleId,
  });
+});
+
+test('Legacy Archive mode rejects a receipt from a dirty Legacy checkout',()=>{
+ const f=legacyFixture();
+ f.legacyInvocationReceipt.worktreeClean=false;
+ delete f.legacyInvocationReceipt;
+ f.launchReceipt.legacyInvocation.worktreeClean=false;
+ assert.equal(normalizeHybridExecutionMode(f).mode,'UNKNOWN');
 });
 
 test('Legacy invocation receipt must match the real parent and child PID identities',()=>{
