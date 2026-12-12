@@ -1,0 +1,21 @@
+# #6869 P1 — 7 operation source and historical evidence review
+2026-12-12. Source baseline 484f239bbe4ebdb8a9a42bf437098486dedf6b57. No runtime execution or new tests. Historical PASS is not current installed-version certification.
+
+| Operation | Input / existing entry | Output and limits | Historical receipt |
+|---|---|---|---|
+| process-inventory-readonly | Fixed PowerShell via inspectProcessInventoryReadonly; trusted context options, Windows only | PROCESS_INVENTORY_COLLECTED or STATE_UNKNOWN; bounded sanitized snapshot; no operational writes; nested status independent | [#6085](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6085#issuecomment-7453510380) |
+| process-service-task-inventory-readonly | inspectServiceTaskInventoryReadonly; same fixed runner, separate probe | SERVICE_TASK_INVENTORY_COLLECTED or STATE_UNKNOWN; service/task/startup projection and fingerprints; no raw command-line exposure | [#6107](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6107#issuecomment-7455200877) terminal PASS, detail redacted |
+| pc-source-preflight | dataRoot, trusted Core task XML, native source context | native selected/active or legacy static trace; runtimeSourceVerified must remain separate | [#4010](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4010#issuecomment-7199127084) static trace only |
+| pc-source-origin-readonly | dataRoot, bounded approved root/Git inventory | candidate inventory, config SHA, runtimeSourceVerified=false; ambiguity/truncation fail closed | [#4096](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4096#issuecomment-7203566263) |
+| writer-install-preimage-readonly | dataRoot, trusted task XML, approvedPreimageScope, candidate source SHA | scoped preimage/hash evidence; reject unapproved paths, drift, invalid identity; not installation approval | [#6860](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6860#issuecomment-7644349411) 1.844s; later duplicate receipt reused, not fresh execution |
+| core-status | trusted dataRoot, policy, task observations and private workspace | core/native selected-active-completed evidence; may return STATE_UNKNOWN; private stage marker writes; business completeness independent | [#6067](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6067#issuecomment-7451001926) |
+| source-audit | sourceRepository, sourceSha, sourceBranch through existing validated request | GitHub commit and branch HEAD readback, changed file count; no candidate execution; network and branch movement failure possible | [#113](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/113#issuecomment-6602437136) |
+
+## Source/test readback
+Dispatcher branches 7/7 inspected. Source modules process-inventory-readonly, pc-source-readonly, pc-source-origin-readonly, writer-install-preimage-readonly, core-native-readonly and operations.mjs inspected. Test source files controller-process-inventory-readonly, pc-process-inventory-readonly, pc-source-readonly, pc-source-origin-readonly, writer-install-preimage-readonly, core-native-readonly, core-status-timeout-stage inspected. Dedicated source-audit test not located in this targeted review; no claim of test coverage or fresh PASS. Historical issue receipts 7/7 located; service/task detail redacted, exact current installed revision and all underlying result files not independently reverified.
+
+## Design recommendation
+Reuse existing operation IDs as callable skill descriptors rather than copy executables. First pilot process inventory and source-audit (distinct PC/remote scopes); consider direct connector commit read for source-audit only if equivalent evidence suffices, not as PC runtime proof. Keep process/service queries separate even if they share runner. Keep preflight/origin/core/preimage semantically distinct; do not bypass manifest authorization or infer runtime identity from static results. Batch only after execution contract design; no arbitrary PowerShell or new permission. No extra mandatory gates.
+
+## Next
+Inspect remaining 70 registered operations by function, CMD/PowerShell files and shared modules, then unregistered local/chat assets within authorized scope. P1 static source/receipt review 7/7; full inventory phase not complete, overall 0/6. No operating changes.
