@@ -186,7 +186,7 @@ async function fetchPublic(fetcher=fetch){
  catch{return {httpStatus,body:null};}
 }
 export function compareGrowthPublicEvidence(local,remote,apiResponse){
- const out=base();
+ const out=base();out.sqliteOpened=local?.state==='READ';
  const lc=parseRow(local?.current),ld=parseRow(local?.dated);
  if(local?.state!=='READ'||!lc.valid||!ld.valid||lc.summary.asOfDate!==local.day){
   return {...out,code:'GROWTH_LOCAL_CURRENT_DAY_UNVERIFIED',
@@ -197,7 +197,7 @@ export function compareGrowthPublicEvidence(local,remote,apiResponse){
   actualHistoryDays:lc.summary.actualHistoryDays,referenceHistoryDays:lc.summary.referenceHistoryDays,
   trendPoints:lc.summary.trendPoints};
  const localDayMatched=lc.storedAt===ld.storedAt&&lc.rawHash===ld.rawHash&&
-  lc.summary.asOfDate===ld.summary.asOfDate;
+  lc.summary.asOfDate===local.day&&ld.summary.asOfDate===local.day;
  const rc=parseRow(remote?.current),rd=parseRow(remote?.day);
  const currentHashMatched=rc.valid&&lc.rawHash===rc.rawHash;
  const dayHashMatched=rd.valid&&ld.rawHash===rd.rawHash;
@@ -237,12 +237,19 @@ export async function inspectGrowthPublicReadback(dataRoot,{
  catch{return {...out,code:'GROWTH_LOCAL_READ_FAILED'};}
  out.sqliteOpened=local?.state==='READ';
  if(local?.state!=='READ')return {...out,code:local?.code??'GROWTH_LOCAL_READ_FAILED'};
- const lc=parseRow(local.current);
- if(!lc.valid)return {...out,code:'GROWTH_LOCAL_CURRENT_INVALID'};
+ const lc=parseRow(local.current),ld=parseRow(local.dated);
+ const localSummary=lc.valid?{status:'VERIFIED',asOfDate:lc.summary.asOfDate,
+  score:lc.summary.score,methodologyVersion:lc.summary.methodologyVersion,
+  indicatorCount:lc.summary.indicatorCount,actualHistoryDays:lc.summary.actualHistoryDays,
+  referenceHistoryDays:lc.summary.referenceHistoryDays,trendPoints:lc.summary.trendPoints}:
+  {...out.local,status:'UNVERIFIED'};
+ if(!lc.valid)return {...out,code:'GROWTH_LOCAL_CURRENT_INVALID',sqliteOpened:true,local:localSummary};
+ if(!ld.valid||local.day!==lc.summary.asOfDate||local.day!==ld.summary.asOfDate)
+  return {...out,code:'GROWTH_LOCAL_CURRENT_DAY_UNVERIFIED',sqliteOpened:true,local:localSummary};
  let remote;
  try{
   remote=queryFixed?await queryFixed(local.day):await readPublicMarketRows(dataRoot,local.day,{fileSystem});
- }catch{return {...out,code:'GROWTH_D1_READ_FAILED'};}
+ }catch{return {...out,status:'PARTIAL',code:'GROWTH_D1_READ_FAILED',sqliteOpened:true,local:localSummary};}
  let api;
  try{api=fetchFixed?await fetchFixed():await fetchPublic();}
  catch{api={httpStatus:null,body:null};}
