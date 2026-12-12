@@ -89,11 +89,15 @@ export function decideHybridArchive(input={}){
  * process identities are proven absent from a successful process snapshot.
  * A missing/failed snapshot is never interpreted as process absence.
  */
-export function isHybridSlotReclaimable(slot,processSnapshot){
+export function isHybridSlotReclaimable(slot,processSnapshot,{nowMs,maxSnapshotAgeMs=5000}={}){
  if(!slot||!['CONSUMED','ABANDONED'].includes(slot.state))return false;
- if(!processSnapshot||processSnapshot.status!=='VERIFIED'||!Array.isArray(processSnapshot.processes))return false;
+ if(!processSnapshot||processSnapshot.status!=='VERIFIED'||processSnapshot.complete!==true||
+    !Array.isArray(processSnapshot.processes)||!Number.isSafeInteger(processSnapshot.observedAtMs)||
+    !Number.isSafeInteger(nowMs)||processSnapshot.observedAtMs>nowMs||
+    nowMs-processSnapshot.observedAtMs>maxSnapshotAgeMs)return false;
  const identities=[slot.producer,slot.consumer].filter(Boolean);
- if(!slot.producer||slot.consumer===null&&slot.state!=='ABANDONED')return false;
+ if(!slot.producer||slot.state==='CONSUMED'&&!slot.consumer||
+    slot.state==='ABANDONED'&&slot.consumer!==undefined&&slot.consumer!==null&&typeof slot.consumer!=='object')return false;
  for(const id of identities){
   if(!Number.isSafeInteger(id.pid)||id.pid<=0||!Number.isSafeInteger(id.createdAtMs)||id.createdAtMs<=0)return false;
   if(processSnapshot.processes.some(p=>p.pid===id.pid&&p.createdAtMs===id.createdAtMs))return false;
@@ -101,12 +105,12 @@ export function isHybridSlotReclaimable(slot,processSnapshot){
  return true;
 }
 
-export function planHybridSlotReservation(slots,{capacity=256,processSnapshot}={}){
+export function planHybridSlotReservation(slots,{capacity=256,processSnapshot,nowMs,maxSnapshotAgeMs=5000}={}){
  if(!Array.isArray(slots)||!Number.isSafeInteger(capacity)||capacity<1)return {status:'BLOCKED',reason:'INVALID_SLOT_INVENTORY'};
  const normalized=slots.slice(0,capacity);
  if(slots.length>capacity)return {status:'BLOCKED',reason:'CAPACITY_INVENTORY_OVERFLOW'};
  const reusable=normalized.findIndex(slot=>slot===null||slot===undefined||
-  isHybridSlotReclaimable(slot,processSnapshot));
+  isHybridSlotReclaimable(slot,processSnapshot,{nowMs,maxSnapshotAgeMs}));
  if(reusable>=0)return {status:'SLOT_AVAILABLE',slotIndex:reusable,requiresReclaim:normalized[reusable]!=null,atomicCreateRequired:true};
  if(normalized.length<capacity)return {status:'SLOT_AVAILABLE',slotIndex:normalized.length,requiresReclaim:false,atomicCreateRequired:true};
  return {status:'BLOCKED',reason:'CAPACITY_FULL_OR_EVIDENCE_ACTIVE'};
