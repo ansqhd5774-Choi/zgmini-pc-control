@@ -8,7 +8,7 @@ $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $Node='E:\ZGmini\runtime\node.exe'
 $Repo='ansqhd5774-Choi/zgmini-pc-control'
-$Pin='a2b66985fad3b8f2ff4634510819c699473c0c21'
+$Pin='7432ebdd41efc43d9d6e48ac8331cf8e407dbd80'
 $Temp=Join-Path $env:TEMP ('ZGMINI-6876-SUCCESSOR-TEST-'+[guid]::NewGuid().ToString('N'))
 $Review=Join-Path $Temp 'sidecar-b\review-6876-r19c'
 $Approved=Join-Path $Temp 'sidecar-b\approved'
@@ -16,7 +16,7 @@ $Files=@(
  @{Path='sidecar-b/review-6876-r19c/archive-run.mjs';Blob='d94715032c8efcc5534bccf30c1ec87675d48aae'}
  @{Path='sidecar-b/review-6876-r19c/archive-native-successor-contract-6876.mjs';Blob='5e26cf755742e0f06abe467f49b681f91ff328fb'}
  @{Path='sidecar-b/review-6876-r19c/archive-native-successor-contract-6876.test.mjs';Blob='57b6a84510b222524c1959549fb624586b3d07b8'}
- @{Path='sidecar-b/review-6876-r19c/archive-native-successor-integration-6876.test.mjs';Blob='38dce62284dc1a645e1a59c3906dc42b978442fb'}
+ @{Path='sidecar-b/review-6876-r19c/archive-native-successor-integration-6876.test.mjs';Blob='2d02b29fde9d7070ac4c05eedc9c56c32230ce49'}
  @{Path='sidecar-b/review-6876-r19c/core-release-launcher.mjs';Blob='54bee40e857ad1083ab754e67111fa697f98d88e'}
  @{Path='sidecar-b/review-6876-r19c/r19c-lifecycle.test.mjs';Blob='c592415cb4954f4be383d67b6066458dce9e0559'}
  @{Path='sidecar-b/approved/archive-run-w06-v3.mjs';Blob='3f091bcd4522abf77b9ffb26d97888e15f3eb505'}
