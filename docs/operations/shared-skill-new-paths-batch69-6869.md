@@ -1,0 +1,9 @@
+# #6869 Batch69 workbook regression and transport contracts
+Product tree 584c3aec41edb91ca0b3a51c467fcddc9efa9022. Baseline 315 reconstructed from 17 immutable ledgers; two new paths, zero overlaps.
+| Path | Blob | Classification |
+|---|---|---|
+| tests/xlsx-sheet-attribute-order-1980.test.mjs | b35eb0a55e546fc7dd109b1175a421a1428ab13a | 5 instantiated tests, 6 valid attribute combinations plus 2 negative checks |
+| tests/diagnostic-layer-nyfed-worldbank.test.mjs | f7fa29effbc2b73a21ea8fc53a7517404e92f65b | 12 tests, workbook schema, scoring and mocked transport |
+All test bodies inspected, not executed. Total 17 instantiated tests. Positive fixtures cover stored/deflated ZIP, legacy OLE BIFF, exact schema, dates, CDF direction and no fabricated scores. Three fetch tests check exact initial URL and manual redirect setting, not redirect traversal, body cap, timeout or failure accounting. No resource-limit negative tests in these two files.
+Adapter remaining body read at same pin, blob d9acdd337035f8c45c5ef92e4b7852ec180148c8. fetchBytesBounded defaults 12s per request, 15MB body, four requests, host allowlist and manual redirect. No explicit scheme check or reader cancellation on overflow in inspected body; options can override byte/request limits. Failure wrappers return requestCount:0 even after attempted requests; not authoritative quota evidence. Distinct from TA_WS strict redirect rejection and cancel on overflow. Legacy OLE BIFF is GSCPI-specific, checks sector ranges and FAT/miniFAT cycles; not general XLS parser certification. Copper requires BM and exact unit. Keep domain rules unchanged.
+Cumulative 317/3485 (199 Controller,118 product), 3168 remaining, denominator historical. No tests executed, live calls or production changes. Next follow existing series-math callers and storage regression tests; compare resource contracts and dedup new paths. Full tree and storage comparison still pending.
