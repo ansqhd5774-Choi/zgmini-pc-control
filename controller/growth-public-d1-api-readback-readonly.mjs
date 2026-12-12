@@ -41,6 +41,8 @@ function releaseDeadline(value,months){
 }
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const score=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100;
+const scoreDelta=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=100;
+const releaseDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}T/.test(value)&&Number.isFinite(Date.parse(value));
 const strictDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&
  Number.isFinite(Date.parse(d+'T00:00:00.000Z'))&&
  new Date(d+'T00:00:00.000Z').toISOString().slice(0,10)===d;
@@ -112,7 +114,7 @@ function growthEvidence(body){
  const cutoff=Date.parse(asOf+'T23:59:59.999Z');
  for(let i=0;i<GROWTH_FEATURES.length;i++){
   const [id,source,weight]=GROWTH_FEATURES[i],x=d.indicators[i];
-  const available=typeof x?.availableAt==='string'&&Number.isFinite(Date.parse(x.availableAt))?
+  const available=releaseDate(x?.availableAt)?
    Date.parse(x.availableAt):NaN;
   if(x?.id!==id||x.status!=='READY'||x.source!==source||
    !score(x.score)||!strictDay(x.observationDate)||x.observationDate>asOf||
@@ -130,6 +132,15 @@ function growthEvidence(body){
    return {valid:false,code:'GROWTH_TREND_INVALID'};
   previous=date;
  }
+ const lastTrend=d.trend.at(-1),lastTrendDate=lastTrend?.label??lastTrend?.date;
+ const lastTrendValue=lastTrend?.value??lastTrend?.score;
+ if(lastTrendDate!==asOf||lastTrendValue!==d.score)
+  return {valid:false,code:'GROWTH_TREND_CURRENT_MISMATCH'};
+ const comparisons=d.scoreComparisons;
+ if(!comparisons||!['week','month','threeMonth','sixMonth','year'].every(key=>
+  Object.hasOwn(comparisons,key)&&
+  (comparisons[key]===null||scoreDelta(comparisons[key]))))
+  return {valid:false,code:'GROWTH_PERIOD_COMPARISON_INVALID'};
  const asOfDate=new Date(asOf+'T00:00:00.000Z');
  const startYear=asOfDate.getUTCFullYear()-1,startMonth=asOfDate.getUTCMonth();
  const startDay=Math.min(asOfDate.getUTCDate(),new Date(Date.UTC(startYear,startMonth+1,0)).getUTCDate());
