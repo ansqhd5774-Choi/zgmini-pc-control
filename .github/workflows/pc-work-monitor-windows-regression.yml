@@ -1,0 +1,37 @@
+name: PC Work Monitor Windows Regression
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'tools/pc-work-monitor.ps1'
+      - 'tests/pc-work-monitor.test.ps1'
+      - '.github/workflows/pc-work-monitor-windows-regression.yml'
+permissions:
+  contents: read
+concurrency:
+  group: pc-work-monitor-windows-regression-${{ github.event.pull_request.number }}-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  windows-powershell:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Run PC Work Monitor Windows PowerShell 5.1 regression
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tests/pc-work-monitor.test.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

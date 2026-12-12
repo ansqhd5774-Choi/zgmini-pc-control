@@ -1710,6 +1710,8 @@ function Show-ZgProviderHealth {
         }) -join ', ')
         Write-Host ("- 장애 {0} | {1} | {2}" -f ($i+1),$provider.Name,$codeText) -ForegroundColor Red
     }
+    # Surface the existing exact local functional-role evidence beside the public counts.
+    Show-ZgFunctionalDetails $public
     Write-Host ''
 }
 # END_ZGMINI_PROVIDER_HEALTH_6837
