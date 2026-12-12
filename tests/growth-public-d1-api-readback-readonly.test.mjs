@@ -153,3 +153,29 @@ test('Growth validator requires the complete non-PIT reference and actual histor
  const r=await call(f);
  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'GROWTH_LOCAL_BODY_CONTRACT_INVALID');
 });
+
+test('missing one of the five Growth period comparisons fails closed',async()=>{
+ const f=fixture();
+ const changed=JSON.parse(f.raw);
+ delete changed.domains[0].scoreComparisons.year;
+ const raw=JSON.stringify(changed);
+ f.local.current.body=raw;f.local.day.body=raw;
+ f.remote={current:{...f.local.current},day:{...f.local.day}};
+ const r=await call(f);
+ assert.equal(r.status,'STATE_UNKNOWN');
+ assert.equal(r.code,'GROWTH_LOCAL_BODY_CONTRACT_INVALID');
+ assert.equal(r.growthValidation.current,'GROWTH_PERIOD_COMPARISON_INVALID');
+});
+
+test('trend must terminate at the current Growth score and envelope date',async()=>{
+ const f=fixture();
+ const changed=JSON.parse(f.raw);
+ changed.domains[0].trend[0].value=51;
+ const raw=JSON.stringify(changed);
+ f.local.current.body=raw;f.local.day.body=raw;
+ f.remote={current:{...f.local.current},day:{...f.local.day}};
+ const r=await call(f);
+ assert.equal(r.status,'STATE_UNKNOWN');
+ assert.equal(r.growthValidation.current,'GROWTH_TREND_CURRENT_MISMATCH');
+});
+
