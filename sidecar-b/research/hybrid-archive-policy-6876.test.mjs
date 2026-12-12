@@ -63,16 +63,43 @@ function nativeFixture(overrides={}) {
   outer:{...input.outer,...(overrides.outer??{})},
  };
 }
+const legacyParentPid=48100,legacyChildPid=48120;
+const legacyParentCreatedAt=Date.parse('2026-12-12T22:40:00.000Z');
+const legacyChildCreatedAt=Date.parse('2026-12-12T22:41:00.000Z');
+const legacyCycleStartedAt='2026-12-12T22:41:00.000Z';
+const legacyCompletedAt='2026-12-12T22:41:05.000Z';
+const legacyCompletionSha='a'.repeat(64);
 function legacyFixture(overrides={}) {
+ const legacyInvocation={
+  schema:'ZGMINI_LEGACY_CORE_INVOCATION_V1',status:'CHILD_EXIT_OBSERVED',
+  exitCode:0,taskOriginVerified:true,source:legacyHead,runId,coreCycleId,
+  parentPid:legacyParentPid,parentCreatedAtMs:legacyParentCreatedAt,
+  childPid:legacyChildPid,childCreatedAtMs:legacyChildCreatedAt,
+  childParentPid:legacyParentPid,coreCycleStartedAt:legacyCycleStartedAt,
+  completedAt:legacyCompletedAt,coreStatus:'COMPLETE',collectionExit:0,
+  publicationExit:0,coreEntrypointSha256:'c'.repeat(64),
+  coreProofFileSha256:{
+   'core-cycle-id.mjs':'d'.repeat(64),
+   'core-origin-runtime.mjs':'e'.repeat(64),
+   'core-origin-wmi.mjs':'f'.repeat(64),
+  },
+  completionFileSha256:legacyCompletionSha,
+  parentCommandLineSha256:'b'.repeat(64),
+ };
  const input={
   completed:{lane:'core',status:'COMPLETE',coreCheckoutSourceSha:legacyHead,
-   coreCycleId,runId,publicationExit:0},
-  legacy:{executionMode:'LEGACY',head:legacyHead,configSource:legacyHead,
+   coreCycleId,runId,publicationExit:0,coreParentPid:legacyParentPid,
+   coreProcessPid:legacyChildPid,coreNodeCreatedAtMs:legacyChildCreatedAt,
+   coreCycleStartedAt:legacyCycleStartedAt,at:legacyCompletedAt,
+   coreOriginEvidence:'TASK_ENGINE_WMI_CAPTURED_AT_START',
+   coreOriginCode:'CORE_TASK_ENGINE_CAPTURED_AT_START'},
+  legacy:{head:legacyHead,configSource:legacyHead,
    approvedDescendant:true,approvedManifestSetVerified:true,
    legacyContractVerified:true,worktreeClean:true},
   writer:{source:legacyHead,status:'VERIFIED',mode:'PUBLISH',coreCycleId},
-  legacyInvocationReceipt:{schema:'ZGMINI_LEGACY_CORE_INVOCATION_V1',status:'CHILD_EXIT_OBSERVED',exitCode:0,taskOriginVerified:true,source:legacyHead,runId,coreCycleId},
-  launchReceipt:{source:legacyHead,status:'CHILD_EXIT_OBSERVED',exitCode:0,runId},
+  legacyInvocationReceipt:legacyInvocation,
+  launchReceipt:{source:legacyHead,status:'CHILD_EXIT_OBSERVED',exitCode:0,runId,
+   legacyInvocation},
   outer:{sameInvocationVerified:true,activeCoreCycle:false,producerCreatedAtMs:1000,consumerCreatedAtMs:2000},
  };
  return {
@@ -80,7 +107,13 @@ function legacyFixture(overrides={}) {
   completed:{...input.completed,...(overrides.completed??{})},
   legacy:{...input.legacy,...(overrides.legacy??{})},
   writer:{...input.writer,...(overrides.writer??{})},
-  launchReceipt:{...input.launchReceipt,...(overrides.launchReceipt??{})},
+  launchReceipt:{
+   ...input.launchReceipt,...(overrides.launchReceipt??{}),
+   legacyInvocation:{
+    ...input.launchReceipt.legacyInvocation,
+    ...(overrides.launchReceipt?.legacyInvocation??{}),
+   },
+  },
   legacyInvocationReceipt:Object.prototype.hasOwnProperty.call(overrides,'legacyInvocationReceipt')
    ?overrides.legacyInvocationReceipt
    :input.legacyInvocationReceipt,
