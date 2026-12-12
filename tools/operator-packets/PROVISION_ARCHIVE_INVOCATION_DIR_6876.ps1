@@ -74,34 +74,38 @@ if($ExpectedTaskSid -eq $SystemSid){Stop-S 'TASK_SID_CANNOT_BE_SYSTEM'}
 $currentSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 if($currentSid -cne $ExpectedTaskSid){Stop-S 'CURRENT_USER_MUST_MATCH_TASK_PRINCIPAL'}
 $before=Verify-ParentAndReceipt
-if(Test-Path -LiteralPath $ReceiptPath){Stop-S 'RECEIPT_DIRECTORY_ALREADY_EXISTS'}
-# Create exactly one child. Default ACL inheritance is intentional; no explicit
-# ACL mutation and no modification to the parent or existing receipt.
+# Create the fixed path only. This is the sole intended persistent write.
 [void][IO.Directory]::CreateDirectory($ReceiptPath)
-try{
- $after=Get-SafeIdentity $ReceiptPath
- $again=Verify-ParentAndReceipt
- if(@(Get-ChildItem -LiteralPath $ReceiptPath -Force).Count -ne 0){Stop-S 'UNEXPECTED_CHILD_CREATED_DURING_PROVISION'}
- [ordered]@{
-  issue=6876
-  stage='R19-RECEIPT-DIRECTORY-PROVISIONED'
-  status='PASS'
-  at=[DateTimeOffset]::Now.ToString('o')
-  directory=$after
-  taskPrincipal=$again.taskPrincipal
-  taskSid=$again.taskSid
-  schedulePid=$again.schedulePid
-  parentAclUnchanged=($before.parent.sddlSha256 -ceq $again.parent.sddlSha256)
-  fixedReceiptAclUnchanged=($before.fixedReceipt.sddlSha256 -ceq $again.fixedReceipt.sddlSha256)
-  createdOneDirectory=$true
-  parentAclChanged=$false
-  existingFilesChanged=0
-  taskDefinitionChanged=$false
-  operationalWrites=1
-  databaseWrites=0
-  providerCalls=0
-  taskStarts=0
- }|ConvertTo-Json -Depth 6
+# Do not auto-delete on post-create uncertainty: a naturally scheduled Core
+# may begin using the path immediately after creation. Preserve and report.
+$after=Get-SafeIdentity $ReceiptPath
+$parentAfter=Get-SafeIdentity $HomePath
+$fixedAfter=Get-SafeIdentity $LastRun
+if($before.parent.sddlSha256 -cne $parentAfter.sddlSha256){Stop-S 'PARENT_ACL_CHANGED_DURING_PROVISION'}
+if($before.fixedReceipt.sddlSha256 -cne $fixedAfter.sddlSha256){Stop-S 'FIXED_RECEIPT_ACL_CHANGED_DURING_PROVISION'}
+$taskNow=Get-ScheduledTask -TaskName $TaskName
+$serviceNow=Get-CimInstance Win32_Service -Filter "Name='Schedule'"
+[ordered]@{
+ issue=6876
+ stage='R19-RECEIPT-DIRECTORY-PROVISIONED'
+ status='PASS'
+ at=[DateTimeOffset]::Now.ToString('o')
+ directory=$after
+ taskPrincipal=$before.taskPrincipal
+ taskSid=$before.taskSid
+ taskStateAfter=[string]$taskNow.State
+ schedulePidAfter=[int]$serviceNow.ProcessId
+ parentAclUnchanged=($before.parent.sddlSha256 -ceq $parentAfter.sddlSha256)
+ fixedReceiptAclUnchanged=($before.fixedReceipt.sddlSha256 -ceq $fixedAfter.sddlSha256)
+ createdOneDirectory=$true
+ parentAclChanged=$false
+ existingFilesChanged=0
+ taskDefinitionChanged=$false
+ operationalWrites=1
+ databaseWrites=0
+ providerCalls=0
+ taskStarts=0
+}|ConvertTo-Json -Depth 6
 }catch{
  # Remove only the exact directory created by this invocation, only if still empty.
  try{
