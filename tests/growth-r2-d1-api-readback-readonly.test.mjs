@@ -62,7 +62,7 @@ const run=(f,{remote=f.remote,api=f.b,local=f.local}={})=>
  inspectGrowthPublicReadback('/fixed/pc-writer',{
   localRead:async()=>local,
   queryFixed:async requestedDay=>{assert.equal(requestedDay,day);return remote;},
-  fetchFixed:async()=>({httpStatus:200,body:api})
+  fetchFixed:async()=>({httpStatus:200,body:api,snapshotAt:new Date(stored).toISOString()})
  });
 test('Growth exact SQLite current/day, D1 current/day and public API parity PASS',async()=>{
  const f=fixture(),r=await run(f);
@@ -75,6 +75,7 @@ test('Growth exact SQLite current/day, D1 current/day and public API parity PASS
  assert.equal(r.d1.currentBodyHashMatched,true);
  assert.equal(r.d1.dayBodyHashMatched,true);
  assert.equal(r.api.bodyMatchedD1,true);
+ assert.equal(r.api.snapshotAtMatched,true);
  assert.equal(r.providerCalls,0);
  assert.equal(r.d1Writes,0);
  assert.equal(r.operationalWrites,0);
@@ -181,4 +182,17 @@ test('wrong G16 feature identity or weighted score cannot verify',async()=>{
  });
  assert.equal(invalidWeight.code,'GROWTH_LOCAL_CURRENT_INVALID');
  assert.equal(calls,0);
+});
+
+test('public API snapshot header must match D1 current stored_at',async()=>{
+ const f=fixture();
+ const r=await inspectGrowthPublicReadback('/fixed/pc-writer',{
+  localRead:async()=>f.local,
+  queryFixed:async()=>f.remote,
+  fetchFixed:async()=>({httpStatus:200,body:f.b,snapshotAt:'2026-12-12T09:11:37.813Z'})
+ });
+ assert.equal(r.status,'PARTIAL');
+ assert.equal(r.d1.status,'VERIFIED');
+ assert.equal(r.api.bodyMatchedD1,true);
+ assert.equal(r.api.snapshotAtMatched,false);
 });
