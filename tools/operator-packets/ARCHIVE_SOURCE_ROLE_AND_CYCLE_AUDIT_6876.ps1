@@ -10,6 +10,10 @@ $LegacyRoot='E:\ZGmini\projects\zgmini-earnings-history-pc-release'
 $ArchivePath=Join-Path $HomePath 'archive-sidecar-r7\archive-run.mjs'
 function Get-Property($Object,[string]$Name){
  if($null -eq $Object){return $null}
+ if($Object -is [System.Collections.IDictionary]){
+  if($Object.Contains($Name)){return $Object[$Name]}
+  return $null
+ }
  $p=$Object.PSObject.Properties[$Name]
  if($null -eq $p){return $null}
  return $p.Value
