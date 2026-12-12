@@ -1,0 +1,19 @@
+# #6869 batch18 controller static survey
+Pinned 484f239bbe4ebdb8a9a42bf437098486dedf6b57. Remaining before batch 63; verified body/blob 12. Cline modules deferred. Static exports/imports only, not runtime proof.
+
+| Path | Blob | Exports | Dependencies |
+|---|---|---|---|
+| controller/earnings-bea-unit-archive-readonly.mjs | 7144ae578e3121ef308b471bc30f347f300b4e73 | export function inspectBeaUnitArchiveReadonly(dataRoot,{filesystem=fs,now=Date.now()}={}){ |  |
+| controller/earnings-c-checkpoint-readonly.mjs | e5e95625a97967e64a4aa9e51566051427ff808b | export function inspectEarningsCCheckpoint(db){ |  |
+| controller/employment-r6-candidate-readonly.mjs | edcddadc243fba2d817614e829489d908f4464d1 | export function projectPit04KeyReview(review,{offset,asOfDate}={}){; export function projectPit04ConflictCauses(raw,{expectedTotal}={}){; export function projectPit0605Aggregate(raw){; export function wantsHistoryRepairPreview(request,files){; export function stageHistoryRepairReceipt(host,outputDir){; export function projectHistoryRepairSelection(raw){; export function retainPit0605PrivateEvidence({outputDir,host,request,aggregate}){; export function retainPit0408PrivateEvidence({outputDir,host,request,keyReview,allSeriesConflicts}){; export function validateBundle(request,{host,workspace}){; export async function inspectEmploymentR6Candidate(request,context){ |  |
+| controller/employment-r6-collection-evidence-readonly.mjs | 6233ddf5ec111a787a3420b7f42ee59715a01a26 | export const R6_READONLY_STAGES=Object.freeze(['OPEN_READONLY','READONLY_PRAGMAS',; export function auditStoredEta538PdfRawLinkage(db,{; export function inspectEmploymentR6CollectionEvidence(dataRoot,{ | ./common.mjs |
+| controller/employment-r6-host-cas-readonly.mjs | ac6e5fa503445ceece4572cc4cf891d43aba8e8e | export const R6_SOURCE_SHA='afdd8fab1c03b321e4b8b0853bb236c0800a0a14';; export const R6_MANIFEST_SHA256='42afb8fe4f0ecdeb551256ec897bb99b1e850420dd0f5bc7b74ec03db2f46c81';; export const R6_CANDIDATE_PATH='E:/ZGmini/data/employment-r6-candidate-isolated-20261103/EMPLOYMENT_; export function inspectEmploymentR6HostCas({host:liveHost,hostPath=HOST_PATH,join=path.join}={}){ |  |
+| controller/employment-r6-raw-run-attestation-readonly.mjs | ad9b0f9ea2434b7cd6d206fc3c493afd33f34828 | export function auditFixedR6RawRunSnapshot(db,{checkedAt=new Date().toISOString(),includeInvalidLine; export function inspectEmploymentR6RawRunLight(dataRoot,{ | ./common.mjs |
+| controller/employment-r6-wal-memory-readonly.mjs | 3dd862e6b9e29a9de7356f849ccfd4186a28f0f6 | export function inspectEmploymentR6WalMemoryPreflight({host}) { |  |
+| controller/entry.mjs | 30846f3dffdb5d91fca5c66fa1a0fbbe4a1ecdeb |  | ./common.mjs |
+| controller/http32-two-host-checkpoints-readonly.mjs | 2611ba9916f457f83071d81da90397bcc548d635 | export function inspectHttp32TwoHostCheckpoints({ |  |
+| controller/inflation-a401-private23-readonly.mjs | ff6c041a8278a7197bf038a3d556c0d4614be861 | export const A401_ENTRY='scripts/pc-writer/inflation-a401-baseline23-readonly.mjs';; export const A407_ENTRY='scripts/pc-writer/inflation-a407-integrity-readonly.mjs';; export function summarizeA401(body){; export function stageA401Bundle(request,{host,workspace},entrypoint=A401_ENTRY){; export function inspectA401Private23(request,context,{run=spawnSync}={}){ |  |
+| controller/inflation-a407-integrity-readonly.mjs | f50e4af8ed26b21e02ea0de934b35cb0e8ac507e | export function summarizeA407(body){; export function inspectA407IntegrityReadonly(request,context,{run=spawnSync}={}){ | ./inflation-a401-private23-readonly.mjs |
+| controller/inflation-causal-saved-readonly.mjs | bc8bcd1a58051c53407143c7be63e1295eb6f5f1 | export function inspectInflationCausalSaved(dataRoot) { |  |
+
+Dependency counts within batch: {"./common.mjs":3,"./inflation-a401-private23-readonly.mjs":1}. Unique 130/3485; top-level controller remaining 51. No production changes; overall 0/6.
