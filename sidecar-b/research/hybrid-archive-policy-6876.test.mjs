@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   decideHybridArchive,
+  normalizeHybridExecutionMode,
   isHybridSlotReclaimable,
   planHybridSlotReservation,
 } from './hybrid-archive-policy-6876.mjs';
@@ -19,9 +20,9 @@ function nativeFixture(overrides={}) {
   legacy:{head:legacyHead,configSource:legacyHead,approvedDescendant:true,worktreeClean:true,legacyContractVerified:true},
   nativeSelection:{source:nativeSource,requestId,manifestSha256,activationId:requestId},
   completed:{
-   executionMode:'NATIVE',status:'COMPLETE',collectionStatus:'COMPLETE',publicationExit:0,
+   lane:'core',status:'COMPLETE',collectionStatus:'COMPLETE',publicationExit:0,
    coreCheckoutSourceSha:nativeSource,coreCycleId:cycleId,
-   coreReleaseExecution:{runId,pid:48400,nativeOriginVerified:true,
+   coreReleaseExecution:{schema:'ZGMINI_CORE_RELEASE_EXECUTION_V1',runId,pid:48400,createdAtMs:1797056407519,nativeOriginVerified:true,
     coreRelease:{source:nativeSource,requestId,manifestSha256,activationId:requestId}},
    coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,
     writer:{source:nativeSource,status:'VERIFIED',mode:'PUBLISH'}},
@@ -64,12 +65,13 @@ function nativeFixture(overrides={}) {
 }
 function legacyFixture(overrides={}) {
  const input={
-  completed:{executionMode:'LEGACY',status:'COMPLETE',coreCheckoutSourceSha:legacyHead,
+  completed:{lane:'core',status:'COMPLETE',coreCheckoutSourceSha:legacyHead,
    coreCycleId,runId,publicationExit:0},
   legacy:{executionMode:'LEGACY',head:legacyHead,configSource:legacyHead,
    approvedDescendant:true,approvedManifestSetVerified:true,
    legacyContractVerified:true,worktreeClean:true},
-  writer:{source:legacyHead,status:'VERIFIED',mode:'LEGACY_ARCHIVE_COMPATIBLE',coreCycleId},
+  writer:{source:legacyHead,status:'VERIFIED',mode:'PUBLISH',coreCycleId},
+  legacyInvocationReceipt:{schema:'ZGMINI_LEGACY_CORE_INVOCATION_V1',status:'CHILD_EXIT_OBSERVED',exitCode:0,taskOriginVerified:true,source:legacyHead,runId,coreCycleId},
   launchReceipt:{source:legacyHead,status:'CHILD_EXIT_OBSERVED',exitCode:0,runId},
   outer:{sameInvocationVerified:true,activeCoreCycle:false,producerCreatedAtMs:1000,consumerCreatedAtMs:2000},
  };
@@ -79,6 +81,7 @@ function legacyFixture(overrides={}) {
   legacy:{...input.legacy,...(overrides.legacy??{})},
   writer:{...input.writer,...(overrides.writer??{})},
   launchReceipt:{...input.launchReceipt,...(overrides.launchReceipt??{})},
+  legacyInvocationReceipt:{...input.legacyInvocationReceipt,...(overrides.legacyInvocationReceipt??{})},
   outer:{...input.outer,...(overrides.outer??{})},
  };
 }
@@ -99,10 +102,31 @@ test('verified Legacy execution preserves the original Archive work',()=>{
  assert.equal(d.executionAuthorized,false);
 });
 
+test('Legacy mode requires a fixed-launcher invocation receipt, not missing Native data',()=>{
+ const d=decideHybridArchive(legacyFixture({legacyInvocationReceipt:null}));
+ assert.equal(d.mode,'UNKNOWN_OR_FAILED');
+ assert.equal(d.reason,'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID');
+});
+
+test('Native execution mode is derived from the exact nested Core release receipt',()=>{
+ const f=nativeFixture();
+ assert.deepEqual(normalizeHybridExecutionMode(f),{
+  mode:'NATIVE',source:nativeSource,requestId,manifestSha256,
+  runId,coreCycleId:cycleId,
+ });
+});
+
+test('Legacy execution mode is derived only from the explicit same-cycle launcher receipt',()=>{
+ const f=legacyFixture();
+ assert.deepEqual(normalizeHybridExecutionMode(f),{
+  mode:'LEGACY',source:legacyHead,runId,coreCycleId:cycleId,
+ });
+});
+
 test('absence of a Native selector never implies Legacy mode',()=>{
  const d=decideHybridArchive({completed:{status:'COMPLETE'}});
  assert.equal(d.mode,'UNKNOWN_OR_FAILED');
- assert.equal(d.reason,'EXECUTION_MODE_NOT_PROVEN');
+ assert.equal(d.reason,'CORE_COMPLETION_NOT_VERIFIED');
 });
 
 test('Native selection pointer does not override a verified Legacy execution',()=>{
@@ -112,8 +136,9 @@ test('Native selection pointer does not override a verified Legacy execution',()
 });
 
 test('Legacy completion is rejected when current execution mode is unknown',()=>{
- const d=decideHybridArchive(legacyFixture({completed:{executionMode:'UNKNOWN'}}));
+ const d=decideHybridArchive(legacyFixture({legacyInvocationReceipt:null}));
  assert.equal(d.mode,'UNKNOWN_OR_FAILED');
+ assert.equal(d.reason,'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID');
 });
 
 test('Legacy approved-manifest evidence is mandatory',()=>{
@@ -149,7 +174,7 @@ test('Native completed checkout must match the selected Native source',()=>{
 test('Native origin and exact run identity are mandatory',()=>{
  assert.equal(decideHybridArchive(nativeFixture({completed:{
   coreReleaseExecution:{nativeOriginVerified:false},
- }})).reason,'NATIVE_COMPLETION_NOT_VERIFIED');
+ }})).reason,'NATIVE_EXECUTION_RECEIPT_MISMATCH');
  assert.equal(decideHybridArchive(nativeFixture({launchReceipt:{runId:'498d202b-2b47-45d0-ab96-d744f44101ea'}})).reason,'NATIVE_LAUNCH_RECEIPT_MISMATCH');
 });
 
