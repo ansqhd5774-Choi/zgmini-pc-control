@@ -175,30 +175,40 @@ test('Core exit failure never becomes a retirement success',()=>{
 
 test('consumed slot is not reclaimable while either original process identity is alive',()=>{
  const slot={state:'CONSUMED',producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}};
- assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',processes:[{pid:20,createdAtMs:100}]}),false);
- assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',processes:[{pid:21,createdAtMs:200}]}),false);
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',complete:true,observedAtMs:1000,processes:[{pid:20,createdAtMs:100}]},{nowMs:1001}),false);
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',complete:true,observedAtMs:1000,processes:[{pid:21,createdAtMs:200}]},{nowMs:1001}),false);
 });
 
 test('slot is not reclaimable when process enumeration is unknown',()=>{
  const slot={state:'CONSUMED',producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}};
- assert.equal(isHybridSlotReclaimable(slot,{status:'UNKNOWN',processes:[]}),false);
- assert.equal(isHybridSlotReclaimable(slot,null),false);
+ assert.equal(isHybridSlotReclaimable(slot,{status:'UNKNOWN',complete:false,observedAtMs:1000,processes:[]},{nowMs:1001}),false);
+ assert.equal(isHybridSlotReclaimable(slot,null,{nowMs:1001}),false);
+});
+
+test('consumed slot without a consumer identity cannot be reclaimed',()=>{
+ const slot={state:'CONSUMED',producer:{pid:20,createdAtMs:100}};
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',complete:true,observedAtMs:1000,processes:[]},{nowMs:1001}),false);
+});
+
+test('stale process inventory cannot authorize slot deletion',()=>{
+ const slot={state:'CONSUMED',producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}};
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',complete:true,observedAtMs:1000,processes:[]},{nowMs:7000}),false);
 });
 
 test('PID reuse with different creation time does not retain an old process identity',()=>{
  const slot={state:'CONSUMED',producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}};
- assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',processes:[{pid:20,createdAtMs:999},{pid:21,createdAtMs:888}]}),true);
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',complete:true,observedAtMs:1000,processes:[{pid:20,createdAtMs:999},{pid:21,createdAtMs:888}]},{nowMs:1001}),true);
 });
 
 test('abandoned slot with producer still alive is retained',()=>{
  const slot={state:'ABANDONED',producer:{pid:20,createdAtMs:100},consumer:null};
- assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',processes:[{pid:20,createdAtMs:100}]}),false);
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',complete:true,observedAtMs:1000,processes:[{pid:20,createdAtMs:100}]},{nowMs:1001}),false);
 });
 
 test('active and ambiguous slots are never reclaimed',()=>{
  for(const state of ['RESERVED','PRODUCED','CLAIMED','UNKNOWN']){
   assert.equal(isHybridSlotReclaimable({state,producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}},
-   {status:'VERIFIED',processes:[]}),false);
+   {status:'VERIFIED',complete:true,observedAtMs:1000,processes:[]},{nowMs:1001}),false);
  }
 });
 
@@ -207,13 +217,13 @@ test('slot reservation reuses only terminal stale slots',()=>{
   {state:'CLAIMED',producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}},
   {state:'CONSUMED',producer:{pid:30,createdAtMs:300},consumer:{pid:31,createdAtMs:400}},
  ];
- const plan=planHybridSlotReservation(slots,{capacity:2,processSnapshot:{status:'VERIFIED',processes:[{pid:20,createdAtMs:100}]}});
+ const plan=planHybridSlotReservation(slots,{capacity:2,processSnapshot:{status:'VERIFIED',complete:true,observedAtMs:1000,processes:[{pid:20,createdAtMs:100}]},nowMs:1001});
  assert.deepEqual(plan,{status:'SLOT_AVAILABLE',slotIndex:1,requiresReclaim:true,atomicCreateRequired:true});
 });
 
 test('full capacity blocks when every slot is active or ambiguous',()=>{
  const slots=Array.from({length:256},(_,i)=>({state:'CLAIMED',producer:{pid:i+1,createdAtMs:100+i},consumer:{pid:i+1000,createdAtMs:2000+i}}));
- const plan=planHybridSlotReservation(slots,{capacity:256,processSnapshot:{status:'VERIFIED',processes:slots.flatMap(s=>[s.producer,s.consumer])}});
+ const plan=planHybridSlotReservation(slots,{capacity:256,processSnapshot:{status:'VERIFIED',complete:true,observedAtMs:1000,processes:slots.flatMap(s=>[s.producer,s.consumer])},nowMs:1001});
  assert.equal(plan.status,'BLOCKED');
  assert.equal(plan.reason,'CAPACITY_FULL_OR_EVIDENCE_ACTIVE');
 });
