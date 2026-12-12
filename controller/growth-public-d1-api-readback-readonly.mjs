@@ -98,6 +98,8 @@ function growthDomain(body){
 function growthEvidence(body){
  const d=growthDomain(body);
  if(!d)return {valid:false,code:'GROWTH_DOMAIN_MISSING'};
+ // Main market payload owns the observation date at envelope level;
+ // the Growth domain projection intentionally has no domain.asOfDate field.
  const asOf=body.asOfDate;
  const currentFailures=[];
  if(d.status!=='READY')currentFailures.push('STATUS');
