@@ -306,10 +306,13 @@ test('consumed slot is not reclaimable while either original process identity is
  assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',complete:true,observedAtMs:1000,processes:[{pid:21,createdAtMs:200}]},{nowMs:1001}),false);
 });
 
-test('slot is not reclaimable when process enumeration is unknown',()=>{
+test('slot is not reclaimable when process enumeration is unknown or malformed',()=>{
  const slot={state:'CONSUMED',producer:{pid:20,createdAtMs:100},consumer:{pid:21,createdAtMs:200}};
  assert.equal(isHybridSlotReclaimable(slot,{status:'UNKNOWN',complete:false,observedAtMs:1000,processes:[]},{nowMs:1001}),false);
  assert.equal(isHybridSlotReclaimable(slot,null,{nowMs:1001}),false);
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',complete:true,observedAtMs:1000,processes:[null]},{nowMs:1001}),false);
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',complete:true,observedAtMs:1000,processes:[{pid:20,createdAtMs:100},{pid:20,createdAtMs:200}]},{nowMs:1001}),false);
+ assert.equal(isHybridSlotReclaimable(slot,{status:'VERIFIED',complete:true,observedAtMs:1000,processes:[{pid:20}]},{nowMs:1001}),false);
 });
 
 test('consumed slot without a consumer identity cannot be reclaimed',()=>{
