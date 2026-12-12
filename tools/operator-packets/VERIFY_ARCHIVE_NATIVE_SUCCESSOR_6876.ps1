@@ -16,7 +16,7 @@ $Files=@(
  @{Path='sidecar-b/review-6876-r19c/archive-run.mjs';Blob='d94715032c8efcc5534bccf30c1ec87675d48aae'}
  @{Path='sidecar-b/review-6876-r19c/archive-native-successor-contract-6876.mjs';Blob='5e26cf755742e0f06abe467f49b681f91ff328fb'}
  @{Path='sidecar-b/review-6876-r19c/archive-native-successor-contract-6876.test.mjs';Blob='57b6a84510b222524c1959549fb624586b3d07b8'}
- @{Path='sidecar-b/review-6876-r19c/archive-native-successor-integration-6876.test.mjs';Blob='0648ff9ac2984a51007d081926b0d82137fd8197'}
+ @{Path='sidecar-b/review-6876-r19c/archive-native-successor-integration-6876.test.mjs';Blob='38dce62284dc1a645e1a59c3906dc42b978442fb'}
  @{Path='sidecar-b/review-6876-r19c/core-release-launcher.mjs';Blob='54bee40e857ad1083ab754e67111fa697f98d88e'}
  @{Path='sidecar-b/review-6876-r19c/r19c-lifecycle.test.mjs';Blob='c592415cb4954f4be383d67b6066458dce9e0559'}
  @{Path='sidecar-b/approved/archive-run-w06-v3.mjs';Blob='3f091bcd4522abf77b9ffb26d97888e15f3eb505'}
