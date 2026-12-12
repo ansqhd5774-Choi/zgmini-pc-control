@@ -1,0 +1,64 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "47480986bd9ddabd74d5fbee0dcf2ecf18e652bb",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "5435f0db174337dc9fc8e3df1f277f7ce753d96e",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "startedAt": "2026-12-12T10:00:58.418Z",
+  "finishedAt": "2026-12-12T10:00:58.420Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48960714785-1-seat-4",
+  "requestId": "pc-1883-sec-universe-inventory-20261212-02",
+  "operation": "company-universe-sources-readonly",
+  "seat": 4,
+  "status": "PASS",
+  "code": "COMPANY_UNIVERSE_LOCAL_SOURCE_INVENTORY",
+  "result": {
+    "status": "PASS",
+    "code": "COMPANY_UNIVERSE_LOCAL_SOURCE_INVENTORY",
+    "scope": "EXISTING_PRIVATE_SOURCE_AVAILABILITY_NOT_FINAL_UNIVERSE_COVERAGE",
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "sqliteOpened": false,
+    "stockDaily": {
+      "state": "LATEST_RAW_AND_PROJECTION_SHA_VERIFIED",
+      "firstDate": "2023-11-27",
+      "latestDate": "2026-12-11"
+    },
+    "secArchive": {
+      "state": "ZIP_MEMBER_NAMES_INVENTORIED_NOT_CONTENT_VALIDATED",
+      "bytes": 1431965201,
+      "modifiedAt": "2026-12-12T05:52:13.000Z"
+    },
+    "secFacts": {
+      "state": "INVENTORIED",
+      "fileCount": 500
+    },
+    "secSubmissions": {
+      "state": "INVENTORIED",
+      "fileCount": 500
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 9,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "47480986bd9ddabd74d5fbee0dcf2ecf18e652bb",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "121dde70f93143069ed52a9ab306b5a7e1bbe7e7bf21e08c1499b1c0dc7aab01",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
