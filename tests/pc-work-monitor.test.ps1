@@ -376,4 +376,23 @@ try {
     Remove-Item -LiteralPath $runnerFixture -Recurse -Force
 }
 
+
+# #6837: provider health renderer must surface the fixed local functional-role reader.
+# The helper itself is separately exercised against a read-only SQLite fixture above.
+$script:ZgFunctionalDetailsObserved=$null
+$script:ZgFunctionalTestPublic=[pscustomobject]@{
+    Status='OK'
+    Data=[pscustomobject]@{
+        Api=[pscustomobject]@{normal=14;failed=0;partial=0;unknown=0;total=14}
+        Http=[pscustomobject]@{normal=21;failed=0;partial=0;unknown=1;total=22}
+    }
+}
+function Get-ZgProviderPublicState { return $script:ZgFunctionalTestPublic }
+function Get-ZgTransportAlerts { return [pscustomobject]@{Status='OBSERVED';Active=@();Recovered=@()} }
+function Show-ZgFunctionalDetails($Public) { $script:ZgFunctionalDetailsObserved=$Public }
+Show-ZgProviderHealth | Out-Null
+Assert-Monitor ($null -ne $script:ZgFunctionalDetailsObserved) 'provider monitor invokes local functional detail renderer'
+Assert-Monitor ($script:ZgFunctionalDetailsObserved.Data.Http.unknown -eq 1 -and $script:ZgFunctionalDetailsObserved.Data.Http.total -eq 22) 'detail renderer receives exact public snapshot'
+Remove-Variable ZgFunctionalDetailsObserved,ZgFunctionalTestPublic -Scope Script -ErrorAction SilentlyContinue
+
 Write-Output "PASS: $checks monitoring assertions"
