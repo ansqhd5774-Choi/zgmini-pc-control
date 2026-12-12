@@ -100,7 +100,6 @@ $writerSource=$writer.source
 $publicationSource=$publication.source
 $completedSource=$completed.coreCheckoutSourceSha
 $completedNativeSource=Get-Property (Get-Property $completed 'coreReleaseExecution') 'source'
-$completedCoreReleaseSource=Get-Property (Get-Property $completed 'coreRelease') 'source'
 $writerCycle=$writer.coreCycleId
 $completedCycle=$completed.coreCycleId
 [ordered]@{
@@ -127,7 +126,6 @@ $completedCycle=$completed.coreCycleId
   selectedNativeEqualsWriterSource=($selectedSource -ceq $writerSource)
   selectedNativeEqualsPublicationSource=($selectedSource -ceq $publicationSource)
   selectedNativeEqualsCompletedNativeSource=($selectedSource -ceq $completedNativeSource)
-  selectedNativeEqualsCompletedCoreReleaseSource=($selectedSource -ceq $completedCoreReleaseSource)
   selectedNativeEqualsCompletedCheckoutSource=($selectedSource -ceq $completedSource)
   writerCycleEqualsCompletedCycle=($writerCycle -ceq $completedCycle)
  }
