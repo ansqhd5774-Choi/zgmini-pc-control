@@ -1,13 +1,15 @@
 $ErrorActionPreference = 'Stop'
 $Repo = 'ansqhd5774-Choi/zgmini-pc-control'
-$Commit = '390b1e9e721bcee48ecf53705095880e289c79e0'
+$Commit = '9015588ff130c069891e593e685d2144b6bdfc0e'
 $Node = 'E:\ZGmini\runtime\node.exe'
 $Git = 'C:\Program Files\Git\cmd\git.exe'
 $GH = 'C:\Program Files\GitHub CLI\gh.exe'
 $Temp = Join-Path $env:TEMP ('ZGMINI-6876-ACTION-POLICY-' + [guid]::NewGuid().ToString('N'))
 $Files = @(
- @{ Path='sidecar-b/research/archive-successor-action-policy-6876.mjs'; Name='archive-successor-action-policy-6876.mjs'; Blob='88cfd183a04f4429ea2b644d2865c16680c6f55f' },
- @{ Path='sidecar-b/research/archive-successor-action-policy-6876.test.mjs'; Name='archive-successor-action-policy-6876.test.mjs'; Blob='ff1bc9162c5d0135b045e732620c54537092246a' }
+ @{ Path='sidecar-b/research/hybrid-archive-policy-6876.mjs'; Name='hybrid-archive-policy-6876.mjs'; Blob='97c3d900a26cceafe8ac1b88e420b8b0ccbff531' },
+ @{ Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs'; Name='hybrid-archive-policy-6876.test.mjs'; Blob='2ab7380d96a2c7ca74df03c7e754e7150f38629f' },
+ @{ Path='sidecar-b/research/archive-successor-action-policy-6876.mjs'; Name='archive-successor-action-policy-6876.mjs'; Blob='0d2a35aabe68fca69baac8166eb8d7dc21191976' },
+ @{ Path='sidecar-b/research/archive-successor-action-policy-6876.test.mjs'; Name='archive-successor-action-policy-6876.test.mjs'; Blob='8ae661b29e713dcbc4b2fea2f6b3a20707f3d057' }
 )
 foreach ($File in @($Node,$Git,$GH)) {
  if (!(Test-Path -LiteralPath $File -PathType Leaf)) { throw "REQUIRED_TOOL_MISSING: $File" }
@@ -26,13 +28,21 @@ try {
  }
  Push-Location $Temp
  try {
-  & $Node --check '.\archive-successor-action-policy-6876.mjs'
-  if ($LASTEXITCODE -ne 0) { throw 'POLICY_SYNTAX_FAILED' }
-  & $Node --check '.\archive-successor-action-policy-6876.test.mjs'
-  if ($LASTEXITCODE -ne 0) { throw 'TEST_SYNTAX_FAILED' }
+  foreach ($Name in @('hybrid-archive-policy-6876.mjs','hybrid-archive-policy-6876.test.mjs','archive-successor-action-policy-6876.mjs','archive-successor-action-policy-6876.test.mjs')) {
+   & $Node --check ('.\' + $Name)
+   if ($LASTEXITCODE -ne 0) { throw "NODE_SYNTAX_FAILED: $Name" }
+  }
+  & $Node --version
+  if ($LASTEXITCODE -ne 0) { throw 'NODE_VERSION_FAILED' }
+
+  & $Node --test '.\hybrid-archive-policy-6876.test.mjs'
+  if ($LASTEXITCODE -ne 0) { throw "HYBRID_TESTS_FAILED_EXIT_$LASTEXITCODE" }
   & $Node --test '.\archive-successor-action-policy-6876.test.mjs'
-  if ($LASTEXITCODE -ne 0) { throw "TESTS_FAILED_EXIT_$LASTEXITCODE" }
+  if ($LASTEXITCODE -ne 0) { throw "ADAPTER_TESTS_FAILED_EXIT_$LASTEXITCODE" }
  } finally { Pop-Location }
+ Write-Host 'EXPECTED_HYBRID_TESTS 39'
+ Write-Host 'EXPECTED_ADAPTER_TESTS 6'
+ Write-Host 'EXPECTED_TOTAL_TESTS 45'
  Write-Host 'FINAL_STATUS PASS'
  Write-Host 'OPERATING_WRITES 0'
  Write-Host 'TASK_STARTS 0'
