@@ -52,3 +52,29 @@ test('safe fix branch and protected or invalid refs',()=>{
   assert.equal(validateDevelopmentRequest(request,spec).status,'CONTRACT_REJECTED',branch);
  }
 });
+
+import {buildPcJobIssue,validateProposalPreparation,submitPcJob} from '../tools/pc-job-request.mjs';
+import {describeDevelopmentResultStages} from '../controller/cline-development-result-contract.mjs';
+function intakeFixture(){
+ const {request,spec}=fixture('abc',[{oldText:'abc',newText:'x'}]);
+ request.requestId=spec.requestId='pc-test-7080';
+ request.targetBranch=spec.targetBranch='fix/test-7080';
+ const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_CLINE_APPROVAL_V1',status:'APPROVED',scope:'PROPOSAL_ONLY',request,spec}));
+ const raw={schema:'ZGMINI_PC_JOB_V1',requestId:request.requestId,chatId:'chat-test-7080',operation:caps.operation,sourceRepository:request.sourceRepository,sourceBranch:request.targetBranch,sourceSha:request.sourceSha,developmentManifestPath:'approvals/cline-development/'+request.requestId+'.json',developmentManifestSha256:hash(bytes)};
+ return {raw,bytes};
+}
+test('scoped proposal preflight and manifest binding',()=>{
+ const {raw,bytes}=intakeFixture();
+ assert.equal(buildPcJobIssue(raw).title,'pc-job');
+ assert.equal(validateProposalPreparation(raw,bytes).state,'PROPOSAL_PREPARED_NOT_EXECUTED');
+ assert.throws(()=>validateProposalPreparation(raw,Buffer.from('bad')),/DEVELOPMENT_MANIFEST_HASH/);
+});
+test('unsupported stage stops before any API call',()=>{
+ const {raw}=intakeFixture();let calls=0;
+ assert.throws(()=>submitPcJob(raw,{requiredStages:['proposal','test'],api:()=>{calls++;}}),/DEVELOPMENT_CAPABILITY_UNSUPPORTED/);
+ assert.equal(calls,0);
+});
+test('validated proposal never implies applied or tested',()=>{
+ assert.deepEqual(describeDevelopmentResultStages({status:'RESULT_VALID'}),{proposal:'VALIDATED',apply:'NOT_EXECUTED',test:'NOT_EXECUTED',commitOrPr:'NOT_EXECUTED',deployment:'NOT_EXECUTED',proposalOnly:true});
+ assert.equal(describeDevelopmentResultStages({status:'RESULT_INVALID'}).proposal,'UNVERIFIED');
+});
