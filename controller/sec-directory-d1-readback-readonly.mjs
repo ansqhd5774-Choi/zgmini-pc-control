@@ -42,7 +42,7 @@ export async function inspectSecDirectoryD1Readback(dataRoot,{fileSystem=fs}={})
   const manifestBytes=read(path.join(journal,'core-runtime.json'),journal,32*1024*1024,'SEC_MANIFEST_UNAVAILABLE');
   if(digest(manifestBytes)!==config.coreRelease.manifestSha256)return unknown('SEC_MANIFEST_CHANGED');
   const manifest=JSON.parse(manifestBytes.toString('utf8'));
-  if(manifest?.schema!=='ZGMINI_NATIVE_CORE_RELEASE_V1'||manifest.source!==config.coreRelease.source||!Array.isArray(manifest.files)||path.relative(root,path.resolve(manifest.root??''))!=='')return unknown('SEC_MANIFEST_IDENTITY_INVALID');
+  if(manifest?.schema!=='ZGMINI_NATIVE_CORE_RELEASE_V1'||manifest.source!==config.coreRelease.source||manifest.requestId!==config.coreRelease.requestId||!Array.isArray(manifest.files)||path.relative(root,path.resolve(manifest.root??''))!=='')return unknown('SEC_MANIFEST_IDENTITY_INVALID');
   const parsers=[],pinnedFiles=[];
   const verifyPinned=relative=>{
    const entries=manifest.files?.filter(x=>x?.path===relative);
