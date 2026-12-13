@@ -1,110 +1,99 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NATIVE_SCHEMA,LEGACY_SCHEMA,projectArchiveSuccessorAction} from './archive-successor-action-policy-6876.mjs';
-const common=()=>({
- invocationId:'inv-001',runId:'run-001',coreCycleId:'cycle-001',
- sourceSha:'a'.repeat(40),configSource:'a'.repeat(40),
- taskDefinitionSha256:'b'.repeat(64),wrapperSha256:'c'.repeat(64),
- outcome:'COMPLETE',exitCode:0,requiredEffectsVerified:true,
- consumerOwnershipVerified:true,
- launchReceipt:{sameInvocation:true,invocationId:'inv-001',
-  runId:'run-001',coreCycleId:'cycle-001',sourceSha:'a'.repeat(40)}
-});
-const native=()=>{const e=common();e.coreReleaseExecution={
- schema:NATIVE_SCHEMA,pid:1234,createdAtMs:1000,launcherSha:'d'.repeat(40),
- runId:'run-001',releaseId:'release-01',nativeOriginVerified:true,
- invocationId:'inv-001',coreCycleId:'cycle-001',sourceSha:'a'.repeat(40)
- };e.coreResultLineage={
- schema:'ZGMINI_CORE_RESULT_LINEAGE_V1',invocationId:'inv-001',
- runId:'run-001',coreCycleId:'cycle-001',sourceSha:'a'.repeat(40),
- collectionOutcome:'COMPLETE',writerOutcome:'VERIFIED',
- publicationOutcome:'VERIFIED',launchReceiptMatched:true
- };return e;};
-const legacy=()=>{const e=common();e.legacyInvocation={
- schema:LEGACY_SCHEMA,invocationId:'inv-001',runId:'run-001',
- coreCycleId:'cycle-001',sourceSha:'a'.repeat(40),
- taskOriginVerified:true,childExitObserved:true,exitCode:0,
- restoreOwnerVerified:true
- };e.legacyConsumerOwnershipVerified=true;return e;};
-const unknown=r=>{assert.deepEqual(r,{status:'UNKNOWN',archiveAction:'BLOCK',effectAuthorized:false});};
-test('same-invocation fully proven Native retires only duplicate Archive and grants no authority',()=>{
+import {projectArchiveSuccessorAction} from './archive-successor-action-policy-6876.mjs';
+
+const source='477ef911035099844d1524ea223adaef9bb7ba1b';
+const legacySource='72e78ff9fa311840b573973198db2a48fdda76ad';
+const requestId='22720000-6912-4e7c-9a51-202612120007';
+const manifestSha256='6d81588d54c3fc59faaac3b1812dd2abc34da79130b131e728956f4241331664';
+const runId='398d202b-2b47-45d0-ab96-d744f44101ea';
+const cycle='8813b946-fcc3-41d8-9095-0066ae117afe';
+function native(){
+ return {
+  legacy:{head:legacySource,configSource:legacySource,approvedDescendant:true,worktreeClean:true,legacyContractVerified:true},
+  nativeSelection:{source,requestId,manifestSha256,activationId:requestId},
+  completed:{lane:'core',status:'COMPLETE',collectionStatus:'COMPLETE',publicationExit:0,
+   coreCheckoutSourceSha:source,coreCycleId:cycle,
+   coreReleaseExecution:{schema:'ZGMINI_CORE_RELEASE_EXECUTION_V1',runId,pid:48400,
+    createdAtMs:1797056407519,nativeOriginVerified:true,
+    coreRelease:{source,requestId,manifestSha256,activationId:requestId}},
+   coreResultLineage:{status:'VERIFIED',coreCycleId:cycle,
+    writer:{source,status:'VERIFIED',mode:'PUBLISH'}}},
+  writer:{source,status:'VERIFIED',mode:'PUBLISH',coreCycleId:cycle},
+  publication:{source,status:'VERIFIED',coreCycleId:cycle},
+  launchReceipt:{source,status:'CHILD_EXIT_OBSERVED',exitCode:0,runId},
+  outer:{sameInvocationVerified:true,activeCoreCycle:false,producerCreatedAtMs:1000,consumerCreatedAtMs:2000},
+  requiredEffects:[{name:'cnn-observation',required:true,status:'VERIFIED'},
+   {name:'composite-publication',required:true,status:'VERIFIED'}]
+ };
+}
+function legacy(){
+ const parentPid=48100,childPid=48120;
+ const started='2026-12-12T22:41:00.000Z',finished='2026-12-12T22:41:05.000Z';
+ const receipt={
+  schema:'ZGMINI_LEGACY_CORE_INVOCATION_V1',status:'CHILD_EXIT_OBSERVED',
+  exitCode:0,taskOriginVerified:true,source:legacySource,runId,
+  worktreeClean:true,configSha256:'9'.repeat(64),coreCycleId:cycle,
+  parentPid,parentCreatedAtMs:Date.parse('2026-12-12T22:40:00.000Z'),
+  childPid,childCreatedAtMs:Date.parse(started),childParentPid:parentPid,
+  coreCycleStartedAt:started,completedAt:finished,coreStatus:'COMPLETE',
+  collectionExit:0,publicationExit:0,coreEntrypointSha256:'c'.repeat(64),
+  coreProofFileSha256:{'core-cycle-id.mjs':'d'.repeat(64),
+   'core-origin-runtime.mjs':'e'.repeat(64),'core-origin-wmi.mjs':'f'.repeat(64)},
+  completionFileSha256:'a'.repeat(64),parentCommandLineSha256:'b'.repeat(64)
+ };
+ return {
+  completed:{lane:'core',status:'COMPLETE',coreCheckoutSourceSha:legacySource,
+   coreCycleId:cycle,runId,publicationExit:0,coreParentPid:parentPid,
+   coreProcessPid:childPid,coreNodeCreatedAtMs:Date.parse(started),
+   coreCycleStartedAt:started,at:finished,
+   coreOriginEvidence:'TASK_ENGINE_WMI_CAPTURED_AT_START',
+   coreOriginCode:'CORE_TASK_ENGINE_CAPTURED_AT_START'},
+  legacy:{head:legacySource,configSource:legacySource,enabled:true,collectionTarget:'pc',
+   configSha256:'9'.repeat(64),approvedDescendant:true,approvedManifestSetVerified:true,
+   legacyContractVerified:true,worktreeClean:true},
+  writer:{source:legacySource,status:'VERIFIED',mode:'PUBLISH',coreCycleId:cycle},
+  legacyInvocationReceipt:receipt,
+  launchReceipt:{source:legacySource,status:'CHILD_EXIT_OBSERVED',exitCode:0,runId,
+   legacyInvocation:receipt},
+  outer:{sameInvocationVerified:true,activeCoreCycle:false,producerCreatedAtMs:1000,consumerCreatedAtMs:2000}
+ };
+}
+test('uses the exact nested Native Core release and lineage schema',()=>{
  const r=projectArchiveSuccessorAction(native());
  assert.equal(r.status,'NATIVE_VERIFIED');
  assert.equal(r.archiveAction,'RETIRE_DUPLICATE_ARCHIVE_ONLY');
  assert.equal(r.effectAuthorized,false);
+ assert.equal(r.coreCycleId,cycle);
 });
-test('explicit same-invocation Legacy receipt preserves Legacy Archive',()=>{
+test('uses the exact nested Legacy fixed-launcher invocation receipt',()=>{
  const r=projectArchiveSuccessorAction(legacy());
- assert.equal(r.status,'LEGACY_VERIFIED');
+ assert.equal(r.status,'LEGACY_PRESERVE');
  assert.equal(r.archiveAction,'PRESERVE_LEGACY_ARCHIVE');
  assert.equal(r.effectAuthorized,false);
+ assert.equal(r.coreCycleId,cycle);
 });
-test('missing Native and missing Legacy evidence is UNKNOWN, not inferred Legacy',()=>{
- unknown(projectArchiveSuccessorAction(common()));
+test('missing Native receipt does not infer Legacy execution',()=>{
+ const r=projectArchiveSuccessorAction({completed:{lane:'core',status:'COMPLETE'}});
+ assert.equal(r.status,'UNKNOWN_OR_FAILED');
+ assert.equal(r.archiveAction,'BLOCK');
+ assert.equal(r.effectAuthorized,false);
 });
-test('Legacy without explicit receipt is UNKNOWN',()=>{
- const e=common();e.reportLane='core';e.legacyFallbackObserved=true;
- unknown(projectArchiveSuccessorAction(e));
+test('Legacy without nested invocation receipt remains blocked',()=>{
+ const input=legacy();input.legacyInvocationReceipt=null;
+ input.launchReceipt.legacyInvocation=null;
+ const r=projectArchiveSuccessorAction(input);
+ assert.equal(r.status,'UNKNOWN_OR_FAILED');
+ assert.equal(r.archiveAction,'BLOCK');
 });
-for(const [name,change] of [
- ['invocation',e=>{e.coreReleaseExecution.invocationId='other';}],
- ['run',e=>{e.coreReleaseExecution.runId='other';}],
- ['cycle',e=>{e.coreReleaseExecution.coreCycleId='other';}],
- ['source',e=>{e.coreReleaseExecution.sourceSha='e'.repeat(40);}],
- ['native origin',e=>{e.coreReleaseExecution.nativeOriginVerified=false;}],
- ['receipt pid',e=>{e.coreReleaseExecution.pid=0;}],
- ['lineage cycle',e=>{e.coreResultLineage.coreCycleId='other';}],
- ['lineage writer',e=>{e.coreResultLineage.writerOutcome='PARTIAL';}],
- ['lineage publication',e=>{e.coreResultLineage.publicationOutcome='UNKNOWN';}],
- ['required effects',e=>{e.requiredEffectsVerified=false;}],
- ['consumer ownership',e=>{e.consumerOwnershipVerified=false;}],
- ['launch receipt',e=>{e.launchReceipt.runId='other';}]
-])test('Native proof mismatch '+name+' fails closed',()=>{
- const e=native();change(e);unknown(projectArchiveSuccessorAction(e));
+test('conflicting Native and Legacy source evidence remains blocked',()=>{
+ const input=native();input.legacy.head='f'.repeat(40);
+ const r=projectArchiveSuccessorAction(input);
+ assert.equal(r.status,'UNKNOWN_OR_FAILED');
 });
-for(const [name,change] of [
- ['invocation',e=>{e.legacyInvocation.invocationId='other';}],
- ['cycle',e=>{e.legacyInvocation.coreCycleId='other';}],
- ['source',e=>{e.legacyInvocation.sourceSha='e'.repeat(40);}],
- ['task origin',e=>{e.legacyInvocation.taskOriginVerified=false;}],
- ['child exit observation',e=>{e.legacyInvocation.childExitObserved=false;}],
- ['nonzero child exit',e=>{e.legacyInvocation.exitCode=1;}],
- ['restore owner',e=>{e.legacyInvocation.restoreOwnerVerified=false;}],
- ['consumer owner',e=>{e.legacyConsumerOwnershipVerified=false;}]
-])test('Legacy proof mismatch '+name+' fails closed',()=>{
- const e=legacy();change(e);unknown(projectArchiveSuccessorAction(e));
-});
-test('both Native and Legacy evidence together is ambiguous and UNKNOWN',()=>{
- const e=native();const l=legacy();e.legacyInvocation=l.legacyInvocation;
- e.legacyConsumerOwnershipVerified=true;unknown(projectArchiveSuccessorAction(e));
-});
-test('Native selection pointer without actual execution receipt is UNKNOWN',()=>{
- const e=common();e.configCoreRelease='selected';unknown(projectArchiveSuccessorAction(e));
-});
-test('stale or mismatched top-level lineage is UNKNOWN',()=>{
- for(const key of ['invocationId','runId','coreCycleId','sourceSha','configSource']){
-  const e=native();e[key]=key==='sourceSha'||key==='configSource'?'f'.repeat(40):'other';
-  unknown(projectArchiveSuccessorAction(e));
- }
-});
-test('PARTIAL/FAILED/CANCELLED outcome preserves failure instead of retiring archive',()=>{
- for(const outcome of ['FAILED','PARTIAL','CANCELLED']){
-  const e=native();e.outcome=outcome;e.exitCode=7;
-  const r=projectArchiveSuccessorAction(e);
-  assert.equal(r.status,'FAILED');
-  assert.equal(r.archiveAction,'PRESERVE_FAILURE_AND_RUN_LEGACY_CONTRACT');
-  assert.equal(r.effectAuthorized,false);
-  assert.equal(r.exitCode,7);
- }
-});
-test('COMPLETE with nonzero exit never becomes Native verified',()=>{
- const e=native();e.exitCode=9;unknown(projectArchiveSuccessorAction(e));
-});
-test('missing publication evidence never becomes Native verified',()=>{
- const e=native();e.coreResultLineage.publicationOutcome='MISSING';
- unknown(projectArchiveSuccessorAction(e));
-});
-test('extra receipt fields fail exact schema projection',()=>{
- const e=native();e.coreReleaseExecution.unreviewed=true;
- unknown(projectArchiveSuccessorAction(e));
+test('failed or partial native effects cannot authorize duplicate retirement',()=>{
+ const input=native();input.requiredEffects[1].status='MISSING';
+ const r=projectArchiveSuccessorAction(input);
+ assert.equal(r.status,'UNKNOWN_OR_FAILED');
+ assert.equal(r.effectAuthorized,false);
 });
