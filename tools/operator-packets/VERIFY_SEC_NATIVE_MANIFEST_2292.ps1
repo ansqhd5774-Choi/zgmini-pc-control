@@ -32,6 +32,32 @@ try {
   $ManifestPath = Join-Path $Journal 'core-runtime.json'
   if (!(Test-Path -LiteralPath $Root -PathType Container) -or
       !(Test-Path -LiteralPath $ManifestPath -PathType Leaf)) { throw 'NATIVE_OR_MANIFEST_MISSING' }
+  # Reject Windows junctions/symlinks at each fixed directory boundary.
+  $FixedDirs = @(
+    'E:\ZGmini',
+    $DataRoot,
+    (Join-Path $DataRoot 'pc-writer'),
+    (Join-Path $DataRoot 'pc-writer\writer-b-install-once'),
+    $Journal,
+    'E:\ZGmini\projects',
+    'E:\ZGmini\projects\core-releases',
+    $Root,
+    (Join-Path $Root 'lib')
+  )
+  foreach ($Directory in $FixedDirs) {
+    $DirInfo = Get-Item -LiteralPath $Directory -Force -ErrorAction Stop
+    if (!$DirInfo.PSIsContainer -or
+        ($DirInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+      throw 'NATIVE_PATH_REDIRECTED'
+    }
+  }
+  foreach ($FixedFile in @($ConfigPath,$ManifestPath)) {
+    $FileInfo = Get-Item -LiteralPath $FixedFile -Force -ErrorAction Stop
+    if ($FileInfo.PSIsContainer -or
+        ($FileInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+      throw 'NATIVE_PATH_REDIRECTED'
+    }
+  }
   $ActualManifestHash = (Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
   $Report.manifestSha256Matches = $ActualManifestHash -ceq $Selector.manifestSha256
   if (!$Report.manifestSha256Matches) { throw 'MANIFEST_HASH_MISMATCH' }
@@ -60,10 +86,14 @@ try {
   if (@($Report.files | Where-Object { $_.state -ne 'PIN_VERIFIED' }).Count -gt 0) {
     throw 'REQUIRED_NATIVE_FILE_UNVERIFIED'
   }
+  # Fail closed on changes observed between the first and last read.
+  if ((Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Selector.manifestSha256) {
+    throw 'MANIFEST_CHANGED_DURING_CHECK'
+  }
   $Report.status = 'PASS'
   $Report.code = 'SEC_NATIVE_FOUR_FILES_PIN_VERIFIED'
 } catch {
-  $Allowed = @('CONFIG_MISSING','SELECTOR_INVALID','NATIVE_OR_MANIFEST_MISSING','MANIFEST_HASH_MISMATCH','MANIFEST_IDENTITY_MISMATCH','REQUIRED_NATIVE_FILE_UNVERIFIED')
+  $Allowed = @('CONFIG_MISSING','SELECTOR_INVALID','NATIVE_OR_MANIFEST_MISSING','MANIFEST_HASH_MISMATCH','MANIFEST_IDENTITY_MISMATCH','REQUIRED_NATIVE_FILE_UNVERIFIED','NATIVE_PATH_REDIRECTED','MANIFEST_CHANGED_DURING_CHECK')
   $Report.code = if ($Allowed -ccontains $_.Exception.Message) { $_.Exception.Message } else { 'READONLY_PREFLIGHT_FAILED' }
 }
 $Report | ConvertTo-Json -Depth 8
