@@ -40,12 +40,13 @@ export async function inspectSecDirectoryD1Readback(dataRoot,{fileSystem=fs}={})
   const manifestBytes=read(path.join(journal,'core-runtime.json'),journal,32*1024*1024,'SEC_MANIFEST_UNAVAILABLE');
   if(digest(manifestBytes)!==config.coreRelease.manifestSha256)return unknown('SEC_MANIFEST_CHANGED');
   const manifest=JSON.parse(manifestBytes.toString('utf8'));
-  const parsers=[];
+  const parsers=[],pinnedFiles=[];
   for(const [relative,exportName] of FILES){
    const entries=manifest.files?.filter(x=>x?.path===relative);
    if(entries?.length!==1||!SHA64.test(entries[0].sha256??''))return unknown('SEC_PARSER_NOT_APPROVED');
    const bytes=read(path.join(root,relative),root,2*1024*1024,'SEC_PARSER_UNVERIFIED');
    if(digest(bytes)!==entries[0].sha256)return unknown('SEC_PARSER_HASH_MISMATCH');
+   pinnedFiles.push([relative,entries[0].sha256]);
    const mod=await import(pathToFileURL(path.join(root,relative)).href);
    if(typeof mod[exportName]!=='function')return unknown('SEC_PARSER_EXPORT_UNAVAILABLE');
    parsers.push(mod[exportName]);
@@ -59,6 +60,9 @@ export async function inspectSecDirectoryD1Readback(dataRoot,{fileSystem=fs}={})
   if(approvedCheckout(dataRoot,config,fileSystem)!==clientRoot)return unknown('SEC_CLIENT_SOURCE_CHANGED');
   if(!read(configPath,dataRoot,131072,'SEC_CONFIG_CHANGED').equals(configBytes))return unknown('SEC_CONFIG_CHANGED');
   if(!read(path.join(journal,'core-runtime.json'),journal,32*1024*1024,'SEC_MANIFEST_CHANGED').equals(manifestBytes))return unknown('SEC_MANIFEST_CHANGED');
+  for(const [relative,expected] of pinnedFiles){
+   if(digest(read(path.join(root,relative),root,2*1024*1024,'SEC_PARSER_CHANGED'))!==expected)return unknown('SEC_PARSER_CHANGED');
+  }
   const result=await inspectSecDirectoryRows({
    query:async(sql,params)=>(await remote.query(config.core,sql,params)).results,
    parseIonq:parsers[0],parseDirectory:parsers[1]
