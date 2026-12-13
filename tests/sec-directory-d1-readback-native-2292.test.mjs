@@ -49,3 +49,12 @@ test('operator preflight is fixed read-only Native four-file pin inventory',()=>
  assert.ok(source.includes("status = 'STATE_UNKNOWN'"));
  for(const unsafe of ['Invoke-WebRequest','Invoke-RestMethod','Set-Content','Out-File','Remove-Item','New-Item','Copy-Item','Move-Item','Start-Process','git push','gh api'])assert.ok(!source.includes(unsafe),unsafe);
 });
+
+test('operator preflight rejects reparse paths and manifest drift',()=>{
+ const source=fs.readFileSync(new URL('../tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1',import.meta.url),'utf8');
+ assert.ok(source.includes('[IO.FileAttributes]::ReparsePoint'));
+ assert.ok(source.includes("'NATIVE_PATH_REDIRECTED'"));
+ assert.ok(source.includes("'MANIFEST_CHANGED_DURING_CHECK'"));
+ assert.ok(source.includes("foreach ($Directory in $FixedDirs)"));
+ assert.ok(source.includes("Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256"));
+});
