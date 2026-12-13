@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "71380000-0000-4000-8000-202612130001",
+  "targetControllerSha": null,
+  "targetWatchdogSourceSha": "a27b0cb89cf073652c3157735f9fe2b831853e50",
+  "watchdogManifestSha256": "2b89a4ea0e5ab35f4ac777e364b73f82344ae7bc67d09d53768cb1dec1295034",
+  "watchdogStage": "READY2_AND_POSTCHECK_VERIFIED",
+  "automaticRetryAllowed": false,
+  "status": "UNKNOWN",
+  "code": "INSTALL_POSTRELEASE_HEALTH_UNVERIFIED",
+  "lastPass": "NONE",
+  "firstFail": "INSTALL_POSTRELEASE_HEALTH_UNVERIFIED",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
