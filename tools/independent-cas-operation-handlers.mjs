@@ -45,6 +45,7 @@ import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {spawn as spawnProcess,execFileSync} from 'node:child_process';
+import {publicTechnicalCode} from './independent-cas-projection.mjs';
 const researchHash=b=>createHash('sha256').update(b).digest('hex');
 const researchNeed=(x,code)=>{if(!x)throw Object.assign(Error(code),{code});};
 
@@ -117,15 +118,18 @@ function writeResearchState(file,value,{exclusive=false}={}){
  try{fs.writeFileSync(fd,JSON.stringify(value));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
  fs.renameSync(tmp,file);
 }
-export async function stageIndependentResearchSource(r,root,readJson){
+export async function stageIndependentResearchSource(r,root,readJson,onStage=()=>{}){
  validateIndependentResearchRequest(r);
+ onStage('SOURCE_COMMIT',null);
  const commit=await readJson('git/commits/'+r.sourceSha);
  researchNeed(commit?.sha===r.sourceSha&&/^[a-f0-9]{40}$/.test(commit.tree?.sha??''),'RESEARCH_COMMIT_UNVERIFIED');
+ onStage('SOURCE_TREE',null);
  const tree=await readJson('git/trees/'+commit.tree.sha+'?recursive=1');
  researchNeed(tree?.sha===commit.tree.sha&&tree.truncated===false&&Array.isArray(tree.tree),'RESEARCH_TREE_INCOMPLETE');
  const entries=new Map(tree.tree.map(x=>[x.path,x]));const seen=new Set(),queue=[r.entry],files=[];let total=0;
  while(queue.length){
   const rel=queue.shift();if(seen.has(rel))continue;seen.add(rel);
+  onStage('SOURCE_BLOB',rel);
   const entry=entries.get(rel);researchNeed(entry?.type==='blob'&&['100644','100755'].includes(entry.mode)&&researchRelative(rel)&&/\.(?:mjs|js|json)$/.test(rel),'RESEARCH_MODULE_UNVERIFIED');
   researchNeed(seen.size<=128&&entry.size<=1048576,'RESEARCH_SOURCE_LIMIT');
   const blob=await readJson('git/blobs/'+entry.sha);
@@ -281,11 +285,16 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
  const queued=()=>({status:'QUEUED',code:'RESEARCH_RUNNING'});
  let r;try{r=validateIndependentResearchRequest(JSON.parse(issue.body));}catch{return {status:'BLOCKED',code:'RESEARCH_REQUEST_INVALID'};}
  const digest=researchHash(issue.body),stateFile=path.join(receipts,'research-'+r.requestId+'.json');
+ let preparationStage='STATE_READ',preparationPath=null,executionStarted=false;
+ const at=(stage,relative=null)=>{preparationStage=stage;preparationPath=relative;};
  try{
   if(fs.existsSync(stateFile)){
+   executionStarted=null;
    const st=fs.lstatSync(stateFile);researchNeed(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<131072,'RESEARCH_STATE_UNTRUSTED');
    const state=JSON.parse(fs.readFileSync(stateFile));researchNeed(state.schema==='ZGMINI_RESEARCH_EXECUTION_V1'&&Number.isSafeInteger(state.issueNumber)&&state.issueNumber>0&&typeof state.workspace==='string'&&path.isAbsolute(state.workspace)&&/^zgmini-research-/.test(path.basename(state.workspace)),'RESEARCH_STATE_UNTRUSTED');researchNeed(state.bodyDigest===digest&&state.sourceSha===r.sourceSha,'RESEARCH_REQUEST_CHANGED');
+   executionStarted=Number.isSafeInteger(state.pid)&&state.pid>0?true:null;
    if(state.terminal)return state.terminal;
+   at('RESULT_READ');
    const output=path.join(state.workspace,'result.json');
    if(fs.existsSync(output)){
     const st=fs.lstatSync(output);researchNeed(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<=32*1024*1024,'RESEARCH_RESULT_INVALID');
@@ -307,6 +316,7 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
   // simultaneous-poll race while durable state/PID receipts carry running work
   // across later polls. It never acquires or blocks Controller/Heavy leases.
   if(independentResearchLaunchClaims.has(r.requestId))return queued();
+  at('CAPACITY_READ');
   const activeResearchIds=new Set();
   for(const name of fs.readdirSync(receipts).filter(x=>/^research-pc-[a-z0-9-]+\.json$/.test(x))){
    const file=path.join(receipts,name),stat=fs.lstatSync(file);
@@ -330,23 +340,38 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
   independentResearchLaunchClaims.add(r.requestId);
   // Validate input scopes before any code is fetched or launched.
   const retained=r.args.filter(retainedRef).map(validateRetainedRef);
+  at('RETAINED_INPUT_READ');
   const retainedFiles=retained.map(ref=>resolveRetainedResearchInput(receipts,ref));
   const retainedRoot=retained.length?fs.realpathSync.native(receipts):'';
-  const readScopes=[...r.readPaths.map(p=>researchDirectScope(dataRoot,p)),...retainedFiles];
+  const readScopes=[...r.readPaths.map(p=>{at('READ_SCOPE',p);return researchDirectScope(dataRoot,p);}),...retainedFiles];
+  at('WORKSPACE_PREPARE');
   const workspace=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-research-'));
   const sourceRoot=path.join(workspace,'source');fs.mkdirSync(sourceRoot);
-  const source=await stageIndependentResearchSource(r,sourceRoot,cachedIndependentResearchReader(readJson,{cacheRoot:sourceCacheRoot}));
+  const source=await stageIndependentResearchSource(r,sourceRoot,cachedIndependentResearchReader(readJson,{cacheRoot:sourceCacheRoot}),at);
+  at('PACKAGE_PREPARE');
   const packages=r.packages.map(p=>researchCopyPackage(p,sourceRoot,resolveFrom));
   const nonce=randomUUID(),requestFile=path.join(workspace,'request.json'),output=path.join(workspace,'result.json'),bootstrap=path.join(workspace,'invoke.mjs');
+  at('REQUEST_WRITE');
   fs.writeFileSync(requestFile,JSON.stringify(r),{flag:'wx',mode:0o600});fs.writeFileSync(bootstrap,independentResearchBootstrap,{flag:'wx'});
   const state={schema:'ZGMINI_RESEARCH_EXECUTION_V1',issueNumber:issue.number,bodyDigest:digest,sourceSha:r.sourceSha,requestId:r.requestId,workspace,nonce,startedAt:now(),timeoutSeconds:r.timeoutSeconds,ownerPid:process.pid,source,packages};
+  at('STATE_WRITE');
   writeResearchState(stateFile,state,{exclusive:true});
   const args=['--permission','--max-old-space-size='+independentResearchBudget.maxOldSpaceMiB,'--allow-fs-read='+workspace,...readScopes.map(p=>'--allow-fs-read='+p),'--allow-fs-write='+output,'--allow-fs-write='+output+'.pending',bootstrap,requestFile,output,fs.realpathSync.native(dataRoot),nonce,retainedRoot];
+  at('LAUNCH');executionStarted=null;
   try{const child=launch(node,args,{cwd:workspace,windowsHide:true,detached:false,stdio:'ignore',timeout:r.timeoutSeconds*1000,env:{SystemRoot:process.env.SystemRoot??'',TEMP:workspace,TMP:workspace}});
+   executionStarted=Number.isSafeInteger(child.pid)&&child.pid>0?true:null;
    child.on('error',()=>{});child.unref();writeResearchState(stateFile,{...state,pid:child.pid??null,ownerPid:null});
   }catch{return {status:'UNKNOWN',code:'RESEARCH_LAUNCH_UNVERIFIED'};}
   return queued();
- }catch(error){return {status:'BLOCKED',code:['RESEARCH_READ_SCOPE_UNTRUSTED','RESEARCH_READ_SCOPE_SENSITIVE','RESEARCH_BLOB_HASH_MISMATCH','RESEARCH_IMPORT_OUTSIDE_SOURCE','RESEARCH_SOURCE_LIMIT','RESEARCH_RESULT_ARCHIVE_MISMATCH','RESEARCH_REQUEST_CHANGED','RESEARCH_TREE_INCOMPLETE','RESEARCH_MODULE_UNVERIFIED','RESEARCH_PACKAGE_UNAVAILABLE','RESEARCH_PACKAGE_DEPENDENCIES_REQUIRED','RESEARCH_PACKAGE_LIMIT','RESEARCH_STATE_UNTRUSTED'].includes(error?.code)?error.code:'RESEARCH_PREPARATION_FAILED'};}
+ }catch(error){
+  const originalCode=publicTechnicalCode(error?.code);
+  const code=independentResearchResultCodes.includes(originalCode)?originalCode:'RESEARCH_PREPARATION_FAILED';
+  // Reuse the existing technical result -> durable evidence -> public receipt
+  // route. Never publish exception messages, absolute error.path or stack.
+  return {status:'BLOCKED',code,result:{status:'BLOCKED',code,stage:preparationStage,
+   cause:{code:originalCode??'UNVERIFIED',...(researchRelative(preparationPath)?{path:preparationPath}:{})},
+   diagnosticComplete:originalCode!==null,executionStarted,operationalWrites:0}};
+ }
  finally{independentResearchLaunchClaims.delete(r.requestId);}
 }
 

@@ -564,3 +564,16 @@ test('REST detail failure is explicit and no new claim or effect is made',async 
  assert.equal(independentControllerDetailFailure({stderr:'gh: Forbidden (HTTP 403)'}),'INDEPENDENT_CONTROLLER_DETAIL_UNVERIFIED');
  assert.equal(independentControllerDetailFailure({stderr:'gh: Bad Gateway (HTTP 502)'}),'INDEPENDENT_CONTROLLER_DETAIL_TRANSPORT_UNAVAILABLE');
 });
+
+import {pollIndependentResearch} from '../tools/independent-cas-operation-handlers.mjs';
+test('research preparation cause survives durable receipt and failed delivery without repeating preparation',async t=>{
+ const f=fixture(t,{title:'pc-independent-research'}),dataRoot=path.join(f.receipts,'data');fs.mkdirSync(dataRoot);
+ f.issue.body=JSON.stringify({schema:'ZGMINI_INDEPENDENT_RESEARCH_V1',requestId:'pc-research-diagnostic-fixture-7070',sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha:'a'.repeat(40),entry:'scripts/fixture.mjs',exportName:'inspect',args:[],readPaths:['missing-input.json'],packages:[],timeoutSeconds:10,checks:[]});
+ let preparations=0;f.opts.executeAPort=async()=>{preparations++;return pollIndependentResearch(f.issue,{receipts:f.receipts,dataRoot,readJson:async()=>assert.fail('source must not be fetched'),launch:()=>assert.fail('child must not launch')});};
+ f.failDelivery=true;await pollIndependentController(f.opts);assert.equal(preparations,1);assert.equal(f.comments.length,0);
+ const file=path.join(f.receipts,'independent-job-900.json'),saved=JSON.parse(fs.readFileSync(file));assert.equal(saved.status,'BLOCKED');assert.ok(saved.operationEvidenceRef);
+ f.failDelivery=false;f.opts.executeAPort=async()=>assert.fail('terminal result must never be reexecuted');await pollIndependentController(f.opts);
+ const body=f.comments.find(x=>x.body.includes('OPERATION_EVIDENCE: ')).body,evidence=JSON.parse(body.split('OPERATION_EVIDENCE: ')[1].split('\n')[0]);
+ assert.equal(evidence.value.stage,'READ_SCOPE');assert.deepEqual(evidence.value.cause,{code:'ENOENT',path:'missing-input.json'});assert.equal(evidence.value.executionStarted,false);assert.equal(evidence.returnContract.status,'COMPLETE');assert.equal(preparations,1);
+ const count=f.comments.length;await pollIndependentController(f.opts);assert.equal(f.comments.length,count);assert.equal(preparations,1);
+});
