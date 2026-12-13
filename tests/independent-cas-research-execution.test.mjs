@@ -257,3 +257,30 @@ test('low-memory single admission drains queued requests without launching a sec
  const state=fs.readdirSync(f.receipts).find(x=>x.startsWith('research-pc-'));const file=path.join(f.receipts,state);const x=JSON.parse(fs.readFileSync(file));x.terminal={status:'PASS',code:'RESEARCH_COMPLETED'};fs.writeFileSync(file,JSON.stringify(x));
  assert.equal((await pollIndependentResearch(second,f.opts)).code,'RESEARCH_RUNNING');assert.equal(launches,2);
 });
+
+test('preparation missing input retains ENOENT, stage and declared relative path without fetching or launching',async t=>{
+ const f=fixture(t,'export const calculate=()=>null;');f.r.readPaths=['sets/a/missing.json'];f.issue.body=JSON.stringify(f.r);let fetched=0,launched=0;
+ const out=await pollIndependentResearch(f.issue,{...f.opts,readJson:async()=>{fetched++;},launch:()=>{launched++;}});
+ assert.equal(out.code,'RESEARCH_PREPARATION_FAILED');assert.equal(out.result.stage,'READ_SCOPE');assert.deepEqual(out.result.cause,{code:'ENOENT',path:'sets/a/missing.json'});assert.equal(out.result.executionStarted,false);assert.equal(out.result.diagnosticComplete,true);assert.equal(fetched,0);assert.equal(launched,0);
+ assert.equal(fs.existsSync(path.join(f.receipts,'research-'+f.r.requestId+'.json')),false);
+ assert.doesNotMatch(JSON.stringify(out),/C:\\|E:\\|research-test-/);
+});
+test('preparation access denial keeps EACCES but excludes raw message, absolute error path and stack',async t=>{
+ const f=fixture(t,'export const calculate=()=>null;'),original=fs.lstatSync,target=fs.realpathSync.native(path.join(f.dataRoot,'sets/a/rows'));
+ t.mock.method(fs,'lstatSync',function(p,...rest){if(p===target)throw Object.assign(Error('SECRET_TOKEN E:/private/config.json'),{code:'EACCES',path:'E:/private/config.json'});return original.call(this,p,...rest);});
+ const out=await pollIndependentResearch(f.issue,f.opts);assert.equal(out.result.cause.code,'EACCES');assert.equal(out.result.cause.path,'sets/a/rows');assert.equal(out.result.stage,'READ_SCOPE');assert.doesNotMatch(JSON.stringify(out),/SECRET_TOKEN|private|stack|message/);
+});
+test('preparation source failure identifies exact source stage and dependency path',async t=>{
+ const f=fixture(t,"import {plus} from '../lib/helper.mjs';export const calculate=()=>plus(1);");
+ const readJson=async endpoint=>{if(endpoint==='git/blobs/'+hash('export const plus=x=>x+1;'))throw Object.assign(Error('PRIVATE_RAW_MESSAGE'),{code:'HTTP_403'});return f.readJson(endpoint);};
+ const out=await pollIndependentResearch(f.issue,{...f.opts,readJson});assert.equal(out.result.stage,'SOURCE_BLOB');assert.deepEqual(out.result.cause,{code:'HTTP_403',path:'lib/helper.mjs'});assert.equal(out.result.executionStarted,false);assert.doesNotMatch(JSON.stringify(out),/PRIVATE_RAW_MESSAGE/);
+});
+test('unavailable original code is explicitly diagnostic incomplete without inventing a cause',async t=>{
+ const f=fixture(t,'export const calculate=()=>null;');const out=await pollIndependentResearch(f.issue,{...f.opts,readJson:async()=>{throw Error('PRIVATE_RAW_MESSAGE');}});
+ assert.equal(out.result.stage,'SOURCE_COMMIT');assert.deepEqual(out.result.cause,{code:'UNVERIFIED'});assert.equal(out.result.diagnosticComplete,false);assert.doesNotMatch(JSON.stringify(out),/PRIVATE_RAW_MESSAGE/);
+});
+test('directory input failure reports the actual nested relative file rather than only the granted directory',async t=>{
+ const f=fixture(t,'export const calculate=()=>null;'),original=fs.lstatSync,target=fs.realpathSync.native(path.join(f.dataRoot,'sets/a/rows/data.json'));
+ t.mock.method(fs,'lstatSync',function(p,...rest){if(p===target)throw Object.assign(Error('PRIVATE_MESSAGE'),{code:'EACCES',path:target});return original.call(this,p,...rest);});
+ const out=await pollIndependentResearch(f.issue,f.opts);assert.deepEqual(out.result.cause,{code:'EACCES',path:'sets/a/rows/data.json'});assert.doesNotMatch(JSON.stringify(out),/PRIVATE_MESSAGE|research-test-/);
+});
