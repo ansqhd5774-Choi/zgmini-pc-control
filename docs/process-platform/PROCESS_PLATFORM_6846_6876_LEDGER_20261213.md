@@ -18,7 +18,7 @@
 - 후속 변경 5: `ec6eb646aded9be21e143b5e247064b53a4fcc1b`, `2070c258c10ec99fad66cfd85baca678bea2e87b`, `587b90547528599a887cb0778cccf843d5b623cf` — 비권한형 별도 effect-approval draft와 33개 시험, fixture 수정.
 - 후속 변경 6: `d3f6c54f927766918b0ffc2f974a0f725e84ba9d`, `20e0a4ffd1f49949baf2e3c606a7668bed1d82fd` — 설계 문서와 Windows 검증 패킷.
 - 후속 변경 7: `4d9919d2615f1dacabd08a00bc6007bf75af6126`, `c4de2ac4150bb688679eeef23f49ca4a22a21889` — 실제 W06 승인 precedent 기반 분리 아키텍처와 기존 초안 경계 보완.
-- 현재 연구 브랜치 HEAD는 기준 판별기 대비 11 commits ahead / 0 behind (GitHub compare 재조회). 변경 파일 9개. 기존 모듈·시험 외에 effect approval draft, 33개 시험, 전용 Windows 패킷, 실제 W06 승인 precedent 문서를 추가했다. 27/27 및 33/33 기록은 로컬 Node 시험이라고 이전 보고됐으나 현재 회차에서 실행환경 로그를 직접 재수집하지 않았으므로 별도 운영 Windows 검증과 구분한다. Windows 패킷은 owner 실행 대기. Receiver/Admission의 기존 V3 manifest는 Archive runtime effect 승인이 아니므로 호환·재사용하지 않는다. 별도 Candidate-source PR, Effect-approval PR, 전용 Windows owner runner가 필요하다. Adapter·운영 적용은 미실행.
+- 현재 연구 브랜치 HEAD는 기준 판별기 대비 16 commits ahead / 0 behind (GitHub compare 재조회). 변경 파일 9개. 기존 모듈·시험 외에 effect approval draft, 33개 시험, 전용 Windows 패킷, 실제 W06 승인 precedent 문서를 추가했다. 27/27 및 33/33 기록은 로컬 Node 시험이라고 이전 보고됐으나 현재 회차에서 실행환경 로그를 직접 재수집하지 않았으므로 별도 운영 Windows 검증과 구분한다. Windows 패킷은 owner 실행 대기. Receiver/Admission의 기존 V3 manifest는 Archive runtime effect 승인이 아니므로 호환·재사용하지 않는다. 별도 Candidate-source PR, Effect-approval PR, 전용 Windows owner runner가 필요하다. Adapter·운영 적용은 미실행.
 
 ## 현재 단계 및 증거
 
@@ -81,5 +81,15 @@
 - 한정: 이 전례는 오직 W06의 `eb3c...`→`8944...` pin-only 변경이다. requestId, Manifest, PR pins, consent text, owner runner를 #6876 Archive runtime effect에 재사용/확장하면 안 된다.
 - #6876 설계 문서 `archive-successor-approval-architecture-6876.md` 작성, Blob/파일 원격 확인. 핵심은 candidate-source PR과 effect-approval PR 분리; 후속 전용 runner가 두 immutable merge를 독립 검증.
 - 신규 코드/승인/Workflow/Receiver/Windows 실행/운영 설치는 만들거나 수행하지 않음. 8/14 (57.14%) 유지.
+
+
+## 최신 추가 — Native/Legacy 분기 정책 projection (2026-12-13 KST)
+
+- 정책 모듈 `sidecar-b/research/archive-successor-action-policy-6876.mjs`, 원격 Blob `88cfd183a04f4429ea2b644d2865c16680c6f55f`; 테스트 `archive-successor-action-policy-6876.test.mjs`, Blob `ff1bc9162c5d0135b045e732620c54537092246a`.
+- 테스트: Node v22.16.0 로컬 mirror 29/29 PASS, 0 fail. **로컬 mirror Git Blob SHA가 GitHub 원격 Blob과 일치하지 않아 원격 바이트 자체의 실행 PASS로 보고하지 않는다.** 정규 원격 바이트 Blob 확인 후 실행할 Windows packet `VERIFY_ARCHIVE_SUCCESSOR_ACTION_POLICY_6876.ps1` 추가; packet Blob `47b54fe23e9bdf042484651abb41c8d8b483ee43`, immutable input commit `390b1e9e721bcee48ecf53705095880e289c79e0`.
+- Projection 규칙: Native same-invocation source/run/Cycle + Core release receipt + result lineage + required effects + consumer ownership 일치 시 중복 Archive 억제 후보; 명시적 Legacy invocation receipt가 있어야 Legacy Archive 보존 후보; Native/Legacy 증거 누락·충돌은 UNKNOWN; Core failed/partial/cancelled는 실패 전파 보존. 모든 positive outcome은 `effectAuthorized:false`.
+- **중요 제한:** 이 모듈의 필드 구성은 normalized research projection이다. raw production receipt의 완전한 스키마로 검증된 것이 아니다. Legacy receipt schema는 미래에 필요한 proof contract이며 현재 현장 발급 영수증으로 확인되지 않았다. 원본 소유 저장소 commit을 이번 세션에서 다시 fetch하는 데 실패해 정확 raw adapter 구현 금지 유지.
+- 설명 문서 `archive-successor-action-policy-6876.md`에 이 한계를 명시. Windows packet 실행 및 exact-blob PASS 대기.
+- 운영 변경/Task/DB/Provider/설치 0. 전체 단계 완료율 **8/14 (57.14%) 유지**, 실행 정책·raw adapter·Windows 통합은 미완료.
 
 마지막 확인: 2026-12-13 KST. 이 원장 작성은 기록 정합화이며, 운영 설치·Task 시작·DB/provider 호출은 수행하지 않는다.
