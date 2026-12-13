@@ -30,5 +30,17 @@ jobs:
           node --check controller/operations.mjs
           node --check controller/ionq-d1-readback-readonly.mjs
           node -e "const c=require('./config/operations.json');if(c.operations['sec-directory-d1-readback-readonly']?.grade!=='A')process.exit(1)"
+      - name: Parse PowerShell Native preflight without executing it
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1'),
+            [ref]$null, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
       - name: Run exact SEC directory contract tests
         run: node --test tests/sec-directory-d1-readback-contract-2292.test.mjs tests/sec-directory-d1-readback-native-2292.test.mjs
