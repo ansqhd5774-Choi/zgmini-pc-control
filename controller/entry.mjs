@@ -124,6 +124,7 @@ try{
  writeJson(pointer,{...result,issueNumber:event.issue.number});console.log(JSON.stringify(publicJobLogEnvelope(result.report,event?.repository?.private)));process.exitCode=result.report.status==='FAIL'?1:0;
 }catch(error){
  const missingModule=error?.code==='ERR_MODULE_NOT_FOUND'||error?.code==='MODULE_NOT_FOUND';
- const code=missingModule?'CONTROLLER_IMPORT_MISSING':errorCode(error);
- writeJson(pointer,{issueNumber:event?.issue?.number,report:{schema:'ZGMINI_PC_RESULT_V1',jobId:`run-${runId}-${attempt}-seat-${seat}`,status:'BLOCKED',code,lastPass:'EVENT_RECEIVED',firstFail:missingModule?importFailureStage:code==='CONTROLLER_HOST_MANIFEST_UNAVAILABLE'?'HOST_MANIFEST_READ':'EVENT_OR_REQUEST_VALIDATION',operationalWrites:0,providerCalls:0,d1Writes:0}});// Before event trust is proven, the failure code is PC-local evidence only.
+ const importSyntaxError=error?.name==='SyntaxError'&&importFailureStage!=='EVENT_OR_REQUEST_VALIDATION';
+ const code=missingModule?'CONTROLLER_IMPORT_MISSING':importSyntaxError?'CONTROLLER_IMPORT_SYNTAX_ERROR':errorCode(error);
+ writeJson(pointer,{issueNumber:event?.issue?.number,report:{schema:'ZGMINI_PC_RESULT_V1',jobId:`run-${runId}-${attempt}-seat-${seat}`,status:'BLOCKED',code,lastPass:'EVENT_RECEIVED',firstFail:(missingModule||importSyntaxError)?importFailureStage:code==='CONTROLLER_HOST_MANIFEST_UNAVAILABLE'?'HOST_MANIFEST_READ':'EVENT_OR_REQUEST_VALIDATION',operationalWrites:0,providerCalls:0,d1Writes:0}});// Before event trust is proven, the failure code is PC-local evidence only.
  console.log(JSON.stringify(publicJobLogEnvelope({status:'BLOCKED',code},false)));process.exitCode=1;}
