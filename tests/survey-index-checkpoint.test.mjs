@@ -177,3 +177,50 @@ test('resume checks both current index blob and the immutable ledger manifest',(
   assert.throws(()=>verifyCheckpointResume(cp,B,[first]),{code:'SURVEY_RESUME_INDEX_DRIFT'});
   assert.throws(()=>verifyCheckpointResume(cp,D,[{...first,blobSha:B}]),{code:'SURVEY_RESUME_MANIFEST_DRIFT'});
 });
+
+
+test('duplicate evidence from separate source commits preserves both provenance records',()=>{
+  const one={...candidate(),status:'VERIFIED'};
+  const two={...candidate({sourceCommit:D}),status:'VERIFIED'};
+  const entries=mergeSurveyEntries([], [one,two]);
+  assert.equal(entries.length,1);
+  assert.deepEqual(entries[0].sourceCommits,[C,D].sort());
+  assert.equal(entries[0].evidenceOccurrences.length,2);
+  assert.deepEqual(entries[0].evidenceOccurrences.map(x=>x.sourceCommit).sort(),[C,D].sort());
+});
+
+test('checkpoint pins scalar and multi-source ledger commits across resume',()=>{
+  const first={batch:76,path:'docs/b76.md',blobSha:L,repository:cRepo,sourceCommit:[D,C]};
+  const cp=createSurveyCheckpoint({
+    branch:'codex/survey-index',sourceBaseCommit:C,
+    baselineIndexShas:{controller:B,product:L},
+    ledgerManifest:[first],indexBlobSha:D,
+  });
+  assert.deepEqual(cp.ledgerManifest[0].sourceCommit,[C,D]);
+  assert.equal(verifyCheckpointResume(cp,D,[{...first,sourceCommit:[C,D]}]).status,'READY');
+  assert.throws(()=>verifyCheckpointResume(cp,D,[{...first,sourceCommit:C}]),{code:'SURVEY_RESUME_MANIFEST_DRIFT'});
+  assert.throws(()=>createSurveyCheckpoint({
+    branch:'codex/survey-index',sourceBaseCommit:C,
+    baselineIndexShas:{controller:B,product:L},
+    ledgerManifest:[{...first,sourceCommit:[C,'invalid']}],indexBlobSha:D,
+  }),{code:'SURVEY_SOURCE_COMMIT_INVALID'});
+});
+
+test('replayed completed ledger with a changed batch is not accepted as no-op',()=>{
+  const first={batch:76,path:'docs/b76.md',blobSha:L,repository:cRepo,sourceCommit:C};
+  let cp=createSurveyCheckpoint({
+    branch:'codex/survey-index',sourceBaseCommit:C,
+    baselineIndexShas:{controller:B,product:L},
+    ledgerManifest:[first],indexBlobSha:D,
+  });
+  cp=advanceSurveyCheckpoint(cp,{
+    sequence:0,batch:76,path:first.path,blobSha:L,status:'VERIFIED',
+    unresolvedCount:0,partial:false,previousIndexBlobSha:D,
+    readbackIndexBlobSha:B,parentHeadSha:C,
+  });
+  assert.throws(()=>advanceSurveyCheckpoint(cp,{
+    sequence:0,batch:77,path:first.path,blobSha:L,status:'VERIFIED',
+    unresolvedCount:0,partial:false,previousIndexBlobSha:D,
+    readbackIndexBlobSha:B,parentHeadSha:C,
+  }),{code:'SURVEY_CHECKPOINT_LEDGER_CHANGED'});
+});
