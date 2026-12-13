@@ -440,9 +440,21 @@ export async function runOperation(request,context){
       context.controllerDevelopmentExecution===true
     );
 
+  // #7057: preserve only fixed Host diagnostic codes, never raw output.
+  const hostFailure={
+   code:['TIMEOUT','OUTPUT_LIMIT','CHILD_EXIT_NONZERO','SPAWN_FAILED',
+    'CHILD_ERROR','STDIN_ERROR','STDOUT_ERROR','STDERR_ERROR',
+    'TEMP_CREATION_FAILED','INPUT_SERIALIZATION_FAILED','INPUT_LIMIT',
+    'INVALID_INPUT','EXECUTION_OVERRIDE','TRUSTED_BINDING_REQUIRED',
+    'HOST_PROCESS_EXITED'].includes(hostResult?.code)
+     ?hostResult.code:'UNKNOWN',
+   cleanupFailed:hostResult?.cleanupFailed===true
+  };
+
   if(hostResult?.status==='STATE_UNKNOWN'){
    return {
     ...blocked('DEV_HOST_TERMINATION_UNVERIFIED'),
+    hostFailure,
      modelInferenceCalls:null,
      providerCalls:null,
     status:'STATE_UNKNOWN',
@@ -457,6 +469,7 @@ export async function runOperation(request,context){
      hostResult.cleanupFailed===true){
    return {
     ...blocked('DEV_HOST_EXECUTION_FAILED'),
+    hostFailure,
      modelInferenceCalls:null,
      providerCalls:null,
     terminationVerified:
