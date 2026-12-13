@@ -359,6 +359,7 @@ export async function runOperation(request,context){
  if(request.operation==='cline-development-proposal'){
   const scope=context.approvedDevelopmentScope;
   const timing={};
+  const hostTiming={};
   let phaseStart=process.hrtime.bigint();
   const markTiming=key=>{
    const now=process.hrtime.bigint();
@@ -373,7 +374,8 @@ export async function runOperation(request,context){
    modelInferenceCalls:0,
    providerCalls:0,
    d1Writes:0,
-   timing
+   timing,
+   hostTiming
   });
 
   if(scope?.status!=='PASS'||
@@ -455,6 +457,11 @@ export async function runOperation(request,context){
       context.controllerDevelopmentExecution===true
     );
     markTiming('hostMs');
+    for(const key of ['tempReadyMs','spawnReturnedMs','firstOutputMs',
+     'exitObservedMs','closeObservedMs','hostFinishedMs']){
+     const value=hostResult?.hostTiming?.[key];
+     if(Number.isSafeInteger(value)&&value>=0)hostTiming[key]=value;
+    }
 
   // #7057: preserve only fixed Host diagnostic codes, never raw output.
   const hostFailure={
@@ -579,6 +586,7 @@ export async function runOperation(request,context){
       model:checked.model,
       durationMs:checked.durationMs,
       timing,
+      hostTiming,
       terminationVerified:true,
       sourceVerified:true,
       proposalValidated:true,
