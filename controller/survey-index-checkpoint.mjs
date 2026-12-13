@@ -228,8 +228,6 @@ export function createSurveyCheckpoint({ branch, sourceBaseCommit, baselineIndex
       batch: item.batch,
       path: safePath(item.path),
       blobSha: safeSha(item.blobSha, 'SURVEY_LEDGER_BLOB_INVALID'),
-      repository: safeRepo(item.repository),
-      sourceCommit: safeSha(item.sourceCommit, 'SURVEY_LEDGER_SOURCE_COMMIT_INVALID'),
     };
   });
   if (new Set(manifest.map(x => x.path)).size !== manifest.length) {
@@ -281,7 +279,7 @@ export function advanceSurveyCheckpoint(checkpoint, completion) {
     throw fail('SURVEY_CHECKPOINT_INDEX_CAS_MISMATCH');
   }
   const readbackSha = safeSha(completion.readbackIndexBlobSha, 'SURVEY_READBACK_SHA_INVALID');
-  const commitSha = safeSha(completion.commitSha, 'SURVEY_COMMIT_SHA_INVALID');
+  const parentHeadSha = safeSha(completion.parentHeadSha, 'SURVEY_PARENT_SHA_INVALID');
   const next = {
     ...checkpoint,
     indexBlobSha: readbackSha,
@@ -292,7 +290,7 @@ export function advanceSurveyCheckpoint(checkpoint, completion) {
         batch: manifestItem.batch,
         path: manifestItem.path,
         blobSha: manifestItem.blobSha,
-        commitSha,
+        parentHeadSha,
         indexBlobSha: readbackSha,
       },
     ],
@@ -315,7 +313,8 @@ export function verifyCheckpointResume(checkpoint, remoteIndexBlobSha, manifest)
   }
   for (let i = 0; i < manifest.length; i++) {
     if (manifest[i].path !== checkpoint.ledgerManifest[i].path ||
-        manifest[i].blobSha !== checkpoint.ledgerManifest[i].blobSha) {
+        manifest[i].blobSha !== checkpoint.ledgerManifest[i].blobSha ||
+        manifest[i].batch !== checkpoint.ledgerManifest[i].batch) {
       throw fail('SURVEY_RESUME_MANIFEST_DRIFT');
     }
   }

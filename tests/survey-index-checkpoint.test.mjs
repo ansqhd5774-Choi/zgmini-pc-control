@@ -117,12 +117,12 @@ test('checkpoint advances only after a complete, read-back-verified ledger commi
   assert.throws(()=>advanceSurveyCheckpoint(cp,{
     sequence:0,batch:76,path:first.path,blobSha:L,status:'VERIFIED',
     unresolvedCount:1,partial:false,previousIndexBlobSha:D,
-    readbackIndexBlobSha:B,commitSha:C,
+    readbackIndexBlobSha:B,parentHeadSha:C,
   }),{code:'SURVEY_CHECKPOINT_COMPLETION_NOT_VERIFIED'});
   const advanced=advanceSurveyCheckpoint(cp,{
     sequence:0,batch:76,path:first.path,blobSha:L,status:'VERIFIED',
     unresolvedCount:0,partial:false,previousIndexBlobSha:D,
-    readbackIndexBlobSha:B,commitSha:C,
+    readbackIndexBlobSha:B,parentHeadSha:C,
   });
   assert.equal(advanced.nextSequence,1);
   assert.equal(advanced.nextLedger.path,second.path);
@@ -137,7 +137,7 @@ test('checkpoint refuses skipped batches, changed ledger bytes and stale index C
   });
   const completion={sequence:0,batch:76,path:first.path,blobSha:L,status:'VERIFIED',
     unresolvedCount:0,partial:false,previousIndexBlobSha:D,
-    readbackIndexBlobSha:B,commitSha:C};
+    readbackIndexBlobSha:B,parentHeadSha:C};
   assert.throws(()=>advanceSurveyCheckpoint(cp,{...completion,path:'docs/other.md'}),{code:'SURVEY_CHECKPOINT_OUT_OF_ORDER'});
   assert.throws(()=>advanceSurveyCheckpoint(cp,{...completion,previousIndexBlobSha:B}),{code:'SURVEY_CHECKPOINT_INDEX_CAS_MISMATCH'});
 });
@@ -152,17 +152,17 @@ test('replaying an already committed exact ledger is a no-op; changed bytes are 
   cp=advanceSurveyCheckpoint(cp,{
     sequence:0,batch:76,path:first.path,blobSha:L,status:'VERIFIED',
     unresolvedCount:0,partial:false,previousIndexBlobSha:D,
-    readbackIndexBlobSha:B,commitSha:C,
+    readbackIndexBlobSha:B,parentHeadSha:C,
   });
   assert.equal(advanceSurveyCheckpoint(cp,{
     sequence:0,batch:76,path:first.path,blobSha:L,status:'VERIFIED',
     unresolvedCount:0,partial:false,previousIndexBlobSha:D,
-    readbackIndexBlobSha:B,commitSha:C,
+    readbackIndexBlobSha:B,parentHeadSha:C,
   }).status,'NOOP');
   assert.throws(()=>advanceSurveyCheckpoint(cp,{
     sequence:0,batch:76,path:first.path,blobSha:D,status:'VERIFIED',
     unresolvedCount:0,partial:false,previousIndexBlobSha:D,
-    readbackIndexBlobSha:B,commitSha:C,
+    readbackIndexBlobSha:B,parentHeadSha:C,
   }),{code:'SURVEY_CHECKPOINT_LEDGER_CHANGED'});
 });
 
