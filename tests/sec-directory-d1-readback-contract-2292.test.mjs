@@ -86,3 +86,31 @@ test('malformed stored body does not disclose raw content or block second key',a
  assert.deepEqual(result.results.map(x=>x.status),['INVALID_CONTRACT','VALID']);
  assert.ok(!JSON.stringify(result).includes(secret));
 });
+
+test('malformed query result is isolated without preventing second key readback',async()=>{
+ const seen=[];
+ const r=await inspectSecDirectoryRows({
+  query:async(sql,params)=>{seen.push(params[0]);return params[0]===SEC_IONQ_KEY?{results:[]}:query(sql,params);},
+  parseIonq,parseDirectory,now
+ });
+ assert.deepEqual(seen,[SEC_IONQ_KEY,SEC_DIRECTORY_KEY]);
+ assert.deepEqual(r.results.map(x=>x.status),['QUERY_FAILED','VALID']);
+ assert.equal(r.status,'STATE_UNKNOWN');
+});
+test('parser exception is isolated and never discloses its message',async()=>{
+ const secret='sensitive-parser-error-2292';
+ const r=await inspectSecDirectoryRows({
+  query,parseIonq:()=>{throw Error(secret)},parseDirectory,now
+ });
+ assert.deepEqual(r.results.map(x=>x.status),['INVALID_CONTRACT','VALID']);
+ assert.equal(r.status,'STATE_UNKNOWN');
+ assert.ok(!JSON.stringify(r).includes(secret));
+});
+test('storedAt is required to be a valid integer timestamp',async()=>{
+ const r=await inspectSecDirectoryRows({
+  query:async(sql,[key])=>[{body:JSON.stringify(docs[key]),stored_at:'not-a-timestamp'}],
+  parseIonq,parseDirectory,now
+ });
+ assert.deepEqual(r.results.map(x=>x.status),['INVALID_STORED_AT','INVALID_STORED_AT']);
+ assert.equal(r.status,'STATE_UNKNOWN');
+});
