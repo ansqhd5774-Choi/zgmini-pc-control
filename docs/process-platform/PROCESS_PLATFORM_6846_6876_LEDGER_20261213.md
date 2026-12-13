@@ -172,3 +172,13 @@
 - 과거 Node CI failure `49121133932`의 BEA stale fixture 문제는 #2299에서 별도 수정했으며 #2299 자체 CI 전부 SUCCESS. 그러나 #2296 최신 head CI가 해당 fix를 base에 포함하지 않는 동안에는 동일 baseline failure 재발 가능. Merge 전에 PR #2299의 별도 승인/merge와 #2296 base 재검증이 필요할 수 있다.
 - PR #2296 Draft/open/unmerged. Legacy 25-case exact Windows verifier, combined 70-case Windows verifier 및 독립 코드 검토 미확보. 설치 권한 없음.
 - 총괄 보존 브랜치 원장 최신 추가 커밋은 본 갱신 후 기록. #6876 전체 진행률은 8/14 (57.14%) 유지.
+
+
+## 최신 #2296 25-case 자동 CI 실패 2건의 테스트 정정 (2026-12-13 KST)
+
+- Head `f48446a...`의 Node CI run `49122929199`에서 PC publication recovery tests 134개 중 132 PASS / 2 FAIL. Legacy 새 25개 테스트 가운데 2개 assertions가 현재 source 구현을 오래된 문자열 형태로 가정한 문제.
+- 실패 1: HEAD/worktree/config 증거를 receipt builder에 넘기는 object property ordering을 잘못 가정. 실제 source는 `headBefore,headAfter,worktreeCleanBefore,worktreeCleanAfter,configSha256,configStable,completion` 구조.
+- 실패 2: `local-core-release-last-run.json` 대상 경로가 Legacy branch 안에 직접 선언된 것으로 가정. 실제 구현은 shared `writeFixedCoreLastRunReceipt` helper가 `path.join(root,'local-core-release-last-run.json')`로 fixed target을 소유.
+- 테스트 파일만 수정: latest commit `672499108a1be6054d56acf59e31cbfb3342a1dd`, Blob `a28eca6fc6ce0cf27b2423fc3bd4fa4b2d35f6df`. 시험 선언 수 25 유지, source 파일 변경 없음.
+- 신규 CI: Node `49123293504` / CodeQL `49123293482` 진행 중, Secret Scan `49123293481` SUCCESS. 최종 PASS는 아직 확인되지 않음.
+- #6876 전체 8/14 (57.14%) 유지. Legacy 25-case Windows packet과 integrated 70-case Windows packet은 별도 owner 실행 필요.
