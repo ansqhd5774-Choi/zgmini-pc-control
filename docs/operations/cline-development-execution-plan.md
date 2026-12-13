@@ -23,3 +23,9 @@ R15 실패 및 복구: #6568 comment 7619244926. Operations SHA256 9D1870104C254
 4. 기존 승인 범위의 실제 SDK/Ollama 자동 왕복 및 결과 회수 확인. 추론 종료·lease 해제 계약 확인. 자동 수신 미지원은 별도 기록.
 
 개발 경로: %TEMP%\\ZGMINI-6568-CONTROLLER-DEV (현재 미커밋 작업 보호), 제품 개발 E:\\ZGmini\\VScode\\zgmini 별도. 이 문서 반영은 로컬 작업공간 동기화, 운영 소스 변경, 설치, 모델 호출 또는 구현 완료가 아니다. 기존 no-live-model 제한은 해당 개발 단계에 유지한다. 원래 7개 기술 선별 결정 유지.
+
+## Development Host 실패 진단
+
+DEV_HOST_EXECUTION_FAILED는 단독 원인이 아니다. 기존 결과의 stage=DEVELOPMENT_HOST와 cause.code/status/exitCode/signal/terminationVerified/cleanupFailed를 함께 읽는다. 원래 호스트 코드가 없으면 UNVERIFIED 및 diagnosticComplete=false다. stdout·stderr·stack·프로젝트 원문은 공개하지 않는다. 기존 공통 기술 결과 반환을 사용하며 모델·timeout·권한을 바꾸지 않는다.
+
+#7051은 기존 호출부가 Host 하위 코드를 보존하지 않았다. 총 실행 시간이나 Ollama HTTP 200만으로 당시 TIMEOUT 또는 SDK 성공을 확정하지 않는다. 원본 요청을 다시 실행해 과거 원인을 복원했다고 보고하지 않는다. 당시 요청은 codex/2258-reference-cycle-20261213의 tests/earnings-r5-reference-cycle-2258.test.mjs 한 파일만 승인한 제안이며, 다른 브랜치의 새 구현 명세로 확대하지 않는다.
