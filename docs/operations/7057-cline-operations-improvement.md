@@ -47,3 +47,8 @@
 - 병목: 운영 감시 adapter 및 원본 인증, RUNNING 증거, 지속 원장 연결 미확보. 후보 함수만으로 운영 개선 완료 주장 금지.
 - 다음: 정확한 6개 모듈 및 fixture를 독립 Node 환경에 확보, blob 대조 후 신규 11건 실행. 이후 기존 감시 호출 경로 확보 및 연결 검증. 기존 시험 반복 금지.
 - 공식 가중 단계 완료율 0% 유지, 부분 구현 실적 별도 기록. 운영 변경 및 타 이슈 작업 없음.
+
+## 신규 통합시험 실행 증거
+- 독립 Linux Node v22.16.0, 6개 모듈 및 시험 파일 Git blob SHA 7/7 일치. 시험 blob f41dd3c6cde99291ed59b86da1e0e2e2f458e567.
+- node --test tests/controller-7057-monitor-cycle.test.mjs: 11/11 PASS, fail/skip/cancel 0, 135.632331ms. 합성 fixture 기반이며 운영 인증/adapter 검증 아님.
+- 기존 Node 무결성 13건과 합계 24개 시험 항목. 공식 단계 완료율 0% 유지. 다음 기존 운영 감시 호출 경로 확보 및 연결 검증. 운영 변경 없음.
