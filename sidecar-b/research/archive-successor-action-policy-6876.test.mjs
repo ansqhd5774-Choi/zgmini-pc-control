@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {projectArchiveSuccessorAction} from './archive-successor-action-policy-6876.mjs';
+import {projectArchiveSuccessorAction,projectArchiveSuccessorActionWithIndependentProof} from './archive-successor-action-policy-6876.mjs';
 
 const source='477ef911035099844d1524ea223adaef9bb7ba1b';
 const legacySource='72e78ff9fa311840b573973198db2a48fdda76ad';
@@ -121,4 +121,29 @@ test('Legacy adapter blocks when independent source proof is missing or mismatch
   assert.equal(r.archiveAction,'BLOCK');
   assert.equal(r.effectAuthorized,false);
  }
+});
+
+test('the read-only successor entry ignores caller proof and invokes fixed independent reader',()=>{
+ const input=legacy();let reads=0;
+ input.legacyProof={status:'VERIFIED',independentProofVerified:true};
+ const result=projectArchiveSuccessorActionWithIndependentProof(input,{
+  proofReader:()=>{reads++;return input.legacyProof;},
+ });
+ assert.equal(reads,1);
+ assert.equal(result.status,'LEGACY_PRESERVE');
+ assert.equal(result.effectAuthorized,false);
+});
+test('the read-only successor entry blocks on failed independent reader and skips reader for Native',()=>{
+ const input=legacy();
+ const blocked=projectArchiveSuccessorActionWithIndependentProof(input,{
+  proofReader:()=>({status:'UNVERIFIED',code:'READ_FAILED'}),
+ });
+ assert.equal(blocked.status,'UNKNOWN_OR_FAILED');
+ assert.equal(blocked.archiveAction,'BLOCK');
+ const nativeInput=native();let reads=0;
+ const nativeResult=projectArchiveSuccessorActionWithIndependentProof(nativeInput,{
+  proofReader:()=>{reads++;throw Error('MUST_NOT_RUN');},
+ });
+ assert.equal(reads,0);
+ assert.equal(nativeResult.status,'NATIVE_VERIFIED');
 });
