@@ -415,11 +415,33 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 1,
+    "verifiedAssetVersions": 2,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 181
+    "unreconciledReportedDelta": 180
   },
   "entries": [
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "tests/source-bundle-register.test.mjs",
+      "blobSha": "717292aaaa39504b5188faf48fb0f3e463925bfd",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 76,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch76-6869.md",
+      "evidenceSha": "71d3c3f8156f4cbdd3110699ba6ab8ec384cafed",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 76,
+          "path": "docs/operations/shared-skill-new-paths-batch76-6869.md",
+          "blobSha": "71d3c3f8156f4cbdd3110699ba6ab8ec384cafed",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
     {
       "repository": "ansqhd5774-Choi/zgmini-pc-control",
       "path": "tests/supervisor-orphan-six-graceful-b-coordinator.test.mjs",
@@ -444,10 +466,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 1,
+    "verifiedAssetVersions": 2,
     "unknownAssetVersions": 0,
-    "uniqueVerifiedControllerPaths": 205,
+    "uniqueVerifiedControllerPaths": 206,
     "uniqueVerifiedProductPaths": 124,
-    "uniqueVerifiedPaths": 329
+    "uniqueVerifiedPaths": 330
   }
 }
