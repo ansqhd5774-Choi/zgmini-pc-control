@@ -1339,7 +1339,7 @@ export function validateConfirmedPostcheckFailure({original,manifest,approval,is
  if(!Number.isFinite(issued)||!Number.isFinite(started)||
     started<issued||started-issued>900000)return false;
  if(run?.id!==spec.runId||run.event!=='issues'||run.status!=='completed'||
-    run.conclusion!=='failure'||run.display_title!==title||
+    run.conclusion!=='failure'||!matchesMaintenancePostcheckRunTitle(run,issue)||
     job?.id!==spec.jobId||job.run_id!==spec.runId||
     job.status!=='completed'||job.conclusion!=='failure'||
     job.runner_name!==spec.runnerName||
