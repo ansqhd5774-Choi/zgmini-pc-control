@@ -12,6 +12,28 @@ export const MAX_INSTRUCTION_LENGTH = 16384;
 export const MAX_REQUEST_ID_LENGTH = 80;
 export const MIN_REQUEST_ID_LENGTH = 8;
 
+// Canonical capability description for the existing proposal-only operation.
+// Byte limits and model token limits are intentionally separate units.
+export const CLINE_DEVELOPMENT_CAPABILITIES = Object.freeze({
+  mode: 'proposal-only',
+  operation: 'cline-development-proposal',
+  proposalOnly: true,
+  appliesFiles: false,
+  executesTests: false,
+  createsCommitOrPr: false,
+  toolsEnabled: false,
+  maxAllowedFiles: MAX_APPROVED_ALLOWED_FILES,
+  maxInstructionBytes: MAX_INSTRUCTION_LENGTH,
+  maxPromptBytes: 48 * 1024,
+  maxOutputBytes: 256 * 1024,
+  maxTokensPerTurn: 2048,
+  maxIterations: 1,
+  apiTimeoutMs: 180000,
+  hostTimeoutMs: 195000,
+  hostInputBytes: 512 * 1024,
+  hostOutputBytes: 1024 * 1024
+});
+
 const REQUEST_ID_FORMAT = /^[A-Za-z0-9_-]+$/;
 const SHA40 = /^[0-9a-f]{40}$/;
 const CODEX_BRANCH = /^codex\/[A-Za-z0-9_.-]+$/;
