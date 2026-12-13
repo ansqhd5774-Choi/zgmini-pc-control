@@ -61,8 +61,9 @@ function fixture(){
  let identityReads=0;
  const readCounts=new Map();
  const readFixed=(file)=>{
-  const count=(readCounts.get(file)??0)+1;readCounts.set(file,count);
-  const b=files.get(file);
+  const key=file.replace(/\\\\/g,'/');
+  const count=(readCounts.get(key)??0)+1;readCounts.set(key,count);
+  const b=files.get(key);
   if(!b)return {ok:false,reason:'MISSING'};
   return {ok:true,bytes:Buffer.from(b)};
  };
@@ -181,7 +182,7 @@ test('nonzero exit, dirty worktree, bad task origin and parent identity block',(
 test('concurrent replacement of receipt or source identity makes the observation unknown',()=>{
  const f=fixture();let calls=0;
  f.readFixed=(file)=>{
-  const original=fixture().files.get(file);
+  const original=fixture().files.get(file.replace(/\\\\/g,'/'));
   calls++;
   if(file===HOME+'/local-core-release-last-run.json'&&calls===2)
    return {ok:true,bytes:Buffer.from('{"status":"changed"}')};
