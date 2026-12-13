@@ -12,7 +12,7 @@ function fixture(paths=CORE_2258_NATIVE_PREIMAGE_PATHS){
   files:paths.map((path,i)=>({path,sha256:String(i+1).repeat(64).slice(0,64),size:100+i}))};
  const descriptor={source,requestId,manifestSha256:manifestSha};
  const lstat=()=>{const e=Error('not found');e.code='ENOENT';throw e;};
- return {manifest,descriptor,lstat};
+ return {manifest,descriptor,verifiedManifestSha256:manifestSha,lstat};
 }
 test('exact committed Native manifest yields only the three fixed #2258 entries',()=>{
  const f=fixture(),r=projectCore2258ManifestPreimage({...f,completeManifestVerified:true});
