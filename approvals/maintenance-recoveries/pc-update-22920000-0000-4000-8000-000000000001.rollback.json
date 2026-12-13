@@ -2,8 +2,8 @@
   "schema": "ZGMINI_PC_ROLLBACK_APPROVAL_V1",
   "approved": true,
   "requestId": "pc-update-22920000-0000-4000-8000-000000000001",
-  "sourceSha": "5f02f48fcadab2d3718b481cae58f0d54849ebda",
-  "toolSha256": "b0689caec650b567e8f55f876f58168d296161bdb246dfdb0d32d23327a22bea",
+  "sourceSha": "0b2e8ad59e0347264a9d67eefa8a3f12e9b29889",
+  "toolSha256": "74bc7798dc76c1c55ed24a300463aeee6028d72f37b80cd79a3be3d5848da14b",
   "ledgerSha256": "168fd73e88ba9fcf0bea2cccb76df5aae287e64fc0efdb34fc5fa2eac3009384",
   "ownerSha256": "47f2d89e1479a0c954f0849a60bf7b0c72c1619e549121232d88b51631739f57",
   "markerSha256": "3c5bcc4a86f796d98badbfb459cda8a187be9fb850871c068802649cf3342e02",
@@ -12,11 +12,11 @@
   "files": [
     {
       "path": "tools/controller-rollback-recovery.mjs",
-      "sha256": "b0689caec650b567e8f55f876f58168d296161bdb246dfdb0d32d23327a22bea"
+      "sha256": "74bc7798dc76c1c55ed24a300463aeee6028d72f37b80cd79a3be3d5848da14b"
     },
     {
       "path": "tools/update.mjs",
-      "sha256": "78ee0965b513b76fbe66e359544d1cb5bdbbb821c88fe5a02f15e0cdcc64a0a1"
+      "sha256": "bf11788df5ef7adfa9f3b85afaee2aa992f33ccd489c1a1c2c631b8daf2c295d"
     },
     {
       "path": "tools/maintenance-apply.mjs",
@@ -37,5 +37,11 @@
     "runId": 49113529952,
     "jobId": 151078530255,
     "runnerName": "zgmini-pc-04"
+  },
+  "resumeClaim": {
+    "recordName": "pc-update-22920000-0000-4000-8000-000000000001-rollback-4d3b8341-fac5-492d-9470-03d7beea0eaf.json",
+    "ownerSha256": "dac2b731efee816c29b3acc72d6e8a105fd8735f0610682aab6bfaa31edc3583",
+    "recordSha256": "b27f3ce93f2616a43f65fba97ce044fb162dd6e5194b8664fe1a0c9995a5c307",
+    "backlogSha256": "9598e1ce3b784781dd550c0c36078ab01edeebfd022b798594bb387ece2522df"
   }
 }
