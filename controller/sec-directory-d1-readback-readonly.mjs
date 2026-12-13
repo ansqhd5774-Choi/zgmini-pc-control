@@ -19,7 +19,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const base={providerCalls:0,d1Writes:0,sqliteWrites:0,operationalWrites:0};
 const unknown=code=>({...base,status:'STATE_UNKNOWN',code,results:[]});
 const digest=b=>createHash('sha256').update(b).digest('hex');
-export async function inspectSecDirectoryD1Readback(dataRoot,{fileSystem=fs}={}){
+export async function inspectSecDirectoryD1Readback(dataRoot,{fileSystem=fs,preflightOnly=false}={}){
  let phase='CONFIG';
  try{
   if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))return unknown('SEC_DATA_ROOT_INVALID');
@@ -35,8 +35,6 @@ export async function inspectSecDirectoryD1Readback(dataRoot,{fileSystem=fs}={})
   phase='NATIVE';
   const selected=approvedIonqNative(dataRoot,config,fileSystem);
   const root=selected.root;
-  phase='CLIENT_SOURCE';
-  const clientRoot=approvedCheckout(dataRoot,config,fileSystem);
   phase='MANIFEST';
   const journal=path.join(dataRoot,'pc-writer','writer-b-install-once',config.coreRelease.requestId);
   const manifestBytes=read(path.join(journal,'core-runtime.json'),journal,32*1024*1024,'SEC_MANIFEST_UNAVAILABLE');
@@ -53,6 +51,18 @@ export async function inspectSecDirectoryD1Readback(dataRoot,{fileSystem=fs}={})
   };
   for(const dependency of DEPENDENCIES)verifyPinned(dependency);
   for(const [relative] of FILES)verifyPinned(relative);
+  if(preflightOnly===true){
+   // Existing approvedIonqNative verifies the other six pinned Native files.
+   selected.verify();
+   if(!read(configPath,dataRoot,131072,'SEC_CONFIG_CHANGED').equals(configBytes))return unknown('SEC_CONFIG_CHANGED');
+   if(!read(path.join(journal,'core-runtime.json'),journal,32*1024*1024,'SEC_MANIFEST_CHANGED').equals(manifestBytes))return unknown('SEC_MANIFEST_CHANGED');
+   for(const [relative,expected] of pinnedFiles){
+    if(digest(read(path.join(root,relative),root,2*1024*1024,'SEC_PARSER_CHANGED'))!==expected)return unknown('SEC_PARSER_CHANGED');
+   }
+   return {...base,status:'PASS',code:'SEC_NATIVE_TEN_FILES_PIN_VERIFIED',filesChecked:10,sourceSha:selected.sourceSha,manifestSha256:config.coreRelease.manifestSha256,executionRoute:'CONTROLLER_A_NATIVE_READONLY'};
+  }
+  phase='CLIENT_SOURCE';
+  const clientRoot=approvedCheckout(dataRoot,config,fileSystem);
   for(const [relative,exportName] of FILES){
    const mod=await import(pathToFileURL(path.join(root,relative)).href);
    if(typeof mod[exportName]!=='function')return unknown('SEC_PARSER_EXPORT_UNAVAILABLE');
