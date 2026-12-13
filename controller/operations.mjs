@@ -358,6 +358,13 @@ export async function runOperation(request,context){
  if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
  if(request.operation==='cline-development-proposal'){
   const scope=context.approvedDevelopmentScope;
+  const timing={};
+  let phaseStart=process.hrtime.bigint();
+  const markTiming=key=>{
+   const now=process.hrtime.bigint();
+   timing[key]=Number((now-phaseStart)/1000000n);
+   phaseStart=now;
+  };
 
   const blocked=code=>({
    status:'BLOCKED',
@@ -365,7 +372,8 @@ export async function runOperation(request,context){
    operationalWrites:0,
    modelInferenceCalls:0,
    providerCalls:0,
-   d1Writes:0
+   d1Writes:0,
+   timing
   });
 
   if(scope?.status!=='PASS'||
@@ -402,7 +410,9 @@ export async function runOperation(request,context){
    './cline-development-sdk-integrity.mjs'
   );
 
+  markTiming('approvalMs');
   const sdk=await loadPinnedSdk();
+  markTiming('sdkVerificationMs');
 
   if(sdk.status!=='PASS'){
    return blocked('DEV_SDK_INTEGRITY_FAILED');
@@ -415,6 +425,7 @@ export async function runOperation(request,context){
   const acquired=await acquireDevelopmentOriginals(
    approved,scope.spec
   );
+  markTiming('sourceAcquisitionMs');
 
   if(acquired?.status!=='PASS'){
    const sourceCode=acquired?.code;
@@ -435,10 +446,12 @@ export async function runOperation(request,context){
     if(bound.status!=='INPUT_BOUND'){
       return blocked('DEV_APPROVED_INPUT_BINDING_FAILED');
     }
+    markTiming('inputBindingMs');
     const hostResult=await runDevelopmentHost(
       bound.input,workspace,
       context.controllerDevelopmentExecution===true
     );
+    markTiming('hostMs');
 
   // #7057: preserve only fixed Host diagnostic codes, never raw output.
   const hostFailure={
@@ -510,6 +523,7 @@ export async function runOperation(request,context){
      bound.input,child
     );
 
+    markTiming('resultValidationMs');
     if(checked.status!=='RESULT_VALID'){
      return {
       ...blocked('DEV_CHILD_RESULT_VALIDATION_FAILED'),
@@ -538,6 +552,7 @@ export async function runOperation(request,context){
       workspace,bound.input,child
      );
 
+     markTiming('proposalStorageMs');
      if(stored.status!=='PROPOSAL_STORED'){
       return {
        ...blocked(stored.code),
@@ -560,6 +575,7 @@ export async function runOperation(request,context){
       provider:checked.provider,
       model:checked.model,
       durationMs:checked.durationMs,
+      timing,
       terminationVerified:true,
       sourceVerified:true,
       proposalValidated:true,
