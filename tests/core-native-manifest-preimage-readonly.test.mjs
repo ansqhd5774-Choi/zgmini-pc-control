@@ -1,10 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
 import {projectCore2258ManifestPreimage,CORE_2258_NATIVE_PREIMAGE_PATHS} from '../controller/core-native-readonly.mjs';
 import {projectTechnicalEvidence} from '../controller/core-source-context.mjs';
 
-const sha=value=>createHash('sha256').update(value).digest('hex');
 const source='a'.repeat(40),manifestSha='b'.repeat(64),closureSha='c'.repeat(64),taskSha='d'.repeat(64);
 const requestId='12345678-1234-4234-8234-123456789abc';
 const root='E:/ZGmini/projects/core-releases/'+source;
