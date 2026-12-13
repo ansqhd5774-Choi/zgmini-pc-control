@@ -3,6 +3,7 @@ const HEX40=/^[a-f0-9]{40}$/;
 const HEX64=/^[a-f0-9]{64}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CORE_HASH=x=>HEX64.test(x??'');
+const LEGACY_PROOF_NAMES=['core-cycle-id.mjs','core-origin-runtime.mjs','core-origin-wmi.mjs'];
 const NATIVE_COMPLETE=new Set(['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS']);
 const LEGACY_COMPLETE=new Set(['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS']);
 const NATIVE_EXECUTION_SCHEMA='ZGMINI_CORE_RELEASE_EXECUTION_V1';
@@ -107,9 +108,19 @@ export function normalizeHybridExecutionMode(input={}){
  }
  const legacyReceipt=Object.prototype.hasOwnProperty.call(input,'legacyInvocationReceipt')
   ?legacyInvocationReceipt:launchReceipt?.legacyInvocation;
+ const legacyInvocationProof=input.legacyInvocationProof;
+ const producerProofBound=legacyInvocationProof?.status==='PASS'&&
+  legacyInvocationProof.code==='LEGACY_CORE_INVOCATION_SOURCE_PROOF_VERIFIED'&&
+  legacyInvocationProof.sourceSha===legacyReceipt?.source&&
+  legacyInvocationProof.coreCycleId===legacyReceipt?.coreCycleId&&
+  legacyInvocationProof.configSha256===legacyReceipt?.configSha256&&
+  legacyInvocationProof.completionFileSha256===legacyReceipt?.completionFileSha256&&
+  legacyInvocationProof.entrypointSha256===legacyReceipt?.coreEntrypointSha256&&
+  LEGACY_PROOF_NAMES.every(n=>CORE_HASH(legacyInvocationProof.proofFileSha256?.[n])&&
+   legacyInvocationProof.proofFileSha256[n]===legacyReceipt?.coreProofFileSha256?.[n]);
  const started=Date.parse(legacyReceipt?.coreCycleStartedAt??'');
  const finished=Date.parse(legacyReceipt?.completedAt??'');
- const validLegacy=legacyReceipt?.schema===LEGACY_EXECUTION_SCHEMA&&
+ const validLegacy=producerProofBound&&legacyReceipt?.schema===LEGACY_EXECUTION_SCHEMA&&
   legacyReceipt.status==='CHILD_EXIT_OBSERVED'&&legacyReceipt.exitCode===0&&
   legacyReceipt.taskOriginVerified===true&&legacyReceipt.worktreeClean===true&&
   legacyReceipt.source===completed.coreCheckoutSourceSha&&
