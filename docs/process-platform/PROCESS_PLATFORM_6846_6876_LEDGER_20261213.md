@@ -128,3 +128,15 @@
 - 완료 단계 8/14 (57.14%) 유지. 다음 필수 게이트: Windows Owner PC에서 신규 패킷을 실제 실행해 6 Blob, 6 syntax, 70/70 TAP 및 operationalWrites 0 증거를 회수.
 
 마지막 확인: 2026-12-13 KST. 이 원장 작성은 기록 정합화이며, 운영 설치·Task 시작·DB/provider 호출은 수행하지 않는다.
+
+
+## 최신 추가 — Legacy 영수증 후보를 최신 main 기준 Draft PR로 분리 (2026-12-13 KST)
+
+- 새 소스 브랜치: `ansqhd5774-Choi/zgmini:codex/6876-legacy-receipt-mainline-20261213`.
+- 이 브랜치는 최신 `zgmini/main`에서 시작. 이전 연구 브랜치가 25 ahead / 8 behind로 갈라진 원인을 역비교해 확인: main의 뒤처진 8개 커밋은 모두 Earnings R5 파일 8개이며 Legacy 대상 3개 파일과 겹치지 않았다.
+- 기존 Legacy receipt 후보에서 대상 3개 파일만 새 mainline 브랜치로 이식: `scripts/pc-writer/core-release-native.mjs`, `scripts/pc-writer/core-release-native.test.mjs`, `tools/operator-packets/VERIFY_LEGACY_CORE_INVOCATION_6876.ps1`. Source/test Git Blob은 기존 후보와 동일(`6818d035...`, `b8a88f54...`). Packet pin을 새 branch source/test를 포함하는 immutable commit `306625077a1dfd85d9b2861d6b90e78abe7f4538`으로 변경.
+- 새 브랜치 compare: current `zgmini/main` 대비 4 commits ahead / 0 behind, 정확히 3 changed files (+501/-5). 다른 8개 최신 Earnings R5 커밋은 보존됨.
+- Draft PR [zgmini #2296](https://github.com/ansqhd5774-Choi/zgmini/pull/2296) 생성. Draft/open, unmerged. 부모 추적 이슈 #6876. PR은 25/25 Windows 패킷 실행과 독립 검토 전 merge 금지를 명시.
+- **현재-main PR 후보의 실제 Windows 25개 재시험은 아직 미실행/미회수.** 신규 70-case packet도 Windows 결과 없음. 과거 64/64 결과는 다른 소스 핀 증거이므로 재사용 금지.
+- 운영 효과 0: 병합/설치/Task/VBS/config/V3/DB/D1/provider/data/scheduler 변경 없음.
+- #6876 전체 완료율 8/14 (57.14%) 유지. Source PR #2296의 Draft는 작업 경로 정리일 뿐 검증·설치 완료가 아니다.
