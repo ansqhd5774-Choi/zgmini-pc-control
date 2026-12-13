@@ -62,7 +62,7 @@ export function publicTechnicalCode(value){
 const secretKey=key=>/(?:secret|token|password|credential|authorization|cookie|api.?key|private.?key)/i.test(key);
 const hashKey=key=>/(?:sha(?:1|256)?|hash|digest|oid)$/i.test(key);
 const enumKey=key=>/^(?:schema|kind|status|code|reason|lastPass|firstFail|guardCheck|preimageCheck|evidenceLevel|mode|phase|stage|state|sourceKind|source|expectedEffect|fileState|reportUploadStatus|reportUploadCode|commentUploadStatus|commentUploadCode|workflowState|operationalRecovery|writerStatus|coreReleaseMode|hashRepresentation|filesHashRepresentation)$/i.test(key);
-const numericKey=key=>/(?:count|bytes|size|length|offset|index|attempt|seat|pid|exit|ms|samples|streak|writes|calls|instances|processes|lines|insertions|version|seconds|minutes|files|state|^at$|AtMs$)/i.test(key);
+const numericKey=key=>/(?:count|bytes|size|length|offset|index|attempt|seat|pid|exit|ms|samples|streak|writes|calls|instances|processes|lines|insertions|version|seconds|minutes|files|state|^at$|AtMs$)/i.test(key)||key==='totalMiB'||key==='freeMiB';
 const identifierKey=key=>/^(?:requestId|chatId|jobId|runId|nativeRunId|coreCycleId|activationId|operation|id|scope|sourceRepository|controlRepository|repository|sourceBranch|preimageRequestId)$/i.test(key);
 const pathKey=key=>/(?:path|file|module|manifestPath)$/i.test(key);
 const relative=value=>typeof value==='string'&&value.length<=240&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(value)&&!value.split('/').some(p=>p==='.'||p==='..');

@@ -184,6 +184,21 @@ test('all real approvals/writer-preimage manifests pass single-source contract a
    // Preserve the rejected historical request as negative evidence, not as
    // an active approval. Pin the exact Git blob; any edited or new invalid
    // manifest must still fail this inventory test.
+   if(name==='d249-rpo-1883-20261212.json'){
+    const canonicalBytes=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8');
+    const historicalBlob=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+canonicalBytes.length+'\0'),canonicalBytes])).digest('hex');
+    assert.equal(historicalBlob,'096b6b714419837c5fceb962df5b946fcb4b7d18',manifestPath);
+    // #6870 was rejected before worker execution because its A approval
+    // selected a scripts/research path outside the fixed writer preimage scope.
+    assert.throws(()=>validatePreimageApproval(bytes,{expectedSha256:sha(bytes),manifestPath}),{code:'PREIMAGE_STAGE_MANIFEST_SCOPE_STOP'});
+    // #6871 is the corrected, separately pinned R2 manifest and has a
+    // successful read-only receipt; validate it as the replacement approval.
+    const replacementName='d249-rpo-1883-r2-20261212.json';
+    const replacement=fs.readFileSync(path.join(approvalsDir,replacementName));
+    const current=validatePreimageApproval(replacement,{expectedSha256:sha(replacement),manifestPath:'approvals/writer-preimage/'+replacementName});
+    assert.equal(validateApprovedPreimageScope(current),current);
+    continue;
+   }
    if(name==='chart-2028-credit-supply-20261210.json'){
     const historicalBlob=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes])).digest('hex');
     assert.equal(historicalBlob,'3aff6416dca711c16dd7c4b6e3ae6c488f48f88f',manifestPath);
