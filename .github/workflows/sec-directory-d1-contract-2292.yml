@@ -1,0 +1,21 @@
+name: SEC Directory D1 Contract 2292
+on:
+  pull_request:
+    paths:
+      - 'controller/sec-directory-d1-readback-contract.mjs'
+      - 'tests/sec-directory-d1-readback-contract-2292.test.mjs'
+      - '.github/workflows/sec-directory-d1-contract-2292.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sec-directory-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Run exact SEC directory contract tests
+        run: node --test tests/sec-directory-d1-readback-contract-2292.test.mjs
