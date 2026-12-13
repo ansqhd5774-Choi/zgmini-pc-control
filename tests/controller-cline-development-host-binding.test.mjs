@@ -61,7 +61,7 @@ test('03 file cannot become workspace',async()=>{
  }
 });
 
-test('04 fixed child actually executes without provider',async()=>{
+test('04 fixed child actually executes without provider', {skip:process.platform!=='win32'?'Requires the registered Windows Node runtime':''}, async()=>{
  const root=workspace();
 
  try{
