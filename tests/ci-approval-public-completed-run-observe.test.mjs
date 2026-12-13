@@ -738,7 +738,7 @@ test('persistent pending step retains safe ordinal and enum diagnostics without 
  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,getJobs:async()=>{calls++;return j;}});
  assert.equal(calls,3);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.jobEvidence.reason,'REQUIRED_STEP_STATUS_INCOMPLETE');
  assert.equal(out.jobEvidence.stepOrdinal,2);assert.equal(out.jobEvidence.stepStatus,'in_progress');assert.equal(out.jobEvidence.stepConclusion,null);
- assert.equal(out.jobEvidence.verifiedRequiredSteps,6);assert.equal(out.jobEvidence.reads,3);assert.equal(out.canPublish,false);assert.ok(!JSON.stringify(out).includes('fixture-secret'));
+ assert.equal(out.jobEvidence.verifiedRequiredSteps,7);assert.equal(out.jobEvidence.reads,3);assert.equal(out.canPublish,false);assert.ok(!JSON.stringify(out).includes('fixture-secret'));
 });
 test('a pending step never masks a later explicit negative or duplicate required step',async()=>{
  const e=event();
