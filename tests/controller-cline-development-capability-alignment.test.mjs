@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {validateDevelopmentPatch} from '../controller/cline-development-patch-validator.mjs';
-import {CLINE_DEVELOPMENT_CAPABILITIES as caps} from '../controller/cline-development-request-contract.mjs';
+import {CLINE_DEVELOPMENT_CAPABILITIES as caps, validateDevelopmentRequest} from '../controller/cline-development-request-contract.mjs';
 const hash = s => createHash('sha256').update(s).digest('hex');
 function fixture(content, edits) {
   const request = {schema:'ZGMINI_CLINE_DEVELOPMENT_REQUEST_V1',requestId:'test-7080',issueNumber:7080,sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha:'a'.repeat(40),targetBranch:'codex/test-7080',operation:'development-patch',allowedFiles:['src/a.mjs'],testProfile:'node-focused',instruction:'Change exact text'};
@@ -39,4 +39,16 @@ test('proposal-only capability does not imply execution',()=>{
  assert.equal(caps.appliesFiles,false);
  assert.equal(caps.executesTests,false);
  assert.equal(caps.createsCommitOrPr,false);
+});
+
+test('safe fix branch and protected or invalid refs',()=>{
+ const {request,spec}=fixture('abc',[{oldText:'abc',newText:'x'}]);
+ for(const branch of ['fix/earnings-score-history-20261211','codex/test-7080']) {
+  request.targetBranch=spec.targetBranch=branch;
+  assert.equal(validateDevelopmentRequest(request,spec).status,'CONTRACT_VALID');
+ }
+ for(const branch of ['main','master','refs/heads/fix/a','fix/../a','fix/a.lock','fix/CON','fix/a//b','fix/.git','fix/a~b']) {
+  request.targetBranch=spec.targetBranch=branch;
+  assert.equal(validateDevelopmentRequest(request,spec).status,'CONTRACT_REJECTED',branch);
+ }
 });
