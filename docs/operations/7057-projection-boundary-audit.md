@@ -1,0 +1,4 @@
+# #7057 공개 반환 경계 확정
+실제 run 49063947277 job 150921777387 로그: entry.mjs 03:55:19.139Z, upload.mjs 03:58:36.837Z. 기존 업로드 정상 호출. 실제 실행 SHA cc7bba988ee6a2c6b727567805de1ae9dcea2390의 upload.mjs -> common.mjs publicPcReportProjection -> core-source-context.mjs projectTechnicalEvidence/publicTechnicalCode. 원자 저장 report-upload-atomic.mjs.
+핵심: enumKey는 정확한 키 이름 code 등을 허용하지만 hostFailureCode는 포함하지 않음. 따라서 이전 설계의 단순 필드 추가는 문자열이 제거됨. 대안: 기존 typed contract의 nested hostFailure:{code:고정 allowlist,cleanupFailed:boolean} 사용 후보. 일반 enum 허용 범위 확대 불필요. 기존 status/code/terminationVerified 및 lease 계약 유지. 원문/임의 문자열 전달 금지.
+다음: branch base 및 중복 PR 확인, 실제 projection fixture로 nested code 보존/민감정보 제거 검증 후 최소 구현. 아직 실행 시험/운영 변경 없음. 기존 진행률 0% 유지.
