@@ -51,7 +51,9 @@ function fixture(){
   coreProofFileSha256:proofHashes,completionFileSha256:sha(completionBytes),
   parentCommandLineSha256:sha(Buffer.from(commandLine)),
  };
- const receiptBytes=Buffer.from(JSON.stringify(receipt));
+ const envelope={at:'2026-12-12T22:41:05.000Z',source,runId,status:'CHILD_EXIT_OBSERVED',
+  exitCode:0,legacyInvocation:receipt,legacyInvocationStatus:'VERIFIED'};
+ const receiptBytes=Buffer.from(JSON.stringify(envelope));
  const files=new Map([
   [HOME+'/config.json',configBytes],
   [HOME+'/local-core-release-last-run.json',receiptBytes],
@@ -128,7 +130,7 @@ test('wrong approved HEAD, config source or config hash blocks',()=>{
 
 test('entrypoint byte mismatch and Git blob mismatch are rejected',()=>{
  const f=fixture();f.receipt.coreEntrypointSha256='f'.repeat(64);
- f.files.set(HOME+'/local-core-release-last-run.json',Buffer.from(JSON.stringify(f.receipt)));
+ f.files.set(HOME+'/local-core-release-last-run.json',Buffer.from(JSON.stringify({...JSON.parse(f.files.get(HOME+'/local-core-release-last-run.json').toString('utf8')),legacyInvocation:f.receipt})));
  assert.equal(read(f).status,'UNVERIFIED');
  const g=fixture();g.gitBlob=(_s,p)=>Buffer.from('different approved blob '+p);
  assert.equal(read(g).status,'UNVERIFIED');
@@ -160,7 +162,7 @@ test('completion hash and same-cycle PID, parent and timestamps are mandatory',(
   assert.equal(read(f).status,'UNVERIFIED');
  }
  const g=fixture();g.receipt.completionFileSha256='f'.repeat(64);
- g.files.set(HOME+'/local-core-release-last-run.json',Buffer.from(JSON.stringify(g.receipt)));
+ g.files.set(HOME+'/local-core-release-last-run.json',Buffer.from(JSON.stringify({...JSON.parse(g.files.get(HOME+'/local-core-release-last-run.json').toString('utf8')),legacyInvocation:g.receipt})));
  assert.equal(read(g).status,'UNVERIFIED');
 });
 
