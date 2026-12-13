@@ -70,7 +70,7 @@ DEV_HOST_EXECUTION_FAILED는 단독 원인이 아니다. 기존 결과의 stage=
 ## 2026-12-13 — Main 병합 및 운영 설치 순서 갱신
 
 ### 최신 source/CI 기준
-- PR #7082는 merge SHA `f14f490994f10d61cba6ad13d717078b8b04057a`로 Main 병합됐다. 현재 Main `045dd7f64d3cb9d36377c7a0679d7635cca5aa20`은 merge commit의 후손(ahead 2 / behind 0)이다. 위의 PR HEAD/CI 기록은 역사적 증거로 보존한다.
+- PR #7082는 merge SHA `f14f490994f10d61cba6ad13d717078b8b04057a`로 Main 병합됐다. 현재 Main `95dec1421b5565297471f8c4a9f89563f404ba7e`는 merge commit의 후손(ahead 3 / behind 0)이다. 045dd7f는 병합 직후 확인한 중간 Main이다. 위의 PR HEAD/CI 기록은 역사적 증거로 보존한다.
 - 최종 HEAD `f050e13ca3fa8cd158a040bb9e0bde8c8c94e959`의 [Intake focused regression Run 49111072672](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49111072672)은 전체 Job SUCCESS. Cline 관련 22개 테스트 파일 통합 명령은 258 tests / 256 PASS / 0 FAIL / 2 SKIP. 2 SKIP은 Linux에서 실행할 수 없는 Windows Host/Child 테스트이며 Windows 실제 운영 검증을 대체하지 않는다.
 - [D05 Readonly Source Tests Run 49111072636](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49111072636)은 실패. 변경하지 않은 `tests/writer-install-preimage-readonly.test.mjs:197`의 기존 `PREIMAGE_STAGE_MANIFEST_SCOPE_STOP`이다. Cline 변경과 다른 Writer preimage 범위이므로 본 작업에서 검사/manifest를 수정하거나 완화하지 않는다.
 
