@@ -69,3 +69,14 @@ test('operator preflight covers all ten approved Native files and config drift',
  assert.ok(source.includes("'SEC_NATIVE_TEN_FILES_PIN_VERIFIED'"));
  assert.ok(source.includes("'CONFIG_CHANGED_DURING_CHECK'"));
 });
+
+test('operator preflight rechecks complete config and every Native pin before PASS',()=>{
+ const source=fs.readFileSync(new URL('../tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1',import.meta.url),'utf8');
+ assert.ok(source.includes('$InitialConfigHash'));
+ assert.ok(source.includes("'CONFIG_CHANGED_DURING_CHECK'"));
+ assert.ok(source.includes("'NATIVE_FILE_CHANGED_DURING_CHECK'"));
+ assert.ok(source.includes('foreach ($Entry in $Report.files)'));
+ const recheck=source.indexOf('foreach ($Entry in $Report.files)');
+ const pass=source.indexOf("$Report.status = 'PASS'");
+ assert.ok(recheck>0&&pass>recheck);
+});
