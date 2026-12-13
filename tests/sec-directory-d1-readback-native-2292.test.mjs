@@ -116,3 +116,20 @@ test('operator validates closure metadata and rejects unsafe global Native inven
  assert.ok(source.includes("$InventoryFile.sha256 -cnotmatch '^[a-f0-9]{64}$'"));
  assert.ok(source.includes("'MANIFEST_INVENTORY_INVALID'"));
 });
+
+test('Native ten-file preflight A is registered, dispatched, and never calls D1',async()=>{
+ const config=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
+ const dispatch=fs.readFileSync(new URL('../controller/operations.mjs',import.meta.url),'utf8');
+ const source=fs.readFileSync(new URL('../controller/sec-directory-d1-readback-readonly.mjs',import.meta.url),'utf8');
+ assert.deepEqual(config.operations['sec-native-ten-file-preflight-readonly'],{grade:'A',timeoutSeconds:90,resource:'light'});
+ assert.ok(dispatch.includes("request.operation==='sec-native-ten-file-preflight-readonly'"));
+ assert.ok(dispatch.includes('inspectSecDirectoryD1Readback(dataRoot,{preflightOnly:true})'));
+ assert.ok(source.indexOf('if(preflightOnly===true)')<source.indexOf('const remote=client('));
+ assert.ok(source.includes("filesChecked:10"));
+ const invalid=await inspectSecDirectoryD1Readback('not-absolute',{preflightOnly:true});
+ assert.equal(invalid.status,'STATE_UNKNOWN');
+ assert.equal(invalid.code,'SEC_DATA_ROOT_INVALID');
+ assert.equal(invalid.providerCalls,0);
+ assert.equal(invalid.d1Writes,0);
+ assert.equal(invalid.operationalWrites,0);
+});
