@@ -378,6 +378,7 @@ export async function runOperation(request,context){
 
   if(scope?.status!=='PASS'||
      scope?.code!=='DEV_APPROVAL_MANIFEST_VERIFIED'){
+   markTiming('approvalMs');
    return blocked('DEV_APPROVAL_STAGE_UNVERIFIED');
   }
 
@@ -389,6 +390,7 @@ export async function runOperation(request,context){
      approved.targetBranch!==request.sourceBranch||
      scope.provenance?.manifestSha256!==
        request.developmentManifestSha256){
+   markTiming('approvalMs');
    return blocked('DEV_WORKER_APPROVAL_BINDING_MISMATCH');
   }
 
@@ -399,6 +401,7 @@ export async function runOperation(request,context){
   if(validateDevelopmentRequest(
    approved,scope.spec
   ).status!=='CONTRACT_VALID'){
+   markTiming('approvalMs');
    return blocked('DEV_WORKER_CONTRACT_REJECTED');
   }
 
@@ -406,11 +409,11 @@ export async function runOperation(request,context){
   // development Host, and return a structured result.
   // The Child's real SDK authorization block remains intact.
 
+  markTiming('approvalMs');
   const {loadPinnedSdk}=await import(
    './cline-development-sdk-integrity.mjs'
   );
 
-  markTiming('approvalMs');
   const sdk=await loadPinnedSdk();
   markTiming('sdkVerificationMs');
 
@@ -443,10 +446,10 @@ export async function runOperation(request,context){
 
   const {bindApprovedDevelopmentInput}=await import('./cline-development-approved-input.mjs');
     const bound=bindApprovedDevelopmentInput(request,scope,acquired.originals);
+    markTiming('inputBindingMs');
     if(bound.status!=='INPUT_BOUND'){
       return blocked('DEV_APPROVED_INPUT_BINDING_FAILED');
     }
-    markTiming('inputBindingMs');
     const hostResult=await runDevelopmentHost(
       bound.input,workspace,
       context.controllerDevelopmentExecution===true
