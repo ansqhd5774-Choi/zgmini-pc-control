@@ -36,3 +36,10 @@ test('missing, duplicate, unexpected and unverified file rows are rejected',()=>
 test('malformed and missing evidence is rejected',()=>{
  for(const r of [null,[],{},'PASS'])assert.equal(assessSecNativePreflight(r,verified).accepted,false);
 });
+
+test('truthy nonboolean provenance flags never authorize Native evidence',()=>{
+ for(const bad of ['true','false',1,[],{},'yes']){
+  assert.equal(assessSecNativePreflight(report(),{operatorPcVerified:bad,executionProvenanceVerified:true}).accepted,false);
+  assert.equal(assessSecNativePreflight(report(),{operatorPcVerified:true,executionProvenanceVerified:bad}).accepted,false);
+ }
+});
