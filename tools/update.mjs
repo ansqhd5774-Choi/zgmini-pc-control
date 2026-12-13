@@ -2019,7 +2019,7 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
    need(github('actions/workflows/pc-job.yml').state==='disabled_manually','ROLLBACK_WORKFLOW_NOT_DISABLED');
    let stable=0;
    for(let n=0;n<180;n++){
-    const rows=apiRunners(),leases=fs.readdirSync(path.join(controlRoot,'leases')).filter(x=>x!=='supervisor');
+    const rows=apiRunners(),leases=blockingControllerLeaseEntries(fs.readdirSync(path.join(controlRoot,'leases'),{withFileTypes:true}));
     const pending=['in_progress','queued','waiting'].map(status=>github(`actions/workflows/pc-job.yml/runs?status=${status}&per_page=1`).total_count||0).reduce((a,b)=>a+b,0);
     if(dedicatedPcRunnerRows(rows,{requireIdle:true})!==null&&!leases.length&&!pending){if(++stable>=2)break;}else stable=0;
     await wait(3000);
