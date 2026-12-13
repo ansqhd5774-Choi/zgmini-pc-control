@@ -112,7 +112,7 @@ test('operator validates closure metadata and rejects unsafe global Native inven
  assert.ok(source.includes("$Manifest.executionConfigSha256 -cnotmatch '^[a-f0-9]{64}$'"));
  assert.ok(source.includes("$Manifest.closureSha256 -cnotmatch '^[a-f0-9]{64}$'"));
  assert.ok(source.includes("'MANIFEST_CLOSURE_METADATA_INVALID'"));
- assert.ok(source.includes("$InventoryFile.path.Split('/')"));
+ assert.ok(source.includes("$InventoryFile.path -match '(^|/)"));
  assert.ok(source.includes("$InventoryFile.sha256 -cnotmatch '^[a-f0-9]{64}$'"));
  assert.ok(source.includes("'MANIFEST_INVENTORY_INVALID'"));
 });
