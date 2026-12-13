@@ -100,3 +100,9 @@ test('15 real Host to Child process retains authorization block', async () => {
   assert.equal(cleanupCount,1);
   assert.equal(fs.existsSync(created),false);
 });
+
+// #7080: text-only split responses retain exact prompt/output binding.
+test('SDK split assistant text accepted',async()=>{const input=fixture();const f=fakeAgent(input,r=>{const t=r.outputText;const n=Math.floor(t.length/2);r.messages.splice(1,1,{role:'assistant',content:[{type:'text',text:t.slice(0,n)}]},{role:'assistant',content:[{type:'text',text:t.slice(n)}]});return r;});assert.equal((await evaluateDevelopmentInput(input,f.dependencies)).status,'ADAPTER_PROPOSAL_VALID');});
+test('SDK unknown role rejected',async()=>{const input=fixture();const f=fakeAgent(input,r=>{r.messages.push({role:'tool',content:[{type:'text',text:'x'}]});return r;});assert.equal((await evaluateDevelopmentInput(input,f.dependencies)).code,'SDK_TRANSCRIPT_INVALID');});
+test('SDK prompt mismatch rejected',async()=>{const input=fixture();const f=fakeAgent(input,r=>{r.messages[0].content[0].text+='x';return r;});assert.equal((await evaluateDevelopmentInput(input,f.dependencies)).code,'SDK_TRANSCRIPT_MISMATCH');});
+test('SDK final output mismatch rejected',async()=>{const input=fixture();const f=fakeAgent(input,r=>{r.messages[1].content[0].text+='x';return r;});assert.equal((await evaluateDevelopmentInput(input,f.dependencies)).code,'SDK_TRANSCRIPT_MISMATCH');});
