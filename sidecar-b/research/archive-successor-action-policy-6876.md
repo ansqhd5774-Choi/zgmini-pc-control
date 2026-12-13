@@ -40,3 +40,9 @@ The current research branch now contains byte-identical copies of the reviewed H
 6. Separate #6876 effect approval and dedicated owner runner still do not exist.
 
 No production code, Task/VBS, config, V3, DB/D1, provider, data or scheduled execution changed. The adapter remains research-only and every positive policy outcome is non-authorizing.
+
+
+## Current Windows verification packet
+Updated packet: `tools/operator-packets/VERIFY_ARCHIVE_SUCCESSOR_ACTION_POLICY_6876.ps1`, blob `17daf660c96818e0775499e45e58a87ff6bd668e`, current research-branch commit `c42f7079ae8cd62adca9eb8e3bd1c3ba63ca378a`.
+
+It pins the four exact input file blobs at immutable commit `9015588ff130c069891e593e685d2144b6bdfc0e`, verifies each with `git hash-object`, syntax-checks all four JS files, then executes both TAP suites separately and asserts exact `# pass 39 / # fail 0` and `# pass 6 / # fail 0` before reporting a total of 45/45. This closes a reporting gap in the previous packet, which relied only on process exit code and did not assert test counts. The remote input blobs and declaration counts were re-read: 39 and 6. Owner Windows execution remains pending.
