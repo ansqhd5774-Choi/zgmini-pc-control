@@ -80,3 +80,10 @@ test('operator preflight rechecks complete config and every Native pin before PA
  const pass=source.indexOf("$Report.status = 'PASS'");
  assert.ok(recheck>0&&pass>recheck);
 });
+
+test('Native manifest identity binds selected requestId in both reader and operator preflight',()=>{
+ const reader=fs.readFileSync(new URL('../controller/sec-directory-d1-readback-readonly.mjs',import.meta.url),'utf8');
+ const preflight=fs.readFileSync(new URL('../tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1',import.meta.url),'utf8');
+ assert.ok(reader.includes('manifest.requestId!==config.coreRelease.requestId'));
+ assert.ok(preflight.includes('$Manifest.requestId -ceq $Selector.requestId'));
+});
