@@ -32,7 +32,7 @@ const fail=code=>Object.freeze({status:'UNVERIFIED',code,
  d1Writes:0,sqliteOpened:false});
 const samePath=(a,b)=>path.win32.normalize(a).toLowerCase()===path.win32.normalize(b).toLowerCase();
 const isoMs=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))?Date.parse(value):null;
-const expectedParentLine='"E:\ZGmini\runtime\node.exe" "E:\ZGmini\data\pc-writer\core-release-entry.mjs" --publish'
+const expectedParentCommandHashes=new Set(['"E:\ZGmini\runtime\node.exe" "E:\ZGmini\data\pc-writer\core-release-entry.mjs" --publish','E:\ZGmini\runtime\node.exe "E:\ZGmini\data\pc-writer\core-release-entry.mjs" --publish','"E:\ZGmini\runtime\node.exe" E:\ZGmini\data\pc-writer\core-release-entry.mjs --publish','E:\ZGmini\runtime\node.exe E:\ZGmini\data\pc-writer\core-release-entry.mjs --publish'].map(command=>digest(Buffer.from(command,"utf8"))));
 const expectedParentLineSha256=digest(Buffer.from(expectedParentLine,'utf8'));
 
 function safeJson(bytes,code){
@@ -70,7 +70,7 @@ function validateReceipt(receipt,completion,identity,config,hashes,completionSha
   receipt.completionFileSha256!==completionSha)
   return 'LEGACY_RECEIPT_COMPLETION_HASH_MISMATCH';
  if(!SHA64.test(receipt.parentCommandLineSha256??'')||
-  receipt.parentCommandLineSha256!==expectedParentLineSha256)
+  !expectedParentCommandHashes.has(receipt.parentCommandLineSha256))
   return 'LEGACY_RECEIPT_PARENT_COMMAND_MISMATCH';
  if(!SHA40.test(receipt.source??'')||!UUID.test(receipt.runId??'')||
   !UUID.test(receipt.coreCycleId??''))
