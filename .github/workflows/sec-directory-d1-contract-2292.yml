@@ -8,6 +8,7 @@ on:
       - 'controller/operations.mjs'
       - 'config/operations.json'
       - 'tests/sec-directory-d1-readback-contract-2292.test.mjs'
+      - 'tests/sec-directory-d1-readback-native-2292.test.mjs'
       - '.github/workflows/sec-directory-d1-contract-2292.yml'
   workflow_dispatch:
 permissions:
@@ -29,4 +30,4 @@ jobs:
           node --check controller/ionq-d1-readback-readonly.mjs
           node -e "const c=require('./config/operations.json');if(c.operations['sec-directory-d1-readback-readonly']?.grade!=='A')process.exit(1)"
       - name: Run exact SEC directory contract tests
-        run: node --test tests/sec-directory-d1-readback-contract-2292.test.mjs
+        run: node --test tests/sec-directory-d1-readback-contract-2292.test.mjs tests/sec-directory-d1-readback-native-2292.test.mjs
