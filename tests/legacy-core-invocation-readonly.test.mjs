@@ -191,12 +191,14 @@ test('nonzero exit, dirty worktree, bad task origin and parent identity block',(
 });
 
 test('concurrent replacement of receipt or source identity makes the observation unknown',()=>{
- const f=fixture();let calls=0;
+ const f=fixture();let receiptReads=0;
  f.readFixed=(file)=>{
-  const original=fixture().files.get(file.replace(/\\/g,'/'));
-  calls++;
-  if(file===HOME+'/local-core-release-last-run.json'&&calls===2)
-   return {ok:true,bytes:Buffer.from('{"status":"changed"}')};
+  const key=file.replace(/\\/g,'/');
+  const original=fixture().files.get(key);
+  if(key===HOME+'/local-core-release-last-run.json'){
+   receiptReads++;
+   if(receiptReads===2)return {ok:true,bytes:Buffer.from('{"status":"changed"}')};
+  }
   return original?{ok:true,bytes:Buffer.from(original)}:{ok:false};
  };
  assert.equal(read(f).status,'UNVERIFIED');
