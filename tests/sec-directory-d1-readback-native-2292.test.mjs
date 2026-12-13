@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {inspectSecDirectoryD1Readback} from '../controller/sec-directory-d1-readback-readonly.mjs';
+const operation='sec-directory-d1-readback-readonly';
+test('A-grade operation is explicitly registered and dispatched',()=>{
+ const config=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
+ const dispatch=fs.readFileSync(new URL('../controller/operations.mjs',import.meta.url),'utf8');
+ assert.deepEqual(config.operations[operation],{grade:'A',timeoutSeconds:90,resource:'light'});
+ assert.ok(dispatch.includes("request.operation==='"+operation+"'"));
+ assert.ok(dispatch.includes('inspectSecDirectoryD1Readback(dataRoot)'));
+});
+test('SEC reader pins both parsers and all transitive dependencies',()=>{
+ const source=fs.readFileSync(new URL('../controller/sec-directory-d1-readback-readonly.mjs',import.meta.url),'utf8');
+ for(const file of ['lib/ionq-submissions-public.mjs','lib/company-public-directory.mjs','lib/company-security-identity.mjs','lib/company-detail-route.mjs'])assert.ok(source.includes(file),file);
+ assert.ok(source.includes('approvedIonqNative(dataRoot,config,fileSystem)'));
+ assert.ok(source.includes('verifyPinned(relative)'));
+ assert.ok(source.includes('for(const [relative,expected] of pinnedFiles)'));
+ assert.ok(!source.includes('remote.request('));
+});
+test('reader fails closed before filesystem or remote access for invalid root',async()=>{
+ const result=await inspectSecDirectoryD1Readback('');
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.code,'SEC_DATA_ROOT_INVALID');
+ assert.equal(result.d1Writes,0);assert.equal(result.providerCalls,0);
+});
+test('reader fails closed without approved Native config',async()=>{
+ const result=await inspectSecDirectoryD1Readback('/__zgmini_missing_2292__');
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.d1Writes,0);assert.equal(result.operationalWrites,0);
+});
