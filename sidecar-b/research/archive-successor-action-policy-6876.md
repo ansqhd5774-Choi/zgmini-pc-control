@@ -1,33 +1,44 @@
-# Archive Native/Legacy action projection — research only
+# #6876 Archive successor policy adapter — exact receipt source audit
 
-Module: `archive-successor-action-policy-6876.mjs`
+## Current implementation state
 
-This is a pure decision projection. It has no IO and every positive result keeps `effectAuthorized:false`. It cannot be wired to the operating Archive runner.
+`archive-successor-action-policy-6876.mjs` is now only a compatibility projection over the previously reviewed `hybrid-archive-policy-6876.mjs`. The earlier invented top-level `NATIVE_SCHEMA` / `LEGACY_SCHEMA` draft contract has been removed from this file; it must not be used as an actual receipt schema.
 
-## Decision table
+The adopted policy uses these real projected structures:
+- Native completion: `completed.lane='core'`, `coreCheckoutSourceSha`, `coreCycleId`, `coreReleaseExecution.schema='ZGMINI_CORE_RELEASE_EXECUTION_V1'`, nested `coreRelease.{source,requestId,manifestSha256,activationId}`, `nativeOriginVerified`, pid/createdAtMs/runId, plus `coreResultLineage`, same-cycle Writer/Publication and fixed launch receipt.
+- Legacy completion: `local-core-release-last-run.json` top-level `legacyInvocation` object nested under `launchReceipt`, schema `ZGMINI_LEGACY_CORE_INVOCATION_V1`, and exact source/run/Cycle, parent-child PID, task-origin, completion-file digest, fixed-entry proof file hashes, config hash and worktree state. The policy also rechecks these against the same Core completion record and Writer PUBLISH owner.
 
-| Evidence | Projection | Allowed interpretation |
-|---|---|---|
-| Complete same-invocation Native receipt + result lineage + required effects + consumer ownership | `NATIVE_VERIFIED` | Candidate to suppress duplicate Archive only |
-| Explicit Legacy invocation receipt + same run/cycle/source + child exit 0 + restore/consumer ownership | `LEGACY_VERIFIED` | Preserve Legacy Archive behavior |
-| Native evidence missing, stale, mixed or incomplete | `UNKNOWN` | Block mode decision; do not infer Legacy |
-| Native and Legacy claims both present | `UNKNOWN` | Ambiguous |
-| Failed/partial/cancelled Core result | `FAILED` | Preserve non-success semantics and legacy failure contract |
+## Exact source audit — stable vs candidate distinction
 
-## Important raw-schema limitation
+Owning repository: `ansqhd5774-Choi/zgmini`.
 
-The source inspection previously recorded for `scripts/pc-writer/local-cycle.mjs` identified these existing fields: `report.lane='core'`, `report.coreCheckoutSourceSha`, `report.coreCycleId`, `report.coreOriginEvidence`, optional `coreReleaseExecution` (schema `ZGMINI_CORE_RELEASE_EXECUTION_V1`) and `coreResultLineage` tied to collection/Writer stdout and same Cycle/source. It also found no raw `completed.executionMode` field, and Legacy fallback does not currently issue a separate `ZGMINI_LEGACY_CORE_INVOCATION_V1` receipt.
+| File/source | Ref | Blob | Status |
+|---|---|---|---|
+| `scripts/pc-writer/core-release-native.mjs` | current `main` | `09347ac6e56a331a69e795b762b5620e1eb03683` | Stable source; Legacy branch only checks HEAD then spawns local-cycle and returns exit result; no Legacy invocation receipt writer |
+| `scripts/pc-writer/core-release-native.mjs` | candidate commit `8afa93f97078ca02da35358858a7298cbf5fd1be` | `6818d035a51933607551da7498b4ce62e47cb3c5` | Research candidate; adds Legacy invocation receipt builder and fixed last-run receipt writer |
+| `scripts/pc-writer/core-release-native.test.mjs` | candidate commit `8afa93f97078ca02da35358858a7298cbf5fd1be` | `742d43dbd8c7c1fc834da0d893a498c0d23a6fa3` | Candidate tests; 25 test declarations |
 
-The field sets used in this pure policy are therefore a **normalized review projection**, not a claim that the raw production receipts already contain those exact top-level fields or nested members. The raw source commit cited in prior notes could not be fetched from the connected GitHub repository in this session (commit lookup returned NOT_FOUND). Before an adapter is implemented, obtain the exact source from its owning repository and map each raw field with immutable source/blob evidence. Any absent field stays UNKNOWN. The synthetic Legacy schema remains an expected future proof contract, not an existing receipt.
+The candidate branch compares to `main` as 25 commits ahead / 8 behind and changes exactly three files (Legacy source, its tests, verifier packet). It is not merged and is **not installed production code**. This candidate emits a receipt only when the original fixed Native entry observes zero child exit, stable before/after Legacy HEAD and tracked worktree, stable fixed config bytes, fresh Core completion file, exact same source/Cycle, WMI parent identity, child process identity, Task Engine origin and fixed producer manifest hashes. Receipt writing is through the candidate's fixed, identity-checked, fsync + rename + readback helper to `local-core-release-last-run.json`'s companion `local-core-release-last-run.json`? 
 
-## Test evidence and limitations
+Correction of target: receipt destination is `E:/ZGmini/data/pc-writer/local-core-release-last-run.json`; the fresh Core completion input is `local-cycle-last-run.json`. The receipt is nested as `legacyInvocation` in that fixed last-run record. Unverified child outcome remains unverified and the original child exit result is retained. The candidate writer uses the fixed file `local-core-release-last-run.json` and no Task/config/DB writes are introduced by that helper.
 
-29 TAP cases were executed locally with Node v22.16.0 against a local mirror of the policy/test source: 29 pass, 0 fail. The local mirror Git blob IDs did not match the GitHub-hosted blobs, so this is not claimed as byte-identical execution of the remote files. A Windows verification packet is provided to fetch exact remote blobs, verify them with `git hash-object`, run syntax checks and execute Node tests in a temporary directory. Its result is pending.
+## Verified regression evidence
 
-## Explicitly not implemented
+The existing #6876 Windows combined packet used the exact four source blobs:
+- Legacy producer `6818d035...`, test `742d43db...`
+- Hybrid policy `97c3d900...`, test `2ab7380d...`
 
-- no raw-receipt adapter or Windows owner runner;
-- no event/approver authentication, independent approval, anti-replay or Workflow;
-- no Archive runtime replacement or existing Sidecar/Receiver/Adapter modification;
-- no Task start, forced execution, provider, DB, D1, data repair, migration or install;
-- no execution effect authorization.
+Issue comment [#6876 Windows integrated test evidence](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876#issuecomment-7654034485) reports owner Windows Node v24.19.0, 4/4 Blob checks, 4/4 syntax checks, Legacy 25/25, Hybrid 39/39, total 64/64, exit 0, zero operational writes. This is recorded evidence from the earlier operator packet; it is not a new run in this turn and does not mean the candidate was installed.
+
+The current research branch now contains byte-identical copies of the reviewed Hybrid policy/test blobs and a thin adapter. New adapter tests exercise exact native and legacy receipt shapes. The updated packet pins all four exact Git blobs at immutable commit `9015588ff130c069891e593e685d2144b6bdfc0e`; the new 45-test run is pending Windows execution.
+
+## Not yet proven / next gates
+
+1. Candidate Legacy receipt code is not merged into `zgmini/main` and not installed in stable Native Entry.
+2. Stable-entry immutable release manifest delta, exact 3-file change closure, backup/rollback and source activation approval remain unimplemented.
+3. Actual current operating PC receipt and installed stable source need read-only verification; no fabricated receipt.
+4. Legacy 31-commit overlay approvals and full Legacy-only Archive responsibility/restore order remain open.
+5. New 45-case packet must be run on Windows with exact source Blob checks.
+6. Separate #6876 effect approval and dedicated owner runner still do not exist.
+
+No production code, Task/VBS, config, V3, DB/D1, provider, data or scheduled execution changed. The adapter remains research-only and every positive policy outcome is non-authorizing.
