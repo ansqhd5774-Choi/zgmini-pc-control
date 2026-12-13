@@ -3,12 +3,14 @@ on:
   pull_request:
     paths:
       - 'controller/sec-directory-d1-readback-contract.mjs'
+      - 'controller/sec-native-preflight-evidence-2292.mjs'
       - 'controller/sec-directory-d1-readback-readonly.mjs'
       - 'controller/ionq-d1-readback-readonly.mjs'
       - 'controller/operations.mjs'
       - 'config/operations.json'
       - 'tests/sec-directory-d1-readback-contract-2292.test.mjs'
       - 'tests/sec-directory-d1-readback-native-2292.test.mjs'
+      - 'tests/sec-native-preflight-evidence-2292.test.mjs'
       - 'tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1'
       - '.github/workflows/sec-directory-d1-contract-2292.yml'
   workflow_dispatch:
@@ -26,6 +28,7 @@ jobs:
       - name: Validate registered operation and syntax
         run: |
           node --check controller/sec-directory-d1-readback-contract.mjs
+          node --check controller/sec-native-preflight-evidence-2292.mjs
           node --check controller/sec-directory-d1-readback-readonly.mjs
           node --check controller/operations.mjs
           node --check controller/ionq-d1-readback-readonly.mjs
@@ -43,4 +46,4 @@ jobs:
             exit 1
           }
       - name: Run exact SEC directory contract tests
-        run: node --test tests/sec-directory-d1-readback-contract-2292.test.mjs tests/sec-directory-d1-readback-native-2292.test.mjs
+        run: node --test tests/sec-directory-d1-readback-contract-2292.test.mjs tests/sec-directory-d1-readback-native-2292.test.mjs tests/sec-native-preflight-evidence-2292.test.mjs
