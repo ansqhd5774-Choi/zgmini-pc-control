@@ -79,6 +79,18 @@ try {
     $Manifest.requestId -ceq $Selector.requestId -and
     $ActualRoot -ieq $ExpectedRoot -and $Manifest.files -is [array]
   if (!$Report.manifestIdentityMatches) { throw 'MANIFEST_IDENTITY_MISMATCH' }
+  # Match Native's global case-insensitive inventory uniqueness contract.
+  if ($Manifest.files.Count -lt 1 -or $Manifest.files.Count -gt 100000) {
+    throw 'MANIFEST_INVENTORY_INVALID'
+  }
+  $SeenPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+  foreach ($InventoryFile in $Manifest.files) {
+    if ($InventoryFile.path -isnot [string] -or
+        [string]::IsNullOrWhiteSpace($InventoryFile.path) -or
+        !$SeenPaths.Add($InventoryFile.path)) {
+      throw 'MANIFEST_INVENTORY_INVALID'
+    }
+  }
   foreach ($Relative in $Required) {
     $Rows = @($Manifest.files | Where-Object { $_.path -ceq $Relative })
     $Entry = [ordered]@{path=$Relative;state='UNVERIFIED';manifestEntries=$Rows.Count;sha256Matches=$false}
@@ -115,7 +127,7 @@ try {
   $Report.status = 'PASS'
   $Report.code = 'SEC_NATIVE_TEN_FILES_PIN_VERIFIED'
 } catch {
-  $Allowed = @('CONFIG_MISSING','SELECTOR_INVALID','NATIVE_OR_MANIFEST_MISSING','MANIFEST_HASH_MISMATCH','MANIFEST_IDENTITY_MISMATCH','REQUIRED_NATIVE_FILE_UNVERIFIED','NATIVE_PATH_REDIRECTED','MANIFEST_CHANGED_DURING_CHECK','CONFIG_CHANGED_DURING_CHECK','NATIVE_FILE_CHANGED_DURING_CHECK')
+  $Allowed = @('CONFIG_MISSING','SELECTOR_INVALID','NATIVE_OR_MANIFEST_MISSING','MANIFEST_HASH_MISMATCH','MANIFEST_IDENTITY_MISMATCH','MANIFEST_INVENTORY_INVALID','REQUIRED_NATIVE_FILE_UNVERIFIED','NATIVE_PATH_REDIRECTED','MANIFEST_CHANGED_DURING_CHECK','CONFIG_CHANGED_DURING_CHECK','NATIVE_FILE_CHANGED_DURING_CHECK')
   $Report.code = if ($Allowed -ccontains $_.Exception.Message) { $_.Exception.Message } else { 'READONLY_PREFLIGHT_FAILED' }
 }
 $Report | ConvertTo-Json -Depth 8
