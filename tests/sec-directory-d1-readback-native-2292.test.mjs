@@ -39,3 +39,13 @@ test('Native manifest schema, source and root are checked before parser import',
  assert.ok(source.indexOf('SEC_MANIFEST_IDENTITY_INVALID')<source.indexOf('for(const dependency of DEPENDENCIES)'));
  assert.ok(source.indexOf('for(const [relative] of FILES)verifyPinned(relative)')<source.indexOf('const mod=await import('));
 });
+
+test('operator preflight is fixed read-only Native four-file pin inventory',()=>{
+ const source=fs.readFileSync(new URL('../tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1',import.meta.url),'utf8');
+ for(const p of ['lib/ionq-submissions-public.mjs','lib/company-public-directory.mjs','lib/company-security-identity.mjs','lib/company-detail-route.mjs'])assert.ok(source.includes(p),p);
+ assert.ok(source.includes('Get-FileHash'));
+ assert.ok(source.includes('manifestSha256Matches'));
+ assert.ok(source.includes('manifestIdentityMatches'));
+ assert.ok(source.includes("status = 'STATE_UNKNOWN'"));
+ for(const unsafe of ['Invoke-WebRequest','Invoke-RestMethod','Set-Content','Out-File','Remove-Item','New-Item','Copy-Item','Move-Item','Start-Process','git push','gh api'])assert.ok(!source.includes(unsafe),unsafe);
+});
