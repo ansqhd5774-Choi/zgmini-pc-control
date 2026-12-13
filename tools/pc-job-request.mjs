@@ -1,10 +1,26 @@
 // Canonical existing A-request client. Local validation never grants authority.
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import {CLINE_DEVELOPMENT_CAPABILITIES as caps, validateDevelopmentRequest} from '../controller/cline-development-request-contract.mjs';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
 import {assessPublicPcJobCandidate} from './public-pc-job-candidate.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner={login:'ansqhd5774-Choi',id:327938088};
+// Local preflight only: never grants execution authority.
+export function validateProposalPreparation(request, bytes, requiredStages=['proposal']){
+ if(!Array.isArray(requiredStages)||requiredStages.length===0||requiredStages.some(s=>s!=='proposal'))throw Error('DEVELOPMENT_CAPABILITY_UNSUPPORTED');
+ if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>65536)throw Error('DEVELOPMENT_MANIFEST_BYTES');
+ if(createHash('sha256').update(bytes).digest('hex')!==request.developmentManifestSha256)throw Error('DEVELOPMENT_MANIFEST_HASH');
+ let m;
+ try{m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw Error('DEVELOPMENT_MANIFEST_JSON');}
+ if(m?.schema!=='ZGMINI_CLINE_APPROVAL_V1'||m.status!=='APPROVED'||m.scope!=='PROPOSAL_ONLY'||Object.keys(m).length!==5)throw Error('DEVELOPMENT_MANIFEST_SCOPE');
+ const q=m.request;
+ if(q?.requestId!==request.requestId||q.sourceRepository!==request.sourceRepository||q.sourceSha!==request.sourceSha||q.targetBranch!==request.sourceBranch)throw Error('DEVELOPMENT_MANIFEST_BINDING');
+ const result=validateDevelopmentRequest(q,m.spec);
+ if(result.status!=='CONTRACT_VALID')throw Error(result.errorCode);
+ return {state:'PROPOSAL_PREPARED_NOT_EXECUTED',capabilities:caps};
+}
 export function buildPcJobIssue(request){
  const issue={number:1,title:'pc-job',state:'open',user:owner,labels:[{name:'pc-job'}],body:JSON.stringify(request)};
  const review=assessPublicPcJobCandidate({event:{action:'opened',sender:owner,repository:{id:1442936296,full_name:repo,private:false,visibility:'public',owner},issue},env:{GITHUB_REPOSITORY:repo,GITHUB_EVENT_NAME:'issues',RUNNER_ENVIRONMENT:'github-hosted',GITHUB_ACTOR:owner.login,GITHUB_SHA:'0'.repeat(40)}});
@@ -41,6 +57,15 @@ export function submitPcJob(request,{api=github}={}){
   // Reuse the runtime contract on exact remote bytes. This is not execution authority;
   // installed staging still validates the actual event SHA independently.
   validatePreimageApproval(bytes,{expectedSha256:request.preimageManifestSha256,manifestPath});
+ }
+ if(request.operation===caps.operation){
+  const path=request.developmentManifestPath;
+  const data=api('repos/'+repo+'/contents/'+path.split('/').map(encodeURIComponent).join('/')+'?ref=main','GET');
+  if(data?.type!=='file'||data.path!==path||data.encoding!=='base64'||typeof data.content!=='string'||data.content.length>100000)throw Error('DEVELOPMENT_MANIFEST_FETCH_STOP');
+  const encoded=data.content.replace(/\s/g,'');
+  const bytes=Buffer.from(encoded,'base64');
+  if(bytes.toString('base64')!==encoded)throw Error('DEVELOPMENT_MANIFEST_FETCH_STOP');
+  validateProposalPreparation(request,bytes);
  }
  try{const created=api('repos/'+repo+'/issues','POST',{title:payload.title,labels:payload.labels,body:payload.body});
   if(!Number.isSafeInteger(created.number)||created.number<1||created.title!==payload.title||created.body!==payload.body||created.user?.id!==owner.id||!created.labels?.some(x=>x.name==='pc-job'))return {state:'SUBMISSION_STATE_UNKNOWN',automaticRetries:0};
