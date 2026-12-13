@@ -55,6 +55,12 @@ export function blockingControllerLeaseEntries(entries){
  const archived=/^supervisor\.dead-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
  return entries.filter(e=>e?.name!=='supervisor'&&!(archived.test(e?.name??'')&&e.isDirectory?.()===true&&e.isSymbolicLink?.()===false));
 }
+export function verifyStagedControllerImports(stageRoot,{nodeBin=process.execPath,timeoutMs=15000}={}){
+ const enginePath=path.join(stageRoot,'controller','engine.mjs');
+ if(!fs.existsSync(enginePath))return {ok:false,code:'CONTROLLER_STAGED_ESM_IMPORT_FAILED'};
+ const res=spawnSync(nodeBin,['--input-type=module','-e','await import(process.argv[1]);',pathToFileURL(enginePath).href],{windowsHide:true,timeout:timeoutMs,encoding:'utf8',env:{SystemRoot:process.env.SystemRoot??'',PATH:process.env.PATH??''}});
+ return res.status===0&&!res.error?{ok:true,code:'PRE_SWITCH_ESM_IMPORT_VERIFIED'}:{ok:false,code:'CONTROLLER_STAGED_ESM_IMPORT_FAILED'};
+}
 const requiredRunners=Array.from({length:6},(_,n)=>`zgmini-pc-0${n+1}`);
 // The six dedicated PC seats are the maintenance resource. An independently
 // scoped runner registered in the same repository must not count as a seventh
@@ -1599,6 +1605,8 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
    const host={...installedManifest().host,controllerSourceSha:manifest.targetSha,controllerFiles:hashes};
    writeJson(path.join(stageRoot,'host.json'),host);
    need(Object.entries(hashes).every(([rel,d])=>sha256(fs.readFileSync(path.join(stageRoot,rel)))===d),'STAGE_DIGEST_FAILED');
+   const esmCheck=verifyStagedControllerImports(stageRoot,{nodeBin:node});
+   need(esmCheck.ok,esmCheck.code);
   },
   pauseIntake:async()=>{
    need(github('actions/workflows/pc-job.yml').state==='active','WORKFLOW_NOT_ACTIVE_PREEXISTING');
