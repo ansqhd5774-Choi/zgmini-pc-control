@@ -154,6 +154,12 @@ export function readLegacyCoreInvocationProof({
  readFixed=readFixedReadonlyBytes,
  identityReader=readActiveCoreSourceIdentity,
  gitBinary=selectCoreGitBinary(),
+ gitStatus=()=>execFileSync(gitBinary,
+  ['--no-optional-locks','-c','core.fsmonitor=false','-c','core.untrackedCache=false',
+   '-C',SOURCE_ROOT,'status','--porcelain','--untracked-files=no'],
+  {cwd:SOURCE_ROOT,encoding:'utf8',windowsHide:true,shell:false,timeout:5000,
+   maxBuffer:256_000,stdio:['ignore','pipe','ignore'],
+   env:{...process.env,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0'}}),
  gitBlob=(sourceSha,relative)=>execFileSync(gitBinary,
   ['--no-optional-locks','-c','core.fsmonitor=false','-c','core.untrackedCache=false',
    '-C',SOURCE_ROOT,'cat-file','blob',sourceSha+':'+relative],
@@ -189,6 +195,9 @@ export function readLegacyCoreInvocationProof({
   const identity=identityReader(SOURCE_ROOT,{configFile:CONFIG_FILE});
   if(identity?.status!=='VERIFIED'||identity.sourceSha!==config.source||
    identity.approvedSourceSha!==config.source)return fail('LEGACY_RECEIPT_APPROVED_CHECKOUT_UNVERIFIED');
+  const worktreeBefore=gitStatus();
+  if(typeof worktreeBefore!=='string'||worktreeBefore.trim()!=='')
+   return fail('LEGACY_RECEIPT_WORKTREE_NOT_CLEAN');
   const hashes={};
   const relatives=[ENTRY,...PROOFS];
   for(const relative of relatives){
@@ -220,6 +229,9 @@ export function readLegacyCoreInvocationProof({
    const again=read(absolute,SOURCE_ROOT,2_000_000);
    if(digest(again)!==hashes[relative])return fail('LEGACY_RECEIPT_SOURCE_CHANGED_DURING_READ');
   }
+  const worktreeAfter=gitStatus();
+  if(typeof worktreeAfter!=='string'||worktreeAfter!==worktreeBefore||worktreeAfter.trim()!=='')
+   return fail('LEGACY_RECEIPT_WORKTREE_CHANGED_DURING_READ');
   const identityAgain=identityReader(SOURCE_ROOT,{configFile:CONFIG_FILE});
   if(JSON.stringify(identityAgain)!==JSON.stringify(identity))
    return fail('LEGACY_RECEIPT_SOURCE_IDENTITY_CHANGED_DURING_READ');
