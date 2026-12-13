@@ -4,6 +4,8 @@
 
 저장소: `ansqhd5774-Choi/zgmini-pc-control`
 작업 브랜치: `codex/cline-development-capability-alignment`
+작업 이슈: [#7080](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7080)
+원격 작업지시문: [브랜치 내 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/codex/cline-development-capability-alignment/docs/operations/cline-development-capability-alignment-task.md)
 분석 기준 Main: `aa528b2440799e4022fba36a5fcbbbf46c421036`
 
 GPT의 주의력이나 지침 암기에 의존하지 않고, 실제 지원하지 않는 개발 작업이 Cline 제안 생성 경로로 접수되어 대기·실패·재요청을 반복하는 문제를 개선한다. 기존 요청·실행·결과 반환 경로를 재사용하고 최소 변경으로 구현한다. 본 문서 등록은 구현·운영 실행 완료가 아니다. 지금 수행한 범위는 이슈·브랜치·작업지시문 생성이며 아래 구현은 후속 담당자의 작업 범위다.
