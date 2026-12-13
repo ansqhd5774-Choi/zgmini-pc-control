@@ -79,6 +79,13 @@ function read(f,changes={}){return readLegacyCoreInvocationProof({
  platform:'win32',readFixed:f.readFixed,identityReader:f.identityReader,
  gitBlob:f.gitBlob,realpath:f.realpath,...changes,
 });}
+function setReceipt(f){
+ const file=HOME+'/local-core-release-last-run.json';
+ const envelope=JSON.parse(f.files.get(file).toString('utf8'));
+ envelope.legacyInvocation=f.receipt;envelope.source=f.receipt.source;
+ envelope.runId=f.receipt.runId;envelope.legacyInvocationStatus='VERIFIED';
+ f.files.set(file,Buffer.from(JSON.stringify(envelope)));
+}
 
 test('fixed Legacy receipt binds exact approved checkout, entry, three proof files and completion report',()=>{
  const f=fixture(),r=read(f);
@@ -124,13 +131,13 @@ test('wrong approved HEAD, config source or config hash blocks',()=>{
   enabled:true,collectionTarget:'pc',source:'a'.repeat(40)})));
  assert.equal(read(g).status,'UNVERIFIED');
  const h=fixture();h.receipt.configSha256='f'.repeat(64);
- h.files.set(HOME+'/local-core-release-last-run.json',Buffer.from(JSON.stringify(h.receipt)));
+ setReceipt(h);
  assert.equal(read(h).status,'UNVERIFIED');
 });
 
 test('entrypoint byte mismatch and Git blob mismatch are rejected',()=>{
  const f=fixture();f.receipt.coreEntrypointSha256='f'.repeat(64);
- f.files.set(HOME+'/local-core-release-last-run.json',Buffer.from(JSON.stringify({...JSON.parse(f.files.get(HOME+'/local-core-release-last-run.json').toString('utf8')),legacyInvocation:f.receipt})));
+ setReceipt(f);
  assert.equal(read(f).status,'UNVERIFIED');
  const g=fixture();g.gitBlob=(_s,p)=>Buffer.from('different approved blob '+p);
  assert.equal(read(g).status,'UNVERIFIED');
@@ -140,7 +147,7 @@ test('each producer proof file is independently matched to receipt and Git blob'
  for(const p of PROOFS){
   const f=fixture();const key=p.split('/').at(-1);
   f.receipt.coreProofFileSha256[key]='f'.repeat(64);
-  f.files.set(HOME+'/local-core-release-last-run.json',Buffer.from(JSON.stringify(f.receipt)));
+  setReceipt(f);
   assert.equal(read(f).status,'UNVERIFIED',key);
   const g=fixture();g.gitBlob=(_s,rel)=>rel===p?Buffer.from('forged'):Buffer.from(coreBytes[rel]??[]);
   assert.equal(read(g).status,'UNVERIFIED',key+' git blob');
