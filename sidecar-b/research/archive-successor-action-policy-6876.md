@@ -46,3 +46,14 @@ No production code, Task/VBS, config, V3, DB/D1, provider, data or scheduled exe
 Updated packet: `tools/operator-packets/VERIFY_ARCHIVE_SUCCESSOR_ACTION_POLICY_6876.ps1`, blob `17daf660c96818e0775499e45e58a87ff6bd668e`, current research-branch commit `c42f7079ae8cd62adca9eb8e3bd1c3ba63ca378a`.
 
 It pins the four exact input file blobs at immutable commit `9015588ff130c069891e593e685d2144b6bdfc0e`, verifies each with `git hash-object`, syntax-checks all four JS files, then executes both TAP suites separately and asserts exact `# pass 39 / # fail 0` and `# pass 6 / # fail 0` before reporting a total of 45/45. This closes a reporting gap in the previous packet, which relied only on process exit code and did not assert test counts. The remote input blobs and declaration counts were re-read: 39 and 6. Owner Windows execution remains pending.
+
+
+## Combined producer → policy → adapter verification
+The previous 45-case Windows packet tested Hybrid consumer policy (39) and this thin adapter (6), but did not execute the Legacy producer's own exact 25-case regression suite. A new combined TEMP-only packet now closes that coverage gap:
+
+- `tools/operator-packets/VERIFY_HYBRID_LEGACY_SUCCESSOR_6876.ps1`, blob `f4016ebe9b026d4a54f3f0ae3b532f01eb5d3551`.
+- Legacy producer source/test pin: `ansqhd5774-Choi/zgmini` commit `1fa7eee3958ab22e223c3317c1ddc1dc1361df53`, blobs `6818d035a51933607551da7498b4ce62e47cb3c5` and `b8a88f54edb4a06787afa7dbac91e39b366fa711` (25 tests).
+- Hybrid policy/adapter source/test pin: `ansqhd5774-Choi/zgmini-pc-control` commit `9015588ff130c069891e593e685d2144b6bdfc0e`, blobs `97c3d900a26cceafe8ac1b88e420b8b0ccbff531`, `2ab7380d96a2c7ca74df03c7e754e7150f38629f` (39), `0d2a35aabe68fca69baac8166eb8d7dc21191976`, `8ae661b29e713dcbc4b2fea2f6b3a20707f3d057` (6).
+- All six expected remote blobs were re-fetched and match their pins.
+- Expected total: 25 Legacy producer + 39 Hybrid consumer + 6 successor adapter = **70 tests**, six JS syntax checks, six Git blob checks. Each TAP suite must return its exact pass count and zero failures.
+- This packet is not executed yet. Prior 64/64 Windows evidence belongs to different Legacy source/test pins and cannot be transferred to this 70-case set. The Legacy source pin is on an unmerged branch (25 ahead / 8 behind main); executing it in TEMP does not authorize merging or installing it.
