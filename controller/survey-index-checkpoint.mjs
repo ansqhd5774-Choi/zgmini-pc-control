@@ -146,6 +146,7 @@ export function mergeSurveyEntries(existingEntries = [], candidates = []) {
     }
     merged.set(key, {
       ...entry,
+      status: candidate.status,
       reason: candidate.reason ?? null,
       sourceCommits: [entry.sourceCommit],
       evidenceOccurrences: [occurrence],
