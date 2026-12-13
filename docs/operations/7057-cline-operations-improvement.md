@@ -69,3 +69,5 @@
 ## Host lifecycle 계측 및 격리 회귀시험
 - Host d360502a20fbe2b3fb3d938cc161a97655ede357, Controller d16d0af46e6fee8ea1cecdadf6d24074732f5b7b, 시험 1a827cc898003d6693b73e18401a4a215985355f.
 - 실제 브랜치 소스/시험 추출, JS 모의 EventEmitter/Buffer/monotonic clock 및 경로 검증 환경에서 23/23 PASS (기존20+신규3). Node 네이티브 실행 및 운영 증거 아님. 공식 0%. 다음: 실제 Node 시험 경로 확보, 반환 통합 검증. 기존 timeout/SDK/운영 설정 불변.
+
+- Controller 실제 필터 및 공개 projection 연결 격리시험 6/6 PASS: 정상, 음수/소수/미등록 키, 부분값, Infinity, 문자열, 미존재. Node/운영 실행 미확인.
