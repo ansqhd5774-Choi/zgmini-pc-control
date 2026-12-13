@@ -37,3 +37,16 @@ test('query errors are isolated and fail closed',async()=>{
  const r=await inspectSecDirectoryRows({query:async()=>{throw Error('secret')},parseIonq,parseDirectory,now});
  assert.deepEqual(r.results.map(x=>x.status),['QUERY_FAILED','QUERY_FAILED']);assert.ok(!JSON.stringify(r).includes('secret'));
 });
+
+test('empty directory is valid because legacy IONQ is excluded',async()=>{
+ const r=await inspectSecDirectoryRows({query:async(sql,[key])=>[{body:JSON.stringify(key===SEC_DIRECTORY_KEY?{asOf:day,entries:[]}:docs[key]),stored_at:Date.parse('2026-12-12T12:00:00Z')}],parseIonq,parseDirectory,now});
+ assert.equal(r.status,'PASS');assert.equal(r.results[1].entryCount,0);
+});
+test('invalid parser rejects without exposing body',async()=>{
+ const r=await inspectSecDirectoryRows({query,parseIonq:()=>null,parseDirectory,now});
+ assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.results[0].status,'INVALID_CONTRACT');
+});
+test('oversized body is rejected before JSON parsing',async()=>{
+ const r=await inspectSecDirectoryRows({query:async()=>[{body:'X'.repeat(2000001),stored_at:Date.parse('2026-12-12T12:00:00Z')}],parseIonq,parseDirectory,now});
+ assert.equal(r.status,'STATE_UNKNOWN');assert.deepEqual(r.results.map(x=>x.status),['INVALID_BODY','INVALID_BODY']);
+});
