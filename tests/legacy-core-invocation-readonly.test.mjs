@@ -183,7 +183,7 @@ test('nonzero exit, dirty worktree, bad task origin and parent identity block',(
   f=>f.receipt.parentCreatedAtMs=Date.parse(started)+1000,
  ]){
   const f=fixture();mutate(f);
-  f.files.set(HOME+'/local-core-release-last-run.json',Buffer.from(JSON.stringify(f.receipt)));
+  setReceipt(f);
   assert.equal(read(f).status,'UNVERIFIED');
  }
 });
