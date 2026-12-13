@@ -15,7 +15,10 @@
 - 후속 변경 2: `8458115faed465f7ff32d2d1b467203126958c14` — 비권한형 구조 검증 모듈
 - 후속 변경 3: `7427ed1f88fb5b4a3328c8d594dca140452f6e29` — 27개 회귀시험 파일 추가.
 - 후속 변경 4: `aa9de04dda2de30e77ba001171bf80b52b1d4e44` — Windows 격리 검증 패킷 추가.
-- 현재 연구 브랜치 HEAD는 기준 판별기 대비 4 commits ahead / 0 behind. 후보 모듈·시험·판별기 Blob SHA는 원격에서 다시 읽어 확인. 27/27 로컬 Node 실행 PASS; Windows 운영자 패킷은 별도 실행 대기. Receiver/Admission 실제 manifest 스키마와 연구 모듈은 의도적으로 호환되지 않음이 시험으로 확인됨. 기존 Receiver V3 승인 요청을 연구 draft가 받아들이지 않음. 따라서 통합 승인을 의미하지 않으며 Adapter·운영 적용은 미실행.
+- 후속 변경 5: `ec6eb646aded9be21e143b5e247064b53a4fcc1b`, `2070c258c10ec99fad66cfd85baca678bea2e87b`, `587b90547528599a887cb0778cccf843d5b623cf` — 비권한형 별도 effect-approval draft와 33개 시험, fixture 수정.
+- 후속 변경 6: `d3f6c54f927766918b0ffc2f974a0f725e84ba9d`, `20e0a4ffd1f49949baf2e3c606a7668bed1d82fd` — 설계 문서와 Windows 검증 패킷.
+- 후속 변경 7: `4d9919d2615f1dacabd08a00bc6007bf75af6126`, `c4de2ac4150bb688679eeef23f49ca4a22a21889` — 실제 W06 승인 precedent 기반 분리 아키텍처와 기존 초안 경계 보완.
+- 현재 연구 브랜치 HEAD는 기준 판별기 대비 11 commits ahead / 0 behind (GitHub compare 재조회). 변경 파일 9개. 기존 모듈·시험 외에 effect approval draft, 33개 시험, 전용 Windows 패킷, 실제 W06 승인 precedent 문서를 추가했다. 27/27 및 33/33 기록은 로컬 Node 시험이라고 이전 보고됐으나 현재 회차에서 실행환경 로그를 직접 재수집하지 않았으므로 별도 운영 Windows 검증과 구분한다. Windows 패킷은 owner 실행 대기. Receiver/Admission의 기존 V3 manifest는 Archive runtime effect 승인이 아니므로 호환·재사용하지 않는다. 별도 Candidate-source PR, Effect-approval PR, 전용 Windows owner runner가 필요하다. Adapter·운영 적용은 미실행.
 
 ## 현재 단계 및 증거
 
