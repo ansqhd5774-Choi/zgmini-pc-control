@@ -100,7 +100,7 @@ try {
     if ($InventoryFile.path -isnot [string] -or
         [string]::IsNullOrWhiteSpace($InventoryFile.path) -or
         $InventoryFile.path -notmatch '^[^\\:\x00-\x1f]+(?:/[^\\:\x00-\x1f]+)*$' -or
-        @($InventoryFile.path.Split('/') | Where-Object { $_ -eq '.' -or $_ -eq '..' }).Count -gt 0 -or
+        $InventoryFile.path -match '(^|/)\.\.?(/|$)' -or
         $InventoryFile.sha256 -cnotmatch '^[a-f0-9]{64}$' -or
         !$SeenPaths.Add($InventoryFile.path)) {
       throw 'MANIFEST_INVENTORY_INVALID'
