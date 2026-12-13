@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_CLINE_APPROVAL_V1",
+  "status": "APPROVED",
+  "scope": "PROPOSAL_ONLY",
+  "request": {
+    "schema": "ZGMINI_CLINE_DEVELOPMENT_REQUEST_V1",
+    "requestId": "pc-2258-reference-cycle-20261213-01",
+    "issueNumber": 7051,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+    "targetBranch": "codex/2258-reference-cycle-20261213",
+    "operation": "development-patch",
+    "allowedFiles": [
+      "tests/earnings-r5-reference-cycle-2258.test.mjs"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Append focused tests only to the allowed existing test file. Verify admission fails closed for truthy non-boolean values and rejected admission promises, using injected refresh and executor spies; verify no heavy execute call on denied admission and productionWrites=0/publication=false. Preserve all existing tests. No production code changes, new files, real data access, commands, or operational effects. Return proposal only."
+  },
+  "spec": {
+    "requestId": "pc-2258-reference-cycle-20261213-01",
+    "issueNumber": 7051,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+    "targetBranch": "codex/2258-reference-cycle-20261213",
+    "operation": "development-patch",
+    "testProfile": "unit-focused",
+    "instruction": "Append focused tests only to the allowed existing test file. Verify admission fails closed for truthy non-boolean values and rejected admission promises, using injected refresh and executor spies; verify no heavy execute call on denied admission and productionWrites=0/publication=false. Preserve all existing tests. No production code changes, new files, real data access, commands, or operational effects. Return proposal only.",
+    "approvedAllowedFiles": [
+      "tests/earnings-r5-reference-cycle-2258.test.mjs"
+    ]
+  }
+}
