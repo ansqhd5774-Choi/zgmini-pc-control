@@ -8,7 +8,7 @@ const required=new Set([
 ]);
 export function assessSecNativePreflight(report,{operatorPcVerified=false,executionProvenanceVerified=false}={}){
  const fail=code=>({status:'STATE_UNKNOWN',code,accepted:false});
- if(!operatorPcVerified||!executionProvenanceVerified)return fail('OPERATING_PC_PROVENANCE_UNVERIFIED');
+ if(operatorPcVerified!==true||executionProvenanceVerified!==true)return fail('OPERATING_PC_PROVENANCE_UNVERIFIED');
  if(!report||typeof report!=='object'||Array.isArray(report))return fail('NATIVE_REPORT_INVALID');
  if(report.schema!=='ZGMINI_SEC_NATIVE_PREFLIGHT_2292_V1'||report.status!=='PASS'||
     report.code!=='SEC_NATIVE_TEN_FILES_PIN_VERIFIED'||report.manifestSha256Matches!==true||
