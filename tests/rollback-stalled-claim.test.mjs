@@ -82,3 +82,27 @@ for(const [label,modify] of Object.entries({
   const f=postcheckFixture();modify(f);
   assert.equal(validateConfirmedPostcheckFailure(f),false);
  });
+test('independent rollback accepts numbered ZGMINI PC Job run-name when authenticated and refuses forged actor or workflow path',()=>{
+ const numberedRun=()=>{
+  const base=postcheckFixture();
+  return {
+   ...base,
+   run:{
+    ...base.run,
+    display_title:'ZGMINI PC Job issue #2506',
+    path:'.github/workflows/pc-job.yml',
+    head_branch:'main',
+    repository:{id:1442936296},
+    head_repository:{id:1442936296},
+    actor:{id:327938088,login:'ansqhd5774-Choi'},
+   },
+  };
+ };
+ assert.equal(validateConfirmedPostcheckFailure(numberedRun()),true);
+ const forgedActor=numberedRun();
+ forgedActor.run.actor.login='other-user';
+ assert.equal(validateConfirmedPostcheckFailure(forgedActor),false);
+ const forgedPath=numberedRun();
+ forgedPath.run.path='.github/workflows/other.yml';
+ assert.equal(validateConfirmedPostcheckFailure(forgedPath),false);
+});
