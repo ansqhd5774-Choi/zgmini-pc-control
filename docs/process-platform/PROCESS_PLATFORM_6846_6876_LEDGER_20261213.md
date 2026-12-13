@@ -69,4 +69,14 @@
 - 기존 Receiver 경로에는 새 draft를 연결하지 않음. 기존 V3 workflow의 event/title/label/request schema 그대로는 수용 불가; 전용 독립 workflow·독립 승인 trust root·anti-replay·별도 receiver가 필요하다.
 - **진행률 8/14 (57.14%) 유지.** 별도 승인 주체의 인증 키/자격, 승인 이벤트, anti-replay 저장소, Windows 실제 영수증 스키마와 Native/Legacy 증거가 정해지지 않았으므로 effect approval/Receiver integration/Adapter/운영 단계는 미착수.
 
+
+## 최신 추가 — 기존 실제 승인 경로 선례 조사 (2026-12-13 KST)
+
+- 실제 W06 전례 확인: [승인 PR #4289](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4289) merge `1c0e8b2e3b032548548b42df535dc060a40ff64c`, 승인 파일 `approvals/sidecar-b/w06-cnn-v2-to-v3-20261128.json`, Manifest SHA256 `1a3225c73c6cb474d215a570661ea132c6a05083fd64ae69548403c1672e09e9`, owner ID 327938088의 병합 후 동의 댓글 [#7227805440](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4289#issuecomment-7227805440).
+- 별도 실행 소스 PR #4293 및 고정 Windows Owner runner `sidecar-b/public-v3-independent-owner-b-once.mjs` 실제 조회. Runner는 승인 PR #4289 merge와 별도 source PR #4293, 두 ancestry, exact manifest+comment, Windows owner/현재 CAS/lease/natural idle/backup/readback/rollback을 따로 검사한다.
+- 실제 #4270에 이 정확 승인·runner 사용 완료, 1파일 V2→V3 pin 설치 및 이후 자연 예약 실행과 SQLite/D1/API read-only 일치까지 보고돼 있다: [#4270 최종 기록](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4270#issuecomment-7228413877).
+- 한정: 이 전례는 오직 W06의 `eb3c...`→`8944...` pin-only 변경이다. requestId, Manifest, PR pins, consent text, owner runner를 #6876 Archive runtime effect에 재사용/확장하면 안 된다.
+- #6876 설계 문서 `archive-successor-approval-architecture-6876.md` 작성, Blob/파일 원격 확인. 핵심은 candidate-source PR과 effect-approval PR 분리; 후속 전용 runner가 두 immutable merge를 독립 검증.
+- 신규 코드/승인/Workflow/Receiver/Windows 실행/운영 설치는 만들거나 수행하지 않음. 8/14 (57.14%) 유지.
+
 마지막 확인: 2026-12-13 KST. 이 원장 작성은 기록 정합화이며, 운영 설치·Task 시작·DB/provider 호출은 수행하지 않는다.
