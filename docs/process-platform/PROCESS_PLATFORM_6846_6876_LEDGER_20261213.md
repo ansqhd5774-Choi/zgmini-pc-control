@@ -5,7 +5,7 @@
 ## 기준 브랜치·정합성
 
 - 총괄 보존 브랜치: `codex/controller-ops-lessons-20261105`
-- 조사 시점 main 대비: 256 commits ahead / 10,517 commits behind, `diverged`.
+- 조사 시점 main 대비: 257 commits ahead / 10,517 commits behind, `diverged`.
 - 판정: 대규모 이력 차이가 있으므로 main 병합·리베이스·운영 배포 기준으로 사용하지 않는다. 이 브랜치에는 본 작업의 경과 링크/원장만 격리 보존한다.
 - 후속 실행 이슈: [#6876](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876) (OPEN)
 - 총괄 조사 이슈: [#6846](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846) (CLOSED; 완료 상태 및 과거 원장 보존)
@@ -13,7 +13,9 @@
 - 연구 브랜치 기준 판별기 커밋: `6b2f364ef50a37da54eb38ac908ddf27b910690f`
 - 후속 변경 1: `67387ee5ace00818461f774b1976b6193644d1f8` — 독립 Successor 계약 초안
 - 후속 변경 2: `8458115faed465f7ff32d2d1b467203126958c14` — 비권한형 구조 검증 모듈
-- 두 변경은 기준 판별기 이후 2 commits ahead / 0 behind. 두 파일만 추가 확인. 아직 시험·운영 통합·설치 없음.
+- 후속 변경 3: `7427ed1f88fb5b4a3328c8d594dca140452f6e29` — 27개 회귀시험 파일 추가.
+- 후속 변경 4: `aa9de04dda2de30e77ba001171bf80b52b1d4e44` — Windows 격리 검증 패킷 추가.
+- 현재 연구 브랜치 HEAD는 기준 판별기 대비 4 commits ahead / 0 behind. 후보 모듈·시험·판별기 Blob SHA는 원격에서 다시 읽어 확인. 27/27 로컬 Node 실행 PASS; Windows 운영자 패킷은 별도 실행 대기. Receiver/Admission 실제 manifest 스키마와 연구 모듈은 의도적으로 호환되지 않음이 시험으로 확인됨. 기존 Receiver V3 승인 요청을 연구 draft가 받아들이지 않음. 따라서 통합 승인을 의미하지 않으며 Adapter·운영 적용은 미실행.
 
 ## 현재 단계 및 증거
 
@@ -24,7 +26,9 @@
 | 기존 설치 계약 / Windows Adapter / Receiver / Probe 검토 | DONE | #6876 기록의 실제 소스 검토 |
 | V3 사전 이미지 판별기 | DONE | `6b2f364`, 실제 Windows 8/8 PASS |
 | 독립 Successor 계약 초안 | DRAFT | `67387ee`, 문서만 작성 |
-| 구조 검증 모듈 | IMPLEMENTED / UNVERIFIED | `8458115`, 시험 미작성·미실행 |
+| 구조 검증 모듈 | IMPLEMENTED / TESTED (projection only) | `8458115`, 27/27 PASS; `7427ed1` |
+| 실제 Receiver V3 승인 스키마 호환 | BLOCKED / INCOMPATIBLE | 27번 시험에서 기존 V3 manifest 차단 확인; 승인 연동 금지 |
+| Windows 전용 격리 검증 패킷 | READY / NOT RUN ON OWNER PC | `aa9de04`; 실행 결과 별도 회수 필요 |
 | Archive 실행 후보 및 Native/Legacy 결속 | NOT STARTED |
 | 기존 Windows Adapter 연결 | NOT STARTED |
 | 독립 효과 승인 / before-after hash 승인 | NOT STARTED |
@@ -37,12 +41,12 @@
 
 ## 다음 작업 순서
 
-1. 신규 모듈 입력 스키마를 실제 독립 Receiver/Admission 및 Adapter의 정규 계약과 대조한다. 현재 연구 초안의 필드가 실제 런타임 계약에 존재한다고 가정하지 않는다.
-2. 승인 재사용, V3 승인 오용, SHA 불일치, 만료, 누락, 범위 확장, 잘못된 rollback hash를 포함한 회귀시험 작성 및 격리 환경에서 실제 실행한다.
-3. 시험 통과 후 Native/Legacy의 동일 실행 증거 결속 방식을 실제 receipt 스키마에 맞춰 설계한다. 현행 Legacy 별도 receipt 미존재/미확정이면 UNKNOWN으로 유지한다.
-4. 실행 후보와 Windows Adapter의 순수 격리 통합시험을 수행한다. 기존 V1–V3, Task/VBS, Legacy, R38, 데이터/API/차트는 보존한다.
-5. 별도 독립 승인 없이는 운영 설치하지 않는다. 승인 전 자연 예약 실행을 유도하거나 provider/DB 호출을 하지 않는다.
-6. #6876에 정확한 커밋·시험 로그·잔여 단계·실행 승인 상태를 기록하고, 최종적으로 PR/완료 원장을 정리한다.
+1. 기존 Receiver/Admission manifest의 정규 스키마를 기준으로 독립 effect approval 설계를 새로 수립한다. 현 연구 draft는 운영 Receiver에 직접 연결하지 않는다.
+2. 작성한 27/27 구조 시험은 초안 판정만 검증한다. Windows 패킷 `tools/operator-packets/VERIFY_SUCCESSOR_CONTRACT_6876.ps1`을 운영자가 격리 임시 경로에서 실행하고 원본 출력·Node 버전·Blob 일치를 회수한다.
+3. 정규 Receiver에서 별도 effect approval을 처리할 수 있는 안전한 경로가 있는지 source-only 설계·검증한다. 기존 V1–V3 승인 계약을 수정하거나 재사용하지 않는다.
+4. Native/Legacy 동일 실행 결속은 실제 receipt schema에 근거해 설계한다. Legacy receipt가 없거나 미확정이면 UNKNOWN 유지.
+5. 위 전제 통과 후 별도 연구 실행 후보와 Windows Adapter의 격리 통합시험을 진행한다. 기존 V1–V3, Task/VBS, Legacy, R38, 데이터/API/차트 보존.
+6. 별도 독립 효과 승인 없이는 운영 설치하지 않는다. 최종 증거·잔여 단계·승인 상태를 #6876에 기록하고 PR/완료 원장을 정리한다.
 
 ## 불변 제약
 
