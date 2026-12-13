@@ -29,3 +29,12 @@ test('reader fails closed without approved Native config',async()=>{
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.d1Writes,0);assert.equal(result.operationalWrites,0);
 });
+
+test('Native manifest identity, request and root are checked before parser import',()=>{
+ const source=fs.readFileSync(new URL('../controller/sec-directory-d1-readback-readonly.mjs',import.meta.url),'utf8');
+ assert.ok(source.includes("manifest?.schema!=='ZGMINI_NATIVE_CORE_RELEASE_V1'"));
+ assert.ok(source.includes('manifest.source!==config.coreRelease.source'));
+ assert.ok(source.includes('manifest.requestId!==config.coreRelease.requestId'));
+ assert.ok(source.includes("path.relative(root,path.resolve(manifest.root??''))!==''"));
+ assert.ok(source.indexOf('SEC_MANIFEST_IDENTITY_INVALID')<source.indexOf('for(const dependency of DEPENDENCIES)'));
+});
