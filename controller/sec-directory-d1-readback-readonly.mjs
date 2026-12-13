@@ -11,7 +11,9 @@ import {inspectSecDirectoryRows} from './sec-directory-d1-readback-contract.mjs'
 const FILES=Object.freeze([
  ['lib/ionq-submissions-public.mjs','parseIonqSubmissions'],
  ['lib/company-public-directory.mjs','parseCompanyPublicDirectory']
-]);
+]); 
+// Transitive imports must also be covered by the Native manifest, not merely present on disk.
+const DEPENDENCIES=Object.freeze(['lib/company-security-identity.mjs','lib/company-detail-route.mjs']);
 const SHA40=/^[a-f0-9]{40}$/,SHA64=/^[a-f0-9]{64}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const base={providerCalls:0,d1Writes:0,sqliteWrites:0,operationalWrites:0};
@@ -41,12 +43,16 @@ export async function inspectSecDirectoryD1Readback(dataRoot,{fileSystem=fs}={})
   if(digest(manifestBytes)!==config.coreRelease.manifestSha256)return unknown('SEC_MANIFEST_CHANGED');
   const manifest=JSON.parse(manifestBytes.toString('utf8'));
   const parsers=[],pinnedFiles=[];
-  for(const [relative,exportName] of FILES){
+  const verifyPinned=relative=>{
    const entries=manifest.files?.filter(x=>x?.path===relative);
-   if(entries?.length!==1||!SHA64.test(entries[0].sha256??''))return unknown('SEC_PARSER_NOT_APPROVED');
+   if(entries?.length!==1||!SHA64.test(entries[0].sha256??''))throw Object.assign(Error('SEC_PARSER_NOT_APPROVED'),{code:'SEC_PARSER_NOT_APPROVED'});
    const bytes=read(path.join(root,relative),root,2*1024*1024,'SEC_PARSER_UNVERIFIED');
-   if(digest(bytes)!==entries[0].sha256)return unknown('SEC_PARSER_HASH_MISMATCH');
+   if(digest(bytes)!==entries[0].sha256)throw Object.assign(Error('SEC_PARSER_HASH_MISMATCH'),{code:'SEC_PARSER_HASH_MISMATCH'});
    pinnedFiles.push([relative,entries[0].sha256]);
+  };
+  for(const dependency of DEPENDENCIES)verifyPinned(dependency);
+  for(const [relative,exportName] of FILES){
+   verifyPinned(relative);
    const mod=await import(pathToFileURL(path.join(root,relative)).href);
    if(typeof mod[exportName]!=='function')return unknown('SEC_PARSER_EXPORT_UNAVAILABLE');
    parsers.push(mod[exportName]);
