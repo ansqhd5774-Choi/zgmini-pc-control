@@ -57,3 +57,7 @@
 - get 404는 호출 경로 문제로 한정. peek(jawbone_id, include_recent_runs:true) 성공, 예약 active, 기록 18/18 completed. 최신 16:32 KST 결과 INCOMPLETE / DEDUP_STATE_UNAVAILABLE, 양 저장소 조회 및 독립 체크섬 미완료. 권한 장애 미확정. 예약 완료와 업무 성공 분리.
 - 실제 저장 지침: 읽기 전용 GitHub, #6568 및 하위 이슈, 원본 바이트 검증, 과거 baseline 제외, requestId+content SHA256 중복 방지, prior run history 사용. 기존 후보 dedup의 requestId/sourceSha/hash 키는 원본 정합성용이며 감시 알림 중복 기준과 구분 필요. 기존 baseline 제외 fixture 및 과거 기록 불완전 시 알림 억제 검증 필요.
 - 예약 작업은 JS 모듈을 직접 실행하는 경로로 확인되지 않음. 별도 운영 adapter 존재를 가정하지 않는다. 자동화 변경 없이 Cline Controller 접수/실행/반환 병목 개선을 계속한다. 공식 진행률 0%, 이번 갱신 신규 시험 없음.
+
+## Controller 실행 시간 경계 대조
+- 실제 성공 48971456653: 전체 165687ms, 내부 89333ms, 차이 76354ms. 48989066399: 전체 196326ms, 내부 114428ms, 차이 81898ms. 차이는 병목 후보이지 낭비 확정 아님.
+- operations.mjs에서 loadPinnedSdk → acquireDevelopmentOriginals → bindApprovedDevelopmentInput → runDevelopmentHost; child에서 다시 loadPinnedSdk → structuredClone → prepare → sdk.run. 별도 프로세스의 검증이므로 중복 제거 보류. Host 195000ms는 child 초기화 포함. 단계별 단조 시간 계측 및 고정 숫자 필드 반환 설계가 다음 작업. 기존 승인/종료/시간 제한 유지. 신규 시험 없음.
