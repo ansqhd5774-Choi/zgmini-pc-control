@@ -69,7 +69,7 @@ function checkFilePathSecurity(filePath) {
   return null;
 }
 
-function validateTargetBranch(targetBranch) {
+export function validateTargetBranch(targetBranch) {
   if (typeof targetBranch !== 'string' || targetBranch === '') return 'INVALID_TARGET_BRANCH';
   const nb = targetBranch.trim().toLowerCase();
   if (nb === 'main' || nb === 'master') return 'MAIN_BRANCH_DENIED';
