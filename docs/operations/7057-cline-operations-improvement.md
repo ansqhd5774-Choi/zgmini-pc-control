@@ -33,3 +33,8 @@
 5. 보고 체계 개선 및 회귀 검증 (15%).
 6. 운영 증거 및 완료 원장 정리 (10%).
 가중치는 초기 계획이며 실측 완료율 아님. 각 단계 증거 확보 후 갱신. 정기 감시 설정은 변경하지 않는다.
+
+## 후속 구현 및 검증 기록
+- Host 진단 개선 commit 02c1e8cf5a5aeca4056e2fe915fd3c59d32ad245; 격리 시험 9/9, 재현 fixture 73df9a8a42d48499b09dfc2ad57097ed6075cb0c. 실제 Node 통합시험 미실행.
+- 반환 경계: report-upload-verified.mjs의 TXT 렌더는 result/prior 제외. JSON은 전체 projection, upload.mjs 이슈 댓글은 JSON/TXT 포함. 대용량은 분할 envelope 및 해시 조립. 감시는 TXT 단독 판정 금지, JSON 및 필요 시 전체 parts 검증을 기준으로 설계. TXT 누락은 기존 의도된 형식이며 운영 감시가 실제 TXT만 사용하는지는 미확인.
+- 기존 지침 및 담당 경계는 부분 확인, 중복 PR 전체 검증 미완료. 공식 단계 완료율 0% 유지. 다음 실제 Node 회귀 및 감시 조회 경로 확인. 운영 변경 없음.
