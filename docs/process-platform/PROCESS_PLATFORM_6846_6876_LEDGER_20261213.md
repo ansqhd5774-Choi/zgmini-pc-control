@@ -140,3 +140,15 @@
 - **현재-main PR 후보의 실제 Windows 25개 재시험은 아직 미실행/미회수.** 신규 70-case packet도 Windows 결과 없음. 과거 64/64 결과는 다른 소스 핀 증거이므로 재사용 금지.
 - 운영 효과 0: 병합/설치/Task/VBS/config/V3/DB/D1/provider/data/scheduler 변경 없음.
 - #6876 전체 완료율 8/14 (57.14%) 유지. Source PR #2296의 Draft는 작업 경로 정리일 뿐 검증·설치 완료가 아니다.
+
+
+## 최신 추가 — PR #2296 CI 실패 원인 분리 및 #2298 수정 PR (2026-12-13 KST)
+
+- #2296 Node CI run `49121133932`: 6,989 tests / 6,978 pass / 1 fail / 7 skipped / 3 todo. 실패는 Legacy 파일이 아닌 기존 BEA test fixture `tests/earnings-bea-unit-nipa-public-projection-r1.test.mjs:126`에서 발생. 결과 로그 `BEA_UNIT_OBSERVATION_STALE`.
+- Base main Node CI run `48991208796` (2026-12-12)는 해당 테스트 PASS. 현재 제품 freshness 정책은 `MAX_AGE=165*DAY`; fixture의 마지막 관측은 2026Q2 종료(2026-06-30)였고 2026-12-13 실행 시 165일 초과. 날짜 경과로 시험이 실패하는 기존 fixture 문제로 분리.
+- 별도 이슈 [zgmini #2298](https://github.com/ansqhd5774-Choi/zgmini/issues/2298), branch `fix/2298-bea-fixture-rolling-freshness-20261213`, commit `cea32fd40345ae29acd40443da44d0928619c474`, Draft PR [#2299](https://github.com/ansqhd5774-Choi/zgmini/pull/2299) 생성.
+- 변경은 test fixture 1개 파일뿐. 2026Q2에서 2026Q3로 마지막 관측기간을 이동하고, 5분기 history/current/previous/change assertions 동기화. 제품 MAX_AGE, source, provider, D1, runtime, scheduler는 불변.
+- PR #2299 Node CI run `49122650190` 및 CodeQL run `49122650179` 실행 중으로 확인. 아직 결과 미확정.
+- PR #2296에 CI 실패가 BEA fixture에 한정됨을 comment `7674245597`로 보고. PR #2298에도 수정/CI 진행을 comment `7674246083`. #6876에도 전체 영향 및 분리 조치 comment `7674246561`.
+- PR #2296은 Draft/unmerged 유지. 별도 Windows 25-test, 통합 70-test, 독립 리뷰 대기. CI full regression 장애의 원인과 후속 수정 PR을 분리했으며, 설치 완료율은 증가시키지 않음.
+- 운영/제품 변경 0; 전체 8/14 (57.14%) 유지.
