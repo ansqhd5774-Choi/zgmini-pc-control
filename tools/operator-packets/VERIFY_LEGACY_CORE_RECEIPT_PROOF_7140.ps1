@@ -5,14 +5,14 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $Repo='ansqhd5774-Choi/zgmini-pc-control'
-$Pin='c7aad4ec7f1887dbabc93e2b64c793453f70327b'
+$Pin='cb4aa006d17f1086c780f3d1d353c51fd3ac2c36'
 $Node='E:\ZGmini\runtime\node.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Temp=Join-Path $env:TEMP ('ZGMINI-7140-RECEIPT-PROOF-'+[guid]::NewGuid().ToString('N'))
 $Specs=@(
  @{Path='controller/legacy-core-invocation-readonly.mjs';Blob='f4f0d48d15e581bad6fbdf41b3eafa7ee27295a2';Test=$false},
- @{Path='tests/legacy-core-invocation-readonly.test.mjs';Blob='ccd6cb56a017f560fa50fcc3d8a4b83ae52dbaa1';Test=$true},
+ @{Path='tests/legacy-core-invocation-readonly.test.mjs';Blob='d47044d4dffeb9fa64d99b72c0258a5919daaaaf';Test=$true},
  @{Path='tests/legacy-core-invocation-hybrid-bridge.test.mjs';Blob='03fd713506f81df501bc1a2f2ffa3fc829f3a55b';Test=$true},
  @{Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Blob='2fc2d000322c534d7d8d16e1d36166e65f9d1163';Test=$false},
  @{Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Blob='23ce76218400f632208683953a505113ef11c50c';Test=$true},
