@@ -279,3 +279,8 @@ test('unavailable original code is explicitly diagnostic incomplete without inve
  const f=fixture(t,'export const calculate=()=>null;');const out=await pollIndependentResearch(f.issue,{...f.opts,readJson:async()=>{throw Error('PRIVATE_RAW_MESSAGE');}});
  assert.equal(out.result.stage,'SOURCE_COMMIT');assert.deepEqual(out.result.cause,{code:'UNVERIFIED'});assert.equal(out.result.diagnosticComplete,false);assert.doesNotMatch(JSON.stringify(out),/PRIVATE_RAW_MESSAGE/);
 });
+test('directory input failure reports the actual nested relative file rather than only the granted directory',async t=>{
+ const f=fixture(t,'export const calculate=()=>null;'),original=fs.lstatSync,target=path.join(f.dataRoot,'sets/a/rows/data.json');
+ t.mock.method(fs,'lstatSync',function(p,...rest){if(p===target)throw Object.assign(Error('PRIVATE_MESSAGE'),{code:'EACCES',path:target});return original.call(this,p,...rest);});
+ const out=await pollIndependentResearch(f.issue,f.opts);assert.deepEqual(out.result.cause,{code:'EACCES',path:'sets/a/rows/data.json'});assert.doesNotMatch(JSON.stringify(out),/PRIVATE_MESSAGE|research-test-/);
+});

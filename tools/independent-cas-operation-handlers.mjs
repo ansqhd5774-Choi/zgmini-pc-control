@@ -201,12 +201,13 @@ export function deliverRetainedResearchResult({receipts,issueNumber,summary,api}
   return {status:'DELIVERED',repository:privateResearchRepository,path:relative,resultSha256:summary.resultSha256,blobSha:blob};
  }catch(error){return {...pending,code:['PRIVATE_RESEARCH_DESTINATION_UNVERIFIED','PRIVATE_RESEARCH_RESULT_CONFLICT','RESEARCH_RESULT_ARCHIVE_MISMATCH'].includes(error?.code)?error.code:pending.code};}
 }
-function researchDirectScope(dataRoot,relative){
+function researchDirectScope(dataRoot,relative,onPath=()=>{}){
  const root=fs.realpathSync.native(dataRoot);let target=root;
- for(const part of relative.split('/')){target=path.join(target,part);const st=fs.lstatSync(target);
+ const mark=p=>onPath(path.relative(root,p).split(path.sep).join('/'));
+ for(const part of relative.split('/')){target=path.join(target,part);mark(target);const st=fs.lstatSync(target);
   researchNeed(!st.isSymbolicLink()&&(!st.isFile()||st.nlink===1)&&path.relative(target,fs.realpathSync.native(target))==='','RESEARCH_READ_SCOPE_UNTRUSTED');}
  // Directory grants must not hide credential files or reparse points.
- let count=0;const walk=p=>{const st=fs.lstatSync(p);researchNeed(!st.isSymbolicLink()&&(!st.isFile()||st.nlink===1),'RESEARCH_READ_SCOPE_UNTRUSTED');
+ let count=0;const walk=p=>{mark(p);const st=fs.lstatSync(p);researchNeed(!st.isSymbolicLink()&&(!st.isFile()||st.nlink===1),'RESEARCH_READ_SCOPE_UNTRUSTED');
   researchNeed(++count<=100000,'RESEARCH_READ_SCOPE_LIMIT');
   if(st.isDirectory())for(const n of fs.readdirSync(p)){researchNeed(!/(?:credential|secret|token|^config(?:\.|$)|^\.env|\.key$)/i.test(n),'RESEARCH_READ_SCOPE_SENSITIVE');walk(path.join(p,n));}};
  walk(target);return target;
@@ -343,7 +344,7 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
   at('RETAINED_INPUT_READ');
   const retainedFiles=retained.map(ref=>resolveRetainedResearchInput(receipts,ref));
   const retainedRoot=retained.length?fs.realpathSync.native(receipts):'';
-  const readScopes=[...r.readPaths.map(p=>{at('READ_SCOPE',p);return researchDirectScope(dataRoot,p);}),...retainedFiles];
+  const readScopes=[...r.readPaths.map(p=>{at('READ_SCOPE',p);return researchDirectScope(dataRoot,p,relative=>at('READ_SCOPE',relative));}),...retainedFiles];
   at('WORKSPACE_PREPARE');
   const workspace=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-research-'));
   const sourceRoot=path.join(workspace,'source');fs.mkdirSync(sourceRoot);
