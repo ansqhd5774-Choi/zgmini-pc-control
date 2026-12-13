@@ -1,0 +1,628 @@
+{
+  "schema": "ZGMINI_SURVEY_INDEX_CHECKPOINT_V1",
+  "version": 1,
+  "branch": "codex/7109-survey-index-checkpoint-20261213",
+  "sourceBaseCommit": "3262f9ebe63954e564b560acb3ac51433e5987b2",
+  "indexPath": "docs/operations/survey-asset-index-b75-b164.json",
+  "indexBlobSha": "893b62345d8f7dd9069986b2ba39e15c1e66e70f",
+  "baselineIndexShas": {
+    "controller": "9051c5bae7d9a296f702344b5189242106bdd908",
+    "product": "48222b8b519b559721101a99e4bd7ea01f05a78c"
+  },
+  "ledgerManifest": [
+    {
+      "sequence": 0,
+      "batch": 76,
+      "path": "docs/operations/shared-skill-new-paths-batch76-6869.md",
+      "blobSha": "71d3c3f8156f4cbdd3110699ba6ab8ec384cafed",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 1,
+      "batch": 77,
+      "path": "docs/operations/shared-skill-new-paths-batch77-6869.md",
+      "blobSha": "1f527b41cb2c3b6ed6fa3f0a68ccf7ca2e8b1b37",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 2,
+      "batch": 78,
+      "path": "docs/operations/shared-skill-new-paths-batch78-6869.md",
+      "blobSha": "b48c12cb2b1d58670be52cc52fcdbd7a89cfccf2",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 3,
+      "batch": 79,
+      "path": "docs/operations/shared-skill-new-paths-batch79-6869.md",
+      "blobSha": "9580d1752b32a11e3b7a447df6170a1b9a034284",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 4,
+      "batch": 80,
+      "path": "docs/operations/shared-skill-new-paths-batch80-6869.md",
+      "blobSha": "34db59d5683092b4b2436c4c38fa861e38ac57ba",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 5,
+      "batch": 82,
+      "path": "docs/operations/shared-skill-new-paths-batch82-6869.md",
+      "blobSha": "0b4087ae2acee0fbde28d389af806a296b2fd7f4",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 6,
+      "batch": 84,
+      "path": "docs/operations/shared-skill-new-paths-batch84-6869.md",
+      "blobSha": "38ed869d61fcff5e974029b35d9ab99ce47b3d29",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 7,
+      "batch": 85,
+      "path": "docs/operations/shared-skill-new-paths-batch85-6869.md",
+      "blobSha": "c52e6e0f03b5bfea219abf07adc181d1c4b4169d",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 8,
+      "batch": 86,
+      "path": "docs/operations/shared-skill-new-paths-batch86-6869.md",
+      "blobSha": "dc6412d0762fecbb566668402310006abf6075c3",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 9,
+      "batch": 87,
+      "path": "docs/operations/shared-skill-new-paths-batch87-6869.md",
+      "blobSha": "69410a5ce69d195b9f48485f028b4038dae7f5bf",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 10,
+      "batch": 88,
+      "path": "docs/operations/shared-skill-new-paths-batch88-6869.md",
+      "blobSha": "d540b7024f8bb87d593d44fd3bd877692416ed3b",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 11,
+      "batch": 90,
+      "path": "docs/operations/shared-skill-new-paths-batch90-6869.md",
+      "blobSha": "00c1e5b711e70c99bd4ea4aed2bd8197a032feec",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 12,
+      "batch": 91,
+      "path": "docs/operations/shared-skill-new-paths-batch91-6869.md",
+      "blobSha": "79da568606717968ee481d00f9114fa0f0fb0e3b",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 13,
+      "batch": 92,
+      "path": "docs/operations/shared-skill-new-paths-batch92-6869.md",
+      "blobSha": "9e9264f6f804d16b01834b960536506752ff9a91",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 14,
+      "batch": 93,
+      "path": "docs/operations/shared-skill-new-paths-batch93-6869.md",
+      "blobSha": "278eb83966cf4234dd27e924bbacd46c06e8155b",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 15,
+      "batch": 94,
+      "path": "docs/operations/shared-skill-new-paths-batch94-6869.md",
+      "blobSha": "f0bead69d9a25b5c8589ba1540bee4a96a55205b",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 16,
+      "batch": 95,
+      "path": "docs/operations/shared-skill-new-paths-batch95-6869.md",
+      "blobSha": "d5018bc155f49087ba13ffdc3d30b0b395d035c0",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 17,
+      "batch": 96,
+      "path": "docs/operations/shared-skill-new-paths-batch96-6869.md",
+      "blobSha": "75e1ea29140b5499b1c636e6f5e29fa191546672",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 18,
+      "batch": 97,
+      "path": "docs/operations/shared-skill-new-paths-batch97-6869.md",
+      "blobSha": "3483d4c153d8d6aa9735523dfc20e74f5429e9a2",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 19,
+      "batch": 99,
+      "path": "docs/operations/shared-skill-new-paths-batch99-6869.md",
+      "blobSha": "5928ed190300d5700374ecfd55cd8b032a706456",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 20,
+      "batch": 100,
+      "path": "docs/operations/shared-skill-new-paths-batch100-6869.md",
+      "blobSha": "94f10ed81f7728dd2deae71771bb03f8ad6cc9b5",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 21,
+      "batch": 101,
+      "path": "docs/operations/shared-skill-new-paths-batch101-6869.md",
+      "blobSha": "277c93e065c479e890fac5b7b699160b7fec95af",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 22,
+      "batch": 102,
+      "path": "docs/operations/shared-skill-new-paths-batch102-6869.md",
+      "blobSha": "44a6a774ee05730b8082de2b31e2454ba47e6e0d",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 23,
+      "batch": 103,
+      "path": "docs/operations/shared-skill-new-paths-batch103-6869.md",
+      "blobSha": "758e351d154d4605faca27a7c70876a1a1b617ce",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 24,
+      "batch": 104,
+      "path": "docs/operations/shared-skill-new-paths-batch104-6869.md",
+      "blobSha": "4c67bc93a96562a7e202c051ba1900651387000c",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 25,
+      "batch": 105,
+      "path": "docs/operations/shared-skill-new-paths-batch105-6869.md",
+      "blobSha": "8c8ea35deb8844d46917a7cbdf0693f88be3fecd",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 26,
+      "batch": 106,
+      "path": "docs/operations/shared-skill-new-paths-batch106-6869.md",
+      "blobSha": "a0411a8addbd5d938d95f381904c7b0905c52719",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 27,
+      "batch": 107,
+      "path": "docs/operations/shared-skill-new-paths-batch107-6869.md",
+      "blobSha": "8e0ae1276df533a09acfe11e5b9efc5a24ab821c",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 28,
+      "batch": 108,
+      "path": "docs/operations/shared-skill-new-paths-batch108-6869.md",
+      "blobSha": "9cb1526be3b1186e55366a3bf6dca6e2f4158249",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 29,
+      "batch": 109,
+      "path": "docs/operations/shared-skill-new-paths-batch109-6869.md",
+      "blobSha": "5af3e768758b8339acd5f0a05a44c6205fd8ebd2",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 30,
+      "batch": 110,
+      "path": "docs/operations/shared-skill-new-paths-batch110-6869.md",
+      "blobSha": "8539784f51012b2e2d0929a29f02ae9135734f9e",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 31,
+      "batch": 111,
+      "path": "docs/operations/shared-skill-new-paths-batch111-6869.md",
+      "blobSha": "6d6d4bc1970c3ce479d7ebb8b3c1f0ba2aa98c43",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 32,
+      "batch": 112,
+      "path": "docs/operations/shared-skill-new-paths-batch112-6869.md",
+      "blobSha": "36a55582f0b1a381487e0b63529f0cae3e086e5d",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 33,
+      "batch": 113,
+      "path": "docs/operations/shared-skill-new-paths-batch113-6869.md",
+      "blobSha": "a63f95db6ab2b6c7c97f7c18bfa3a333f1dffee1",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 34,
+      "batch": 114,
+      "path": "docs/operations/shared-skill-new-paths-batch114-6869.md",
+      "blobSha": "48036e3ea3d2d744575bfef077ba176baef3a9bb",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 35,
+      "batch": 115,
+      "path": "docs/operations/shared-skill-new-paths-batch115-6869.md",
+      "blobSha": "b97b68a67be9b5e246a721f2a7a674ff61e91f8a",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 36,
+      "batch": 116,
+      "path": "docs/operations/shared-skill-new-paths-batch116-6869.md",
+      "blobSha": "c108b18796331a57b82e99ceb423b1ab22396975",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 37,
+      "batch": 117,
+      "path": "docs/operations/shared-skill-new-paths-batch117-6869.md",
+      "blobSha": "5abdda6dd8869856e74c3d9a0a86c016179ff225",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 38,
+      "batch": 118,
+      "path": "docs/operations/shared-skill-new-paths-batch118-6869.md",
+      "blobSha": "8b955219212442b710ddf99f247a54e49c2e81be",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 39,
+      "batch": 119,
+      "path": "docs/operations/shared-skill-new-paths-batch119-6869.md",
+      "blobSha": "eec86a2aa0518738ecd8a06e1a0af1976af39da8",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 40,
+      "batch": 120,
+      "path": "docs/operations/shared-skill-new-paths-batch120-6869.md",
+      "blobSha": "975c2dead5b168006ec729db366b13130d6ff38b",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 41,
+      "batch": 121,
+      "path": "docs/operations/shared-skill-new-paths-batch121-6869.md",
+      "blobSha": "fc1014627e28b1d907c3df8dd993e67f6a8ee843",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 42,
+      "batch": 122,
+      "path": "docs/operations/shared-skill-new-paths-batch122-6869.md",
+      "blobSha": "90c319fec2f416efcea406c6ae84177d969f9093",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 43,
+      "batch": 123,
+      "path": "docs/operations/shared-skill-new-paths-batch123-6869.md",
+      "blobSha": "8b3d8c455631a492844c723bc197b201994893e0",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 44,
+      "batch": 124,
+      "path": "docs/operations/shared-skill-new-paths-batch124-6869.md",
+      "blobSha": "2c2f0e5348e74b0441d0d9b5f5cd5c136c4c4f0e",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 45,
+      "batch": 125,
+      "path": "docs/operations/shared-skill-new-paths-batch125-6869.md",
+      "blobSha": "1c217f9d83628c1e6d3dc0e171906c5736fd8a38",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 46,
+      "batch": 126,
+      "path": "docs/operations/shared-skill-new-paths-batch126-6869.md",
+      "blobSha": "53e75a67e88ea3de07f30b997caf3b3c370491a9",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 47,
+      "batch": 127,
+      "path": "docs/operations/shared-skill-new-paths-batch127-6869.md",
+      "blobSha": "f2f60b5875b6c6e0f971e1053e570698ce29d4b9",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 48,
+      "batch": 128,
+      "path": "docs/operations/shared-skill-new-paths-batch128-6869.md",
+      "blobSha": "d10b38060ca41d79e34f951e006169a360c2f27a",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 49,
+      "batch": 129,
+      "path": "docs/operations/shared-skill-new-paths-batch129-6869.md",
+      "blobSha": "c073863a771acff4150a56e1108b987013b55eda",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 50,
+      "batch": 130,
+      "path": "docs/operations/shared-skill-new-paths-batch130-6869.md",
+      "blobSha": "7cbbef9e0f7c8eda217fa3ccb2e64e5a15103688",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 51,
+      "batch": 131,
+      "path": "docs/operations/shared-skill-new-paths-batch131-6869.md",
+      "blobSha": "aef673668bc150d8a9a42bf437098486dedf6b57",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+    },
+    {
+      "sequence": 52,
+      "batch": 132,
+      "path": "docs/operations/shared-skill-new-paths-batch132-6869.md",
+      "blobSha": "7b71396fdec3efd27cf48ec00d5a94ba4cf63cb1",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 53,
+      "batch": 133,
+      "path": "docs/operations/shared-skill-new-paths-batch133-6869.md",
+      "blobSha": "6b35613b821919658dc0a7dc55b0a5f29f09885c",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 54,
+      "batch": 134,
+      "path": "docs/operations/shared-skill-new-paths-batch134-6869.md",
+      "blobSha": "37b127696c85a3353f377f91cb9c720411aa0d7f",
+      "sourceCommit": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ]
+    },
+    {
+      "sequence": 55,
+      "batch": 135,
+      "path": "docs/operations/shared-skill-new-paths-batch135-6869.md",
+      "blobSha": "f18c614586da341fb26daa050512aef15dd5e0e0",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 56,
+      "batch": 136,
+      "path": "docs/operations/shared-skill-new-paths-batch136-6869.md",
+      "blobSha": "d45ac08d7a4be23780c53ee4bef9d851a56fc499",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 57,
+      "batch": 137,
+      "path": "docs/operations/shared-skill-new-paths-batch137-6869.md",
+      "blobSha": "ac55b03c4ec1fa6f9557cf7c3120a721b5f5dc6d",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 58,
+      "batch": 138,
+      "path": "docs/operations/shared-skill-new-paths-batch138-6869.md",
+      "blobSha": "e54a638f9f530626d8bfb29be29d514307a27484",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 59,
+      "batch": 139,
+      "path": "docs/operations/shared-skill-new-paths-batch139-6869.md",
+      "blobSha": "278f794d7107a34e6a599946dc2c9a5a59017fc4",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 60,
+      "batch": 140,
+      "path": "docs/operations/shared-skill-new-paths-batch140-6869.md",
+      "blobSha": "95898e95235f7bcf0f854cbf43045df159b37d17",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 61,
+      "batch": 141,
+      "path": "docs/operations/shared-skill-new-paths-batch141-6869.md",
+      "blobSha": "2963daead2a93c1c6f0fc9d673a4332176e3106a",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 62,
+      "batch": 142,
+      "path": "docs/operations/shared-skill-new-paths-batch142-6869.md",
+      "blobSha": "9d61b601f45c66b22fa3e43e0b4364fcc545d367",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 63,
+      "batch": 143,
+      "path": "docs/operations/shared-skill-new-paths-batch143-6869.md",
+      "blobSha": "eecc7e2704434775b6c7724ee6fa59b339ee9f09",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 64,
+      "batch": 144,
+      "path": "docs/operations/shared-skill-new-paths-batch144-6869.md",
+      "blobSha": "bc095e1c9551a0d1480bd4fd39f740076d8df7ea",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 65,
+      "batch": 145,
+      "path": "docs/operations/shared-skill-new-paths-batch145-6869.md",
+      "blobSha": "8db03a23e06a87f505e7308beaf9698f4ac45bb7",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 66,
+      "batch": 146,
+      "path": "docs/operations/shared-skill-new-paths-batch146-6869.md",
+      "blobSha": "7caa82305be53db9fac0bd503736ed08f5993d13",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 67,
+      "batch": 147,
+      "path": "docs/operations/shared-skill-new-paths-batch147-6869.md",
+      "blobSha": "e3f91c2b68f8bf1a02926d12ee1c3f056d66ed40",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 68,
+      "batch": 148,
+      "path": "docs/operations/shared-skill-new-paths-batch148-6869.md",
+      "blobSha": "9ab55f49279eae283415104a007ba3a3c793a246",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 69,
+      "batch": 149,
+      "path": "docs/operations/shared-skill-new-paths-batch149-6869.md",
+      "blobSha": "98b45aea099e80328fd26c321845a41e95bb8137",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 70,
+      "batch": 150,
+      "path": "docs/operations/shared-skill-new-paths-batch150-6869.md",
+      "blobSha": "4d31fa54fc6f9e7e5d949de380b0b50439d35644",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 71,
+      "batch": 151,
+      "path": "docs/operations/shared-skill-new-paths-batch151-6869.md",
+      "blobSha": "2302bf2ac8841f31cf6408d49a59eabdf6962cd8",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 72,
+      "batch": 152,
+      "path": "docs/operations/shared-skill-new-paths-batch152-6869.md",
+      "blobSha": "f8db4db6e2907841e881ce647b310138a9fb9e4e",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 73,
+      "batch": 153,
+      "path": "docs/operations/shared-skill-new-paths-batch153-6869.md",
+      "blobSha": "12e6b0bc1f6917b9d0b74f065e1d0d746b3d3012",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 74,
+      "batch": 154,
+      "path": "docs/operations/shared-skill-new-paths-batch154-6869.md",
+      "blobSha": "50bcab683795c8972661ca5d48f0d37358e75ee7",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 75,
+      "batch": 155,
+      "path": "docs/operations/shared-skill-new-paths-batch155-6869.md",
+      "blobSha": "db9b31c273ca0e2de49e7741f4d881cfd6c46cfa",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 76,
+      "batch": 156,
+      "path": "docs/operations/shared-skill-new-paths-batch156-6869.md",
+      "blobSha": "fb4e947bcf45aed9bd2ef294b2bc2fb5a4307699",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 77,
+      "batch": 157,
+      "path": "docs/operations/shared-skill-new-paths-batch157-6869.md",
+      "blobSha": "27ebeebd75c2253bad948e0b0ea52bc0ba367f77",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 78,
+      "batch": 158,
+      "path": "docs/operations/shared-skill-new-paths-batch158-6869.md",
+      "blobSha": "d2f0c32f9026e60d8b97a6418ada4b94d9edfa08",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 79,
+      "batch": 159,
+      "path": "docs/operations/shared-skill-new-paths-batch159-6869.md",
+      "blobSha": "b6da9bdd1fed81ff4fa578fb3bc1cfa0cd388fec",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 80,
+      "batch": 160,
+      "path": "docs/operations/shared-skill-new-paths-batch160-6869.md",
+      "blobSha": "cf18f33b4d861aedc5d06584231f017da26ea09d",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 81,
+      "batch": 161,
+      "path": "docs/operations/shared-skill-new-paths-batch161-6869.md",
+      "blobSha": "1732beb20c5cfa8e744a123c083664e65d10ded1",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 82,
+      "batch": 162,
+      "path": "docs/operations/shared-skill-new-paths-batch162-6869.md",
+      "blobSha": "f362f9701c01f39c37ddb4cc17a481ca6249aa17",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 83,
+      "batch": 163,
+      "path": "docs/operations/shared-skill-new-paths-batch163-6869.md",
+      "blobSha": "f49eac9d9285d461607822e3f09fed5b39f7e5b1",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 84,
+      "batch": 164,
+      "path": "docs/operations/shared-skill-new-paths-batch164-6869.md",
+      "blobSha": "1462dbe27115d0eecf5f6550d7e7ed9c3851e08a",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    }
+  ],
+  "knownZeroBatches": [
+    81,
+    83,
+    89,
+    98
+  ],
+  "completedLedgers": [],
+  "nextSequence": 0,
+  "nextLedger": {
+    "sequence": 0,
+    "batch": 76,
+    "path": "docs/operations/shared-skill-new-paths-batch76-6869.md",
+    "blobSha": "71d3c3f8156f4cbdd3110699ba6ab8ec384cafed",
+    "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+  },
+  "status": "READY"
+}
