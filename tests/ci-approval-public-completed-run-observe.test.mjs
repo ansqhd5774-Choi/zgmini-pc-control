@@ -37,13 +37,14 @@ const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
 const PIN='b6507d1efbd87b44eb1752f4ec6ec43e87260776';
 const sourceBytes=legacySourceWorkflowBytes;
 const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
-const INTAKE_PIN='551fb71716c985489b9d2e78c6e3680ba8b4dd70';
+const INTAKE_PIN='26a12fa4d5541d9ef84594f9f240a20d453f7097';
 const PRIOR_INTAKE_PIN='46e0b03f39892306e68d7ad046f9859ae997acb2';
 const PREVIOUS_INTAKE_PIN='eeb9699c18ce94993eb1d407ba1444567f49dec2';
 const intakeBytes=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url));
+const stepToRemove="      - name: Run Cline development capability and compatibility regression\n        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}\n        run: node --test --test-concurrency=1 tests/controller-cline-development-approval.test.mjs tests/controller-cline-development-approved-chain.test.mjs tests/controller-cline-development-approved-input.test.mjs tests/controller-cline-development-child-failure-diagnostic.test.mjs tests/controller-cline-development-child.test.mjs tests/controller-cline-development-deadline.test.mjs tests/controller-cline-development-delivery-integration.test.mjs tests/controller-cline-development-delivery-recovery.test.mjs tests/controller-cline-development-engine.test.mjs tests/controller-cline-development-host-binding.test.mjs tests/controller-cline-development-host.test.mjs tests/controller-cline-development-manifest-reader.test.mjs tests/controller-cline-development-private-delivery.test.mjs tests/controller-cline-development-proposal-store.test.mjs tests/controller-cline-development-result-contract.test.mjs tests/controller-cline-development-route.test.mjs tests/controller-cline-development-source-reader.test.mjs tests/controller-cline-development-stage.test.mjs tests/controller-cline-development-stager.test.mjs tests/controller-cline-development-termination.test.mjs tests/controller-cline-development-capability-alignment.test.mjs tests/pc-job-request-client.test.mjs\n";
 const intakeWorkflow=()=>({type:'file',path:INTAKE_PATH,encoding:'base64',sha:INTAKE_PIN,
  content:intakeBytes.toString('base64')});
-const priorIntakeBytes=Buffer.from(intakeBytes.toString('utf8').replace('\n        id: checkout','').replace('\n        id: node','').replaceAll("        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}\n",''));
+const priorIntakeBytes=Buffer.from(intakeBytes.toString('utf8').replace(stepToRemove,'').replace('\n        id: checkout','').replace('\n        id: node','').replaceAll("        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}\n",''));
 const priorIntakeWorkflow=()=>({...intakeWorkflow(),sha:PRIOR_INTAKE_PIN,content:priorIntakeBytes.toString('base64')});
 const previousIntakeWorkflow=()=>({ ...intakeWorkflow(),sha:PREVIOUS_INTAKE_PIN,content:Buffer.from(priorIntakeBytes.toString('utf8').replace('a0853c24544627f65ddf259abe73b1d18a591444','49933ea5288caeca8642d1e84afbd3f7d6820020').replace('\n          package-manager-cache: false','').replace('b7c566a772e6b6bfb58ed0dc250532a479d7789f','ea165f8d65b6e75b540449e92b4886f43607fa02')).toString('base64')});
 const reviewedWorkflow=()=>({type:'file',path:SOURCE_PATH,encoding:'base64',sha:PIN,
@@ -66,7 +67,8 @@ const jobs=e=>({total_count:1,jobs:[{id:991,run_id:e.workflow_run.id,name:'regre
   'Run maintenance preflight regression',
   'Run independent CAS install, upgrade and Controller B observer regression',
   'Create regression evidence summary',
-  'Upload regression evidence summary'
+  'Upload regression evidence summary',
+  'Run Cline development capability and compatibility regression'
  ].map(name=>({name,status:'completed',conclusion:'success'}))}]});
 const artifact=e=>({total_count:1,artifacts:[{id:1234,name:'regression-evidence-'+e.workflow_run.id+'-'+e.workflow_run.run_attempt,
  expired:false,workflow_run:{id:e.workflow_run.id,repository_id:1442936296,
@@ -706,7 +708,7 @@ test('persistent incomplete current Intake jobs remain unverified with safe diag
  let calls=0;
  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,getJobs:async()=>{calls++;return j;}});
  assert.equal(calls,2);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.sourceRun.runId,e.workflow_run.id);
- assert.deepEqual(out.jobEvidence,{reason:'REQUIRED_STEPS_INCOMPLETE',totalJobCount:1,returnedJobCount:1,verifiedRequiredSteps:6,requiredSteps:7,reads:2});
+ assert.deepEqual(out.jobEvidence,{reason:'REQUIRED_STEPS_INCOMPLETE',totalJobCount:1,returnedJobCount:1,verifiedRequiredSteps:7,requiredSteps:8,reads:2});
  assert.equal(out.canPublish,false);assert.equal(out.operationalWrites,0);assert.ok(!JSON.stringify(out).includes('not-for-output'));
 });
 test('invalid current Intake job contracts and API errors are never retried',async()=>{
@@ -751,7 +753,7 @@ test('a pending step never masks a later explicit negative or duplicate required
 test('observed partial completed-run metadata waits before the sole repeated GET',async()=>{
  const e=event(),j=jobs(e),calls=[];
  // The live 46954276916 diagnostic reported ordinal 1 pending/null,
- // three verified required steps of seven, and two unsuccessful immediate reads.
+ // three verified required steps of eight, and two unsuccessful immediate reads.
  for(const index of [0,1,2,3])Object.assign(j.jobs[0].steps[index],{status:'pending',conclusion:null});
  let reads=0;
  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,
