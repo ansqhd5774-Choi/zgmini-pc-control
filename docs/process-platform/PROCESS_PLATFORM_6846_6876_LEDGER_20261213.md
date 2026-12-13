@@ -152,3 +152,13 @@
 - PR #2296에 CI 실패가 BEA fixture에 한정됨을 comment `7674245597`로 보고. PR #2298에도 수정/CI 진행을 comment `7674246083`. #6876에도 전체 영향 및 분리 조치 comment `7674246561`.
 - PR #2296은 Draft/unmerged 유지. 별도 Windows 25-test, 통합 70-test, 독립 리뷰 대기. CI full regression 장애의 원인과 후속 수정 PR을 분리했으며, 설치 완료율은 증가시키지 않음.
 - 운영/제품 변경 0; 전체 8/14 (57.14%) 유지.
+
+
+## 보완 — PR #2296 신규 25개 시험 자동 CI 누락 수정 (2026-12-13 KST)
+
+- 로그·워크플로 원문에서 기존 `PC publication recovery tests` 명령이 `scripts/pc-writer/core-release-native.test.mjs`를 실행하지 않는 것을 확인했다. 신규 receipt 시험 25개가 자동 CI 경로에서 빠져 있었다.
+- PR #2296의 기존 workflow 단계 명령에 해당 테스트 파일 하나를 추가. 신규 Job/Workflow는 생성하지 않음.
+- #2296 최신 HEAD `f48446a363a576ef155a3ddac0cac92ecf13386f`, current main 대비 5 ahead / 0 behind, 변경 4 files.
+- 최신 HEAD의 CI: Node `49122929199`, CodeQL `49122929176`, Secret Scan `49122929147` 실행 중. PASS 증거 미확보.
+- #2296 이전 Node CI `49121133932` failure는 BEA fixture의 날짜 경과 `BEA_UNIT_OBSERVATION_STALE` 하나로 확인. 별도 #2298 / Draft PR #2299로 2026Q3 fixture만 변경; 제품 165일 freshness 규칙은 그대로. PR #2299 CI Node `49122650190`, CodeQL `49122650179` 실행 중.
+- #2296은 Draft/unmerged 유지, Legacy 25-test exact Windows verifier 및 70-test 통합 Windows verifier 아직 미실행/미회수. 운영 변경 0. #6876 8/14 (57.14%) 유지.
