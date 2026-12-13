@@ -18,7 +18,7 @@
 - 후속 변경 5: `ec6eb646aded9be21e143b5e247064b53a4fcc1b`, `2070c258c10ec99fad66cfd85baca678bea2e87b`, `587b90547528599a887cb0778cccf843d5b623cf` — 비권한형 별도 effect-approval draft와 33개 시험, fixture 수정.
 - 후속 변경 6: `d3f6c54f927766918b0ffc2f974a0f725e84ba9d`, `20e0a4ffd1f49949baf2e3c606a7668bed1d82fd` — 설계 문서와 Windows 검증 패킷.
 - 후속 변경 7: `4d9919d2615f1dacabd08a00bc6007bf75af6126`, `c4de2ac4150bb688679eeef23f49ca4a22a21889` — 실제 W06 승인 precedent 기반 분리 아키텍처와 기존 초안 경계 보완.
-- 현재 연구 브랜치 HEAD는 기준 판별기 대비 16 commits ahead / 0 behind (GitHub compare 재조회). 변경 파일 9개. 기존 모듈·시험 외에 effect approval draft, 33개 시험, 전용 Windows 패킷, 실제 W06 승인 precedent 문서를 추가했다. 27/27 및 33/33 기록은 로컬 Node 시험이라고 이전 보고됐으나 현재 회차에서 실행환경 로그를 직접 재수집하지 않았으므로 별도 운영 Windows 검증과 구분한다. Windows 패킷은 owner 실행 대기. Receiver/Admission의 기존 V3 manifest는 Archive runtime effect 승인이 아니므로 호환·재사용하지 않는다. 별도 Candidate-source PR, Effect-approval PR, 전용 Windows owner runner가 필요하다. Adapter·운영 적용은 미실행.
+- 현재 연구 브랜치 HEAD는 기준 판별기 대비 23 commits ahead / 0 behind (GitHub compare 재조회). 변경 파일 9개. 기존 모듈·시험 외에 effect approval draft, 33개 시험, 전용 Windows 패킷, 실제 W06 승인 precedent 문서를 추가했다. 27/27 및 33/33 기록은 로컬 Node 시험이라고 이전 보고됐으나 현재 회차에서 실행환경 로그를 직접 재수집하지 않았으므로 별도 운영 Windows 검증과 구분한다. Windows 패킷은 owner 실행 대기. Receiver/Admission의 기존 V3 manifest는 Archive runtime effect 승인이 아니므로 호환·재사용하지 않는다. 별도 Candidate-source PR, Effect-approval PR, 전용 Windows owner runner가 필요하다. Adapter·운영 적용은 미실행.
 
 ## 현재 단계 및 증거
 
@@ -91,5 +91,18 @@
 - **중요 제한:** 이 모듈의 필드 구성은 normalized research projection이다. raw production receipt의 완전한 스키마로 검증된 것이 아니다. Legacy receipt schema는 미래에 필요한 proof contract이며 현재 현장 발급 영수증으로 확인되지 않았다. 원본 소유 저장소 commit을 이번 세션에서 다시 fetch하는 데 실패해 정확 raw adapter 구현 금지 유지.
 - 설명 문서 `archive-successor-action-policy-6876.md`에 이 한계를 명시. Windows packet 실행 및 exact-blob PASS 대기.
 - 운영 변경/Task/DB/Provider/설치 0. 전체 단계 완료율 **8/14 (57.14%) 유지**, 실행 정책·raw adapter·Windows 통합은 미완료.
+
+
+## 최신 추가 — 실제 Core 영수증 스키마 재확보 및 판정기 정합화 (2026-12-13 KST)
+
+- 실제 소유 저장소 `ansqhd5774-Choi/zgmini`에서 exact source를 재조회.
+  - 현행 main `scripts/pc-writer/core-release-native.mjs` Blob `09347ac6e56a331a69e795b762b5620e1eb03683`: Legacy fallback은 고정 Legacy checkout HEAD를 확인한 뒤 `local-cycle.mjs --publish`를 spawnSync로 실행하고 결과 exit code를 반환한다. 별도 `ZGMINI_LEGACY_CORE_INVOCATION_V1` 발행 로직은 없음.
+  - 후보 commit `8afa93f97078ca02da35358858a7298cbf5fd1be`의 source Blob `6818d035a51933607551da7498b4ce62e47cb3c5`, test Blob `742d43dbd8c7c1fc834da0d893a498c0d23a6fa3`. 이 후보는 main 대비 25 ahead / 8 behind, 3 files changed이며 미병합·미설치.
+- 후보 Legacy receipt 정확 필드 확인: fixed parent/child PID·creation time, Legacy HEAD before/after, tracked worktree clean before/after, config byte SHA stable, fresh `local-cycle-last-run.json` completion SHA, same Core Cycle/source/status, Task Engine WMI origin, `coreEntrypointSha256` 및 3개 proof-file hashes. receipt는 고정 `local-core-release-last-run.json`의 `legacyInvocation`에 기록. fixed writer는 single-link/path identity, O_EXCL temp, fsync, atomic rename, exact readback 및 rollback가 아닌 write verification을 수행.
+- 기존 #6876 통합 Windows 실측 [comment #7654034485](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876#issuecomment-7654034485): Node v24.19.0, 정확 Blob 4/4, syntax 4/4, Legacy 25/25 + Hybrid 39/39 = 64/64 PASS, operationalWrites 0. 이 기록은 과거 operator 실행 증거이며 이번 회차에서 새로 재실행한 결과가 아니다. 후보 source의 운영 설치 증거도 아니다.
+- 현 research branch의 잘못된 합성 top-level receipt projection은 폐기하고, 기존 검증 Hybrid policy의 exact source/test blobs `97c3d900a26cceafe8ac1b88e420b8b0ccbff531` / `2ab7380d96a2c7ca74df03c7e754e7150f38629f`를 바이트 그대로 가져왔다. Thin adapter는 실제 Native nested `coreReleaseExecution.coreRelease` 및 Legacy nested `launchReceipt.legacyInvocation`를 사용하는 기존 `decideHybridArchive`로 연결한다.
+- Adapter 전용 6개 테스트 추가. Windows packet `VERIFY_ARCHIVE_SUCCESSOR_ACTION_POLICY_6876.ps1`는 immutable source commit `9015588ff130c069891e593e685d2144b6bdfc0e` 아래 네 Blob(정책·정책시험·adapter·adapter시험)을 hash-object로 확인하고 39+6=45 tests를 실행하도록 갱신. 현재 새 45-test Windows 결과는 대기.
+- 연구 branch compare: 기준 `6b2f364e...` 대비 23 ahead / 0 behind, 15 diff paths.
+- 상태 판정: 정확 Native/Legacy schema source 재확보 및 정책 코드 정합화 완료. 단 Legacy receipt writer는 별도 미병합 후보이며 stable `zgmini/main`에는 없음. Stable Entry manifest delta, approval, restore/rollback, 운영 PC read-only 및 Windows 신규 45 test 미완료. 8/14 (57.14%) 유지. 생산 코드/Task/VBS/config/V3/DB/D1/provider/예약 변경 0.
 
 마지막 확인: 2026-12-13 KST. 이 원장 작성은 기록 정합화이며, 운영 설치·Task 시작·DB/provider 호출은 수행하지 않는다.
