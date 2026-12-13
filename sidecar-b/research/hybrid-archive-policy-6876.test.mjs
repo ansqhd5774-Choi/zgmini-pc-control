@@ -98,6 +98,16 @@ function legacyFixture(overrides={}) {
    legacyContractVerified:true,worktreeClean:true},
   writer:{source:legacyHead,status:'VERIFIED',mode:'PUBLISH',coreCycleId},
   legacyInvocationReceipt:legacyInvocation,
+  legacyInvocationProof:{
+   status:'PASS',code:'LEGACY_CORE_INVOCATION_SOURCE_PROOF_VERIFIED',
+   sourceSha:legacyHead,coreCycleId,configSha256:'9'.repeat(64),
+   completionFileSha256:legacyCompletionSha,entrypointSha256:'c'.repeat(64),
+   proofFileSha256:{
+    'core-cycle-id.mjs':'d'.repeat(64),
+    'core-origin-runtime.mjs':'e'.repeat(64),
+    'core-origin-wmi.mjs':'f'.repeat(64),
+   },
+  },
   launchReceipt:{source:legacyHead,status:'CHILD_EXIT_OBSERVED',exitCode:0,runId,
    legacyInvocation},
   outer:{sameInvocationVerified:true,activeCoreCycle:false,producerCreatedAtMs:1000,consumerCreatedAtMs:2000},
@@ -119,6 +129,13 @@ function legacyFixture(overrides={}) {
      ...input.legacyInvocationReceipt,...(overrides.legacyInvocationReceipt??{}),
     })
    :input.legacyInvocationReceipt,
+  legacyInvocationProof:Object.prototype.hasOwnProperty.call(overrides,'legacyInvocationProof')
+   ?(overrides.legacyInvocationProof===null?null:{
+     ...input.legacyInvocationProof,...(overrides.legacyInvocationProof??{}),
+     proofFileSha256:{...input.legacyInvocationProof.proofFileSha256,
+      ...(overrides.legacyInvocationProof?.proofFileSha256??{})},
+    })
+   :input.legacyInvocationProof,
   outer:{...input.outer,...(overrides.outer??{})},
  };
 }
@@ -137,6 +154,38 @@ test('verified Legacy execution preserves the original Archive work',()=>{
  assert.equal(d.action,'RUN_LEGACY_ARCHIVE');
  assert.equal(d.receiptStatus,'LEGACY_ARCHIVE_CONTINUED');
  assert.equal(d.executionAuthorized,false);
+});
+
+test('Legacy mode requires independently verified producer source hashes',()=>{
+ const d=decideHybridArchive(legacyFixture({legacyInvocationProof:null}));
+ assert.equal(d.mode,'UNKNOWN_OR_FAILED');
+ assert.equal(d.reason,'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID');
+});
+
+test('Legacy source proof must match exact source, cycle, config, completion and entrypoint',()=>{
+ const cases=[
+  {sourceSha:nativeSource},
+  {coreCycleId:'9813b946-fcc3-41d8-9095-0066ae117afe'},
+  {configSha256:'8'.repeat(64)},
+  {completionFileSha256:'8'.repeat(64)},
+  {entrypointSha256:'8'.repeat(64)},
+  {status:'UNVERIFIED'},
+ ];
+ for(const proof of cases){
+  const d=decideHybridArchive(legacyFixture({legacyInvocationProof:proof}));
+  assert.equal(d.mode,'UNKNOWN_OR_FAILED');
+  assert.equal(d.reason,'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID');
+ }
+});
+
+test('Legacy source proof rejects any mismatched Core producer proof file hash',()=>{
+ for(const name of ['core-cycle-id.mjs','core-origin-runtime.mjs','core-origin-wmi.mjs']){
+  const d=decideHybridArchive(legacyFixture({legacyInvocationProof:{
+   proofFileSha256:{[name]:'8'.repeat(64)},
+  }}));
+  assert.equal(d.mode,'UNKNOWN_OR_FAILED');
+  assert.equal(d.reason,'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID');
+ }
 });
 
 test('Legacy mode requires a fixed-launcher invocation receipt, not missing Native data',()=>{
