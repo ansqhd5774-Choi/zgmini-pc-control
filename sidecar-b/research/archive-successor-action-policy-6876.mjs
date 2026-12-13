@@ -3,6 +3,7 @@
 // the exact normalized shapes consumed by hybrid-archive-policy-6876.mjs.
 // This module has no IO or installation authority.
 import {decideHybridArchive,normalizeHybridExecutionMode} from './hybrid-archive-policy-6876.mjs';
+import {readLegacyCoreInvocationProof} from '../../controller/legacy-core-invocation-readonly.mjs';
 
 export function projectArchiveSuccessorAction(input={}){
  const normalized=normalizeHybridExecutionMode(input);
@@ -36,4 +37,22 @@ export function projectArchiveSuccessorAction(input={}){
   effectAuthorized:false,
   reason:decision.reason??normalized.reason??'EXECUTION_MODE_NOT_PROVEN'
  });
+}
+
+/**
+ * Actual read-only entry for the Hybrid/Legacy successor decision.
+ * Native remains on its existing exact completion contract. Legacy never
+ * accepts caller-supplied proof: it runs the fixed-path independent reader
+ * and overwrites any shadow legacyProof supplied by the caller.
+ */
+export function projectArchiveSuccessorActionWithIndependentProof(input={},{
+ proofReader=readLegacyCoreInvocationProof,
+}={}){
+ if(input?.completed?.coreReleaseExecution)
+  return projectArchiveSuccessorAction(input);
+ let proof;
+ try{proof=proofReader();}catch{
+  proof={status:'UNVERIFIED',code:'LEGACY_INDEPENDENT_PROOF_READER_FAILED'};
+ }
+ return projectArchiveSuccessorAction({...input,legacyProof:proof});
 }
