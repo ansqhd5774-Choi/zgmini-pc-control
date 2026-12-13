@@ -106,3 +106,13 @@ test('operator preflight bounds config and manifest bytes before JSON parsing',(
  assert.ok(source.indexOf('$ConfigInfo.Length -gt 131072')<source.indexOf('ConvertFrom-Json'));
  assert.ok(source.indexOf('$ManifestInfo.Length -gt 33554432')<source.lastIndexOf('ConvertFrom-Json'));
 });
+
+test('operator validates closure metadata and rejects unsafe global Native inventory paths',()=>{
+ const source=fs.readFileSync(new URL('../tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1',import.meta.url),'utf8');
+ assert.ok(source.includes("$Manifest.executionConfigSha256 -cnotmatch '^[a-f0-9]{64}$'"));
+ assert.ok(source.includes("$Manifest.closureSha256 -cnotmatch '^[a-f0-9]{64}$'"));
+ assert.ok(source.includes("'MANIFEST_CLOSURE_METADATA_INVALID'"));
+ assert.ok(source.includes("$InventoryFile.path.Split('/')"));
+ assert.ok(source.includes("$InventoryFile.sha256 -cnotmatch '^[a-f0-9]{64}$'"));
+ assert.ok(source.includes("'MANIFEST_INVENTORY_INVALID'"));
+});
