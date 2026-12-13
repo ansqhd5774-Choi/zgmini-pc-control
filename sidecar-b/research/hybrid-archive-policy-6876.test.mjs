@@ -157,7 +157,7 @@ test('verified Legacy execution preserves the original Archive work',()=>{
 test('Legacy mode requires a fixed-launcher invocation receipt, not missing Native data',()=>{
  const d=decideHybridArchive(legacyFixture({legacyProof:null}));
  assert.equal(d.mode,'UNKNOWN_OR_FAILED');
- assert.equal(d.reason,'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID');
+ assert.equal(d.reason,'LEGACY_INDEPENDENT_PROOF_MISSING_OR_INVALID');
 });
 
 test('Native execution mode is derived from the exact nested Core release receipt',()=>{
@@ -170,7 +170,6 @@ test('Native execution mode is derived from the exact nested Core release receip
 
 test('Legacy execution mode is derived from the nested fixed-launcher receipt and exact Core identities',()=>{
  const f=legacyFixture();
- delete f.legacyProof;
  assert.deepEqual(normalizeHybridExecutionMode(f),{
   mode:'LEGACY',source:legacyHead,configSha256:'9'.repeat(64),runId,coreCycleId:cycleId,
  });
@@ -178,9 +177,7 @@ test('Legacy execution mode is derived from the nested fixed-launcher receipt an
 
 test('Legacy Archive mode rejects a receipt from a dirty Legacy checkout',()=>{
  const f=legacyFixture();
- f.legacyInvocationReceipt.worktreeClean=false;
- delete f.legacyInvocationReceipt;
- f.launchReceipt.legacyInvocation.worktreeClean=false;
+ f.legacyProof.receipt.worktreeClean=false;
  assert.equal(normalizeHybridExecutionMode(f).mode,'UNKNOWN');
 });
 
