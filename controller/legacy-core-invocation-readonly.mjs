@@ -9,9 +9,9 @@ import {fileURLToPath} from 'node:url';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
 import {readActiveCoreSourceIdentity,selectCoreGitBinary} from './core-runtime-source-readonly.mjs';
 
-const DATA_ROOT=String.raw`E:\\ZGmini\\data`;
+const DATA_ROOT=String.raw`E:\ZGmini\data`;
 const HOME=DATA_ROOT+'/pc-writer';
-const PROJECTS=String.raw`E:\\ZGmini\\projects`;
+const PROJECTS=String.raw`E:\ZGmini\projects`;
 const SOURCE_ROOT=PROJECTS+'/zgmini-earnings-history-pc-release';
 const RECEIPT_FILE=HOME+'/local-core-release-last-run.json';
 const COMPLETION_FILE=HOME+'/local-cycle-last-run.json';
@@ -85,6 +85,7 @@ function validateReceipt(receipt,completion,identity,config,hashes,completionSha
   completion.publicationExit!==0||completion.coreCycleId!==receipt.coreCycleId||
   completion.status!==receipt.coreStatus||
   completion.publicationExit!==receipt.publicationExit||
+  completion.collectionExit!==receipt.collectionExit||
   completion.coreParentPid!==receipt.parentPid||
   completion.coreProcessPid!==receipt.childPid||
   completion.coreProcessPid!==receipt.childPid||
