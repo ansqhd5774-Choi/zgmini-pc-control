@@ -5,19 +5,19 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $Repo='ansqhd5774-Choi/zgmini-pc-control'
-$Pin='0c1cd81033e5cbd3056bcde8843c4c90a7c5b085'
+$Pin='c7aad4ec7f1887dbabc93e2b64c793453f70327b'
 $Node='E:\ZGmini\runtime\node.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Temp=Join-Path $env:TEMP ('ZGMINI-7140-RECEIPT-PROOF-'+[guid]::NewGuid().ToString('N'))
 $Specs=@(
- @{Path='controller/legacy-core-invocation-readonly.mjs';Blob='d1d3a32307c17e8a7529074225b80741218d1c67';Test=$false},
- @{Path='tests/legacy-core-invocation-readonly.test.mjs';Blob='80f2659f72f1ec2ff4eff83b518102c103fbefc8';Test=$true},
+ @{Path='controller/legacy-core-invocation-readonly.mjs';Blob='f4f0d48d15e581bad6fbdf41b3eafa7ee27295a2';Test=$false},
+ @{Path='tests/legacy-core-invocation-readonly.test.mjs';Blob='ccd6cb56a017f560fa50fcc3d8a4b83ae52dbaa1';Test=$true},
  @{Path='tests/legacy-core-invocation-hybrid-bridge.test.mjs';Blob='03fd713506f81df501bc1a2f2ffa3fc829f3a55b';Test=$true},
  @{Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Blob='2fc2d000322c534d7d8d16e1d36166e65f9d1163';Test=$false},
  @{Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Blob='23ce76218400f632208683953a505113ef11c50c';Test=$true},
- @{Path='sidecar-b/research/archive-successor-action-policy-6876.mjs';Blob='0d2a35aabe68fca69baac8166eb8d7dc21191976';Test=$false},
- @{Path='sidecar-b/research/archive-successor-action-policy-6876.test.mjs';Blob='cf7f9d06cdad62d9e6a968eb58eff691ae6d4b7f';Test=$true},
+ @{Path='sidecar-b/research/archive-successor-action-policy-6876.mjs';Blob='b8c9c0cd65baea0309bc45258f66df510bb4c73b';Test=$false},
+ @{Path='sidecar-b/research/archive-successor-action-policy-6876.test.mjs';Blob='a98e17f845cb7a81f2c287ad66f9878b912f47d0';Test=$true},
  @{Path='controller/fixed-readonly-bytes.mjs';Blob='94927a3f937a44f40e9867ca83aa54f8763e8cfa';Test=$false},
  @{Path='controller/core-runtime-source-readonly.mjs';Blob='2f2b6c883561cb773441e56e56d455e9f03a1e19';Test=$false},
  @{Path='controller/core-native-readonly.mjs';Blob='0f85f2d68b89815c543db1c5dcea463973dc7151';Test=$false}
@@ -83,7 +83,7 @@ try{
  $HybridPassed=[regex]::Match($HybridReport,'(?m)^# pass (\d+)\s*$').Groups[1].Value
  $HybridFailed=[regex]::Match($HybridReport,'(?m)^# fail (\d+)\s*$').Groups[1].Value
  if($HybridExit -ne 0 -or $HybridPassed -ne '43' -or $HybridFailed -ne '0'){throw 'HYBRID_POLICY_TEST_FAILED'}
- Write-Host '=== 5. SUCCESSOR ADAPTER: 7 TESTS ==='
+ Write-Host '=== 5. SUCCESSOR ADAPTER: 9 TESTS ==='
  Push-Location $Temp
  try{
   $AdapterOutput=& $Node --test --test-reporter=tap '.\sidecar-b\research\archive-successor-action-policy-6876.test.mjs' 2>&1
@@ -93,7 +93,7 @@ try{
  $AdapterReport=$AdapterOutput -join [Environment]::NewLine
  $AdapterPassed=[regex]::Match($AdapterReport,'(?m)^# pass (\d+)\s*$').Groups[1].Value
  $AdapterFailed=[regex]::Match($AdapterReport,'(?m)^# fail (\d+)\s*$').Groups[1].Value
- if($AdapterExit -ne 0 -or $AdapterPassed -ne '7' -or $AdapterFailed -ne '0'){throw 'SUCCESSOR_ADAPTER_TEST_FAILED'}
+ if($AdapterExit -ne 0 -or $AdapterPassed -ne '9' -or $AdapterFailed -ne '0'){throw 'SUCCESSOR_ADAPTER_TEST_FAILED'}
  $Success=$BlobPass -eq 10 -and $SyntaxPass -eq 10 -and $ReaderExit -eq 0 -and $HybridExit -eq 0 -and $AdapterExit -eq 0
  [ordered]@{
   issue=7140
@@ -112,11 +112,11 @@ try{
   hybridPassedTests=$HybridPassed
   hybridFailedTests=$HybridFailed
   hybridTestExit=$HybridExit
-  adapterExpectedTests=7
+  adapterExpectedTests=9
   adapterPassedTests=$AdapterPassed
   adapterFailedTests=$AdapterFailed
   adapterTestExit=$AdapterExit
-  totalExpectedTests=61
+  totalExpectedTests=63
   totalPassedTests=([int]$ReaderPassed+[int]$HybridPassed+[int]$AdapterPassed)
   productionFilesChanged=0
   taskStarts=0
