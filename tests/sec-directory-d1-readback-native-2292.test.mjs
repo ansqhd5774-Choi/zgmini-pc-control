@@ -34,7 +34,7 @@ test('Native manifest schema, source and root are checked before parser import',
  const source=fs.readFileSync(new URL('../controller/sec-directory-d1-readback-readonly.mjs',import.meta.url),'utf8');
  assert.ok(source.includes("manifest?.schema!=='ZGMINI_NATIVE_CORE_RELEASE_V1'"));
  assert.ok(source.includes('manifest.source!==config.coreRelease.source'));
- assert.ok(!source.includes('manifest.requestId!==config.coreRelease.requestId'));
+ assert.ok(source.includes('manifest.requestId!==config.coreRelease.requestId'));
  assert.ok(source.includes("path.relative(root,path.resolve(manifest.root??''))!==''"));
  assert.ok(source.indexOf('SEC_MANIFEST_IDENTITY_INVALID')<source.indexOf('for(const dependency of DEPENDENCIES)'));
  assert.ok(source.indexOf('for(const [relative] of FILES)verifyPinned(relative)')<source.indexOf('const mod=await import('));
