@@ -41,3 +41,9 @@ Config/환경변수 원문, 인증정보, 명령행, 자유 오류 메시지, �
 ## 확인 범위
 
 [점검 결과](required-result-return-audit-20261210.md)의 F01~F08을 공통 기술 반환·전송·상태 계약으로 보완한다. Source/CI, 기존 원장 보완 전달, Controller·Receiver·Watchdog 운영 반영, 실제 원격 소비 검증은 각각 별도 증거다. 이 문서 자체를 전체 운영 적용 완료 증거로 사용하지 않는다.
+
+## 연구 준비 실패의 필수 진단
+
+연구 준비의 예외는 기존 `result` → `operationEvidence` → 보호 영수증 → GitHub 댓글 경로로 반환한다. `stage`, `cause.code`, 해당 단계의 선언된 상대 `cause.path`, `executionStarted`, `diagnosticComplete`를 보존한다. 원래 코드가 없으면 `cause.code=UNVERIFIED`, `diagnosticComplete=false`로 표시한다. 전송 완전성과 원인 확인 여부는 서로 다르다. 메시지·stack·절대 error.path·인증정보는 공개하지 않는다.
+
+준비 단계의 조회·소스 확보·파일 접근 실패는 새 오류명마다 별도 반환 기능을 등록하지 않는다. 전달 실패는 보존된 진단만 재전달한다. #7070의 과거 영수증에는 원래 예외가 없으므로 이 변경으로 당시 원인을 복원했다고 주장하거나 해당 연구를 재실행하지 않는다.
