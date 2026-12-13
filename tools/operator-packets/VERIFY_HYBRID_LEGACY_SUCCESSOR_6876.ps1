@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $LegacyRepo = 'ansqhd5774-Choi/zgmini'
-$LegacyPin = '1fa7eee3958ab22e223c3317c1ddc1dc1361df53'
+$LegacyPin = '672499108a1be6054d56acf59e31cbfb3342a1dd'
 $HybridRepo = 'ansqhd5774-Choi/zgmini-pc-control'
 $HybridPin = '9015588ff130c069891e593e685d2144b6bdfc0e'
 $Node = 'E:\ZGmini\runtime\node.exe'
@@ -11,7 +11,7 @@ $LegacyRoot = Join-Path $Temp 'legacy'
 $HybridRoot = Join-Path $Temp 'hybrid'
 $Files = @(
  @{ Repo=$LegacyRepo; Pin=$LegacyPin; Root=$LegacyRoot; Path='scripts/pc-writer/core-release-native.mjs'; Name='core-release-native.mjs'; Blob='6818d035a51933607551da7498b4ce62e47cb3c5' },
- @{ Repo=$LegacyRepo; Pin=$LegacyPin; Root=$LegacyRoot; Path='scripts/pc-writer/core-release-native.test.mjs'; Name='core-release-native.test.mjs'; Blob='b8a88f54edb4a06787afa7dbac91e39b366fa711' },
+ @{ Repo=$LegacyRepo; Pin=$LegacyPin; Root=$LegacyRoot; Path='scripts/pc-writer/core-release-native.test.mjs'; Name='core-release-native.test.mjs'; Blob='a28eca6fc6ce0cf27b2423fc3bd4fa4b2d35f6df' },
  @{ Repo=$HybridRepo; Pin=$HybridPin; Root=$HybridRoot; Path='sidecar-b/research/hybrid-archive-policy-6876.mjs'; Name='hybrid-archive-policy-6876.mjs'; Blob='97c3d900a26cceafe8ac1b88e420b8b0ccbff531' },
  @{ Repo=$HybridRepo; Pin=$HybridPin; Root=$HybridRoot; Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs'; Name='hybrid-archive-policy-6876.test.mjs'; Blob='2ab7380d96a2c7ca74df03c7e754e7150f38629f' },
  @{ Repo=$HybridRepo; Pin=$HybridPin; Root=$HybridRoot; Path='sidecar-b/research/archive-successor-action-policy-6876.mjs'; Name='archive-successor-action-policy-6876.mjs'; Blob='0d2a35aabe68fca69baac8166eb8d7dc21191976' },
