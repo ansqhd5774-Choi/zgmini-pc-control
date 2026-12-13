@@ -15,10 +15,12 @@ export const CORE_2258_NATIVE_PREIMAGE_PATHS=Object.freeze([
  'scripts/pc-writer/earnings-r5-reference-cycle-2258.mjs',
  'scripts/pc-writer/earnings-r5-reference-native-supervisor-2258.mjs',
 ]);
-export function projectCore2258ManifestPreimage({manifest,descriptor,completeManifestVerified=false,lstat=fs.lstatSync}={}){
+export function projectCore2258ManifestPreimage({manifest,descriptor,verifiedManifestSha256=null,completeManifestVerified=false,lstat=fs.lstatSync}={}){
  const unknown=code=>({status:'STATE_UNKNOWN',code,manifestInventoryVerified:false,
   operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false});
  if(completeManifestVerified!==true)return unknown('NATIVE_CORE_MANIFEST_FULL_VERIFICATION_MISSING');
+ if(!HASH.test(verifiedManifestSha256??'')||verifiedManifestSha256!==descriptor?.manifestSha256)
+  return unknown('NATIVE_CORE_MANIFEST_VERIFIED_DIGEST_MISMATCH');
  if(!manifest||manifest.schema!=='ZGMINI_NATIVE_CORE_RELEASE_V1'||
   !SHA.test(manifest.source??'')||!UUID.test(manifest.requestId??'')||
   descriptor?.source!==manifest.source||descriptor?.requestId!==manifest.requestId||
@@ -128,7 +130,7 @@ export async function inspectNativeCoreReadonly(){
   const entry=bytes(ENTRY,128*1024);need(HASH.test(im.nativeEntrySha256??'')&&digest(entry)===im.nativeEntrySha256,'NATIVE_CORE_KERNEL_BYTES_MISMATCH');
   const git='C:/Program Files/Git/cmd/git.exe',blob=execFileSync(git,['--no-optional-locks','-C',im.root,'cat-file','blob',im.source+':scripts/pc-writer/core-release-native.mjs'],{windowsHide:true,timeout:5000,maxBuffer:128*1024,stdio:['ignore','pipe','ignore']});need(digest(blob)===digest(entry),'NATIVE_CORE_KERNEL_GIT_MISMATCH');
   const kernel=await import(pathToFileURL(ENTRY).href+'#'+digest(entry));kernel.assertNativeRootAcl();
-  const identities={},manifests=new Map();const identify=d=>{descriptor(d);committedSelection(d);const key=d.source+':'+d.manifestSha256;if(manifests.has(key))return manifests.get(key);const m=kernel.readNativeRelease(d,{verifyFiles:true});need(kernel.coreConfigIdentity(cfg)===m.executionConfigSha256&&process.version===m.nodeVersion,'NATIVE_CORE_LIVE_BINDING_CHANGED');const stamp=(()=>{const s=fs.statSync(NODE,{bigint:true});return [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].map(String).join(':')})();need(stamp===m.nodeStamp,'NATIVE_CORE_NODE_IDENTITY_CHANGED');const selectedFiles=identityNames.map(n=>{const p='scripts/pc-writer/'+n,f=m.files.find(f=>f.path===p);need(f,'NATIVE_CORE_PRODUCER_FILE_MISSING');return {path:p,sha256:f.sha256}});const manifestPreimage=projectCore2258ManifestPreimage({manifest:m,descriptor:d,completeManifestVerified:true});
+  const identities={},manifests=new Map();const identify=d=>{descriptor(d);committedSelection(d);const key=d.source+':'+d.manifestSha256;if(manifests.has(key))return manifests.get(key);const m=kernel.readNativeRelease(d,{verifyFiles:true});need(kernel.coreConfigIdentity(cfg)===m.executionConfigSha256&&process.version===m.nodeVersion,'NATIVE_CORE_LIVE_BINDING_CHANGED');const stamp=(()=>{const s=fs.statSync(NODE,{bigint:true});return [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].map(String).join(':')})();need(stamp===m.nodeStamp,'NATIVE_CORE_NODE_IDENTITY_CHANGED');const selectedFiles=identityNames.map(n=>{const p='scripts/pc-writer/'+n,f=m.files.find(f=>f.path===p);need(f,'NATIVE_CORE_PRODUCER_FILE_MISSING');return {path:p,sha256:f.sha256}});const manifestPreimage=projectCore2258ManifestPreimage({manifest:m,descriptor:d,verifiedManifestSha256:d.manifestSha256,completeManifestVerified:true});
    const identity={status:'VERIFIED',sourceSha:m.source,approvedSourceSha:m.source,manifestSha256:d.manifestSha256,taskDefinitionSha256:m.launcherBinding.taskSha256,approvalKind:'NATIVE_EXECUTION_MANIFEST',files:selectedFiles,manifestPreimage};for(const p of observedSourceFiles){const f=m.files.find(f=>f.path===p);if(f)identity.files.push({path:p,sha256:f.sha256});}identities[m.source]=identity;manifests.set(key,identity);return identity;};
   const selected=cfg.coreRelease?identify(cfg.coreRelease):null;
   const selectedManifestPreimage=selected?.manifestPreimage??{status:'STATE_UNKNOWN',code:'NATIVE_CORE_SELECTED_MANIFEST_NOT_AVAILABLE',manifestInventoryVerified:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
