@@ -22,8 +22,8 @@ export function validateStalledClaim({requestId,approval,claimBytes,recordBytes,
  need(owner.requestId===requestId&&Number.isSafeInteger(owner.pid)&&owner.pid>0&&
   /^[a-f0-9-]{36}$/.test(owner.nonce??'')&&ownerAlive===false,'ROLLBACK_STALLED_OWNER_UNVERIFIED');
  need(prior.requestId===requestId&&prior.schema==='ZGMINI_PC_ROLLBACK_RECONCILIATION_V1'&&
-  prior.status==='RECOVERY_REQUIRED'&&prior.originalPhase==='SWITCHED'&&
-  prior.code==='ROLLBACK_SUPERVISOR_SOURCE_UNKNOWN'&&prior.failureOperation==='restore'&&
+  prior.status==='RECOVERY_REQUIRED'&&['SWITCHED','POSTCHECK_PENDING'].includes(prior.originalPhase)&&
+  ['ROLLBACK_SUPERVISOR_SOURCE_UNKNOWN','ROLLBACK_DRAIN_TIMEOUT'].includes(prior.code)&&prior.failureOperation==='restore'&&
   prior.actualInstalledSha===null,'ROLLBACK_STALLED_PHASE_UNSUPPORTED');
  return true;
 }
@@ -102,7 +102,8 @@ export async function main(args=process.argv.slice(2)){
   const {ports:basePorts}=makePorts(data,data.issueNumber,recoveryOptions);
   const ports=attachRecoveryPort(basePorts);
   await ports.prepareRecovery();
-  need(await ports.verifyRestoredPrevious(ledger.installedShaBefore)===true,'ROLLBACK_STALLED_SNAPSHOT_UNVERIFIED');
+  const priorCode=JSON.parse(recordBytes).code;
+  need((priorCode==='ROLLBACK_DRAIN_TIMEOUT'?await ports.verifyBackup(ledger.installedShaBefore):await ports.verifyRestoredPrevious(ledger.installedShaBefore))===true,'ROLLBACK_STALLED_SNAPSHOT_UNVERIFIED');
   const reservation=path.join(root,'leases/controller-recovery-reentry');fs.mkdirSync(reservation);
   try{
    need(fs.readFileSync(path.join(claim,'owner.json')).equals(claimBytes)&&

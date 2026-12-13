@@ -15,6 +15,18 @@ function fixture(){
 test('separately pinned dead guard-stop claim may be preserved for a fresh verified continuation',()=>{
  assert.equal(validateStalledClaim(fixture()),true);
 });
+test('stalled continuation accepts POSTCHECK_PENDING with ROLLBACK_DRAIN_TIMEOUT and refuses unsupported phases or codes',()=>{
+ const make=(patch)=>{
+  const f=fixture();
+  const r={...JSON.parse(f.recordBytes),...patch};
+  f.recordBytes=Buffer.from(JSON.stringify(r));
+  f.approval.resumeClaim.recordSha256=h(f.recordBytes);
+  return f;
+ };
+ assert.equal(validateStalledClaim(make({originalPhase:'POSTCHECK_PENDING',code:'ROLLBACK_DRAIN_TIMEOUT'})),true);
+ assert.throws(()=>validateStalledClaim(make({originalPhase:'RECONNECTED',code:'ROLLBACK_DRAIN_TIMEOUT'})),/ROLLBACK_STALLED_PHASE_UNSUPPORTED/);
+ assert.throws(()=>validateStalledClaim(make({originalPhase:'POSTCHECK_PENDING',code:'ROLLBACK_WORKFLOW_NOT_DISABLED'})),/ROLLBACK_STALLED_PHASE_UNSUPPORTED/);
+});
 for(const [name,change] of Object.entries({
  live:f=>f.ownerAlive=true,unknown:f=>f.ownerAlive=null,otherRequest:f=>f.requestId='pc-other',
  changedOwner:f=>f.claimBytes=Buffer.from('{}'),changedRecord:f=>f.recordBytes=Buffer.from('{}'),
