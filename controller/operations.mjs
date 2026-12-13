@@ -625,6 +625,7 @@ export async function runOperation(request,context){
  if(request.operation==='market-r54-d1-api-readback-readonly')return inspectR54PublicReadback(dataRoot);
  if(request.operation==='w05-five-key-d1-api-readback-readonly')return await inspectW05FiveKeyD1ApiReadback(dataRoot);
  if(request.operation==='ionq-d1-readback-readonly')return await inspectIonqD1Readback(dataRoot);
+ if(request.operation==='sec-native-ten-file-preflight-readonly')return await inspectSecDirectoryD1Readback(dataRoot,{preflightOnly:true});
  if(request.operation==='sec-directory-d1-readback-readonly')return await inspectSecDirectoryD1Readback(dataRoot);
  if(request.operation==='consumption-r5-d1-api-readback-readonly')return await inspectConsumptionR5D1Api(dataRoot);
  if(request.operation==='w05-cloudflare-deployment-readonly')return await inspectW05CloudflareActive(dataRoot);
