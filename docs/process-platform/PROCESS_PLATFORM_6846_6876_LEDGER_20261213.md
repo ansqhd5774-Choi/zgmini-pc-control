@@ -182,3 +182,13 @@
 - 테스트 파일만 수정: latest commit `672499108a1be6054d56acf59e31cbfb3342a1dd`, Blob `a28eca6fc6ce0cf27b2423fc3bd4fa4b2d35f6df`. 시험 선언 수 25 유지, source 파일 변경 없음.
 - 신규 CI: Node `49123293504` / CodeQL `49123293482` 진행 중, Secret Scan `49123293481` SUCCESS. 최종 PASS는 아직 확인되지 않음.
 - #6876 전체 8/14 (57.14%) 유지. Legacy 25-case Windows packet과 integrated 70-case Windows packet은 별도 owner 실행 필요.
+
+## 최신 추가 — 25-case 테스트 정정 및 Windows 검증 핀 갱신 (2026-12-13 KST)
+
+- 최신 #2296 head 이전 CI `49122929199`의 PC recovery step: 134 tests, 132 pass / 2 fail. 두 실패는 새 Legacy test assertions가 실제 helper/argument layout과 맞지 않은 test-only 오류.
+- 수정된 시험 commit `672499108a1be6054d56acf59e31cbfb3342a1dd`, test Blob `a28eca6fc6ce0cf27b2423fc3bd4fa4b2d35f6df`; 시험 25개 유지. `buildLegacyCoreInvocationReceipt` 실행기 코드는 변경하지 않음.
+- Windows TEMP verifier repin: commit pin `672499108a1be6054d56acf59e31cbfb3342a1dd`, source Blob `6818d035a51933607551da7498b4ce62e47cb3c5`, corrected test Blob `a28eca6fc6ce0cf27b2423fc3bd4fa4b2d35f6df`, verifier Blob `2cc2fe69045cb6553b9d9cd5ee43e3a1c02beaa4`.
+- Latest #2296 branch HEAD `ce882f1b49e09315efded0681334b79d1bd26cdd`, current main 7 ahead / 0 behind, 4 changed files. Includes existing Node workflow step 16 adding the new PC recovery test.
+- Latest CI runs: Node `49123522755` pending, CodeQL `49123522790` pending, Secret Scan `49123522759` queued. Latest current-head CI is not yet complete; no PASS claimed.
+- Previous 2-failure report and BEA stale report remain historical; BEA fixture-only Draft PR #2299 had Node/CodeQL/Secret all SUCCESS, but remains unmerged and does not yet alter #2296 base.
+- 25-case Windows verifier and 70-case cross-repo Windows verifier still require owner PC execution. #6876 remains 8/14 (57.14%); no production/Task/VBS/DB/provider/scheduler/install change.
