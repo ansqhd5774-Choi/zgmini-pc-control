@@ -1,0 +1,49 @@
+name: SEC Directory D1 Contract 2292
+on:
+  pull_request:
+    paths:
+      - 'controller/sec-directory-d1-readback-contract.mjs'
+      - 'controller/sec-native-preflight-evidence-2292.mjs'
+      - 'controller/sec-directory-d1-readback-readonly.mjs'
+      - 'controller/ionq-d1-readback-readonly.mjs'
+      - 'controller/operations.mjs'
+      - 'config/operations.json'
+      - 'tests/sec-directory-d1-readback-contract-2292.test.mjs'
+      - 'tests/sec-directory-d1-readback-native-2292.test.mjs'
+      - 'tests/sec-native-preflight-evidence-2292.test.mjs'
+      - 'tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1'
+      - '.github/workflows/sec-directory-d1-contract-2292.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sec-directory-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - name: Validate registered operation and syntax
+        run: |
+          node --check controller/sec-directory-d1-readback-contract.mjs
+          node --check controller/sec-native-preflight-evidence-2292.mjs
+          node --check controller/sec-directory-d1-readback-readonly.mjs
+          node --check controller/operations.mjs
+          node --check controller/ionq-d1-readback-readonly.mjs
+          node -e "const c=require('./config/operations.json');if(c.operations['sec-directory-d1-readback-readonly']?.grade!=='A')process.exit(1)"
+      - name: Parse PowerShell Native preflight without executing it
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1'),
+            [ref]$null, [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+      - name: Run exact SEC directory contract tests
+        run: node --test tests/sec-directory-d1-readback-contract-2292.test.mjs tests/sec-directory-d1-readback-native-2292.test.mjs tests/sec-native-preflight-evidence-2292.test.mjs
