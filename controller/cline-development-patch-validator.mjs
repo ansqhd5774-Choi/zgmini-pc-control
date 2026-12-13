@@ -9,6 +9,30 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 const keysEqual = (value, keys) => object(value) && Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value, k));
 const validText = value => typeof value === 'string' && !value.includes('\u0000') && Buffer.from(value, 'utf8').toString('utf8') === value && Buffer.byteLength(value, 'utf8') <= MAX_FILE_BYTES;
 
+// Resolve every edit against the same pinned preimage, never against intermediate text.
+function applyExactEdits(before, edits) {
+  if (!Array.isArray(edits) || !edits.length) return reject('INVALID_PATCH_EDITS');
+  const ranges = [];
+  for (const edit of edits) {
+    if (!keysEqual(edit, ['oldText', 'newText']) || !validText(edit.oldText) ||
+        !edit.oldText.length || !validText(edit.newText)) return reject('INVALID_PATCH_EDIT');
+    const start = before.indexOf(edit.oldText);
+    if (start < 0) return reject('PATCH_EDIT_MATCH_MISSING');
+    if (before.indexOf(edit.oldText, start + 1) >= 0) return reject('PATCH_EDIT_MATCH_AMBIGUOUS');
+    ranges.push({start, end: start + edit.oldText.length, text: edit.newText});
+  }
+  ranges.sort((a,b) => a.start - b.start);
+  let cursor = 0;
+  const parts = [];
+  for (const range of ranges) {
+    if (range.start < cursor) return reject('PATCH_EDIT_OVERLAP');
+    parts.push(before.slice(cursor, range.start), range.text);
+    cursor = range.end;
+  }
+  parts.push(before.slice(cursor));
+  return {content: parts.join('')};
+}
+
 // originals must come from the trusted pinned Git tree, not model output.
 // Only existing ordinary UTF-8 files are supported by this initial adapter.
 // A valid plan is not permission to write, execute, or publish model-generated code.
@@ -26,22 +50,25 @@ export function validateDevelopmentPatch({request, spec, originals, proposal} = 
     source.set(item.path, item.content);
   }
   if (source.size !== allowed.size) return reject('SOURCE_FILE_MISSING');
-  if (!keysEqual(proposal, ['schema', 'requestId', 'sourceSha', 'changes']) || proposal.schema !== 'ZGMINI_CLINE_PATCH_V1' || proposal.requestId !== request.requestId || proposal.sourceSha !== request.sourceSha || !Array.isArray(proposal.changes) || !proposal.changes.length || proposal.changes.length > source.size) return reject('INVALID_PATCH_ENVELOPE');
+  if (!keysEqual(proposal, ['schema', 'requestId', 'sourceSha', 'changes']) || !['ZGMINI_CLINE_PATCH_V1', 'ZGMINI_CLINE_PATCH_V2'].includes(proposal.schema) || proposal.requestId !== request.requestId || proposal.sourceSha !== request.sourceSha || !Array.isArray(proposal.changes) || !proposal.changes.length || proposal.changes.length > source.size) return reject('INVALID_PATCH_ENVELOPE');
   const seen = new Set();
   const changes = [];
   let total = 0;
   for (const item of proposal.changes) {
-    if (!keysEqual(item, ['path', 'beforeSha256', 'content'])) return reject('INVALID_PATCH_ITEM');
+    if (!keysEqual(item, proposal.schema === 'ZGMINI_CLINE_PATCH_V2' ? ['path', 'beforeSha256', 'edits'] : ['path', 'beforeSha256', 'content'])) return reject('INVALID_PATCH_ITEM');
     if (!source.has(item.path) || seen.has(item.path)) return reject('PATCH_FILE_NOT_APPROVED');
     seen.add(item.path);
     const before = source.get(item.path);
     const beforeSha256 = digest(before);
     if (item.beforeSha256 !== beforeSha256) return reject('PATCH_PREIMAGE_MISMATCH');
-    if (!validText(item.content)) return reject('INVALID_PATCH_CONTENT');
-    if (before === item.content) return reject('PATCH_NO_CHANGE');
-    total += Buffer.byteLength(item.content, 'utf8');
+    const resolved = proposal.schema === 'ZGMINI_CLINE_PATCH_V2' ? applyExactEdits(before, item.edits) : {content: item.content};
+    if (resolved.status === 'PATCH_REJECTED') return resolved;
+    const content = resolved.content;
+    if (!validText(content)) return reject('INVALID_PATCH_CONTENT');
+    if (before === content) return reject('PATCH_NO_CHANGE');
+    total += Buffer.byteLength(content, 'utf8');
     if (total > MAX_TOTAL_BYTES) return reject('PATCH_SIZE_LIMIT');
-    changes.push({path: item.path, beforeSha256, afterSha256: digest(item.content), content: item.content});
+    changes.push({path: item.path, beforeSha256, afterSha256: digest(content), content});
   }
   return {status: 'PATCH_VALID', requestId: request.requestId, sourceSha: request.sourceSha, targetBranch: contract.targetBranch, testProfile: contract.testProfile, changes};
 }

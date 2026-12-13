@@ -11,7 +11,7 @@ const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
 const INTAKE_WORKFLOW_ID=434245006;
 const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
-const INTAKE_WORKFLOW_BLOB='551fb71716c985489b9d2e78c6e3680ba8b4dd70';
+const INTAKE_WORKFLOW_BLOB='26a12fa4d5541d9ef84594f9f240a20d453f7097';
 const REVIEWED_INTAKE_BLOBS=Object.freeze([INTAKE_WORKFLOW_BLOB,'46e0b03f39892306e68d7ad046f9859ae997acb2','eeb9699c18ce94993eb1d407ba1444567f49dec2']);
 // Current reviewed revision is also the companion source coverage identity.
 // Historical observer acceptance alone does not establish current test coverage.
@@ -25,7 +25,8 @@ const REQUIRED_STEPS=Object.freeze([
  'Run maintenance preflight regression',
  'Run independent CAS install, upgrade and Controller B observer regression',
  'Create regression evidence summary',
- 'Upload regression evidence summary'
+ 'Upload regression evidence summary',
+ 'Run Cline development capability and compatibility regression'
 ]);
 const isSha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const isId=v=>Number.isSafeInteger(v)&&v>0;

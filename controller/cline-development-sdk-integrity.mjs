@@ -8,10 +8,10 @@ export const SDK_SOURCE_SHA = 'f7d56b6faf5c8f5517b8da4983d03199c693454e';
 export const SDK_REPOSITORY = 'ansqhd5774-Choi/zgmini';
 export const SDK_DIR = fileURLToPath(new URL('./', import.meta.url));
 export const SDK_HASHES = Object.freeze({
-  'cline-development-request-contract.mjs': 'ee3299f28deb86843af431cce040ad894aede1a033627495b00ebf15ec599cc3',
-  'cline-development-patch-validator.mjs': '532a388f61721cb7f7d8e112f55378f637b57dfebdeb304709199d4200e9423c',
-  'cline-development-adapter.mjs': '328c1558afc290003c91235521540bb4754baac7a100a351334cdeafae956f54',
-  'cline-development-sdk.mjs': 'd0549df4b7aea52d0537ed2b63915717e826aa75a3ab7522592f2024f93acf08'
+  'cline-development-request-contract.mjs': 'c04fd926e14b4e858f344f91716bfb5442196fb73ca71cd1ef1e9932e083ae11',
+  'cline-development-patch-validator.mjs': '09306cb4098b2c7c22de75f010529a67b95ce63a165fe285455b51dadf02e8a6',
+  'cline-development-adapter.mjs': '6d56643e42df03f46dde3bb524ad976bca94bf02506ff420628000b8abd0d827',
+  'cline-development-sdk.mjs': '3611c61f1dfab78e9a00ce7c05aba1806fb4e928c723861e6e25ebe74e347512'
 });
 
 // dir injection is for isolated tests only, never for an operation request.

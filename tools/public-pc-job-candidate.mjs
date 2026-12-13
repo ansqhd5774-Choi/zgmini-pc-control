@@ -3,6 +3,7 @@
 // to an operating PC or treat GitHub ownership as a B-effect approval.
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
+import {CLINE_DEVELOPMENT_CAPABILITIES, validateTargetBranch} from '../controller/cline-development-request-contract.mjs';
 import {pathToFileURL} from 'node:url';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control', REPO_ID=1442936296;
@@ -106,7 +107,15 @@ export function assessPublicPcJobCandidate({event,env}={}) {
     /^approvals\/writer-preimage\/[a-z0-9][a-z0-9-]{3,79}\.json$/.test(request.preimageManifestPath)&&
     typeof request.preimageManifestSha256==='string'&&
     /^[0-9a-f]{64}$/.test(request.preimageManifestSha256);
-  if(Object.keys(request).length!==FIELDS.length&&!scopedPreimage)
+  const development=request.operation===CLINE_DEVELOPMENT_CAPABILITIES.operation;
+  const scopedDevelopment=development&&issue.title==='pc-job'&&
+    Object.keys(request).length===FIELDS.length+2&&
+    request.developmentManifestPath==='approvals/cline-development/'+request.requestId+'.json'&&
+    typeof request.developmentManifestSha256==='string'&&
+    /^[0-9a-f]{64}$/.test(request.developmentManifestSha256)&&
+    validateTargetBranch(request.sourceBranch)===null;
+  if(development&&!scopedDevelopment)return deniedContract('SCOPED_DEVELOPMENT_SHAPE');
+  if(Object.keys(request).length!==FIELDS.length&&!scopedPreimage&&!scopedDevelopment)
     return deniedContract(request.operation==='writer-install-preimage-readonly'?
       'SCOPED_PREIMAGE_SHAPE':'FIELD_COUNT');
   if(request.schema!=='ZGMINI_PC_JOB_V1')return deniedContract('SCHEMA');
@@ -114,7 +123,7 @@ export function assessPublicPcJobCandidate({event,env}={}) {
   if(!CHAT_ID.test(request.chatId??''))return deniedContract('CHAT_ID');
   if(!isPublicAReviewScope(issue,request))return deniedContract('OPERATION_OR_TITLE_SCOPE');
   if(request.sourceRepository!==SOURCE_REPO)return deniedContract('SOURCE_REPOSITORY');
-  if(request.sourceBranch!=='main')return deniedContract('SOURCE_BRANCH');
+  if(!scopedDevelopment&&request.sourceBranch!=='main')return deniedContract('SOURCE_BRANCH');
   if(!SHA40.test(request.sourceSha??''))return deniedContract('SOURCE_SHA');
   return {...noAuthority,status:'CANDIDATE_ONLY',code:'PUBLIC_PC_JOB_READONLY_CANDIDATE',
     issueNumber:issue.number,requestDigest:createHash('sha256').update(body).digest('hex')};

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {CLINE_DEVELOPMENT_CAPABILITIES} from './cline-development-request-contract.mjs';
 import {spawn as nativeSpawn} from 'node:child_process';
 // ZGMINI #6568 - Development Host R3
 // Development-only process boundary; not an OS sandbox.
@@ -13,9 +14,9 @@ export const CHILD = fileURLToPath(
   new URL('./cline-development-child.mjs', import.meta.url)
 );
 
-export const INPUT_LIMIT = 512 * 1024;
-export const OUTPUT_LIMIT = 1024 * 1024;
-export const TIMEOUT_MS = 195000;
+export const INPUT_LIMIT = CLINE_DEVELOPMENT_CAPABILITIES.hostInputBytes;
+export const OUTPUT_LIMIT = CLINE_DEVELOPMENT_CAPABILITIES.hostOutputBytes;
+export const TIMEOUT_MS = CLINE_DEVELOPMENT_CAPABILITIES.hostTimeoutMs;
 export const CLOSE_GRACE_MS = 5000;
 
 export function filterEnvironment(env = {}) {
