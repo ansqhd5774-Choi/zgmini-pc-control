@@ -266,7 +266,7 @@ test('preparation missing input retains ENOENT, stage and declared relative path
  assert.doesNotMatch(JSON.stringify(out),/C:\\|E:\\|research-test-/);
 });
 test('preparation access denial keeps EACCES but excludes raw message, absolute error path and stack',async t=>{
- const f=fixture(t,'export const calculate=()=>null;'),original=fs.lstatSync,target=path.join(f.dataRoot,'sets/a/rows');
+ const f=fixture(t,'export const calculate=()=>null;'),original=fs.lstatSync,target=fs.realpathSync.native(path.join(f.dataRoot,'sets/a/rows'));
  t.mock.method(fs,'lstatSync',function(p,...rest){if(p===target)throw Object.assign(Error('SECRET_TOKEN E:/private/config.json'),{code:'EACCES',path:'E:/private/config.json'});return original.call(this,p,...rest);});
  const out=await pollIndependentResearch(f.issue,f.opts);assert.equal(out.result.cause.code,'EACCES');assert.equal(out.result.cause.path,'sets/a/rows');assert.equal(out.result.stage,'READ_SCOPE');assert.doesNotMatch(JSON.stringify(out),/SECRET_TOKEN|private|stack|message/);
 });
@@ -280,7 +280,7 @@ test('unavailable original code is explicitly diagnostic incomplete without inve
  assert.equal(out.result.stage,'SOURCE_COMMIT');assert.deepEqual(out.result.cause,{code:'UNVERIFIED'});assert.equal(out.result.diagnosticComplete,false);assert.doesNotMatch(JSON.stringify(out),/PRIVATE_RAW_MESSAGE/);
 });
 test('directory input failure reports the actual nested relative file rather than only the granted directory',async t=>{
- const f=fixture(t,'export const calculate=()=>null;'),original=fs.lstatSync,target=path.join(f.dataRoot,'sets/a/rows/data.json');
+ const f=fixture(t,'export const calculate=()=>null;'),original=fs.lstatSync,target=fs.realpathSync.native(path.join(f.dataRoot,'sets/a/rows/data.json'));
  t.mock.method(fs,'lstatSync',function(p,...rest){if(p===target)throw Object.assign(Error('PRIVATE_MESSAGE'),{code:'EACCES',path:target});return original.call(this,p,...rest);});
  const out=await pollIndependentResearch(f.issue,f.opts);assert.deepEqual(out.result.cause,{code:'EACCES',path:'sets/a/rows/data.json'});assert.doesNotMatch(JSON.stringify(out),/PRIVATE_MESSAGE|research-test-/);
 });
