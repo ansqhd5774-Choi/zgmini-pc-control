@@ -18,7 +18,7 @@
 - 후속 변경 5: `ec6eb646aded9be21e143b5e247064b53a4fcc1b`, `2070c258c10ec99fad66cfd85baca678bea2e87b`, `587b90547528599a887cb0778cccf843d5b623cf` — 비권한형 별도 effect-approval draft와 33개 시험, fixture 수정.
 - 후속 변경 6: `d3f6c54f927766918b0ffc2f974a0f725e84ba9d`, `20e0a4ffd1f49949baf2e3c606a7668bed1d82fd` — 설계 문서와 Windows 검증 패킷.
 - 후속 변경 7: `4d9919d2615f1dacabd08a00bc6007bf75af6126`, `c4de2ac4150bb688679eeef23f49ca4a22a21889` — 실제 W06 승인 precedent 기반 분리 아키텍처와 기존 초안 경계 보완.
-- 현재 연구 브랜치 HEAD는 기준 판별기 대비 25 commits ahead / 0 behind (GitHub compare 재조회). 변경 파일 9개. 기존 모듈·시험 외에 effect approval draft, 33개 시험, 전용 Windows 패킷, 실제 W06 승인 precedent 문서를 추가했다. 27/27 및 33/33 기록은 로컬 Node 시험이라고 이전 보고됐으나 현재 회차에서 실행환경 로그를 직접 재수집하지 않았으므로 별도 운영 Windows 검증과 구분한다. Windows 패킷은 owner 실행 대기. Receiver/Admission의 기존 V3 manifest는 Archive runtime effect 승인이 아니므로 호환·재사용하지 않는다. 별도 Candidate-source PR, Effect-approval PR, 전용 Windows owner runner가 필요하다. Adapter·운영 적용은 미실행.
+- 현재 연구 브랜치 HEAD는 기준 판별기 대비 27 commits ahead / 0 behind (GitHub compare 재조회). 변경 파일 9개. 기존 모듈·시험 외에 effect approval draft, 33개 시험, 전용 Windows 패킷, 실제 W06 승인 precedent 문서를 추가했다. 27/27 및 33/33 기록은 로컬 Node 시험이라고 이전 보고됐으나 현재 회차에서 실행환경 로그를 직접 재수집하지 않았으므로 별도 운영 Windows 검증과 구분한다. Windows 패킷은 owner 실행 대기. Receiver/Admission의 기존 V3 manifest는 Archive runtime effect 승인이 아니므로 호환·재사용하지 않는다. 별도 Candidate-source PR, Effect-approval PR, 전용 Windows owner runner가 필요하다. Adapter·운영 적용은 미실행.
 
 ## 현재 단계 및 증거
 
@@ -114,5 +114,17 @@
 - GitHub 원격 파일과 예상 Blob/테스트 선언 수는 재확인 완료. **실제 Windows 실행 결과는 여전히 미수신**. 본 회차에서 Windows 실행을 했다고 주장하지 않는다.
 - 전체 연구 브랜치 compare는 기준 판별기 대비 25 ahead / 0 behind, 15 diff paths. 총괄 보존 원장 작성 외 production/Task/VBS/DB/provider/예약 실행 효과 0.
 - 8/14 단계 (57.14%) 유지. 다음 게이트는 소유자 PC에서 이 최신 패킷을 실행해 네 Blob, 네 syntax, 45/45 TAP 전문 및 JSON 결과를 회수하는 것.
+
+
+## 최신 추가 — Legacy 영수증 생성기·Hybrid 소비기·Successor Adapter 통합 70-case 패킷 (2026-12-13 KST)
+
+- 신규 패킷 `tools/operator-packets/VERIFY_HYBRID_LEGACY_SUCCESSOR_6876.ps1`, Blob `f4016ebe9b026d4a54f3f0ae3b532f01eb5d3551`.
+- Legacy producer 소스/시험은 `zgmini` commit `1fa7eee3958ab22e223c3317c1ddc1dc1361df53`에서 고정: Blob `6818d035a51933607551da7498b4ce62e47cb3c5` / `b8a88f54edb4a06787afa7dbac91e39b366fa711`, 25 tests.
+- Hybrid consumer / successor adapter는 `zgmini-pc-control` commit `9015588ff130c069891e593e685d2144b6bdfc0e`에서 고정: Blob `97c3d900a26cceafe8ac1b88e420b8b0ccbff531` / `2ab7380d96a2c7ca74df03c7e754e7150f38629f` (39 tests), `0d2a35aabe68fca69baac8166eb8d7dc21191976` / `8ae661b29e713dcbc4b2fea2f6b3a20707f3d057` (6 tests).
+- 6개 remote Blob 모두 고정 commit에서 재조회 후 정확히 일치. 패킷은 각각의 TAP 결과 정확 pass 수/0 fail을 확인하고 25+39+6=70, JS syntax 6/6, Blob 6/6을 요구한다.
+- 신규 70-case packet Windows 실행 결과는 아직 없음. 이전 64/64 Windows 결과는 다른 Legacy test pin에 대한 것으로 신규 70-case 결과를 대체하지 못한다.
+- Legacy source commit은 main 대비 25 ahead / 8 behind의 미병합 분기다. TEMP 검증과 운영 통합/병합/설치 권한은 별개.
+- 연구 branch compare: 기준 V3 판별기 대비 27 ahead / 0 behind, 16 changed paths. 총괄 원장 변경 외 운영 Source/Task/VBS/config/V3/DB/D1/provider/예약 작업 변경 0.
+- 완료 단계 8/14 (57.14%) 유지. 다음 필수 게이트: Windows Owner PC에서 신규 패킷을 실제 실행해 6 Blob, 6 syntax, 70/70 TAP 및 operationalWrites 0 증거를 회수.
 
 마지막 확인: 2026-12-13 KST. 이 원장 작성은 기록 정합화이며, 운영 설치·Task 시작·DB/provider 호출은 수행하지 않는다.
