@@ -1,6 +1,7 @@
 // A/light ER1 evidence. Local output is readOnly/query_only SQLite; D1 metadata
 // is from the authenticated Writer's existing local publication ledger.
 import fs from 'node:fs';
+import {projectCompanySecEvidence} from './company-sec-evidence-projection.mjs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
@@ -138,6 +139,7 @@ export function inspectWriterPublicationEvidence(dataRoot,{fileSystem=fs,
  const result={status:'STATE_UNKNOWN',code:'ER1_WRITER_EVIDENCE_UNAVAILABLE',
   observedAt:new Date().toISOString(),evidenceLevel:'LOCAL_WRITER_AND_OUTPUT_READONLY',
   writer:null,er1Future:null,er1DecemberInput:null,ledger:null,w05Sidecars:null,
+  companySecEvidence:projectCompanySecEvidence(null),
   output:{key:null,state:'NOT_OBSERVED',storedAt:null,bodySha256:null},
   d1:{perKeyReadback:'NOT_RECORDED',matchedToLocal:false,
    productionVerified:false,publicApiUiVerified:false,
@@ -170,6 +172,7 @@ export function inspectWriterPublicationEvidence(dataRoot,{fileSystem=fs,
   status:safeStatus(w.status)};
  result.er1Future={status:safeStatus(w.er1Future?.status),months,failures:failed};
  result.w05Sidecars=projectW05SavedSidecars(w);
+ result.companySecEvidence=projectCompanySecEvidence(w);
  try{result.w01=projectInflation30(w);}catch{result.w01={status:'EVIDENCE_UNAVAILABLE'};}
  if(ledger.state==='READY'){
   const l=ledger.value;
