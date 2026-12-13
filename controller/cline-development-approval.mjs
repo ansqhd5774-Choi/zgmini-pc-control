@@ -1,10 +1,11 @@
 import {createHash} from 'node:crypto';
+import {CLINE_DEVELOPMENT_CAPABILITIES, validateTargetBranch} from './cline-development-request-contract.mjs';
 import {attestOwnerPcJobEvent} from './common.mjs';
 import {verifyPinnedSdk} from './cline-development-sdk-integrity.mjs';
 
 const CONTROL='ansqhd5774-Choi/zgmini-pc-control';
 const SOURCE='ansqhd5774-Choi/zgmini';
-const OPERATION='cline-development-proposal';
+const OPERATION=CLINE_DEVELOPMENT_CAPABILITIES.operation;
 const SHA40=/^[a-f0-9]{40}$/;
 const SHA64=/^[a-f0-9]{64}$/;
 const MAX_BYTES=65536;
@@ -44,11 +45,7 @@ export function validateDevelopmentIntake(raw){
 
  need(
   SHA40.test(raw.sourceSha)&&
-  /^codex\/[a-zA-Z0-9_.-]+$/.test(raw.sourceBranch)&&
-  !raw.sourceBranch.includes('..')&&
-  !raw.sourceBranch.startsWith('codex/.')&&
-  !raw.sourceBranch.endsWith('.')&&
-  !raw.sourceBranch.endsWith('.lock'),
+  validateTargetBranch(raw.sourceBranch)===null,
   'DEV_INTAKE_SOURCE'
  );
 
