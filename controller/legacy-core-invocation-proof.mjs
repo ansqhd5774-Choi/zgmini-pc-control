@@ -1,11 +1,13 @@
 // Pure validation of an independently read Legacy Core invocation receipt.
 // This module does not access the filesystem, start Tasks, call providers, or write.
+import {createHash} from 'node:crypto';
 const SHA=/^[a-f0-9]{64}$/;
 const SHA40=/^[a-f0-9]{40}$/;
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const PROOF_NAMES=Object.freeze([
  'core-cycle-id.mjs','core-origin-runtime.mjs','core-origin-wmi.mjs',
 ]);
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const fail=code=>Object.freeze({status:'UNVERIFIED',code,
  operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false});
 
@@ -44,9 +46,8 @@ export function classifyLegacyCoreInvocationReadback({
     config.source!==lineage.sourceSha||
     !Buffer.isBuffer(configBytes)||configBytes.length<2||configBytes.length>65536)
   return fail('LEGACY_CORE_CONFIG_OR_SOURCE_MISMATCH');
- const configHash=globalThis.__zgminiLegacyReceiptDigest
-  ?globalThis.__zgminiLegacyReceiptDigest(configBytes):null;
- if(configHash!==null&&configHash!==receipt.configSha256)
+ const configHash=digest(configBytes);
+ if(configHash!==receipt.configSha256)
   return fail('LEGACY_CORE_CONFIG_OR_SOURCE_MISMATCH');
 
  if(!SHA.test(receipt.configSha256??'')||
@@ -84,7 +85,7 @@ export function classifyLegacyCoreInvocationReadback({
 
  if(!Buffer.isBuffer(completionBytes)||completionBytes.length<2||
     completionBytes.length>2_000_000||!SHA.test(receipt.completionFileSha256??'')||
-    globalThis.__zgminiLegacyReceiptDigest?.(completionBytes)!==receipt.completionFileSha256)
+    digest(completionBytes)!==receipt.completionFileSha256)
   return fail('LEGACY_CORE_COMPLETION_FILE_MISMATCH');
  if(!Buffer.isBuffer(receiptBytes)||receiptBytes.length<2||
     receiptBytes.length>2_000_000||!SHA.test(receipt.parentCommandLineSha256??''))
@@ -112,7 +113,7 @@ export function classifyLegacyCoreInvocationReadback({
   entrypointSha256:receipt.coreEntrypointSha256,
   proofFileSha256:Object.freeze({...receipt.coreProofFileSha256}),
   parentCommandLineSha256:receipt.parentCommandLineSha256,
-  receiptSha256:globalThis.__zgminiLegacyReceiptDigest?.(receiptBytes)??null,
+  receiptSha256:digest(receiptBytes),
   operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false
  });
 }
