@@ -178,6 +178,8 @@ export function readLegacyCoreInvocationProof({
   const config=safeJson(configBytes,'LEGACY_RECEIPT_CONFIG_JSON_INVALID');
   const envelope=safeJson(receiptBytes,'LEGACY_RECEIPT_JSON_INVALID');
   const receipt=envelope.legacyInvocation;
+  if(typeof envelope.at!=='string'||!Number.isFinite(Date.parse(envelope.at)))
+   return fail('LEGACY_RECEIPT_ENVELOPE_TIME_INVALID');
   const completion=safeJson(completionBytes,'LEGACY_RECEIPT_COMPLETION_JSON_INVALID');
   if(envelope.status!=='CHILD_EXIT_OBSERVED'||envelope.exitCode!==0||
    envelope.source!==receipt?.source||envelope.runId!==receipt?.runId||
