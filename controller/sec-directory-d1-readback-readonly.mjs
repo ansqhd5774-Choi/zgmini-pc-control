@@ -1,0 +1,74 @@
+// #2292: existing approved Native + existing pinned Writer D1 client only.
+// Fail closed if the new SEC/directory parser files are not in the Native
+// manifest. No network writes, provider requests, or operational mutations.
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
+import {approvedIonqNative,approvedCheckout} from './ionq-d1-readback-readonly.mjs';
+import {inspectSecDirectoryRows} from './sec-directory-d1-readback-contract.mjs';
+const FILES=Object.freeze([
+ ['lib/ionq-submissions-public.mjs','parseIonqSubmissions'],
+ ['lib/company-public-directory.mjs','parseCompanyPublicDirectory']
+]);
+const SHA40=/^[a-f0-9]{40}$/,SHA64=/^[a-f0-9]{64}$/;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const base={providerCalls:0,d1Writes:0,sqliteWrites:0,operationalWrites:0};
+const unknown=code=>({...base,status:'STATE_UNKNOWN',code,results:[]});
+const digest=b=>createHash('sha256').update(b).digest('hex');
+export async function inspectSecDirectoryD1Readback(dataRoot,{fileSystem=fs}={}){
+ let phase='CONFIG';
+ try{
+  if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))return unknown('SEC_DATA_ROOT_INVALID');
+  const read=(p,root,max,code)=>{
+   const r=readFixedReadonlyBytes(p,{fileSystem,verifiedRoot:root,minBytes:2,maxBytes:max});
+   if(!r.ok)throw Object.assign(Error(code),{code});return r.bytes;
+  };
+  const configPath=path.join(dataRoot,'pc-writer','config.json');
+  const configBytes=read(configPath,dataRoot,131072,'SEC_CONFIG_UNAVAILABLE');
+  const config=JSON.parse(configBytes.toString('utf8'));
+  if(!SHA40.test(config?.source??'')||!/^[0-9a-f]{32}$/.test(config?.account??'')||!UUID.test(config?.core??'')||!UUID.test(config?.history??''))return unknown('SEC_CONFIG_INVALID');
+  // The Native selector is mandatory; an unpinned working tree is never enough.
+  phase='NATIVE';
+  const selected=approvedIonqNative(dataRoot,config,fileSystem);
+  const root=selected.root;
+  phase='CLIENT_SOURCE';
+  const clientRoot=approvedCheckout(dataRoot,config,fileSystem);
+  phase='MANIFEST';
+  const journal=path.join(dataRoot,'pc-writer','writer-b-install-once',config.coreRelease.requestId);
+  const manifestBytes=read(path.join(journal,'core-runtime.json'),journal,32*1024*1024,'SEC_MANIFEST_UNAVAILABLE');
+  if(digest(manifestBytes)!==config.coreRelease.manifestSha256)return unknown('SEC_MANIFEST_CHANGED');
+  const manifest=JSON.parse(manifestBytes.toString('utf8'));
+  const parsers=[];
+  for(const [relative,exportName] of FILES){
+   const entries=manifest.files?.filter(x=>x?.path===relative);
+   if(entries?.length!==1||!SHA64.test(entries[0].sha256??''))return unknown('SEC_PARSER_NOT_APPROVED');
+   const bytes=read(path.join(root,relative),root,2*1024*1024,'SEC_PARSER_UNVERIFIED');
+   if(digest(bytes)!==entries[0].sha256)return unknown('SEC_PARSER_HASH_MISMATCH');
+   const mod=await import(pathToFileURL(path.join(root,relative)).href);
+   if(typeof mod[exportName]!=='function')return unknown('SEC_PARSER_EXPORT_UNAVAILABLE');
+   parsers.push(mod[exportName]);
+  }
+  phase='CLIENT';
+  const {client,credential}=await import(pathToFileURL(path.join(clientRoot,'scripts/pc-writer/d1.mjs')).href);
+  if(typeof client!=='function'||typeof credential!=='function')return unknown('SEC_CLIENT_UNAVAILABLE');
+  const remote=client(config,()=>credential(clientRoot));
+  phase='RECHECK';
+  selected.verify();
+  if(approvedCheckout(dataRoot,config,fileSystem)!==clientRoot)return unknown('SEC_CLIENT_SOURCE_CHANGED');
+  if(!read(configPath,dataRoot,131072,'SEC_CONFIG_CHANGED').equals(configBytes))return unknown('SEC_CONFIG_CHANGED');
+  if(!read(path.join(journal,'core-runtime.json'),journal,32*1024*1024,'SEC_MANIFEST_CHANGED').equals(manifestBytes))return unknown('SEC_MANIFEST_CHANGED');
+  const result=await inspectSecDirectoryRows({
+   query:async(sql,params)=>(await remote.query(config.core,sql,params)).results,
+   parseIonq:parsers[0],parseDirectory:parsers[1]
+  });
+  return {...result,sourceSha:selected.sourceSha,clientSourceSha:config.source};
+ }catch(e){
+  return unknown(/^SEC_[A-Z0-9_]+$/.test(e?.code??'')?e.code:({
+   CONFIG:'SEC_CONFIG_INVALID',NATIVE:'SEC_NATIVE_UNVERIFIED',
+   CLIENT_SOURCE:'SEC_CLIENT_SOURCE_UNVERIFIED',MANIFEST:'SEC_MANIFEST_UNVERIFIED',
+   CLIENT:'SEC_CLIENT_IMPORT_FAILED',RECHECK:'SEC_RECHECK_FAILED'
+  }[phase]??'SEC_READER_UNVERIFIED'));
+ }
+}
