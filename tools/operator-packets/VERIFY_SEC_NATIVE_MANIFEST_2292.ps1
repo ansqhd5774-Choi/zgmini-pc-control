@@ -7,7 +7,13 @@ $Required = @(
   'lib/ionq-submissions-public.mjs',
   'lib/company-public-directory.mjs',
   'lib/company-security-identity.mjs',
-  'lib/company-detail-route.mjs'
+  'lib/company-detail-route.mjs',
+  'lib/ionq-filing-public.mjs',
+  'lib/ionq-financial-history-public.mjs',
+  'lib/ionq-supplemental-public.mjs',
+  'scripts/pc-writer/d1.mjs',
+  'scripts/pc-writer/d1-transient.mjs',
+  'scripts/pc-writer/d1-diagnostics.mjs'
 )
 $Report = [ordered]@{
   schema = 'ZGMINI_SEC_NATIVE_PREFLIGHT_2292_V1'
@@ -42,7 +48,9 @@ try {
     'E:\ZGmini\projects',
     'E:\ZGmini\projects\core-releases',
     $Root,
-    (Join-Path $Root 'lib')
+    (Join-Path $Root 'lib'),
+    (Join-Path $Root 'scripts'),
+    (Join-Path $Root 'scripts\pc-writer')
   )
   foreach ($Directory in $FixedDirs) {
     $DirInfo = Get-Item -LiteralPath $Directory -Force -ErrorAction Stop
@@ -90,10 +98,16 @@ try {
   if ((Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Selector.manifestSha256) {
     throw 'MANIFEST_CHANGED_DURING_CHECK'
   }
+  $FreshConfig = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+  if ($FreshConfig.coreRelease.source -cne $Selector.source -or
+      $FreshConfig.coreRelease.requestId -cne $Selector.requestId -or
+      $FreshConfig.coreRelease.manifestSha256 -cne $Selector.manifestSha256) {
+    throw 'CONFIG_CHANGED_DURING_CHECK'
+  }
   $Report.status = 'PASS'
-  $Report.code = 'SEC_NATIVE_FOUR_FILES_PIN_VERIFIED'
+  $Report.code = 'SEC_NATIVE_TEN_FILES_PIN_VERIFIED'
 } catch {
-  $Allowed = @('CONFIG_MISSING','SELECTOR_INVALID','NATIVE_OR_MANIFEST_MISSING','MANIFEST_HASH_MISMATCH','MANIFEST_IDENTITY_MISMATCH','REQUIRED_NATIVE_FILE_UNVERIFIED','NATIVE_PATH_REDIRECTED','MANIFEST_CHANGED_DURING_CHECK')
+  $Allowed = @('CONFIG_MISSING','SELECTOR_INVALID','NATIVE_OR_MANIFEST_MISSING','MANIFEST_HASH_MISMATCH','MANIFEST_IDENTITY_MISMATCH','REQUIRED_NATIVE_FILE_UNVERIFIED','NATIVE_PATH_REDIRECTED','MANIFEST_CHANGED_DURING_CHECK','CONFIG_CHANGED_DURING_CHECK')
   $Report.code = if ($Allowed -ccontains $_.Exception.Message) { $_.Exception.Message } else { 'READONLY_PREFLIGHT_FAILED' }
 }
 $Report | ConvertTo-Json -Depth 8
