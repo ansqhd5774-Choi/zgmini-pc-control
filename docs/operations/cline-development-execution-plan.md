@@ -66,3 +66,23 @@ DEV_HOST_EXECUTION_FAILED는 단독 원인이 아니다. 기존 결과의 stage=
 - 최신 Cline 전용 regression step 및 전체 Intake regression PASS: Run `49110819277`, HEAD `ac94599619febe03abcbe8aa7cadbe8fc1c77b07`.
 - Public Intake 관측 pin과 필수 단계 목록은 새 workflow blob/8개 단계로 갱신했다. observer test fixture의 historical 7-step workflow 변환은 이전 Cline step line을 제거해 과거 pin을 보존한다.
 - 다음 필수 행동: 해당 최신 관측 정합화 commit의 CI 결과를 확인한다. 변경 영향 내 CI가 통과하면 Draft PR #7082를 검토 후 일반 소스 PR 절차로 Main 병합한다. 운영 변경이 실제 필요하면 그 뒤 현재 설치 preimage와 보호 상태를 읽고 기존 승인 manifest/CAS/backup/independent Watchdog B 절차로 선택 설치한다. 설치 완료 전 실제 모델 run을 운영 완료로 주장하지 않는다.
+
+## 2026-12-13 — Main 병합 및 운영 설치 순서 갱신
+
+### 최신 source/CI 기준
+- PR #7082는 merge SHA `f14f490994f10d61cba6ad13d717078b8b04057a`로 Main 병합됐다. 현재 Main `95dec1421b5565297471f8c4a9f89563f404ba7e`는 merge commit의 후손(ahead 3 / behind 0)이다. 045dd7f는 병합 직후 확인한 중간 Main이다. 위의 PR HEAD/CI 기록은 역사적 증거로 보존한다.
+- 최종 HEAD `f050e13ca3fa8cd158a040bb9e0bde8c8c94e959`의 [Intake focused regression Run 49111072672](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49111072672)은 전체 Job SUCCESS. Cline 관련 22개 테스트 파일 통합 명령은 258 tests / 256 PASS / 0 FAIL / 2 SKIP. 2 SKIP은 Linux에서 실행할 수 없는 Windows Host/Child 테스트이며 Windows 실제 운영 검증을 대체하지 않는다.
+- [D05 Readonly Source Tests Run 49111072636](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49111072636)은 실패. 변경하지 않은 `tests/writer-install-preimage-readonly.test.mjs:197`의 기존 `PREIMAGE_STAGE_MANIFEST_SCOPE_STOP`이다. Cline 변경과 다른 Writer preimage 범위이므로 본 작업에서 검사/manifest를 수정하거나 완화하지 않는다.
+
+### 현재 운영 설치 및 공유 B 순서
+- 가장 최근 완료된 Controller 설치는 [#7077](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7077), actual/target `9a9f56c92001795ba849d4ad87008233fd7b87d0`, protectedStateUnchanged=true, workflowEnabled=true이다.
+- 별도 SEC 업무의 Controller B 요청 [#7106](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7106), requestId `pc-update-22920000-0000-4000-8000-000000000001`, target `ade0da5467ffc27e43ffb2b4d97954cfef4f6e24`가 installedSha `9a9f56c...`를 기준으로 접수·검증됐으며 현재 `QUEUED / INDEPENDENT_MAINTENANCE_PENDING`이다. 같은 Controller 설치 자원이므로 완료 또는 최종 실패/lease reconciliation 전 다른 B 설치를 제출하지 않는다.
+- #7106은 `config/operations.json` 및 `controller/operations.mjs`를 포함한다. 그 target overlay의 operations 파일은 Main 파일과 다르고 #7082의 신규 Cline `developmentStages` 연결을 포함하지 않는다. 기존 immutable 요청/Manifest는 수정하지 않는다. #7106 완료 후 실제 설치 SHA와 파일 preimage를 재조회하고 그 새 SHA를 부모로 하는 단일-parent Cline overlay를 별도 구성한다.
+- 다음 Cline overlay는 #7080에서 승인된 변경에 한정해 실제 target/controller diff·파일 SHA·import closure·rollback·postcheck를 구성한다. #7106 설치 후 바뀐 preimage에 맞춰 재계산하며 9a9f 기준 Manifest를 복사하지 않는다.
+
+### 남은 운영 검증
+1. #7106 원본 B receipt/Run/backup/install result 및 postcheck를 읽어 current installed SHA를 확정한다. QUEUED/UNKNOWN이면 원본 요청을 재전송하지 않고 기존 Claim·lease로 재개한다.
+2. 새 baseline 위에 Cline capability 파일의 정확한 selective overlay/Manifest를 만들고 기존 independent Watchdog B 경로로 단회 반영한다.
+3. 실제 installed source/readback 및 보호 상태를 확인한 후, 승인된 proposal-only 범위의 대표 Cline/Ollama 실행 1건으로 V2 부분 편집·요청/실행 capability stage 결과·private artifact 회수를 검증한다. 미실행 단계는 NOT_EXECUTED로 남기고 실제 적용/시험/PR 완료로 과장하지 않는다.
+
+현재 판정: Main source merge 및 관련 회귀 완료; D05 Writer 실패는 NON_BLOCKING; 운영 Controller 반영 및 실제 신규 Cline 모델 왕복은 미완료.
