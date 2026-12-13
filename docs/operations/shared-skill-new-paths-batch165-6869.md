@@ -1,0 +1,17 @@
+# #6869 Batch165 earnings normalization and composition
+Product pin 584c3aec41edb91ca0b3a51c467fcddc9efa9022. Six source bodies and seven test declaration sets inspected previously; B75 product index and B76–164 ledgers checked for all 13 filenames in two passes, no matches. Supplemental two-test check 90/90 read success. No runtime tests.
+- lib/market-score/earnings-e1-r5-input-contract.mjs 98dc56527c3522fcbc34317f0af1696f99d1e1a2: immutable SEC source contract, unit/duration/consolidation, CIK fallback, Q4 EPS derivation prohibited. Candidate gap: malformed CIK normalization.
+- lib/market-score/earnings-e1-r5-observation-series.mjs 794a46909ae5c9facfe7b479968e137286565e42: strict dates, source versus ASOF labels, conflict rejection, current reconciliation, future exclusion. Candidate gap: historical scaling overflow.
+- lib/market-score/earnings-e1-r5-raw.mjs 2f482da470109c1f69fd78d8ef8e502460754d00: S1–S11 aggregation, duplicate CIK rejection, coverage, median, symmetric change, missing null. Candidate gaps: coverage range/overflow, zero EPS pair denominator.
+- lib/market-score/earnings-e1-r5-trend.mjs 29038dd7d492eddad9b4e6a8773d22ef139200b7: prior-only history, vintage precedence, bounded retention. Candidate gaps: regex-only dates, Number(null), duplicate date overwrite.
+- lib/market-score/earnings-e1-r5-fiscal-inputs.mjs a9971a34920f9e265ffa4523cd3583206065dfc6: common fiscal anchor, age and duration constraints, filed cutoff, conflict handling, cumulative deltas. Candidate gaps: date rollover and cross-tag conflicts.
+- lib/market-score/earnings-e1-r5-production-domain.mjs b5b39f5fec11189e3adea6c422757aa3fb434150: READY/version/range/noReweight admission, preserve current, isolated merge. Freshness/provenance not locally verified.
+- tests/earnings-e1-r5-observation-series-r20.test.mjs e8034f0a6a3268e1e527369d34eb5d6b017b0890: 4 declarations, scaling, negatives, invalid/conflicting observations, future exclusion.
+- tests/earnings-e1-r5-trend-r2-isolation.test.mjs a62d327b9a6a6b74fd5d3fb3d3e71d1b897fc460: 2 declarations, current/trend isolation and fingerprint.
+- tests/earnings-e1-r5-trend.test.mjs d854624a6159100b5b449595a25603d4f08a8769: 4 declarations, prior history, same-day precedence, annual anchors, limit.
+- tests/market-score-earnings-e1-r5-fiscal-inputs.test.mjs 76e4eb3589120671f0faa4dbaff90461f68dad85: 5 declarations, fiscal geometry, age, S8, fallback, EPS.
+- tests/market-score-earnings-e1-r5-input-contract.test.mjs b026e4d46c909b81684743e5c1a5f064efa5c3fb: 3 declarations, policy, whitelist, tags/EPS.
+- tests/market-score-earnings-e1-r5-production-domain.test.mjs 8ed5cc5bd4aea5c3741ef76d68ee5be7d41354a4: 3 declarations, admission, preservation, isolated merge.
+- tests/market-score-earnings-e1-r5-raw.test.mjs f94027ce0abf7b2e40328e17a9068c50974bca78: 3 declarations, semantics, missing, duplicate CIK.
+Reusable candidates: strict temporal validation, conflict rejection, explicit vintage, null propagation, immutable domain merge. Domain-specific SEC and scoring policies excluded from generic reuse. Static candidate gaps not confirmed runtime defects. Test declarations only, not full assertion audit.
+Cumulative 523/3485 (292 Controller,231 product), remaining 2962, 15.01%. #7109 separately assigned; no changes to its branch or operational environment. Next: identify unreviewed earnings history/publication boundary paths at pinned tree, verify duplicates before counting.
