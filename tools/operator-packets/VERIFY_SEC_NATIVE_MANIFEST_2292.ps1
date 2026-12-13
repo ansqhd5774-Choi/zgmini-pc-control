@@ -29,6 +29,7 @@ $Report = [ordered]@{
 }
 try {
   if (!(Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { throw 'CONFIG_MISSING' }
+  $InitialConfigHash = (Get-FileHash -LiteralPath $ConfigPath -Algorithm SHA256).Hash.ToLowerInvariant()
   $Config = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
   $Selector = $Config.coreRelease
   if (!$Selector -or $Selector.source -notmatch '^[a-f0-9]{40}$' -or
@@ -99,16 +100,21 @@ try {
   if ((Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Selector.manifestSha256) {
     throw 'MANIFEST_CHANGED_DURING_CHECK'
   }
-  $FreshConfig = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-  if ($FreshConfig.coreRelease.source -cne $Selector.source -or
-      $FreshConfig.coreRelease.requestId -cne $Selector.requestId -or
-      $FreshConfig.coreRelease.manifestSha256 -cne $Selector.manifestSha256) {
+  if ((Get-FileHash -LiteralPath $ConfigPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $InitialConfigHash) {
     throw 'CONFIG_CHANGED_DURING_CHECK'
+  }
+  foreach ($Entry in $Report.files) {
+    $File = Join-Path $Root ($Entry.path.Replace('/','\'))
+    $ManifestEntry = @($Manifest.files | Where-Object { $_.path -ceq $Entry.path })
+    if ($ManifestEntry.Count -ne 1 -or
+        (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant() -cne $ManifestEntry[0].sha256) {
+      throw 'NATIVE_FILE_CHANGED_DURING_CHECK'
+    }
   }
   $Report.status = 'PASS'
   $Report.code = 'SEC_NATIVE_TEN_FILES_PIN_VERIFIED'
 } catch {
-  $Allowed = @('CONFIG_MISSING','SELECTOR_INVALID','NATIVE_OR_MANIFEST_MISSING','MANIFEST_HASH_MISMATCH','MANIFEST_IDENTITY_MISMATCH','REQUIRED_NATIVE_FILE_UNVERIFIED','NATIVE_PATH_REDIRECTED','MANIFEST_CHANGED_DURING_CHECK','CONFIG_CHANGED_DURING_CHECK')
+  $Allowed = @('CONFIG_MISSING','SELECTOR_INVALID','NATIVE_OR_MANIFEST_MISSING','MANIFEST_HASH_MISMATCH','MANIFEST_IDENTITY_MISMATCH','REQUIRED_NATIVE_FILE_UNVERIFIED','NATIVE_PATH_REDIRECTED','MANIFEST_CHANGED_DURING_CHECK','CONFIG_CHANGED_DURING_CHECK','NATIVE_FILE_CHANGED_DURING_CHECK')
   $Report.code = if ($Allowed -ccontains $_.Exception.Message) { $_.Exception.Message } else { 'READONLY_PREFLIGHT_FAILED' }
 }
 $Report | ConvertTo-Json -Depth 8
