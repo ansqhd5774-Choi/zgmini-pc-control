@@ -117,7 +117,7 @@ function validateReceipt(receipt,completion,identity,config,hashes,completionSha
    return 'LEGACY_RECEIPT_PROOF_FILE_HASH_MISMATCH';
  }
  if(completion.coreEntrypointSha256!==receipt.coreEntrypointSha256||
-  JSON.stringify(completion.coreProofFileSha256)!==JSON.stringify(receipt.coreProofFileSha256))
+  PROOFS.some(file=>completion.coreProofFileSha256?.[path.posix.basename(file)]!==receipt.coreProofFileSha256?.[path.posix.basename(file)]))
   return 'LEGACY_RECEIPT_COMPLETION_PRODUCER_HASH_MISMATCH';
  if(!SHA64.test(receiptSha))return 'LEGACY_RECEIPT_HASH_INVALID';
  return null;
