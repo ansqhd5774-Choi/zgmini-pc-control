@@ -72,14 +72,17 @@ export function decodeClineSdkDevelopment(input, result, durationMs) {
       typeof result.outputText !== 'string') return fail('SDK_RESULT_MISMATCH');
   if (Buffer.byteLength(result.outputText,'utf8') > MAX_OUTPUT_BYTES) return fail('CLINE_OUTPUT_LIMIT');
   // Fail closed on unknown transcript block formats, rather than treating missing evidence as zero calls.
-  if (!Array.isArray(result.messages) || result.messages.length !== 2 ||
-      result.messages[0]?.role !== 'user' || result.messages[1]?.role !== 'assistant') return fail('SDK_TRANSCRIPT_INVALID');
-  for (const message of result.messages) {
-    if (!Array.isArray(message.content) || !message.content.length ||
+  if (!Array.isArray(result.messages) || result.messages.length < 2 ||
+      result.messages[0]?.role !== 'user') return fail('SDK_TRANSCRIPT_INVALID');
+  const assistantText = [];
+  for (const [index,message] of result.messages.entries()) {
+    if (!object(message) || message.role !== (index === 0 ? 'user' : 'assistant') ||
+        !Array.isArray(message.content) || !message.content.length ||
         message.content.some(block=>!object(block) || block.type !== 'text' || typeof block.text !== 'string')) return fail('SDK_TRANSCRIPT_INVALID');
+    if (index > 0) assistantText.push(message.content.map(b=>b.text).join(''));
   }
   if (result.messages[0].content.map(b=>b.text).join('') !== ready.prompt ||
-      result.messages[1].content.map(b=>b.text).join('') !== result.outputText) return fail('SDK_TRANSCRIPT_MISMATCH');
+      assistantText.join('') !== result.outputText) return fail('SDK_TRANSCRIPT_MISMATCH');
   let proposal;
   try {proposal=JSON.parse(result.outputText);} catch {return fail('CLINE_PATCH_JSON_INVALID');}
   const patch=validateDevelopmentPatch({...input,proposal});
