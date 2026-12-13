@@ -20,6 +20,12 @@ Therefore the archive successor draft MUST NOT be submitted through the existing
 ## What this draft does NOT establish
 The module only projects the schema and byte binding. Its only positive statuses are `DRAFT_SHAPE_VALID`, `DRAFT_REQUEST_SHAPE_VALID`, and `DRAFT_BYTES_MATCH`; each response explicitly sets `effectAuthorized:false`. The manifest requires `DRAFT_FOR_INDEPENDENT_REVIEW`, not APPROVED. It has no key, signature verifier, independent approver identity, repository event authentication, replay store, Windows receipt verifier, lock, file-system adapter, or installation authority. A source-controlled boolean/status or a GitHub issue label is not an independent effect approval.
 
+
+## Verified repository precedent discovered after this draft
+PR #4289 contains a real W06-only exact effect approval: manifest-only merge, exact manifest SHA, and post-merge owner-consent comment #7227805440. Separate PR #4293 supplies the independently pinned Windows owner runner and exact source closure; issue #4270 records successful use and later natural verification. This proves the repository already has a pattern that separates effect approval from execution-source approval. It does **not** authorize #6876: #4289 is fixed to V2 SHA eb3c... → V3 SHA 8944... and its request is spent. Do not reuse or broaden its manifest, comment, requestId, PR pins, or runner constants.
+
+For #6876, keep candidate-source PR and effect-approval PR separate. A dedicated later runner must pin both immutable merge SHAs, check owner consent after approval merge, verify exact manifest bytes and current Windows source/Task/Wrapper/CAS/lease/idle/backup/readback/rollback. The approval PR cannot contain its own merge SHA; that pin belongs in the later runner source. Detailed blueprint: `archive-successor-approval-architecture-6876.md`.
+
 ## Required before any implementation
 1. A separate workflow/event route with a different exact issue title/label and request schema. It must pin its own workflow checkout/control commit and authenticate actor/repository/event origin; do not widen the existing Sidecar B workflow.
 2. Independently authenticated effect approval whose approver is not the implementation actor. Bind approval to immutable candidate commit, exact target, before/after/rollback hashes, execution/Task/Wrapper lineage, expiry and one-shot request identity. The trust root and anti-replay persistence must be specified and reviewed before code can authorize anything.
