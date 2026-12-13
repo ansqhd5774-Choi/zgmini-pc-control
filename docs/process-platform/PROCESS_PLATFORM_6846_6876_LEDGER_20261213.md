@@ -162,3 +162,13 @@
 - 최신 HEAD의 CI: Node `49122929199`, CodeQL `49122929176`, Secret Scan `49122929147` 실행 중. PASS 증거 미확보.
 - #2296 이전 Node CI `49121133932` failure는 BEA fixture의 날짜 경과 `BEA_UNIT_OBSERVATION_STALE` 하나로 확인. 별도 #2298 / Draft PR #2299로 2026Q3 fixture만 변경; 제품 165일 freshness 규칙은 그대로. PR #2299 CI Node `49122650190`, CodeQL `49122650179` 실행 중.
 - #2296은 Draft/unmerged 유지, Legacy 25-test exact Windows verifier 및 70-test 통합 Windows verifier 아직 미실행/미회수. 운영 변경 0. #6876 8/14 (57.14%) 유지.
+
+
+## CI 확정 및 현재 HEAD 대기 상태 — 2026-12-13 KST
+
+- BEA 픽스처 분리 PR #2299 HEAD `cea32fd40345ae29acd40443da44d0928619c474`: Node CI `49122650190` SUCCESS, CodeQL `49122650179` SUCCESS, Source Secret Scan `49122650191` SUCCESS. 단일 테스트 fixture 변경이 기준 165일 freshness 조건 안에 복귀함. 제품 규칙/운영 데이터 변경은 없음. Draft/unmerged 유지.
+- Legacy PR #2296 최신 HEAD `f48446a363a576ef155a3ddac0cac92ecf13386f`: 기존 Node CI workflow의 `PC publication recovery tests` 명령에 `scripts/pc-writer/core-release-native.test.mjs` 추가. 이로써 신규 25개 receipt 시험이 자동 CI에 포함됨. PR changed files 4개, base 대비 5 ahead / 0 behind.
+- 최신 PR #2296 CI: Node `49122929199`에서 현재 Regression tests step 실행 중이며 PC publication recovery step 대기. CodeQL `49122929176` 실행 중, Secret Scan `49122929147` SUCCESS. 아직 전체 CI PASS/FAIL 확정되지 않았으므로 성공으로 보고하지 않는다.
+- 과거 Node CI failure `49121133932`의 BEA stale fixture 문제는 #2299에서 별도 수정했으며 #2299 자체 CI 전부 SUCCESS. 그러나 #2296 최신 head CI가 해당 fix를 base에 포함하지 않는 동안에는 동일 baseline failure 재발 가능. Merge 전에 PR #2299의 별도 승인/merge와 #2296 base 재검증이 필요할 수 있다.
+- PR #2296 Draft/open/unmerged. Legacy 25-case exact Windows verifier, combined 70-case Windows verifier 및 독립 코드 검토 미확보. 설치 권한 없음.
+- 총괄 보존 브랜치 원장 최신 추가 커밋은 본 갱신 후 기록. #6876 전체 진행률은 8/14 (57.14%) 유지.
