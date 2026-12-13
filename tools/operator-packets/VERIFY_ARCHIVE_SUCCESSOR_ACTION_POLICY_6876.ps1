@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $Repo = 'ansqhd5774-Choi/zgmini-pc-control'
-$Commit = 'REPLACE_WITH_FINAL_COMMIT_SHA'
+$Commit = '390b1e9e721bcee48ecf53705095880e289c79e0'
 $Node = 'E:\ZGmini\runtime\node.exe'
 $Git = 'C:\Program Files\Git\cmd\git.exe'
 $GH = 'C:\Program Files\GitHub CLI\gh.exe'
