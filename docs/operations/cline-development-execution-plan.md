@@ -29,3 +29,40 @@ R15 실패 및 복구: #6568 comment 7619244926. Operations SHA256 9D1870104C254
 DEV_HOST_EXECUTION_FAILED는 단독 원인이 아니다. 기존 결과의 stage=DEVELOPMENT_HOST와 cause.code/status/exitCode/signal/terminationVerified/cleanupFailed를 함께 읽는다. 원래 호스트 코드가 없으면 UNVERIFIED 및 diagnosticComplete=false다. stdout·stderr·stack·프로젝트 원문은 공개하지 않는다. 기존 공통 기술 결과 반환을 사용하며 모델·timeout·권한을 바꾸지 않는다.
 
 #7051은 기존 호출부가 Host 하위 코드를 보존하지 않았다. 총 실행 시간이나 Ollama HTTP 200만으로 당시 TIMEOUT 또는 SDK 성공을 확정하지 않는다. 원본 요청을 다시 실행해 과거 원인을 복원했다고 보고하지 않는다. 당시 요청은 codex/2258-reference-cycle-20261213의 tests/earnings-r5-reference-cycle-2258.test.mjs 한 파일만 승인한 제안이며, 다른 브랜치의 새 구현 명세로 확대하지 않는다.
+ 
+## 2026-12-13 — 요청·실행 capability 정합화 현행 기준
+
+이 절은 위 2026-12-11 기록의 역사적 마지막 완료점과 당시 다음 계획을 보존하면서, #7080의 현재 구현·검증 계약을 명시한다.
+
+### 정본 및 호출 경로
+- 단일 기능 정의: `controller/cline-development-request-contract.mjs`의 `CLINE_DEVELOPMENT_CAPABILITIES`. 요청 준비 측 `tools/pc-job-request.mjs`, 실행/결과 측 `controller/operations.mjs` 및 Adapter/SDK가 같은 정의를 import한다. 한도·지원 상태를 각 호출부에서 별도 복사하지 않는다.
+- 일반 GPT 채팅은 실제 분석과 작업 분해 후 기존 연결 GitHub 경로로 Owner-authenticated `pc-job` Issue를 제출한다. canonical title `pc-job`, label `pc-job`, compact `ZGMINI_PC_JOB_V1` body 및 고유 requestId를 사용한다. 요청에는 source repository/branch/SHA 및 exact approval manifest path/SHA를 연결한다.
+- 기존 Controller Stager는 이벤트 Owner/Issue/manifest byte hash 및 scope를 확인하고 Stage→Entry→Engine→Worker→fixed Host→Child 순으로 실행한다. 새 요청 분배기·workflow·Runner를 추가하지 않는다.
+- 기존 requester CLI는 `--prepare` 또는 `--submit`을 사용한다. Cline operation의 requiredStages는 현재 `proposal`만 허용한다. 예시: `node tools/pc-job-request.mjs --prepare <request.json> --required-stages proposal`. `test`, `apply`, `commit`, `pr`, `deployment`를 동시에 요구하면 API 호출 전 `DEVELOPMENT_CAPABILITY_UNSUPPORTED`로 거부한다. 제출 결과 SUBMITTED는 접수이지 실행·완료 증거가 아니다.
+- 요청 JSON 작성과 제출은 동일 요청·manifest를 재사용한다. 결과/전달이 불명확할 때 기존 requestId·Issue·ledger·private delivery recovery를 먼저 읽고, 동일 효과를 재제출하거나 모델을 다시 실행하지 않는다.
+
+### 실제 지원 범위와 한도
+- 현재 operation은 **proposal-only**다. 최대 승인 파일 64개, instruction 16KiB, prompt 48KiB, output 256KiB, SDK maxTokensPerTurn 2048, maxIterations 1, tools/modelTools disabled. API timeout 180초, Host timeout 195초; Host input 512KiB, output 1MiB. 이 값은 서로 다른 단위이며 토큰/JSON byte를 임의 환산하지 않는다.
+- Ollama 로컬 `qwen3:8b`와 pinned SDK 0.2.2 경로만 사용한다. 유료 API/fallback, 무단 모델 변경 또는 새 Runner는 추가하지 않는다.
+- Branch `codex/…`와 `fix/…`의 안전한 중첩 경로를 허용한다. main/master, 잘못된 ref, 예약 이름, traversal, 절대경로, Git 메타데이터·승인 외 경로는 계속 거부한다.
+- V2 partial edit은 각 파일의 pinned before SHA와 exact original text 매칭을 사용한다. 각 oldText는 정확히 한 번만 존재해야 하고 중복·겹침·누락·해시 불일치·승인 외 경로는 거부한다. 합성된 전체 after content와 hash는 기존 저장/전달 계약으로 반환한다. 기존 V1 full-file replacement도 계속 허용한다.
+- SDK 0.2.2 transcript는 user prompt와 assistant text-only 응답을 검증한다. 여러 assistant text block은 순서대로 결합해 outputText와 대조한다. tool event, 잘못된 role/type, 요청 prompt 불일치, 최종 응답 불일치는 거부한다. 정확히 두 메시지만 허용하는 과도한 가정은 사용하지 않는다.
+- capability 정의의 `proposalOnly=true`, `appliesFiles=false`, `executesTests=false`, `createsCommitOrPr=false`는 필수 표시다. Proposal 생성/검증은 실제 적용·시험·commit/PR·배포 완료가 아니다. 자동 채팅 재개도 보장하지 않는다.
+
+### 결과 판정
+- 결과 envelope의 기존 V1 호환성을 유지한다. `developmentStages`는 proposal 상태와 apply/test/commit-or-PR/deployment 상태를 각각 표시하며 실제 미실행 단계는 `NOT_EXECUTED`로 남긴다. `testProfile` 또는 요청에 적힌 시험 명칭은 시험 실행 PASS를 뜻하지 않는다.
+- Stage/Host/Child 하위 원인, 단계, exit code, signal, terminationVerified, cleanupFailed, diagnosticComplete를 보존한다. 증거가 없으면 UNVERIFIED이며 추정 원인으로 채우지 않는다.
+- private proposal 전달은 기존 비공개 저장소·requestId/source SHA/proposal SHA-256/byte count 기반 경로를 재사용한다. upload 실패는 보존된 proposal 전달만 복구하며 모델 재생성을 하지 않는다. 공개 결과에는 proposal source/patch를 노출하지 않는다.
+
+### 2026-12-13 검증 현황
+- 기존 Intake focused workflow에 Cline 전용 regression step을 추가했다. 새 Workflow/Runner는 만들지 않았다.
+- SDK 무결성 pin 누락을 발견하고 request contract / patch validator / adapter / sdk 4개 파일의 실측 SHA-256으로 갱신했다. 해시 계산은 변경 전 Main 4개 파일의 기존 pin과 4/4 일치로 검증했다.
+- Linux CI에서 고정 Windows Node 경로를 호출하는 2개 테스트는 Linux에서 명시적으로 skip하고 Windows에서 실행하도록 유지했다.
+- PR HEAD `ac94599619febe03abcbe8aa7cadbe8fc1c77b07`의 Intake focused regression Run `49110819277`: Cline capability/compatibility step PASS, 전체 Intake regression PASS, existing approval, maintenance preflight, independent CAS suites PASS. Public Event Negative Contract, Public PC Failure Observer, Controller Audit, Agent Handoff Evidence, Consumption R5, Migration Inventory, Development lifecycle advisory도 해당 HEAD에서 PASS.
+- D05 Readonly Source Tests Run `49110819256`은 실패했다. 실패는 변경하지 않은 `tests/writer-install-preimage-readonly.test.mjs:197`의 기존 Writer preimage manifest inventory가 `PREIMAGE_STAGE_MANIFEST_SCOPE_STOP`을 반환한 것이다. Cline 파일/테스트 범위 밖이며 해당 Writer manifest나 검사를 약화하지 않았다.
+- Cline SDK/Ollama mocked CI와 Linux skip은 실제 등록 Windows PC의 Cline/Ollama 운영 추론 실행을 대체하지 않는다. Controller 설치 및 대표 실사용 왕복은 별도 기존 승인 B 설치/사후검사 경로 완료 후 확인한다.
+
+### 마지막 완료점과 다음 행동
+- 최신 Cline 전용 regression step 및 전체 Intake regression PASS: Run `49110819277`, HEAD `ac94599619febe03abcbe8aa7cadbe8fc1c77b07`.
+- Public Intake 관측 pin과 필수 단계 목록은 새 workflow blob/8개 단계로 갱신했다. observer test fixture의 historical 7-step workflow 변환은 이전 Cline step line을 제거해 과거 pin을 보존한다.
+- 다음 필수 행동: 해당 최신 관측 정합화 commit의 CI 결과를 확인한다. 변경 영향 내 CI가 통과하면 Draft PR #7082를 검토 후 일반 소스 PR 절차로 Main 병합한다. 운영 변경이 실제 필요하면 그 뒤 현재 설치 preimage와 보호 상태를 읽고 기존 승인 manifest/CAS/backup/independent Watchdog B 절차로 선택 설치한다. 설치 완료 전 실제 모델 run을 운영 완료로 주장하지 않는다.
