@@ -1,4 +1,5 @@
-# #2292 read-only Native manifest preflight. No credentials, provider calls or writes.
+# #2292 ten-file read-only Native manifest preflight (4 SEC + 3 IONQ + 3 D1).
+# No credentials, provider calls or writes.
 # Execute on the approved Windows operator PC; output is metadata only.
 $ErrorActionPreference = 'Stop'
 $DataRoot = 'E:\ZGmini\data'
