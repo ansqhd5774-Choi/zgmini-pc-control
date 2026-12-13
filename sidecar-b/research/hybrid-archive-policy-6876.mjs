@@ -1,8 +1,10 @@
 // #6876 hybrid Archive policy model. Pure decision logic only; no side effects.
+import {createHash} from 'node:crypto';
 const HEX40=/^[a-f0-9]{40}$/;
 const HEX64=/^[a-f0-9]{64}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CORE_HASH=x=>HEX64.test(x??'');
+const receiptObjectHash=receipt=>createHash('sha256').update(JSON.stringify(receipt)).digest('hex');
 const NATIVE_COMPLETE=new Set(['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS']);
 const LEGACY_COMPLETE=new Set(['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS']);
 const NATIVE_EXECUTION_SCHEMA='ZGMINI_CORE_RELEASE_EXECUTION_V1';
@@ -85,7 +87,7 @@ function legacyDecision(input){
  * of Legacy: Legacy needs its own invocation receipt from the fixed launcher.
  */
 export function normalizeHybridExecutionMode(input={}){
- const {completed,launchReceipt,legacyInvocationReceipt,legacy}=input;
+ const {completed,launchReceipt,legacy,legacyProof}=input;
  if(!completed||completed.lane!=='core'||!HEX40.test(completed.coreCheckoutSourceSha??'')||
     !UUID.test(completed.coreCycleId??'')||!NATIVE_COMPLETE.has(completed.status))
   return Object.freeze({mode:'UNKNOWN',reason:'CORE_COMPLETION_NOT_VERIFIED'});
@@ -105,8 +107,27 @@ export function normalizeHybridExecutionMode(input={}){
      manifestSha256:release.manifestSha256,runId:native.runId,coreCycleId:completed.coreCycleId}
    :{mode:'UNKNOWN',reason:'NATIVE_EXECUTION_RECEIPT_MISMATCH'});
  }
- const legacyReceipt=Object.prototype.hasOwnProperty.call(input,'legacyInvocationReceipt')
-  ?legacyInvocationReceipt:launchReceipt?.legacyInvocation;
+ // A producer-authored receipt is never sufficient by itself. Require the
+ // independent fixed-path reader result, bound to this exact parsed receipt.
+ const legacyReceipt=legacyProof?.receipt;
+ const proofHashes=legacyProof?.coreProofFileSha256;
+ const proofValid=legacyProof?.status==='VERIFIED'&&
+  legacyProof?.code==='LEGACY_CORE_INVOCATION_PROOF_VERIFIED'&&
+  legacyProof?.independentProofVerified===true&&
+  legacyProof?.evidenceKind==='INDEPENDENT_CHECKOUT_FILE_READ'&&
+  legacyReceipt?.schema===LEGACY_EXECUTION_SCHEMA&&
+  HEX64.test(legacyProof.receiptSha256??'')&&
+  legacyProof.receiptObjectSha256===receiptObjectHash(legacyReceipt)&&
+  legacyProof.sourceSha===legacyReceipt.source&&
+  legacyProof.coreCycleId===legacyReceipt.coreCycleId&&
+  legacyProof.completionSha256===legacyReceipt.completionFileSha256&&
+  legacyProof.configSha256===legacyReceipt.configSha256&&
+  legacyProof.coreEntrypointSha256===legacyReceipt.coreEntrypointSha256&&
+  CORE_HASH(legacyProof.completionSha256)&&CORE_HASH(legacyProof.configSha256)&&
+  CORE_HASH(legacyProof.coreEntrypointSha256)&&
+  ['core-cycle-id.mjs','core-origin-runtime.mjs','core-origin-wmi.mjs'].every(name=>
+   CORE_HASH(proofHashes?.[name])&&proofHashes[name]===legacyReceipt.coreProofFileSha256?.[name]);
+ if(!proofValid)return Object.freeze({mode:'UNKNOWN',reason:'LEGACY_INDEPENDENT_PROOF_MISSING_OR_INVALID'});
  const started=Date.parse(legacyReceipt?.coreCycleStartedAt??'');
  const finished=Date.parse(legacyReceipt?.completedAt??'');
  const validLegacy=legacyReceipt?.schema===LEGACY_EXECUTION_SCHEMA&&
