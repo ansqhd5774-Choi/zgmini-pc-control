@@ -202,3 +202,10 @@
 - Windows exact-Blob 25-case packet은 여전히 실제 owner PC 실행 결과 미확보. Cross-repo 70-case packet도 Windows 실행 미확보. PR #2296 Draft/unmerged 및 독립 코드 리뷰·별도 effect approval 대기.
 - #6876 전체 완료 단계 8/14 = 57.14% 유지. 운영 파일/Task/VBS/config/V3/DB/D1/provider/data/scheduler 변경 0.
 - 관련 보고 댓글: #2296 [comment 7674432801](https://github.com/ansqhd5774-Choi/zgmini/pull/2296#issuecomment-7674432801), #6876 [comment 7674433246](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876#issuecomment-7674433246).
+
+## 70-case Windows packet Legacy source/test pin refresh (2026-12-13 KST)
+
+- `VERIFY_HYBRID_LEGACY_SUCCESSOR_6876.ps1` updated to use latest-mainline-aligned Legacy source/test pin `672499108a1be6054d56acf59e31cbfb3342a1dd` with source Blob `6818d035a51933607551da7498b4ce62e47cb3c5` and corrected 25-test Blob `a28eca6fc6ce0cf27b2423fc3bd4fa4b2d35f6df`.
+- Packet new Blob `b4aec22b91e205fa12ade741a06abb5866b0305c`. Existing Hybrid policy/test and adapter/test remain pinned at control repo commit `9015588ff130c069891e593e685d2144b6bdfc0e`.
+- Six remote input files fetched from immutable pins and matched expected blobs 6/6. Combined expected tests remain 25+39+6=70. Exact Windows execution still outstanding; no 70/70 claim.
+- #6876 comment added with this source-pin alignment evidence. Overall completion remains 8/14 (57.14%); no operating file, Task, DB, provider, scheduler or install changed.
