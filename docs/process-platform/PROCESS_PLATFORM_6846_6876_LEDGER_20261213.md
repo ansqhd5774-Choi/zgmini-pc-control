@@ -189,6 +189,6 @@
 - 수정된 시험 commit `672499108a1be6054d56acf59e31cbfb3342a1dd`, test Blob `a28eca6fc6ce0cf27b2423fc3bd4fa4b2d35f6df`; 시험 25개 유지. `buildLegacyCoreInvocationReceipt` 실행기 코드는 변경하지 않음.
 - Windows TEMP verifier repin: commit pin `672499108a1be6054d56acf59e31cbfb3342a1dd`, source Blob `6818d035a51933607551da7498b4ce62e47cb3c5`, corrected test Blob `a28eca6fc6ce0cf27b2423fc3bd4fa4b2d35f6df`, verifier Blob `2cc2fe69045cb6553b9d9cd5ee43e3a1c02beaa4`.
 - Latest #2296 branch HEAD `ce882f1b49e09315efded0681334b79d1bd26cdd`, current main 7 ahead / 0 behind, 4 changed files. Includes existing Node workflow step 16 adding the new PC recovery test.
-- Latest CI runs: Node `49123522755` pending, CodeQL `49123522790` pending, Secret Scan `49123522759` queued. Latest current-head CI is not yet complete; no PASS claimed.
+- Latest CI check: CodeQL `49123522790` SUCCESS and Secret Scan `49123522759` SUCCESS; Node `49123522755` remains in Regression tests, PC recovery stage pending. Latest current-head Node CI is not complete; no full PASS claimed.
 - Previous 2-failure report and BEA stale report remain historical; BEA fixture-only Draft PR #2299 had Node/CodeQL/Secret all SUCCESS, but remains unmerged and does not yet alter #2296 base.
 - 25-case Windows verifier and 70-case cross-repo Windows verifier still require owner PC execution. #6876 remains 8/14 (57.14%); no production/Task/VBS/DB/provider/scheduler/install change.
