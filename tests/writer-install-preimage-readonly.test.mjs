@@ -185,8 +185,8 @@ test('all real approvals/writer-preimage manifests pass single-source contract a
    // an active approval. Pin the exact Git blob; any edited or new invalid
    // manifest must still fail this inventory test.
    if(name==='d249-rpo-1883-20261212.json'){
-    const canonicalBytes=Buffer.from(bytes.toString('utf8').replace(/\\r\\n/g,'\\n'),'utf8');
-    const historicalBlob=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+canonicalBytes.length+'\\0'),canonicalBytes])).digest('hex');
+    const canonicalBytes=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8');
+    const historicalBlob=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+canonicalBytes.length+'\0'),canonicalBytes])).digest('hex');
     assert.equal(historicalBlob,'096b6b714419837c5fceb962df5b946fcb4b7d18',manifestPath);
     // #6870 was rejected before worker execution because its A approval
     // selected a scripts/research path outside the fixed writer preimage scope.
