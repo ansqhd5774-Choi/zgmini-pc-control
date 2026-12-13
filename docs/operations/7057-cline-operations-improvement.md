@@ -52,3 +52,8 @@
 - 독립 Linux Node v22.16.0, 6개 모듈 및 시험 파일 Git blob SHA 7/7 일치. 시험 blob f41dd3c6cde99291ed59b86da1e0e2e2f458e567.
 - node --test tests/controller-7057-monitor-cycle.test.mjs: 11/11 PASS, fail/skip/cancel 0, 135.632331ms. 합성 fixture 기반이며 운영 인증/adapter 검증 아님.
 - 기존 Node 무결성 13건과 합계 24개 시험 항목. 공식 단계 완료율 0% 유지. 다음 기존 운영 감시 호출 경로 확보 및 연결 검증. 운영 변경 없음.
+
+## 실제 예약 감시 조회 경로 정정
+- get 404는 호출 경로 문제로 한정. peek(jawbone_id, include_recent_runs:true) 성공, 예약 active, 기록 18/18 completed. 최신 16:32 KST 결과 INCOMPLETE / DEDUP_STATE_UNAVAILABLE, 양 저장소 조회 및 독립 체크섬 미완료. 권한 장애 미확정. 예약 완료와 업무 성공 분리.
+- 실제 저장 지침: 읽기 전용 GitHub, #6568 및 하위 이슈, 원본 바이트 검증, 과거 baseline 제외, requestId+content SHA256 중복 방지, prior run history 사용. 기존 후보 dedup의 requestId/sourceSha/hash 키는 원본 정합성용이며 감시 알림 중복 기준과 구분 필요. 기존 baseline 제외 fixture 및 과거 기록 불완전 시 알림 억제 검증 필요.
+- 예약 작업은 JS 모듈을 직접 실행하는 경로로 확인되지 않음. 별도 운영 adapter 존재를 가정하지 않는다. 자동화 변경 없이 Cline Controller 접수/실행/반환 병목 개선을 계속한다. 공식 진행률 0%, 이번 갱신 신규 시험 없음.
