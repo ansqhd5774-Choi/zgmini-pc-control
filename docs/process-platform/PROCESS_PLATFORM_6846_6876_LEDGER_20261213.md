@@ -18,7 +18,7 @@
 - 후속 변경 5: `ec6eb646aded9be21e143b5e247064b53a4fcc1b`, `2070c258c10ec99fad66cfd85baca678bea2e87b`, `587b90547528599a887cb0778cccf843d5b623cf` — 비권한형 별도 effect-approval draft와 33개 시험, fixture 수정.
 - 후속 변경 6: `d3f6c54f927766918b0ffc2f974a0f725e84ba9d`, `20e0a4ffd1f49949baf2e3c606a7668bed1d82fd` — 설계 문서와 Windows 검증 패킷.
 - 후속 변경 7: `4d9919d2615f1dacabd08a00bc6007bf75af6126`, `c4de2ac4150bb688679eeef23f49ca4a22a21889` — 실제 W06 승인 precedent 기반 분리 아키텍처와 기존 초안 경계 보완.
-- 현재 연구 브랜치 HEAD는 기준 판별기 대비 23 commits ahead / 0 behind (GitHub compare 재조회). 변경 파일 9개. 기존 모듈·시험 외에 effect approval draft, 33개 시험, 전용 Windows 패킷, 실제 W06 승인 precedent 문서를 추가했다. 27/27 및 33/33 기록은 로컬 Node 시험이라고 이전 보고됐으나 현재 회차에서 실행환경 로그를 직접 재수집하지 않았으므로 별도 운영 Windows 검증과 구분한다. Windows 패킷은 owner 실행 대기. Receiver/Admission의 기존 V3 manifest는 Archive runtime effect 승인이 아니므로 호환·재사용하지 않는다. 별도 Candidate-source PR, Effect-approval PR, 전용 Windows owner runner가 필요하다. Adapter·운영 적용은 미실행.
+- 현재 연구 브랜치 HEAD는 기준 판별기 대비 25 commits ahead / 0 behind (GitHub compare 재조회). 변경 파일 9개. 기존 모듈·시험 외에 effect approval draft, 33개 시험, 전용 Windows 패킷, 실제 W06 승인 precedent 문서를 추가했다. 27/27 및 33/33 기록은 로컬 Node 시험이라고 이전 보고됐으나 현재 회차에서 실행환경 로그를 직접 재수집하지 않았으므로 별도 운영 Windows 검증과 구분한다. Windows 패킷은 owner 실행 대기. Receiver/Admission의 기존 V3 manifest는 Archive runtime effect 승인이 아니므로 호환·재사용하지 않는다. 별도 Candidate-source PR, Effect-approval PR, 전용 Windows owner runner가 필요하다. Adapter·운영 적용은 미실행.
 
 ## 현재 단계 및 증거
 
@@ -104,5 +104,15 @@
 - Adapter 전용 6개 테스트 추가. Windows packet `VERIFY_ARCHIVE_SUCCESSOR_ACTION_POLICY_6876.ps1`는 immutable source commit `9015588ff130c069891e593e685d2144b6bdfc0e` 아래 네 Blob(정책·정책시험·adapter·adapter시험)을 hash-object로 확인하고 39+6=45 tests를 실행하도록 갱신. 현재 새 45-test Windows 결과는 대기.
 - 연구 branch compare: 기준 `6b2f364e...` 대비 23 ahead / 0 behind, 15 diff paths.
 - 상태 판정: 정확 Native/Legacy schema source 재확보 및 정책 코드 정합화 완료. 단 Legacy receipt writer는 별도 미병합 후보이며 stable `zgmini/main`에는 없음. Stable Entry manifest delta, approval, restore/rollback, 운영 PC read-only 및 Windows 신규 45 test 미완료. 8/14 (57.14%) 유지. 생산 코드/Task/VBS/config/V3/DB/D1/provider/예약 변경 0.
+
+
+## 최신 추가 — 45개 검증 패킷 정확한 TAP 수용 조건 강화 (2026-12-13 KST)
+
+- 현재 패킷 `tools/operator-packets/VERIFY_ARCHIVE_SUCCESSOR_ACTION_POLICY_6876.ps1`, Blob `17daf660c96818e0775499e45e58a87ff6bd668e`, commit `c42f7079ae8cd62adca9eb8e3bd1c3ba63ca378a`.
+- immutable 입력 commit `9015588ff130c069891e593e685d2144b6bdfc0e`의 원격 네 파일 SHA를 각각 재조회: Hybrid policy `97c3d900a26cceafe8ac1b88e420b8b0ccbff531`, Hybrid test `2ab7380d96a2c7ca74df03c7e754e7150f38629f`, adapter `0d2a35aabe68fca69baac8166eb8d7dc21191976`, adapter test `8ae661b29e713dcbc4b2fea2f6b3a20707f3d057`. 선언 테스트 수는 각각 39 + 6 = 45.
+- 이전 패킷은 exit code만 확인했다. 새 패킷은 각 TAP의 `# pass`와 `# fail`을 개별 확인하고 정확히 39/0 및 6/0을 충족해야 전체 PASS를 반환하도록 수정.
+- GitHub 원격 파일과 예상 Blob/테스트 선언 수는 재확인 완료. **실제 Windows 실행 결과는 여전히 미수신**. 본 회차에서 Windows 실행을 했다고 주장하지 않는다.
+- 전체 연구 브랜치 compare는 기준 판별기 대비 25 ahead / 0 behind, 15 diff paths. 총괄 보존 원장 작성 외 production/Task/VBS/DB/provider/예약 실행 효과 0.
+- 8/14 단계 (57.14%) 유지. 다음 게이트는 소유자 PC에서 이 최신 패킷을 실행해 네 Blob, 네 syntax, 45/45 TAP 전문 및 JSON 결과를 회수하는 것.
 
 마지막 확인: 2026-12-13 KST. 이 원장 작성은 기록 정합화이며, 운영 설치·Task 시작·DB/provider 호출은 수행하지 않는다.
