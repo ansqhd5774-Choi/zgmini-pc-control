@@ -454,3 +454,42 @@ test('20 stderr consumed without disclosure', async () => {
     false
   );
 });
+
+test('21 lifecycle milestones preserve ordered completed evidence', async () => {
+  const f=fixture();
+  const pending=f.run();
+  f.child.stdout.emit('data',Buffer.from('ok'));
+  f.close();
+  const result=await pending;
+  const keys=['tempReadyMs','spawnReturnedMs','firstOutputMs','exitObservedMs','closeObservedMs','hostFinishedMs'];
+  const values=keys.map(k=>result.hostTiming[k]);
+  assert.ok(values.every(v=>Number.isSafeInteger(v)&&v>=0));
+  assert.deepEqual(values,[...values].sort((a,b)=>a-b));
+  assert.equal(result.stdout,'ok');
+});
+
+test('22 timeout without close does not fabricate milestones', async () => {
+  const f=fixture();
+  const pending=f.run();
+  f.fire(TIMEOUT_MS);
+  f.fire(CLOSE_GRACE_MS);
+  const result=await pending;
+  assert.equal(result.status,'STATE_UNKNOWN');
+  assert.equal(result.terminationVerified,false);
+  assert.equal(result.hostTiming.closeObservedMs,undefined);
+  assert.equal(result.hostTiming.firstOutputMs,undefined);
+  assert.ok(Number.isSafeInteger(result.hostTiming.hostFinishedMs));
+  assert.equal(f.state.cleanupCalls.length,0);
+});
+
+test('23 verified timeout preserves exit and close milestones', async () => {
+  const f=fixture();
+  const pending=f.run();
+  f.fire(TIMEOUT_MS);
+  f.close(null,'SIGTERM');
+  const result=await pending;
+  assert.equal(result.code,'TIMEOUT');
+  assert.equal(result.terminationVerified,true);
+  assert.ok(result.hostTiming.hostFinishedMs>=result.hostTiming.closeObservedMs);
+  assert.equal(f.state.cleanupCalls.length,1);
+});
