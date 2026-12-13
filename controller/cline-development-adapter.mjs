@@ -2,13 +2,13 @@
 // The caller must authenticate the approval and acquire the pinned originals independently.
 // This adapter does not spawn processes, write files, execute proposals, or grant permissions.
 import { createHash } from 'node:crypto';
-import { validateDevelopmentRequest } from './cline-development-request-contract.mjs';
+import { CLINE_DEVELOPMENT_CAPABILITIES, validateDevelopmentRequest } from './cline-development-request-contract.mjs';
 import { validateDevelopmentPatch } from './cline-development-patch-validator.mjs';
 
 export const CLINE_DEVELOPMENT_MODEL = 'qwen3:8b';
 export const CLINE_DEVELOPMENT_PROVIDER = 'ollama';
-const MAX_PROMPT_BYTES = 48 * 1024;
-const MAX_OUTPUT_BYTES = 256 * 1024;
+const MAX_PROMPT_BYTES = CLINE_DEVELOPMENT_CAPABILITIES.maxPromptBytes;
+const MAX_OUTPUT_BYTES = CLINE_DEVELOPMENT_CAPABILITIES.maxOutputBytes;
 const sha = value => createHash('sha256').update(value, 'utf8').digest('hex');
 const fail = code => ({status:'ADAPTER_REJECTED', code});
 const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -67,7 +67,7 @@ export function decodeClineDevelopment(input, stdout, exitCode) {
 export function decodeClineSdkDevelopment(input, result, durationMs) {
   const ready = prepareClineDevelopment(input);
   if (ready.status !== 'ADAPTER_READY') return ready;
-  if (!object(result) || result.status !== 'completed' || result.iterations !== 1 ||
+  if (!object(result) || result.status !== 'completed' || result.iterations !== CLINE_DEVELOPMENT_CAPABILITIES.maxIterations ||
       result.usage?.totalCost !== 0 || !Number.isSafeInteger(durationMs) || durationMs < 0 ||
       typeof result.outputText !== 'string') return fail('SDK_RESULT_MISMATCH');
   if (Buffer.byteLength(result.outputText,'utf8') > MAX_OUTPUT_BYTES) return fail('CLINE_OUTPUT_LIMIT');
