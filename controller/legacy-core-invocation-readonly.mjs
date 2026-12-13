@@ -32,7 +32,7 @@ const fail=code=>Object.freeze({status:'UNVERIFIED',code,
  d1Writes:0,sqliteOpened:false});
 const samePath=(a,b)=>path.win32.normalize(a).toLowerCase()===path.win32.normalize(b).toLowerCase();
 const isoMs=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))?Date.parse(value):null;
-const expectedParentLine=String.raw`"E:\ZGmini\runtime\node.exe" "E:\ZGmini\data\pc-writer\core-release-entry.mjs" --publish`;
+const expectedParentLine='"E:\ZGmini\runtime\node.exe" "E:\ZGmini\data\pc-writer\core-release-entry.mjs" --publish'
 const expectedParentLineSha256=digest(Buffer.from(expectedParentLine,'utf8'));
 
 function safeJson(bytes,code){
@@ -176,9 +176,13 @@ export function readLegacyCoreInvocationProof({
   const receiptBytes=read(RECEIPT_FILE,DATA_ROOT,2_000_000);
   const completionBytes=read(COMPLETION_FILE,DATA_ROOT,2_000_000);
   const config=safeJson(configBytes,'LEGACY_RECEIPT_CONFIG_JSON_INVALID');
-  const receipt=safeJson(receiptBytes,'LEGACY_RECEIPT_JSON_INVALID');
+  const envelope=safeJson(receiptBytes,'LEGACY_RECEIPT_JSON_INVALID');
+  const receipt=envelope.legacyInvocation;
   const completion=safeJson(completionBytes,'LEGACY_RECEIPT_COMPLETION_JSON_INVALID');
-  const configSha256=digest(configBytes),receiptSha256=digest(Buffer.from(JSON.stringify(receipt),'utf8'));
+  if(envelope.status!=='CHILD_EXIT_OBSERVED'||envelope.exitCode!==0||
+   envelope.source!==receipt?.source||envelope.runId!==receipt?.runId||
+   envelope.legacyInvocationStatus!=='VERIFIED'||!receipt)return fail('LEGACY_RECEIPT_ENVELOPE_INVALID');
+  const configSha256=digest(configBytes),receiptSha256=digest(receiptBytes);
   const completionSha256=digest(completionBytes);
   const identity=identityReader(SOURCE_ROOT,{configFile:CONFIG_FILE});
   if(identity?.status!=='VERIFIED'||identity.sourceSha!==config.source||
