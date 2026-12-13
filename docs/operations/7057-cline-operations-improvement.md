@@ -71,3 +71,10 @@
 - 실제 브랜치 소스/시험 추출, JS 모의 EventEmitter/Buffer/monotonic clock 및 경로 검증 환경에서 23/23 PASS (기존20+신규3). Node 네이티브 실행 및 운영 증거 아님. 공식 0%. 다음: 실제 Node 시험 경로 확보, 반환 통합 검증. 기존 timeout/SDK/운영 설정 불변.
 
 - Controller 실제 필터 및 공개 projection 연결 격리시험 6/6 PASS: 정상, 음수/소수/미등록 키, 부분값, Infinity, 문자열, 미존재. Node/운영 실행 미확인.
+
+## 2026-12-13 21:38 KST — PR #7085 main 병합 충돌 해소 · 네이티브 Node/CI 검증 · 무관 실패 분리
+- `origin/main` 병합 충돌(`controller/operations.mjs`) 해소: `developmentHostFailureEvidence`와 `hostFailure` 동시 보존, `tests/controller-7057-host-failure-projection.test.mjs` 인자 정합 반영 (커밋 `b6756b98897270441ede2fa951420dddce38478b`).
+- 로컬 Node v24.19.0 네이티브 실행 8개 시험 파일 **68/68 PASS** (`fail/skip/cancel/todo 0`, `exit 0`): Host lifecycle 23/23, failure projection 9/9, monitor cycle 11/11, monitor integrity 13/13, child failure diagnostic, audit/workflow 회귀 포함.
+- Draft PR #7085 hosted CI (`b6756b98897270441ede2fa951420dddce38478b`): **7/8 PASS** (`ZGMINI Controller Audit Contract Source Tests / source-only`, `regression`, `audit`, `handoff-source-tests`, `maintain-source-and-receipts`, `hosted-negative-contracts`, `consumption-readback`).
+- 1건 실패(`ZGMINI D05 Readonly Source Tests / source-only`, 206/207, `PREIMAGE_STAGE_MANIFEST_SCOPE_STOP`) 원인 분리: `main`에 기존 존재하는 `#7057` 무관 manifest 2건(`approvals/writer-preimage/chart-2028-credit-supply-20261210.json` 내 `.ts` 경로, `approvals/writer-preimage/d249-rpo-1883-20261212.json` 내 `scripts/research/` 경로)이 `preimage-manifest-contract.mjs` 허용 규칙과 불일치. `#7057` 범위 외이므로 수정하지 않음.
+- Draft PR #7085 미병합 유지, 운영 런타임/설정 변경 없음.
