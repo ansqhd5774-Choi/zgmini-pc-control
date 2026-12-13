@@ -72,12 +72,12 @@ function fixture(){
  const identityReader=()=>{identityReads++;return structuredClone(identity);};
  const gitBlob=(_source,p)=>Buffer.from(coreBytes[p]??[]);
  return {receipt,completion,proofHashes,files,readCounts,
-  readFixed,identityReader,gitBlob,
+  readFixed,identityReader,gitBlob,gitStatus:()=>'',
   realpath:p=>p};
 }
 function read(f,changes={}){return readLegacyCoreInvocationProof({
  platform:'win32',readFixed:f.readFixed,identityReader:f.identityReader,
- gitBlob:f.gitBlob,realpath:f.realpath,...changes,
+ gitBlob:f.gitBlob,gitStatus:f.gitStatus,realpath:f.realpath,...changes,
 });}
 function setReceipt(f){
  const file=HOME+'/local-core-release-last-run.json';
@@ -130,6 +130,8 @@ test('wrong approved HEAD, config source or config hash blocks',()=>{
  const g=fixture();g.files.set(HOME+'/config.json',Buffer.from(JSON.stringify({
   enabled:true,collectionTarget:'pc',source:'a'.repeat(40)})));
  assert.equal(read(g).status,'UNVERIFIED');
+ const dirty=fixture();dirty.gitStatus=()=> ' M scripts/pc-writer/core-origin-wmi.mjs';
+ assert.equal(read(dirty).code,'LEGACY_RECEIPT_WORKTREE_NOT_CLEAN');
  const h=fixture();h.receipt.configSha256='f'.repeat(64);
  setReceipt(h);
  assert.equal(read(h).status,'UNVERIFIED');
