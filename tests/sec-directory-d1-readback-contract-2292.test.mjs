@@ -50,3 +50,39 @@ test('oversized body is rejected before JSON parsing',async()=>{
  const r=await inspectSecDirectoryRows({query:async()=>[{body:'X'.repeat(2000001),stored_at:Date.parse('2026-12-12T12:00:00Z')}],parseIonq,parseDirectory,now});
  assert.equal(r.status,'STATE_UNKNOWN');assert.deepEqual(r.results.map(x=>x.status),['INVALID_BODY','INVALID_BODY']);
 });
+
+test('readback sends exactly two fixed parameterized SELECTs and no mutations',async()=>{
+ const seen=[];
+ const result=await inspectSecDirectoryRows({
+  query:async(sql,params)=>{seen.push({sql,params});return query(sql,params);},
+  parseIonq,parseDirectory,now
+ });
+ assert.equal(result.status,'PASS');
+ assert.deepEqual(seen,[
+  {sql:'SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=?',params:[SEC_IONQ_KEY]},
+  {sql:'SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=?',params:[SEC_DIRECTORY_KEY]}
+ ]);
+ assert.equal(result.providerCalls,0);
+ assert.equal(result.d1Writes,0);
+ assert.equal(result.operationalWrites,0);
+});
+test('one missing key does not prevent readback of the other key',async()=>{
+ const seen=[];
+ const result=await inspectSecDirectoryRows({
+  query:async(sql,params)=>{seen.push(params[0]);return params[0]===SEC_IONQ_KEY?[]:query(sql,params);},
+  parseIonq,parseDirectory,now
+ });
+ assert.deepEqual(seen,[SEC_IONQ_KEY,SEC_DIRECTORY_KEY]);
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.deepEqual(result.results.map(x=>x.status),['MISSING','VALID']);
+});
+test('malformed stored body does not disclose raw content or block second key',async()=>{
+ const secret='private-raw-sec-body';
+ const result=await inspectSecDirectoryRows({
+  query:async(sql,params)=>params[0]===SEC_IONQ_KEY?[{body:secret,stored_at:Date.parse('2026-12-12T12:00:00Z')}]:query(sql,params),
+  parseIonq,parseDirectory,now
+ });
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.deepEqual(result.results.map(x=>x.status),['INVALID_CONTRACT','VALID']);
+ assert.ok(!JSON.stringify(result).includes(secret));
+});
