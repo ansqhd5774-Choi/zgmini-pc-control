@@ -192,3 +192,13 @@
 - Latest CI check: CodeQL `49123522790` SUCCESS and Secret Scan `49123522759` SUCCESS; Node `49123522755` remains in Regression tests, PC recovery stage pending. Latest current-head Node CI is not complete; no full PASS claimed.
 - Previous 2-failure report and BEA stale report remain historical; BEA fixture-only Draft PR #2299 had Node/CodeQL/Secret all SUCCESS, but remains unmerged and does not yet alter #2296 base.
 - 25-case Windows verifier and 70-case cross-repo Windows verifier still require owner PC execution. #6876 remains 8/14 (57.14%); no production/Task/VBS/DB/provider/scheduler/install change.
+
+## 최신 #2296 CI 결과 확정 — PC recovery 134/134 PASS (2026-12-13 KST)
+
+- 최신 head `ce882f1b49e09315efded0681334b79d1bd26cdd` Node CI run `49123522755`: 전체 FAILURE. Regression tests 6,989 / 6,978 pass / 1 fail / 7 skipped / 3 todo. 유일 실패는 BEA test fixture의 `BEA_UNIT_OBSERVATION_STALE` (`tests/earnings-bea-unit-nipa-public-projection-r1.test.mjs:126`). 이는 별도 #2299 fixture-only 수정 영역이며, 해당 PR의 Node CI / CodeQL / Secret scan은 모두 SUCCESS지만 아직 Draft/unmerged.
+- 같은 최신 head의 기존 `PC publication recovery tests` step **SUCCESS 134/134 PASS, 0 failed**. 이 step에 `scripts/pc-writer/core-release-native.test.mjs`를 추가했으며, 신규 Legacy Core receipt 25개 테스트도 이 134개에서 통과.
+- CodeQL run `49123522790` SUCCESS, Source Secret Scan `49123522759` SUCCESS.
+- 결론: Legacy producer 소스/25 tests/자동 CI 실행 경로는 GitHub Linux Node CI의 PC recovery group에서 PASS. 전체 Node workflow는 BEA fixture stale 1건 때문에 실패로 남음. BEA 픽스처 fix를 #2296에 섞지 않으며 별도 PR 유지.
+- Windows exact-Blob 25-case packet은 여전히 실제 owner PC 실행 결과 미확보. Cross-repo 70-case packet도 Windows 실행 미확보. PR #2296 Draft/unmerged 및 독립 코드 리뷰·별도 effect approval 대기.
+- #6876 전체 완료 단계 8/14 = 57.14% 유지. 운영 파일/Task/VBS/config/V3/DB/D1/provider/data/scheduler 변경 0.
+- 관련 보고 댓글: #2296 [comment 7674432801](https://github.com/ansqhd5774-Choi/zgmini/pull/2296#issuecomment-7674432801), #6876 [comment 7674433246](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876#issuecomment-7674433246).
