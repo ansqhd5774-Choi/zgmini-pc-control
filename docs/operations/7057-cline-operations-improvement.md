@@ -65,3 +65,7 @@
 ## Controller 계측 후보 검증
 - 7d41dda0502fff87cca0391e016d8ddedfbb1362 계측 7개 구현, d89ca95d7433a04315f3e4008436f345ba7d572c 승인/입력 거절 및 SDK import 귀속 수정. 원문 검증 완료.
 - 실제 projection 함수 추출 격리 시험 6/6 PASS: PASS/BLOCKED/STATE_UNKNOWN 숫자 7개 보존 및 stdout 제외, NaN/Infinity/문자열 제외. 실제 Worker 실행/Node 회귀시험 아님. Child 내부 및 외부 엔진 시간은 미계측. 공식 진행률 0%. 다음: 실제 회귀시험과 Child 내부 계측 설계.
+
+## Host lifecycle 계측 및 격리 회귀시험
+- Host d360502a20fbe2b3fb3d938cc161a97655ede357, Controller d16d0af46e6fee8ea1cecdadf6d24074732f5b7b, 시험 1a827cc898003d6693b73e18401a4a215985355f.
+- 실제 브랜치 소스/시험 추출, JS 모의 EventEmitter/Buffer/monotonic clock 및 경로 검증 환경에서 23/23 PASS (기존20+신규3). Node 네이티브 실행 및 운영 증거 아님. 공식 0%. 다음: 실제 Node 시험 경로 확보, 반환 통합 검증. 기존 timeout/SDK/운영 설정 불변.
