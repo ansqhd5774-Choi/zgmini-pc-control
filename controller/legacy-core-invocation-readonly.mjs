@@ -142,7 +142,7 @@ export function classifyLegacyCoreInvocationProof({
   childCreatedAtMs:receipt.childCreatedAtMs,
   operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,
  });
-});
+}
 
 /**
  * Read only the fixed operator-owned paths. Dependencies are injectable for
