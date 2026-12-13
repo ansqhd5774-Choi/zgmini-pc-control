@@ -1,0 +1,30 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "9a9f56c92001795ba849d4ad87008233fd7b87d0",
+  "targetSha": "ade0da5467ffc27e43ffb2b4d97954cfef4f6e24",
+  "sourceMainSha": "045dd7f64d3cb9d36377c7a0679d7635cca5aa20",
+  "targetBranch": "codex/sec-directory-native-overlay-2292-20261213",
+  "customPaths": [
+    "config/operations.json",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "740445695e1cb03cb0ddaeb1daa14efde9b79b9c3e4dbb1ed1a021c2eb72246c"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "fffd8faaa45ede7af8ec081ab925fbadbc2b4a1a6107a82dfa3ddc6ac55f2ab5"
+    },
+    {
+      "path": "controller/sec-directory-d1-readback-contract.mjs",
+      "sha256": "46a22fd86486eb4c10ea86142feb440bb5f7988af9b0dd6e3bfa75caf38a12d5"
+    },
+    {
+      "path": "controller/sec-directory-d1-readback-readonly.mjs",
+      "sha256": "c56f6f2b07701e045c9a3a6f970e4b49f63b5818b537db3680efa84d807835eb"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/045dd7f64d3cb9d36377c7a0679d7635cca5aa20"
+}
