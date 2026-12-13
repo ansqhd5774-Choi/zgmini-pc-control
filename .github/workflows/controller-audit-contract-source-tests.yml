@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'controller/operations.mjs'
+      - 'controller/cline-development-host.mjs'
+      - 'tests/controller-cline-development-host.test.mjs'
       - 'controller/common.mjs'
       - 'tools/maintenance-contract.mjs'
       - 'tools/update.mjs'
@@ -75,3 +77,5 @@ jobs:
           tests/controller-preswitch-reconcile.test.mjs
       - name: Run Cline bounded child diagnostics regression
         run: node --test tests/controller-cline-development-child-failure-diagnostic.test.mjs
+      - name: Run Cline Host lifecycle regression
+        run: node --test tests/controller-cline-development-host.test.mjs
