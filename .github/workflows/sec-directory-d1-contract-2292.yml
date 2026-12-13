@@ -9,6 +9,7 @@ on:
       - 'config/operations.json'
       - 'tests/sec-directory-d1-readback-contract-2292.test.mjs'
       - 'tests/sec-directory-d1-readback-native-2292.test.mjs'
+      - 'tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1'
       - '.github/workflows/sec-directory-d1-contract-2292.yml'
   workflow_dispatch:
 permissions:
