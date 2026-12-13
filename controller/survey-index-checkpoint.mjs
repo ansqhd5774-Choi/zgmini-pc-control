@@ -82,7 +82,22 @@ export function verifySurveyCandidate(candidate, sourceTree) {
 }
 
 function occurrenceKey(item) {
-  return [item.batch, item.evidencePath, item.evidenceSha, item.sourceCommit].join('\0');
+  return [item.batch, item.path ?? item.evidencePath, item.blobSha ?? item.evidenceSha,
+    item.sourceCommit ?? 'SOURCE_COMMIT_UNKNOWN'].join('\0');
+}
+
+function normalizeSourcePins(value, fallback = null) {
+  const raw = value === undefined ? fallback : value;
+  if (raw === null || raw === undefined) return null;
+  const values = Array.isArray(raw) ? raw : [raw];
+  if (values.length === 0) throw fail('SURVEY_SOURCE_COMMIT_INVALID');
+  return stableUnique(values.map(x => safeSha(x, 'SURVEY_SOURCE_COMMIT_INVALID')));
+}
+
+function sameSourcePins(left, right) {
+  const a = normalizeSourcePins(left);
+  const b = normalizeSourcePins(right);
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 export function mergeSurveyEntries(existingEntries = [], candidates = []) {
@@ -102,12 +117,21 @@ export function mergeSurveyEntries(existingEntries = [], candidates = []) {
       ...entry,
       status: existing.status,
       reason: existing.reason ?? null,
-      sourceCommits: stableUnique(existing.sourceCommits ?? [entry.sourceCommit]),
-      evidenceOccurrences: [...(existing.evidenceOccurrences ?? [{
+      sourceCommits: normalizeSourcePins(existing.sourceCommits, entry.sourceCommit),
+      evidenceOccurrences: (existing.evidenceOccurrences ?? [{
         batch: entry.batch,
         path: entry.evidencePath,
         blobSha: entry.evidenceSha,
-      }])],
+        sourceCommit: entry.sourceCommit,
+      }]).map(x => ({
+        batch: x.batch,
+        path: x.path ?? x.evidencePath,
+        blobSha: x.blobSha ?? x.evidenceSha,
+        sourceCommit: normalizeSourcePins(x.sourceCommit,
+          (existing.sourceCommits ?? [entry.sourceCommit]).length === 1
+            ? (existing.sourceCommits ?? [entry.sourceCommit])[0]
+            : null)?.[0] ?? null,
+      })),
     });
   }
 
@@ -126,18 +150,13 @@ export function mergeSurveyEntries(existingEntries = [], candidates = []) {
     if (prior) {
       prior.sourceCommits = stableUnique([...prior.sourceCommits, entry.sourceCommit]);
       const occurrences = new Map(
-        prior.evidenceOccurrences.map(x => [occurrenceKey({
-          batch: x.batch, evidencePath: x.path, evidenceSha: x.blobSha,
-          sourceCommit: x.sourceCommit ?? entry.sourceCommit,
-        }), x]),
+        prior.evidenceOccurrences.map(x => [occurrenceKey(x), x]),
       );
-      const occurrenceId = occurrenceKey({
-        batch: entry.batch, evidencePath: entry.evidencePath,
-        evidenceSha: entry.evidenceSha, sourceCommit: entry.sourceCommit,
-      });
-      occurrences.set(occurrenceId, occurrence);
+      const occurrenceWithSource = { ...occurrence, sourceCommit: entry.sourceCommit };
+      occurrences.set(occurrenceKey(occurrenceWithSource), occurrenceWithSource);
       prior.evidenceOccurrences = [...occurrences.values()]
-        .sort((a, b) => a.batch - b.batch || a.path.localeCompare(b.path));
+        .sort((a, b) => a.batch - b.batch || a.path.localeCompare(b.path) ||
+          String(a.sourceCommit).localeCompare(String(b.sourceCommit)));
       if (candidate.status === 'UNKNOWN') {
         prior.status = 'UNKNOWN';
         prior.reason = candidate.reason ?? 'SOURCE_VERIFICATION_UNKNOWN';
@@ -149,7 +168,7 @@ export function mergeSurveyEntries(existingEntries = [], candidates = []) {
       status: candidate.status,
       reason: candidate.reason ?? null,
       sourceCommits: [entry.sourceCommit],
-      evidenceOccurrences: [occurrence],
+      evidenceOccurrences: [{ ...occurrence, sourceCommit: entry.sourceCommit }],
     });
   }
 
@@ -229,6 +248,7 @@ export function createSurveyCheckpoint({ branch, sourceBaseCommit, baselineIndex
       batch: item.batch,
       path: safePath(item.path),
       blobSha: safeSha(item.blobSha, 'SURVEY_LEDGER_BLOB_INVALID'),
+      sourceCommit: normalizeSourcePins(item.sourceCommit),
     };
   });
   if (new Set(manifest.map(x => x.path)).size !== manifest.length) {
@@ -265,7 +285,8 @@ export function advanceSurveyCheckpoint(checkpoint, completion) {
   if (!manifestItem) throw fail('SURVEY_CHECKPOINT_SEQUENCE_OUT_OF_RANGE');
   const completed = checkpoint.completedLedgers[sequence];
   if (completed) {
-    if (completed.path === completion.path && completed.blobSha === completion.blobSha) {
+    if (completed.path === completion.path && completed.blobSha === completion.blobSha &&
+        completed.batch === completion.batch) {
       return { ...checkpoint, status: 'NOOP' };
     }
     throw fail('SURVEY_CHECKPOINT_LEDGER_CHANGED');
@@ -291,6 +312,7 @@ export function advanceSurveyCheckpoint(checkpoint, completion) {
         batch: manifestItem.batch,
         path: manifestItem.path,
         blobSha: manifestItem.blobSha,
+        sourceCommit: manifestItem.sourceCommit,
         parentHeadSha,
         indexBlobSha: readbackSha,
       },
@@ -315,7 +337,8 @@ export function verifyCheckpointResume(checkpoint, remoteIndexBlobSha, manifest)
   for (let i = 0; i < manifest.length; i++) {
     if (manifest[i].path !== checkpoint.ledgerManifest[i].path ||
         manifest[i].blobSha !== checkpoint.ledgerManifest[i].blobSha ||
-        manifest[i].batch !== checkpoint.ledgerManifest[i].batch) {
+        manifest[i].batch !== checkpoint.ledgerManifest[i].batch ||
+        !sameSourcePins(manifest[i].sourceCommit, checkpoint.ledgerManifest[i].sourceCommit)) {
       throw fail('SURVEY_RESUME_MANIFEST_DRIFT');
     }
   }
