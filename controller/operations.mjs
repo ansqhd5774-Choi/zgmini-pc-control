@@ -1,4 +1,4 @@
-import {coreSourceContextForDataRoot,coreRecordSourceBinding} from './core-source-context.mjs';
+import {coreSourceContextForDataRoot,coreRecordSourceBinding,publicTechnicalCode} from './core-source-context.mjs';
 import {nativeCoreForDataRoot} from './core-native-readonly.mjs';
 import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
 import {inspectClineCommunicationReadonly} from './cline-communication-readonly.mjs';
@@ -331,6 +331,15 @@ export function classifyDevelopmentChildFailure(child){
  return 'DEV_CHILD_RESULT_NOT_AUTHORIZED';
 }
 
+export function developmentHostFailureEvidence(host){
+ const code=publicTechnicalCode(host?.code);
+ return {stage:'DEVELOPMENT_HOST',cause:{code:code??'UNVERIFIED',
+  status:['FAILED','BLOCKED','REJECTED','STATE_UNKNOWN','COMPLETED'].includes(host?.status)?host.status:'UNKNOWN',
+  exitCode:Number.isInteger(host?.exitCode)&&host.exitCode>=-2147483648&&host.exitCode<=2147483647?host.exitCode:null,
+  ...(typeof host?.signal==='string'&&/^SIG[A-Z0-9]{1,16}$/.test(host.signal)?{signal:{code:host.signal}}:{}),
+  terminationVerified:host?.terminationVerified===true,cleanupFailed:host?.cleanupFailed===true},
+  diagnosticComplete:code!==null};
+}
 export async function runOperation(request,context){
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
  if(request.operation==='process-inventory-readonly'){const result=await inspectProcessInventoryReadonly(context.processInventoryOptions??{}),native=nativeCoreForDataRoot(dataRoot);return native&&native.mode!=='LEGACY'?{...result,nativeCore:native}:result;}
@@ -422,6 +431,7 @@ export async function runOperation(request,context){
   if(hostResult?.status==='STATE_UNKNOWN'){
    return {
     ...blocked('DEV_HOST_TERMINATION_UNVERIFIED'),
+    ...developmentHostFailureEvidence(hostResult),
      modelInferenceCalls:null,
      providerCalls:null,
     status:'STATE_UNKNOWN',
@@ -436,6 +446,7 @@ export async function runOperation(request,context){
      hostResult.cleanupFailed===true){
    return {
     ...blocked('DEV_HOST_EXECUTION_FAILED'),
+    ...developmentHostFailureEvidence(hostResult),
      modelInferenceCalls:null,
      providerCalls:null,
     terminationVerified:
