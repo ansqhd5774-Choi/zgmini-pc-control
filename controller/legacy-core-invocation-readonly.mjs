@@ -32,7 +32,7 @@ const fail=code=>Object.freeze({status:'UNVERIFIED',code,
  d1Writes:0,sqliteOpened:false});
 const samePath=(a,b)=>path.win32.normalize(a).toLowerCase()===path.win32.normalize(b).toLowerCase();
 const isoMs=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))?Date.parse(value):null;
-const expectedParentLine=String.raw`"E:\\ZGmini\\runtime\\node.exe" "E:\\ZGmini\\data\\pc-writer\\core-release-entry.mjs" --publish`;
+const expectedParentLine=String.raw`"E:\ZGmini\runtime\node.exe" "E:\ZGmini\data\pc-writer\core-release-entry.mjs" --publish`;
 const expectedParentLineSha256=digest(Buffer.from(expectedParentLine,'utf8'));
 
 function safeJson(bytes,code){
