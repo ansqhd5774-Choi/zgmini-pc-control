@@ -61,3 +61,7 @@
 ## Controller 실행 시간 경계 대조
 - 실제 성공 48971456653: 전체 165687ms, 내부 89333ms, 차이 76354ms. 48989066399: 전체 196326ms, 내부 114428ms, 차이 81898ms. 차이는 병목 후보이지 낭비 확정 아님.
 - operations.mjs에서 loadPinnedSdk → acquireDevelopmentOriginals → bindApprovedDevelopmentInput → runDevelopmentHost; child에서 다시 loadPinnedSdk → structuredClone → prepare → sdk.run. 별도 프로세스의 검증이므로 중복 제거 보류. Host 195000ms는 child 초기화 포함. 단계별 단조 시간 계측 및 고정 숫자 필드 반환 설계가 다음 작업. 기존 승인/종료/시간 제한 유지. 신규 시험 없음.
+
+## Controller 계측 후보 검증
+- 7d41dda0502fff87cca0391e016d8ddedfbb1362 계측 7개 구현, d89ca95d7433a04315f3e4008436f345ba7d572c 승인/입력 거절 및 SDK import 귀속 수정. 원문 검증 완료.
+- 실제 projection 함수 추출 격리 시험 6/6 PASS: PASS/BLOCKED/STATE_UNKNOWN 숫자 7개 보존 및 stdout 제외, NaN/Infinity/문자열 제외. 실제 Worker 실행/Node 회귀시험 아님. Child 내부 및 외부 엔진 시간은 미계측. 공식 진행률 0%. 다음: 실제 회귀시험과 Child 내부 계측 설계.
