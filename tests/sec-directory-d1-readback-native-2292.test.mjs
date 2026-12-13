@@ -87,3 +87,12 @@ test('Native manifest identity binds selected requestId in both reader and opera
  assert.ok(reader.includes('manifest.requestId!==config.coreRelease.requestId'));
  assert.ok(preflight.includes('$Manifest.requestId -ceq $Selector.requestId'));
 });
+
+test('operator Native preflight rejects globally duplicated inventory paths',()=>{
+ const source=fs.readFileSync(new URL('../tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1',import.meta.url),'utf8');
+ assert.ok(source.includes('[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)'));
+ assert.ok(source.includes('$SeenPaths.Add($InventoryFile.path)'));
+ assert.ok(source.includes('$Manifest.files.Count -gt 100000'));
+ assert.ok(source.includes("'MANIFEST_INVENTORY_INVALID'"));
+ assert.ok(source.indexOf('MANIFEST_INVENTORY_INVALID')<source.indexOf('foreach ($Relative in $Required)'));
+});
