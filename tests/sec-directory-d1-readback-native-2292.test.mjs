@@ -96,3 +96,13 @@ test('operator Native preflight rejects globally duplicated inventory paths',()=
  assert.ok(source.includes("'MANIFEST_INVENTORY_INVALID'"));
  assert.ok(source.indexOf('MANIFEST_INVENTORY_INVALID')<source.indexOf('foreach ($Relative in $Required)'));
 });
+
+test('operator preflight bounds config and manifest bytes before JSON parsing',()=>{
+ const source=fs.readFileSync(new URL('../tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1',import.meta.url),'utf8');
+ assert.ok(source.includes('$ConfigInfo.Length -gt 131072'));
+ assert.ok(source.includes('$ManifestInfo.Length -gt 33554432'));
+ assert.ok(source.includes("'CONFIG_SIZE_INVALID'"));
+ assert.ok(source.includes("'MANIFEST_SIZE_INVALID'"));
+ assert.ok(source.indexOf('$ConfigInfo.Length -gt 131072')<source.indexOf('ConvertFrom-Json'));
+ assert.ok(source.indexOf('$ManifestInfo.Length -gt 33554432')<source.lastIndexOf('ConvertFrom-Json'));
+});
