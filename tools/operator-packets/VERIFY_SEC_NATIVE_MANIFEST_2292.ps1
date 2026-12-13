@@ -87,7 +87,10 @@ try {
     $Manifest.requestId -ceq $Selector.requestId -and
     $ActualRoot -ieq $ExpectedRoot -and $Manifest.files -is [array]
   if (!$Report.manifestIdentityMatches) { throw 'MANIFEST_IDENTITY_MISMATCH' }
-  if ($Manifest.executionConfigSha256 -cnotmatch '^[a-f0-9]{64}
+  if ($Manifest.executionConfigSha256 -cnotmatch '^[a-f0-9]{64}$' -or
+      $Manifest.closureSha256 -cnotmatch '^[a-f0-9]{64}$') {
+    throw 'MANIFEST_CLOSURE_METADATA_INVALID'
+  }
   # Match Native's global case-insensitive inventory uniqueness contract.
   if ($Manifest.files.Count -lt 1 -or $Manifest.files.Count -gt 100000) {
     throw 'MANIFEST_INVENTORY_INVALID'
@@ -96,7 +99,9 @@ try {
   foreach ($InventoryFile in $Manifest.files) {
     if ($InventoryFile.path -isnot [string] -or
         [string]::IsNullOrWhiteSpace($InventoryFile.path) -or
-        $InventoryFile.path -notmatch '^[^\\:\x00-\x1f]+(?:/[^\\:\x00-\x1f]+)*
+        $InventoryFile.path -notmatch '^[^\\:\x00-\x1f]+(?:/[^\\:\x00-\x1f]+)*$' -or
+        @($InventoryFile.path.Split('/') | Where-Object { $_ -eq '.' -or $_ -eq '..' }).Count -gt 0 -or
+        $InventoryFile.sha256 -cnotmatch '^[a-f0-9]{64}$' -or
         !$SeenPaths.Add($InventoryFile.path)) {
       throw 'MANIFEST_INVENTORY_INVALID'
     }
