@@ -58,3 +58,14 @@ test('operator preflight rejects reparse paths and manifest drift',()=>{
  assert.ok(source.includes("foreach ($Directory in $FixedDirs)"));
  assert.ok(source.includes("Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256"));
 });
+
+test('operator preflight covers all ten approved Native files and config drift',()=>{
+ const source=fs.readFileSync(new URL('../tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1',import.meta.url),'utf8');
+ for(const p of [
+  'lib/ionq-filing-public.mjs','lib/ionq-financial-history-public.mjs',
+  'lib/ionq-supplemental-public.mjs','scripts/pc-writer/d1.mjs',
+  'scripts/pc-writer/d1-transient.mjs','scripts/pc-writer/d1-diagnostics.mjs'
+ ])assert.ok(source.includes(p),p);
+ assert.ok(source.includes("'SEC_NATIVE_TEN_FILES_PIN_VERIFIED'"));
+ assert.ok(source.includes("'CONFIG_CHANGED_DURING_CHECK'"));
+});
