@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {projectArchiveSuccessorAction} from './archive-successor-action-policy-6876.mjs';
 
 const source='477ef911035099844d1524ea223adaef9bb7ba1b';
@@ -56,6 +57,15 @@ function legacy(){
   legacyInvocationReceipt:receipt,
   launchReceipt:{source:legacySource,status:'CHILD_EXIT_OBSERVED',exitCode:0,runId,
    legacyInvocation:receipt},
+  legacyProof:{
+   status:'VERIFIED',code:'LEGACY_CORE_INVOCATION_PROOF_VERIFIED',
+   independentProofVerified:true,evidenceKind:'INDEPENDENT_CHECKOUT_FILE_READ',
+   sourceSha:legacySource,coreCycleId:cycle,receiptSha256:'1'.repeat(64),
+   receiptObjectSha256:createHash('sha256').update(JSON.stringify(receipt)).digest('hex'),
+   completionSha256:receipt.completionFileSha256,configSha256:receipt.configSha256,
+   coreEntrypointSha256:receipt.coreEntrypointSha256,
+   coreProofFileSha256:{...receipt.coreProofFileSha256},receipt,
+  },
   outer:{sameInvocationVerified:true,activeCoreCycle:false,producerCreatedAtMs:1000,consumerCreatedAtMs:2000}
  };
 }
@@ -96,4 +106,19 @@ test('failed or partial native effects cannot authorize duplicate retirement',()
  const r=projectArchiveSuccessorAction(input);
  assert.equal(r.status,'UNKNOWN_OR_FAILED');
  assert.equal(r.effectAuthorized,false);
+});
+
+test('Legacy adapter blocks when independent source proof is missing or mismatched',()=>{
+ for(const mutate of [
+  p=>p.status='UNVERIFIED',
+  p=>p.evidenceKind='CALLER_BOOLEAN',
+  p=>p.receiptObjectSha256='f'.repeat(64),
+  p=>p.coreProofFileSha256['core-origin-runtime.mjs']='f'.repeat(64),
+ ]){
+  const input=legacy();mutate(input.legacyProof);
+  const r=projectArchiveSuccessorAction(input);
+  assert.equal(r.status,'UNKNOWN_OR_FAILED');
+  assert.equal(r.archiveAction,'BLOCK');
+  assert.equal(r.effectAuthorized,false);
+ }
 });
