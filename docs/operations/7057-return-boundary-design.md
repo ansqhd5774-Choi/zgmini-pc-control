@@ -1,0 +1,6 @@
+# #7057 반환 경계 개선 설계
+근거 Main 8b2c11e5383b0055511c7c900a07b84a548af28e controller/engine.mjs, tests/controller-cline-development-termination.test.mjs (8개 정의), tests/controller-cline-development-route.test.mjs (13개 정의).
+engine은 nested STATE_UNKNOWN/DEV_HOST_TERMINATION_UNVERIFIED/terminationVerified=false 결합을 복구 대상으로 처리하고 자원 lease 및 RECOVERY_REQUIRED.json을 보존한다. 기존 상태/code/terminationVerified 계약 변경 금지.
+최소 개선 후보: 기존 code 유지, 별도 hostFailureCode를 고정 allowlist(TIMEOUT, OUTPUT_LIMIT, CHILD_EXIT_NONZERO, SPAWN_FAILED, CHILD_ERROR, STDIN_ERROR, STDOUT_ERROR, STDERR_ERROR, TEMP_CREATION_FAILED 등 실제 Host 코드)에서만 선택, 미등록은 UNKNOWN. cleanupFailed는 boolean만. 원문 stdout/stderr, 경로, prompt, 임의 문자열 금지. 기존 STATE_UNKNOWN 보호 및 lease 유지. 실제 sanitizer 정본 확인 전 운영 소스 변경 금지.
+시험: 정상/timeout/unknown/cleanup/nonzero/미등록 민감 문자열, 기존 상태 동일성, 공개 JSON/TXT 및 issue 반환까지 필드 보존 확인. 기존 Host/termination/route 시험 재사용. 실제 실행은 미수행.
+검색 protectedFieldCount 및 technical-evidence-return에서 sanitizer 소스 좌표 확보 실패; 결과 파일만 검색되거나 빈 결과. 검색 실패를 소스 부재로 단정하지 않음. 다음 workflow 반환 단계 및 실제 스크립트 import 추적. 기존 원장 0% 유지. 개별 이슈 및 운영 변경 없음.
