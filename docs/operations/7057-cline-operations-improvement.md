@@ -38,3 +38,5 @@
 - Host 진단 개선 commit 02c1e8cf5a5aeca4056e2fe915fd3c59d32ad245; 격리 시험 9/9, 재현 fixture 73df9a8a42d48499b09dfc2ad57097ed6075cb0c. 실제 Node 통합시험 미실행.
 - 반환 경계: report-upload-verified.mjs의 TXT 렌더는 result/prior 제외. JSON은 전체 projection, upload.mjs 이슈 댓글은 JSON/TXT 포함. 대용량은 분할 envelope 및 해시 조립. 감시는 TXT 단독 판정 금지, JSON 및 필요 시 전체 parts 검증을 기준으로 설계. TXT 누락은 기존 의도된 형식이며 운영 감시가 실제 TXT만 사용하는지는 미확인.
 - 기존 지침 및 담당 경계는 부분 확인, 중복 PR 전체 검증 미완료. 공식 단계 완료율 0% 유지. 다음 실제 Node 회귀 및 감시 조회 경로 확인. 운영 변경 없음.
+
+- 자동 감시 saved definition 조회: Automation_bb1030eb417c8191baab6972d4c15155 get 호출 HTTP 404 Action not found (호출 전 오류). 자동화 삭제/중단 또는 권한 실패로 단정 금지. 실제 prompt 전체 및 최신 결과 미확인. GitHub branch에서 기존 두 JSON 결과 직접 조회 성공(blob 2a5a74c0e23392f9ae3c7b424cf6ce6c89d9ae6d, a3340a52d4adf16ca11329f6c275ba3cf05c1905). 현재 연결 도구 목록에 subissue 조회 전용 기능 미발견. 전수 조회 완료 주장 금지. 자동화 설정 변경 없음. 다음 조회 완전성 판정 규칙 및 독립 검증 fixture 작성. Node 통합시험 미실행.
