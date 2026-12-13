@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {EFFECT_SCHEMA,REQUEST_SCHEMA,REPOSITORY,TARGET,projectEffectRequest,projectEffectManifest,projectApprovedCandidate} from './successor-effect-approval-shape-6876.mjs';
 import {V3} from './v3-preimage-6876.mjs';
-const now=1_800_000_000_000;
+const now=Date.now();
 const bytes=Buffer.from('isolated research candidate');
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const control='a'.repeat(40);
