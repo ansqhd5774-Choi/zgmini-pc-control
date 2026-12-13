@@ -76,6 +76,7 @@ try {
   $ActualRoot = if ($Manifest.root -is [string]) { [IO.Path]::GetFullPath($Manifest.root).TrimEnd('\') } else { '' }
   $Report.manifestIdentityMatches = $Manifest.schema -ceq 'ZGMINI_NATIVE_CORE_RELEASE_V1' -and
     $Manifest.source -ceq $Selector.source -and
+    $Manifest.requestId -ceq $Selector.requestId -and
     $ActualRoot -ieq $ExpectedRoot -and $Manifest.files -is [array]
   if (!$Report.manifestIdentityMatches) { throw 'MANIFEST_IDENTITY_MISMATCH' }
   foreach ($Relative in $Required) {
