@@ -29,6 +29,10 @@ $Report = [ordered]@{
 }
 try {
   if (!(Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { throw 'CONFIG_MISSING' }
+  $ConfigInfo = Get-Item -LiteralPath $ConfigPath -Force -ErrorAction Stop
+  if ($ConfigInfo.Length -lt 2 -or $ConfigInfo.Length -gt 131072) {
+    throw 'CONFIG_SIZE_INVALID'
+  }
   $InitialConfigHash = (Get-FileHash -LiteralPath $ConfigPath -Algorithm SHA256).Hash.ToLowerInvariant()
   $Config = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
   $Selector = $Config.coreRelease
@@ -67,6 +71,10 @@ try {
         ($FileInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
       throw 'NATIVE_PATH_REDIRECTED'
     }
+  }
+  $ManifestInfo = Get-Item -LiteralPath $ManifestPath -Force -ErrorAction Stop
+  if ($ManifestInfo.Length -lt 2 -or $ManifestInfo.Length -gt 33554432) {
+    throw 'MANIFEST_SIZE_INVALID'
   }
   $ActualManifestHash = (Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
   $Report.manifestSha256Matches = $ActualManifestHash -ceq $Selector.manifestSha256
@@ -127,7 +135,7 @@ try {
   $Report.status = 'PASS'
   $Report.code = 'SEC_NATIVE_TEN_FILES_PIN_VERIFIED'
 } catch {
-  $Allowed = @('CONFIG_MISSING','SELECTOR_INVALID','NATIVE_OR_MANIFEST_MISSING','MANIFEST_HASH_MISMATCH','MANIFEST_IDENTITY_MISMATCH','MANIFEST_INVENTORY_INVALID','REQUIRED_NATIVE_FILE_UNVERIFIED','NATIVE_PATH_REDIRECTED','MANIFEST_CHANGED_DURING_CHECK','CONFIG_CHANGED_DURING_CHECK','NATIVE_FILE_CHANGED_DURING_CHECK')
+  $Allowed = @('CONFIG_MISSING','CONFIG_SIZE_INVALID','SELECTOR_INVALID','NATIVE_OR_MANIFEST_MISSING','MANIFEST_HASH_MISMATCH','MANIFEST_SIZE_INVALID','MANIFEST_IDENTITY_MISMATCH','MANIFEST_INVENTORY_INVALID','REQUIRED_NATIVE_FILE_UNVERIFIED','NATIVE_PATH_REDIRECTED','MANIFEST_CHANGED_DURING_CHECK','CONFIG_CHANGED_DURING_CHECK','NATIVE_FILE_CHANGED_DURING_CHECK')
   $Report.code = if ($Allowed -ccontains $_.Exception.Message) { $_.Exception.Message } else { 'READONLY_PREFLIGHT_FAILED' }
 }
 $Report | ConvertTo-Json -Depth 8
