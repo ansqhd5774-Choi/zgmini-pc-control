@@ -1,0 +1,5 @@
+# #7057 회귀시험 및 담당 경계
+고정 Main 관측 8b2c11e5383b0055511c7c900a07b84a548af28e: tests/controller-cline-development-host.test.mjs 20개 정의 확인(실행 아님). 14 nonzero, 15 timeout, 16 unknown, 17 kill failure, 18 duplicate cleanup, 20 stderr 비공개. 기존 시험 재사용, Controller 반환 경계의 원인 보존 및 비공개 검증 추가 후보.
+controller/cline-development-sdk.mjs: @cline/sdk 0.2.2 설치 버전 확인 계약, Ollama localhost, apiTimeoutMs=180000, maxIterations=1. start=now()는 Agent 로딩/생성 이후. 실제 설치 SDK의 timeout 구현 및 적용 여부 미확인. 시간 예산 변경 보류.
+#6846 최신 본문 R3-03 및 최근 3개 댓글 확인: Archive/Legacy, Runner, 공급자, Cline 통신 관측, A급 검증. 현재 후속 작업은 #6876 Archive successor. #7057의 Cline Host 진단 반환 및 시간 예산 감사는 해당 최신 계획에 직접 구현 과제로 명시되지 않음. Controller 공통 변경 전 중복 PR/담당 확인 필요. #6846 변경 없음.
+다음: 기존 Controller 반환 계약/테스트와 공개 sanitizer 필드 허용 목록 추적, 안전한 원인 전달 최소 개선 설계. 운영 설치/재실행 금지. 기존 원장 1단계 부분 수행, 전체 0% 유지.
