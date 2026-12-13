@@ -57,4 +57,16 @@
 - TinyFish 및 Browser Use 사용 금지.
 - 과거 PASS는 새로운 실행 또는 운영 완료의 증거가 아니다.
 
+
+## 최신 추가 — 독립 효과 승인 스키마 초안 (2026-12-13 KST)
+
+- 새 research-only 모듈: `sidecar-b/research/successor-effect-approval-shape-6876.mjs`, Blob `2102aa1e3aa605c54c0ce64d807e014580ca5056`.
+- 독립 스키마 설계: `ZGMINI_ARCHIVE_SUCCESSOR_EFFECT_REQUEST_DRAFT_6876_V1` 및 `ZGMINI_ARCHIVE_SUCCESSOR_EFFECT_DRAFT_6876_V1`. 기존 Sidecar B V3 요청/Manifest 스키마와 분리.
+- Manifest 핵심 결속: 단일 Archive source 교체 목적, 대상 경로, 기존 V3 before/rollback pin, candidate commit/source hash, installed HEAD/config source, Task/Wrapper hash, 1회 실행, 최대 24시간 draft expiry, provider/DB/D1/Task 변경 금지.
+- 생성 문서: `successor-effect-approval-shape-6876.md`, Blob `1430349f6bd7eb9d0d686632e6e26cd164d94a18`.
+- 테스트: 33개 경계 사례, Blob `182b938140d76ff3273ade0f751c00cce781ad2c`. Node v22.16.0 격리 로컬 검증 33 pass / 0 fail. 검증한 효과는 구조/바이트 투영에 한정되며 positive outcome도 `effectAuthorized:false`.
+- Windows 패킷: `VERIFY_SUCCESSOR_EFFECT_APPROVAL_DRAFT_6876.ps1`, Blob `73ba61fdf8003447c6ae42246a37b2ca563303fe`; Windows owner 실행 결과는 아직 없음.
+- 기존 Receiver 경로에는 새 draft를 연결하지 않음. 기존 V3 workflow의 event/title/label/request schema 그대로는 수용 불가; 전용 독립 workflow·독립 승인 trust root·anti-replay·별도 receiver가 필요하다.
+- **진행률 8/14 (57.14%) 유지.** 별도 승인 주체의 인증 키/자격, 승인 이벤트, anti-replay 저장소, Windows 실제 영수증 스키마와 Native/Legacy 증거가 정해지지 않았으므로 effect approval/Receiver integration/Adapter/운영 단계는 미착수.
+
 마지막 확인: 2026-12-13 KST. 이 원장 작성은 기록 정합화이며, 운영 설치·Task 시작·DB/provider 호출은 수행하지 않는다.
