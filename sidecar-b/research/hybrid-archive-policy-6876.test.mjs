@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {
   decideHybridArchive,
   normalizeHybridExecutionMode,
@@ -69,6 +70,17 @@ const legacyChildCreatedAt=Date.parse('2026-12-12T22:41:00.000Z');
 const legacyCycleStartedAt='2026-12-12T22:41:00.000Z';
 const legacyCompletedAt='2026-12-12T22:41:05.000Z';
 const legacyCompletionSha='a'.repeat(64);
+const receiptObjectHash=receipt=>createHash('sha256').update(JSON.stringify(receipt)).digest('hex');
+function independentProof(receipt){
+ if(!receipt)return null;
+ return {status:'VERIFIED',code:'LEGACY_CORE_INVOCATION_PROOF_VERIFIED',
+  independentProofVerified:true,evidenceKind:'INDEPENDENT_CHECKOUT_FILE_READ',
+  sourceSha:receipt.source,coreCycleId:receipt.coreCycleId,
+  receiptSha256:'1'.repeat(64),receiptObjectSha256:receiptObjectHash(receipt),
+  completionSha256:receipt.completionFileSha256,configSha256:receipt.configSha256,
+  coreEntrypointSha256:receipt.coreEntrypointSha256,
+  coreProofFileSha256:{...receipt.coreProofFileSha256},receipt};
+}
 function legacyFixture(overrides={}) {
  const legacyInvocation={
   schema:'ZGMINI_LEGACY_CORE_INVOCATION_V1',status:'CHILD_EXIT_OBSERVED',
@@ -102,7 +114,7 @@ function legacyFixture(overrides={}) {
    legacyInvocation},
   outer:{sameInvocationVerified:true,activeCoreCycle:false,producerCreatedAtMs:1000,consumerCreatedAtMs:2000},
  };
- return {
+ const result={
   ...input,...overrides,
   completed:{...input.completed,...(overrides.completed??{})},
   legacy:{...input.legacy,...(overrides.legacy??{})},
@@ -121,6 +133,9 @@ function legacyFixture(overrides={}) {
    :input.legacyInvocationReceipt,
   outer:{...input.outer,...(overrides.outer??{})},
  };
+ result.legacyProof=Object.prototype.hasOwnProperty.call(overrides,'legacyProof')
+  ?overrides.legacyProof:independentProof(result.legacyInvocationReceipt);
+ return result;
 }
 
 test('verified Native execution retires only duplicate Archive work',()=>{
@@ -140,7 +155,7 @@ test('verified Legacy execution preserves the original Archive work',()=>{
 });
 
 test('Legacy mode requires a fixed-launcher invocation receipt, not missing Native data',()=>{
- const d=decideHybridArchive(legacyFixture({legacyInvocationReceipt:null}));
+ const d=decideHybridArchive(legacyFixture({legacyProof:null}));
  assert.equal(d.mode,'UNKNOWN_OR_FAILED');
  assert.equal(d.reason,'LEGACY_EXECUTION_RECEIPT_MISSING_OR_INVALID');
 });
@@ -155,7 +170,7 @@ test('Native execution mode is derived from the exact nested Core release receip
 
 test('Legacy execution mode is derived from the nested fixed-launcher receipt and exact Core identities',()=>{
  const f=legacyFixture();
- delete f.legacyInvocationReceipt;
+ delete f.legacyProof;
  assert.deepEqual(normalizeHybridExecutionMode(f),{
   mode:'LEGACY',source:legacyHead,configSha256:'9'.repeat(64),runId,coreCycleId:cycleId,
  });
@@ -369,4 +384,39 @@ test('first free slot is reserved atomically without global locking',()=>{
  assert.equal(plan.status,'SLOT_AVAILABLE');
  assert.equal(plan.slotIndex,0);
  assert.equal(plan.atomicCreateRequired,true);
+});
+
+test('Legacy independent proof is mandatory even if producer receipt exists in launch wrapper',()=>{
+ const f=legacyFixture();delete f.legacyProof;
+ const d=decideHybridArchive(f);
+ assert.equal(d.mode,'UNKNOWN_OR_FAILED');
+ assert.equal(d.reason,'LEGACY_INDEPENDENT_PROOF_MISSING_OR_INVALID');
+});
+test('Legacy proof must be independently read, verified and tied to exact receipt bytes',()=>{
+ for(const mutate of [
+  p=>p.status='UNVERIFIED',p=>p.independentProofVerified=false,
+  p=>p.evidenceKind='CALLER_BOOLEAN',p=>p.receiptObjectSha256='f'.repeat(64),
+  p=>p.sourceSha='f'.repeat(40),p=>p.coreCycleId='9813b946-fcc3-41d8-9095-0066ae117afe',
+  p=>p.completionSha256='f'.repeat(64),p=>p.configSha256='f'.repeat(64),
+  p=>p.coreEntrypointSha256='f'.repeat(64),
+  p=>p.coreProofFileSha256['core-origin-wmi.mjs']='f'.repeat(64),
+ ]){
+  const f=legacyFixture();mutate(f.legacyProof);
+  const d=decideHybridArchive(f);
+  assert.equal(d.mode,'UNKNOWN_OR_FAILED');
+  assert.equal(d.reason,'LEGACY_INDEPENDENT_PROOF_MISSING_OR_INVALID');
+ }
+});
+test('Legacy policy uses the independently read receipt rather than caller shadow receipt',()=>{
+ const f=legacyFixture();
+ f.legacyInvocationReceipt={...f.legacyInvocationReceipt,source:'f'.repeat(40)};
+ const d=decideHybridArchive(f);
+ assert.equal(d.mode,'LEGACY_PRESERVE');
+ assert.equal(d.executionAuthorized,false);
+});
+test('valid Legacy proof preserves Archive but never authorizes an effect',()=>{
+ const d=decideHybridArchive(legacyFixture());
+ assert.equal(d.mode,'LEGACY_PRESERVE');
+ assert.equal(d.executionAuthorized,false);
+ assert.equal(d.action,'RUN_LEGACY_ARCHIVE');
 });
