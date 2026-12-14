@@ -1,0 +1,26 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575",
+  "targetSha": "1b5010d7847b7c859b932b296becc138bd8c01a4",
+  "sourceMainSha": "362ad78adbf4f54fa6c489ae7246ade81bcf475d",
+  "targetBranch": "codex/7140-legacy-receipt-live-controller-overlay-20261214",
+  "customPaths": [
+    "config/operations.json",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "fe0e314b21380df5acc76a85fb58592fe4480a15b9920700ea5f4f3af74ef03f"
+    },
+    {
+      "path": "controller/legacy-core-invocation-readonly.mjs",
+      "sha256": "538fe683ea124ab0b219b6ff208e43f7ff452cda30f579b409616ade230142bd"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "dc3ab60d0fa590166970f9f19530c59808f606a3290aee4ff8eb7594a18ed05b"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/1"
+}
