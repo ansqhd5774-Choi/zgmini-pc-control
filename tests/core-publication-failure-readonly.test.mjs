@@ -23,7 +23,7 @@ function cycleRecord(){
   coreCycleStartedAt:start,coreCheckoutSourceSha:source,collectionStatus:'COMPLETE',
   collectionExit:0,publicationExit:1,
   coreReleaseExecution:{schema:'ZGMINI_CORE_RELEASE_EXECUTION_V1',nativeOriginVerified:true,
-   runId,source},
+   runId,coreRelease:{source}},
   coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,
    collection:{coreCycleId:cycleId},
    writer:{coreCycleId:cycleId,source,at:writerAt,status:'VERIFIED_WITH_GAPS'}},
@@ -113,7 +113,7 @@ test('cycle binding mismatch exposes only per-field booleans and no receipt valu
  const f=fixture();
  try{
   const c=JSON.parse(fs.readFileSync(path.join(f.writerRoot,'local-cycle-last-run.json'),'utf8'));
-  c.coreReleaseExecution.source='a'.repeat(40);
+  c.coreReleaseExecution.coreRelease.source='a'.repeat(40);
   fs.writeFileSync(path.join(f.writerRoot,'local-cycle-last-run.json'),JSON.stringify(c));
   const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
   assert.equal(result.code,'CORE_PUBLICATION_CYCLE_BINDING_MISMATCH');
