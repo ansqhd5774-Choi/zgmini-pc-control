@@ -5,7 +5,7 @@
   "allowFiles": [
     {
       "path": "controller/cline-development-result-contract.mjs",
-      "sha256": "393d79dfef797a097cfd03f19b871a5ea02176cfaa31f9e6a66f2aeb38170659"
+      "sha256": "b12f56841b721b1fa2359b71f2456a1ef19e9caa89e6f0df038aa10f7f8cfeff"
     }
   ],
   "purpose": "pc-controller-maintenance",
@@ -24,7 +24,7 @@
   "checks": {
     "targetSha": "16a51a0bbe81a6c196eb17c76cd12a32cf73faec",
     "status": "PASS",
-    "manifestSha256": "754bc928002819c9e52ae35032cf11a7b6051e2cf28addd6800974839714f65e"
+    "manifestSha256": "98c122b53c72ca9f4e8ff53bb4a04985f74ad16f2972694d8ce3772859fb8573"
   },
   "backup": {
     "strategy": "VERSIONED_SNAPSHOT",

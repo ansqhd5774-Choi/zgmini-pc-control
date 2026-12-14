@@ -8,7 +8,7 @@
   "allowFiles": [
     {
       "path": "controller/cline-development-result-contract.mjs",
-      "sha256": "393d79dfef797a097cfd03f19b871a5ea02176cfaa31f9e6a66f2aeb38170659"
+      "sha256": "b12f56841b721b1fa2359b71f2456a1ef19e9caa89e6f0df038aa10f7f8cfeff"
     }
   ],
   "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/a296206e0e3f2740533273068b909855165b85de"
