@@ -171,6 +171,17 @@ test('rejects unsupported repositories, traversal paths and non-task branches be
 });
 
 
+test('unchanged exact payload returns branch head for ledger-only checkpoint advancement', async () => {
+  const { state, ports } = fixture();
+  state.current = { sha: A, content: nextContent };
+  const result = await saveSurveyFileCAS(ports);
+  assert.equal(result.status, 'ALREADY_PRESENT');
+  assert.equal(result.blobSha, A);
+  assert.equal(result.branchHeadSha, C);
+  assert.equal(state.writes, 0);
+  assert.equal(state.heads, 1);
+});
+
 test('stale exact replay fails closed when branch-head recovery is unavailable', async () => {
   const { state, ports } = fixture();
   state.current = { sha: B, content: nextContent };
