@@ -5,7 +5,7 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $Repo='ansqhd5774-Choi/zgmini-pc-control'
-$Pin='d5584530cac0e449b459e506c4815fb0f34e3775'
+$Pin='f66e06e5b56af9dc3aae67924166d8b776f3dca5'
 $Node='E:\ZGmini\runtime\node.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $GH='C:\Program Files\GitHub CLI\gh.exe'
