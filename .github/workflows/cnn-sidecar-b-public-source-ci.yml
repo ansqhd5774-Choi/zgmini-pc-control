@@ -4,6 +4,12 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - 'sidecar-b/**'
+      - 'controller/legacy-core-invocation-readonly.mjs'
+      - 'controller/operations.mjs'
+      - 'config/operations.json'
+      - 'tests/legacy-core-invocation-readonly.test.mjs'
+      - 'tests/legacy-core-invocation-operation.test.mjs'
+      - 'tests/legacy-core-invocation-hybrid-bridge.test.mjs'
       - '.github/workflows/cnn-sidecar-b-public-source-ci.yml'
       - '.github/workflows/cnn-sidecar-b-source-ci.yml'
       - '.github/workflows/cnn-sidecar-b-once.yml'
@@ -61,6 +67,21 @@ jobs:
             node --check "sidecar-b/$module"
             if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $module" }
           }
+          $proofModules = @(
+            'controller/legacy-core-invocation-readonly.mjs',
+            'controller/operations.mjs',
+            'sidecar-b/research/hybrid-archive-policy-6876.mjs',
+            'sidecar-b/research/archive-successor-action-policy-6876.mjs',
+            'tests/legacy-core-invocation-readonly.test.mjs',
+            'tests/legacy-core-invocation-operation.test.mjs',
+            'tests/legacy-core-invocation-hybrid-bridge.test.mjs',
+            'sidecar-b/research/hybrid-archive-policy-6876.test.mjs',
+            'sidecar-b/research/archive-successor-action-policy-6876.test.mjs'
+          )
+          foreach ($module in $proofModules) {
+            node --check $module
+            if ($LASTEXITCODE -ne 0) { throw "Legacy proof syntax check failed: $module" }
+          }
       - name: Run public-safe contract, approval and mocked adapter suites
         run: >-
           node --test --test-concurrency=1
@@ -84,3 +105,10 @@ jobs:
           sidecar-b/w06-r3-sevenmin-approval.test.mjs
           sidecar-b/w06-v2-to-v3-pin-only.test.mjs
           tests/cnn-sidecar-source-split.test.mjs
+
+      - name: Run independent Legacy Core receipt proof and Hybrid consumer regressions
+        run: >-
+          node --test --test-concurrency=1
+          tests/legacy-core-invocation-readonly.test.mjs
+          tests/legacy-core-invocation-hybrid-bridge.test.mjs
+          tests/legacy-core-invocation-operation.test.mjs
