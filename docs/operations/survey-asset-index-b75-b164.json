@@ -415,11 +415,33 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 26,
+    "verifiedAssetVersions": 27,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 156
+    "unreconciledReportedDelta": 155
   },
   "entries": [
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "tests/engine.test.mjs",
+      "blobSha": "97da643ab561e28e514ab9dc4df32f3426eb0eac",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 97,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch97-6869.md",
+      "evidenceSha": "3483d4c153d8d6aa9735523dfc20e74f5429e9a2",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 97,
+          "path": "docs/operations/shared-skill-new-paths-batch97-6869.md",
+          "blobSha": "3483d4c153d8d6aa9735523dfc20e74f5429e9a2",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
     {
       "repository": "ansqhd5774-Choi/zgmini-pc-control",
       "path": "tests/independent-cas-abc-execution.test.mjs",
@@ -994,10 +1016,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 26,
+    "verifiedAssetVersions": 27,
     "unknownAssetVersions": 0,
-    "uniqueVerifiedControllerPaths": 230,
+    "uniqueVerifiedControllerPaths": 231,
     "uniqueVerifiedProductPaths": 124,
-    "uniqueVerifiedPaths": 354
+    "uniqueVerifiedPaths": 355
   }
 }
