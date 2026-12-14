@@ -107,21 +107,18 @@ export async function saveSurveyFileCAS({
 
   const before = await readTarget(readFile, target, 'SURVEY_SAVE_PRE_READ_FAILED');
   if (before.content === content) {
-    let branchHeadSha = null;
-    // If the exact payload exists under a different blob SHA, a previous
-    // write may have landed before its checkpoint update. Expose the current
-    // branch head so the caller can reconcile that interrupted transition.
-    if (before.sha !== expectedBlobSha) {
-      if (typeof readHead !== 'function') throw fail('SURVEY_SAVE_REPLAY_HEAD_REQUIRED');
-      try {
-        const result = await readHead({ repository, branch });
-        branchHeadSha = typeof result === 'string' ? result : result?.sha;
-      } catch {
-        throw fail('SURVEY_SAVE_REPLAY_HEAD_FAILED');
-      }
-      if (typeof branchHeadSha !== 'string' || !SHA40.test(branchHeadSha)) {
-        throw fail('SURVEY_SAVE_REPLAY_HEAD_INVALID');
-      }
+    // Even when the index bytes did not change, the caller may need the
+    // current parent head to persist a completed-ledger checkpoint.
+    if (typeof readHead !== 'function') throw fail('SURVEY_SAVE_REPLAY_HEAD_REQUIRED');
+    let branchHeadSha;
+    try {
+      const result = await readHead({ repository, branch });
+      branchHeadSha = typeof result === 'string' ? result : result?.sha;
+    } catch {
+      throw fail('SURVEY_SAVE_REPLAY_HEAD_FAILED');
+    }
+    if (typeof branchHeadSha !== 'string' || !SHA40.test(branchHeadSha)) {
+      throw fail('SURVEY_SAVE_REPLAY_HEAD_INVALID');
     }
     return {
       status: 'ALREADY_PRESENT',
