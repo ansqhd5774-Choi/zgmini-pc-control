@@ -1,8 +1,17 @@
 import fs from 'node:fs';import path from 'node:path';import {spawn} from 'node:child_process';import {fileURLToPath} from 'node:url';
-import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,assertIndependentWatchdogOwner,commonProtectionTasks} from './common.mjs';import {protectedStateAsync,nativeTaskXmlAsync,nativeRetiredIranEvidenceAsync,
+import {protectedStateAsync,nativeTaskXmlAsync,nativeRetiredIranEvidenceAsync,
  CORE_STATUS_STAGES} from './operations.mjs';
 import {memoryAdmissionMinimum,waitForMemoryAdmission} from './memory-admission.mjs';
 import {R6_READONLY_STAGES} from './employment-r6-collection-evidence-readonly.mjs';
+const controllerSourceSha=new URL(import.meta.url).searchParams.get('controllerSourceSha');
+if(controllerSourceSha!==null&&!/^[a-f0-9]{40}$/.test(controllerSourceSha))
+ throw Object.assign(new Error('CONTROLLER_SOURCE_VERSION_INVALID'),{code:'CONTROLLER_SOURCE_VERSION_INVALID'});
+const controllerCommonUrl=new URL('./common.mjs',import.meta.url);
+if(controllerSourceSha!==null)controllerCommonUrl.searchParams.set('controllerSourceSha',controllerSourceSha);
+export const controllerSourceVersion=controllerSourceSha;
+export const controllerCommonModuleUrl=controllerCommonUrl.href;
+const {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,assertIndependentWatchdogOwner,commonProtectionTasks}=
+ await import(controllerCommonUrl.href);
 const worker=fileURLToPath(new URL('./worker.mjs',import.meta.url));
 // Installed policy grade A with mutations disabled identifies the fixed A path.
 // A operations may perform bounded, fixed D1/API reads under their own contracts;
