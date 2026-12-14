@@ -141,7 +141,7 @@ function validateParsedRelease(release){
  if(!plain(release)||!plain(release.manifest)||!SHA64.test(release.manifestSha256??''))
   fail('RELEASE_MANIFEST_PARSED_VALUE_INVALID');
  const manifest=validateControllerReleaseManifest(release.manifest);
- const canonical=Buffer.from(JSON.stringify(manifest)+'\\n','utf8');
+ const canonical=Buffer.from(JSON.stringify(manifest)+'\n','utf8');
  if(digest(canonical)!==release.manifestSha256||
   release.releaseRootRelative!=='releases/'+manifest.releaseId)
   fail('RELEASE_MANIFEST_DIGEST_MISMATCH');
