@@ -1,0 +1,27 @@
+name: Maintenance Runner Seat Contract Tests
+on:
+  pull_request:
+    paths:
+      - 'controller/supervisor.mjs'
+      - 'tools/update.mjs'
+      - 'tests/maintenance-runner-seats.test.mjs'
+      - 'tests/maintenance-drain-leases.test.mjs'
+      - '.github/workflows/maintenance-runner-seat-contract-tests.yml'
+permissions:
+  contents: read
+jobs:
+  seat-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify the shared six-seat Supervisor drain invariant
+        run: node --test --test-name-pattern="global six-seat drain" tests/maintenance-runner-seats.test.mjs
+      - name: Verify independent maintenance drain lease contracts
+        run: node --test tests/maintenance-drain-leases.test.mjs
