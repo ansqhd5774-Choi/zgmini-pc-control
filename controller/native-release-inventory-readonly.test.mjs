@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {projectVerifiedReleaseInventory as project} from './native-release-inventory-readonly.mjs';
+const hash='a'.repeat(64),source='b'.repeat(40),requestId='12345678-1234-4123-8123-123456789abc';
+const row=(path,size=1)=>({path,size,sha256:hash});
+const input=files=>({manifest:{schema:'ZGMINI_NATIVE_CORE_RELEASE_V1',source,requestId,closureSha256:hash,files},descriptor:{source,requestId,manifestSha256:hash},verifiedManifestSha256:hash,completeManifestVerified:true});
+test('complete inventory is sorted and deterministic',()=>{const a=project(input([row('z.mjs'),row('lib/a.mjs',0)]));const b=project(input([row('lib/a.mjs',0),row('z.mjs')]));assert.equal(a.status,'PASS');assert.equal(a.fileCount,2);assert.deepEqual(a.files,b.files);assert.equal(a.inventorySha256,b.inventorySha256);assert.equal(a.operationalWrites,0);});
+test('reject missing verification and digest mismatch',()=>{assert.equal(project({...input([row('a')]),completeManifestVerified:false}).status,'STATE_UNKNOWN');assert.equal(project({...input([row('a')]),verifiedManifestSha256:'c'.repeat(64)}).status,'STATE_UNKNOWN');});
+test('reject invalid paths',()=>{for(const p of ['../a','/a','a//b','a/./b','C:/a','a\\b','a?b','a.','a ','a'+String.fromCharCode(0)])assert.equal(project(input([row(p)])).status,'STATE_UNKNOWN',p);});
+test('reject case collision and duplicate',()=>{for(const paths of [['a','A'],['a','a']])assert.equal(project(input(paths.map(p=>row(p)))).status,'STATE_UNKNOWN');});
+test('reject empty inventory and malformed metadata',()=>{for(const files of [[],[row('a',-1)],[{path:'a',size:1,sha256:'bad'}]])assert.equal(project(input(files)).status,'STATE_UNKNOWN');});
