@@ -1,0 +1,39 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575",
+  "targetSha": "656a29fef899106fdb5c5ae8ce2ec88500807989",
+  "allowFiles": [
+    {
+      "path": "controller/cline-communication-readonly.mjs",
+      "sha256": "bc1687ec891c445f63882050dad091b7f92ab43b570553d24f1001aa5fdab6f2"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/cline-ollama-target-presence-overlay-20261214",
+    "mainSha": "c392cb066212ed9975d0880dd5f90104b0070150",
+    "customPaths": []
+  },
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7222"
+  },
+  "checks": {
+    "targetSha": "656a29fef899106fdb5c5ae8ce2ec88500807989",
+    "status": "PASS",
+    "manifestSha256": "7233b70396cf28dce32a052dfee1e8fdeff3d5a528c161b8dba29a7ba445f83c"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575"
+    }
+  },
+  "postOperation": "cline-communication-readonly",
+  "postSourceBranch": "main",
+  "postSourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186"
+}
