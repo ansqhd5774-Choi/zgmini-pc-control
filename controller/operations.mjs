@@ -24,6 +24,7 @@ import {inspectW05CloudflareRum} from './w05-cloudflare-rum-readonly.mjs';
 import {inspectInflation7D1Readback} from './inflation7-d1-readback-readonly.mjs';
 import {inspectInflation19D1Readback} from './inflation19-d1-readback-readonly.mjs';
 import {inspectCoreRuntimeSource} from './core-runtime-source-readonly.mjs';
+import {attachLegacyCoreInvocationObservation} from './legacy-core-invocation-operation.mjs';
 import {observeInflationCoreLock} from './inflation-core-lock-observation-readonly.mjs';
 import {inspectInflationEvent129Once} from './inflation-event129-evidence-readonly.mjs';
 import {inspectWriterB1063Recovery} from './writer-b-1063-recovery-readonly.mjs';
@@ -619,7 +620,13 @@ export async function runOperation(request,context){
  }
  if(request.operation==='sector-r3-dated-ledger-readonly')return inspectSectorR3DatedLedger(dataRoot);
  if(request.operation==='sector-r3-d1-api-readback-readonly')return inspectSectorR3D1ApiReadback(dataRoot);
- if(request.operation==='core-runtime-source-readonly')return inspectCoreRuntimeSource();
+ if(request.operation==='core-runtime-source-readonly'){
+  const runtime=(context.coreRuntimeSourceReader??inspectCoreRuntimeSource)();
+  return attachLegacyCoreInvocationObservation(runtime,{
+   receiptReader:context.legacyReceiptReader,
+   now:context.legacyReceiptNow,
+  });
+ }
   if(request.operation==='core-native-release-preimage-readonly'){
    const snapshot=readNativeCoreSnapshotSync();
    const evidence=snapshot?.selectedManifestPreimage;
