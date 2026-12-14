@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-c9be1bc7-6e8a-4a12-b6a2-70cf4ab10272",
+  "targetControllerSha": "66d33c554c12362c804eb23f27d66c4edfcea6ce",
+  "status": "BLOCKED",
+  "code": "SELECTIVE_TARGET_BRANCH_DRIFT",
+  "lastPass": "BLOCKED",
+  "firstFail": "RECEIVED",
+  "actualControllerSha": "f7bbc855bf56d46f23e134365a9663b18959ff09",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": true
+}
