@@ -2,6 +2,7 @@
   "schema": "ZGMINI_SURVEY_INDEX_LIVE_SMOKE_V1",
   "task": 7109,
   "scope": "isolated_test_path_only",
-  "generation": 0,
-  "operationalIndexModified": false
+  "generation": 1,
+  "operationalIndexModified": false,
+  "writeCase": "CAS_UPDATE"
 }
