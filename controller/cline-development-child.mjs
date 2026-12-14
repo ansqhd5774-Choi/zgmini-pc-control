@@ -37,10 +37,10 @@ export async function evaluateDevelopmentInput(input, testDependencies) {
   try {
     const ready=sdk.prepare(input);
     if (ready.status!=='ADAPTER_READY') return ready;
-    if (!testDependencies || typeof testDependencies.loadAgent!=='function') {
+    if (!testDependencies || typeof testDependencies.loadSdk!=='function') {
       return {status:'BLOCKED',code:'APPROVAL_BINDING_NOT_READY'};
     }
-    return await sdk.run(input,{loadAgent:testDependencies.loadAgent,now:testDependencies.now??Date.now});
+    return await sdk.run(input,{loadSdk:testDependencies.loadSdk,now:testDependencies.now??Date.now});
   } catch { return failed('SDK_EVALUATION_FAILED'); }
 }
 
