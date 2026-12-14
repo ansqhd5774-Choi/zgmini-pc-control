@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { saveSurveyFileCAS } from '../controller/survey-index-github-io.mjs';
+import { createSurveyCheckpoint, advanceSurveyCheckpoint } from '../controller/survey-index-checkpoint.mjs';
 
 const repo = 'ansqhd5774-Choi/zgmini-pc-control';
 const branch = 'codex/survey-index-test';
@@ -55,8 +56,10 @@ test('an already-present exact payload is a no-op even when the supplied baselin
   const result = await saveSurveyFileCAS(ports);
   assert.equal(result.status, 'ALREADY_PRESENT');
   assert.equal(result.blobSha, B);
+  assert.equal(result.branchHeadSha, C);
   assert.equal(state.writes, 0);
   assert.equal(state.reads, 1);
+  assert.equal(state.heads, 1);
 });
 
 test('rejects a stale pre-write SHA without issuing a write', async () => {
@@ -164,5 +167,56 @@ test('rejects unsupported repositories, traversal paths and non-task branches be
   await assert.rejects(saveSurveyFileCAS({ ...ports, branch: 'main' }),
     error => error.code === 'SURVEY_SAVE_BRANCH_INVALID');
   assert.equal(state.reads, 0);
+  assert.equal(state.writes, 0);
+});
+
+
+test('stale exact replay fails closed when branch-head recovery is unavailable', async () => {
+  const { state, ports } = fixture();
+  state.current = { sha: B, content: nextContent };
+  await assert.rejects(
+    saveSurveyFileCAS({ ...ports, readHead: undefined }),
+    error => error.code === 'SURVEY_SAVE_REPLAY_HEAD_REQUIRED',
+  );
+  assert.equal(state.writes, 0);
+});
+
+test('exact replay recovers checkpoint advancement after an index write precedes interruption', async () => {
+  const { state, ports } = fixture();
+  state.current = { sha: B, content: nextContent };
+  const saved = await saveSurveyFileCAS(ports);
+  assert.equal(saved.status, 'ALREADY_PRESENT');
+  assert.equal(saved.blobSha, B);
+  assert.equal(saved.branchHeadSha, C);
+
+  const ledger = {
+    batch: 76,
+    path: 'docs/operations/shared-skill-new-paths-batch76-6869.md',
+    blobSha: 'c'.repeat(40),
+    sourceCommit: C,
+  };
+  const checkpoint = createSurveyCheckpoint({
+    branch,
+    sourceBaseCommit: C,
+    baselineIndexShas: { controller: A, product: B },
+    ledgerManifest: [ledger],
+    indexBlobSha: A,
+  });
+  const resumed = advanceSurveyCheckpoint(checkpoint, {
+    sequence: 0,
+    batch: ledger.batch,
+    path: ledger.path,
+    blobSha: ledger.blobSha,
+    status: 'VERIFIED',
+    unresolvedCount: 0,
+    partial: false,
+    previousIndexBlobSha: A,
+    readbackIndexBlobSha: saved.blobSha,
+    parentHeadSha: saved.branchHeadSha,
+  });
+  assert.equal(resumed.status, 'COMPLETE');
+  assert.equal(resumed.indexBlobSha, B);
+  assert.equal(resumed.completedLedgers.length, 1);
+  assert.equal(resumed.completedLedgers[0].parentHeadSha, C);
   assert.equal(state.writes, 0);
 });
