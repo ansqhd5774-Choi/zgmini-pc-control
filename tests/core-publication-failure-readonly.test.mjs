@@ -14,7 +14,7 @@ const start='2026-12-14T09:20:07.591Z';
 const writerAt='2026-12-14T09:35:57.464Z';
 const end='2026-12-14T09:39:33.449Z';
 const request={coreCycleId:cycleId,expectedNativeSourceSha:source};
-const native={mode:'NATIVE',selected:{status:'VERIFIED',sourceSha:source,manifestSha256:manifest},
+const native={mode:'NATIVE',selectedDiffersFromActive:false,active:{status:'IDLE',verified:false},selected:{status:'VERIFIED',sourceSha:source,manifestSha256:manifest},
  completed:{status:'VERIFIED',lineageVerified:true,sourceSha:source,manifestSha256:manifest,
   coreCycleId:cycleId,nativeRunId:runId}};
 
