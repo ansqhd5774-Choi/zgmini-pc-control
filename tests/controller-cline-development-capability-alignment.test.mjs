@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {validateDevelopmentPatch} from '../controller/cline-development-patch-validator.mjs';
+import {runClineSdkDevelopment} from '../controller/cline-development-sdk.mjs';
 import {CLINE_DEVELOPMENT_CAPABILITIES as caps, validateDevelopmentRequest} from '../controller/cline-development-request-contract.mjs';
 const hash = s => createHash('sha256').update(s).digest('hex');
 function fixture(content, edits) {
@@ -77,4 +78,23 @@ test('unsupported stage stops before any API call',()=>{
 test('validated proposal never implies applied or tested',()=>{
  assert.deepEqual(describeDevelopmentResultStages({status:'RESULT_VALID'}),{proposal:'VALIDATED',apply:'NOT_EXECUTED',test:'NOT_EXECUTED',commitOrPr:'NOT_EXECUTED',deployment:'NOT_EXECUTED',proposalOnly:true});
  assert.equal(describeDevelopmentResultStages({status:'RESULT_INVALID'}).proposal,'UNVERIFIED');
+});
+
+test('SDK binds Ollama provider response timeout to the canonical API timeout',async()=>{
+ const input=fixture('original text',[{oldText:'original',newText:'updated'}]);
+ let captured;
+ class FakeAgent {
+  constructor(config){captured=config;}
+  async run(){return {status:'invalid-fixture-result'};}
+ }
+ const result=await runClineSdkDevelopment(input,{loadAgent:async()=>FakeAgent,now:()=>0});
+ assert.equal(result.code,'SDK_RESULT_MISMATCH');
+ assert.equal(captured.providerId,'ollama');
+ assert.equal(captured.modelId,'qwen3:8b');
+ assert.equal(captured.apiTimeoutMs,caps.apiTimeoutMs);
+ assert.deepEqual(captured.providerConfig,{
+  providerId:'ollama',
+  modelId:'qwen3:8b',
+  timeoutMs:caps.apiTimeoutMs
+ });
 });
