@@ -13,7 +13,7 @@
 - Exactly four changed paths: config/operations.json, controller/operations.mjs, controller/legacy-core-invocation-readonly.mjs, controller/fixed-readonly-bytes.mjs.
 - Current installed `controller/cline-communication-readonly.mjs` from #7439 is retained unchanged.
 - The existing fixed-read Helper, Reader, and operations/config preimage files are byte-identical to the prior `af660...` base; R7 reuses the tested four-file content from R6.
-- Latest Control Main snapshot used for selective source provenance (re-read after #7439 install; latest Main delta since 68844 is result JSON/TXT only, and all R7 input dependency blobs remain unchanged): `4e5db0772ad2f85edb0589c3b2e5be2d285a02cd`.
+- Latest Control Main snapshot used for selective source provenance (re-read after #7446 intake; Main delta since 4e5db consists of observer approval/pin/doc/test, audit workflow and process-inventory result files. All 14 R7 packet input Blobs were individually re-read from latest Main and matched exactly) (re-read after #7439 install; latest Main delta since 68844 is result JSON/TXT only, and all R7 input dependency blobs remain unchanged): `9760a904ff1b3dddaa8e1c40d85f8fdf750d3194`.
 - R7 branch: `codex/6846-legacy-live-proof-overlay-20261215-r7`.
 - Manifest fingerprint: `14869d01a4ebcdf9f550f7b84d5606060ccc10efb9575c8c659b5ee5f3dda821`.
 - Rollback: exact installed preimage `4989c7...`.
