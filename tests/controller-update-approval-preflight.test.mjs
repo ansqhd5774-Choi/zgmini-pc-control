@@ -141,3 +141,17 @@ test('filename vs targetSha mismatch fails with APPROVAL_FILENAME_MISMATCH', () 
 
   assert.throws(() => verifyApprovalManifest(fx), { code: 'APPROVAL_FILENAME_MISMATCH' });
 });
+
+test('allowFiles exceeding 32 fails with PUBLIC_TREE_EFFECT_FILES_LIMIT_EXCEEDED', () => {
+  const allowFileHashes = Array.from({ length: 33 }, (_, i) => ({
+    path: `controller/m${i}.mjs`,
+    sha256: 'a'.repeat(64),
+  }));
+  const fx = makeRepoFixture({ allowFileHashes });
+
+  assert.throws(() => verifyApprovalManifest(fx), {
+    code: 'PUBLIC_TREE_EFFECT_FILES_LIMIT_EXCEEDED',
+    allowFileCount: 33,
+    maxAllowFiles: 32,
+  });
+});

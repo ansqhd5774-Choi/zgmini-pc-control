@@ -1308,6 +1308,7 @@ export function transitionLedger(ledger,event,evidence={}){
 // Terminal execution evidence shared by normal update and independent recovery.
 const PC_REPO='ansqhd5774-Choi/zgmini-pc-control';
 const POSTCHECK_STEP='Execute fixed host allowlist entry';
+const PUBLIC_A_GUARD_STEP='Verify pinned installed Public A Controller before all host actions';
 export function validateConfirmedPostcheckFailure({original,manifest,approval,issue,run,job}={}){
  const spec=approval?.confirmedPostcheckFailure;
  const keys=['issueNumber','runId','jobId','runnerName'];
@@ -1345,8 +1346,15 @@ export function validateConfirmedPostcheckFailure({original,manifest,approval,is
     job.runner_name!==spec.runnerName||
     !['approved-pc-job','public-approved-a'].includes(job.name))return false;
  const steps=job.steps?.filter(x=>x.name===POSTCHECK_STEP);
- return Array.isArray(steps)&&steps.length===1&&
-    steps[0].status==='completed'&&steps[0].conclusion==='failure';
+ if(Array.isArray(steps)&&steps.length===1&&
+    steps[0].status==='completed'&&steps[0].conclusion==='failure')
+  return true;
+ const guardSteps=job.steps?.filter(x=>x.name===PUBLIC_A_GUARD_STEP);
+ return job.name==='public-approved-a'&&
+    Array.isArray(guardSteps)&&guardSteps.length===1&&
+    guardSteps[0].status==='completed'&&guardSteps[0].conclusion==='failure'&&
+    Array.isArray(steps)&&steps.length===1&&
+    steps[0].status==='completed'&&steps[0].conclusion==='skipped';
 }
 
 export function verifiedRunningPostcheckFailure({ledger,manifest,issue,run,job}={}){

@@ -82,6 +82,13 @@ export function verifyApprovalManifest({
   if (!Array.isArray(manifest.allowFiles) || manifest.allowFiles.length === 0) {
     throw fail('APPROVAL_MANIFEST_INVALID', 'allowFiles must be a non-empty array');
   }
+  if (manifest.allowFiles.length > 32) {
+    throw fail(
+      'PUBLIC_TREE_EFFECT_FILES_LIMIT_EXCEEDED',
+      `allowFiles count (${manifest.allowFiles.length}) exceeds Public A pinned maximum of 32`,
+      { allowFileCount: manifest.allowFiles.length, maxAllowFiles: 32 }
+    );
+  }
   for (const item of manifest.allowFiles) {
     if (typeof item?.path !== 'string' || !SHA256_RE.test(item?.sha256 ?? '')) {
       throw fail('APPROVAL_MANIFEST_INVALID', 'Every allowFiles entry must have path and sha256');
