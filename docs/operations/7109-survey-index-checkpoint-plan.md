@@ -17,7 +17,7 @@
 
 ## 2026-12-14 원격 정합성 확인
 
-확인 브랜치 HEAD(회귀 대상): `b290af8205c2db51023c199c4bbd5f439f3a80b3`.
+확인 브랜치 HEAD(회귀 대상): `03ba1bab214c33e03dac248027e4d87ad9c6017f`.
 
 - B75 원본 색인 기준: Controller 204 + Product 124 = **328 경로**.
 - B76–164 통합 색인: 자산 버전 183건, VERIFIED 183 / UNKNOWN 0.
@@ -35,7 +35,7 @@
 - 핵심 회귀 테스트: `tests/survey-index-checkpoint.test.mjs`, blob `233103d4c37632a607e726251a37f9f385c224c8`.
 - I/O 회귀 테스트: `tests/survey-index-github-io.test.mjs`, blob `6273a3d4dd94a6bef80825996c237e78bdf45a99`.
 - `tests/source-ci-contract.test.mjs`에서 두 테스트 파일을 import하고, `ci-approval/source-ci-contract.mjs`의 회귀 테스트 digest 목록에도 신규 어댑터 테스트를 포함한다(목록 13개).
-- PR #7109 CI: run `49234108017`, job `151464730875`, checkout `refs/remotes/pull/7109/merge`. 전체 source regression **906 tests / 901 pass / 5 skipped / 0 fail**. 색인 코어 14개와 새 I/O 어댑터 11개 테스트 모두 PASS(신규 I/O 테스트 번호 838–848).
+- PR #7109 CI: run `49234428734`, job `151465775291`, checkout `refs/remotes/pull/7109/merge`. 전체 source regression **906 tests / 901 pass / 5 skipped / 0 fail**. 동일 실행의 인접 회귀 suite도 52/52, 256 pass·2 skipped, 245/245, 275/275, 80/80 및 0 fail. 색인 코어 14개와 새 I/O 어댑터 11개 테스트 모두 PASS(신규 I/O 테스트 번호 838–848).
 - 이전 두 차례 실행에서 발견한 테스트 픽스처의 중복 호출 카운터와 회귀 계약 목록 개수 오류를 수정한 후 최종 실행이 통과했다.
 
 ## 실제 원격 write/readback 기록
