@@ -20,5 +20,5 @@
     {"path":"controller/core-source-context.mjs","sha256":"40d83c232e23e6b5e32292aedfe891b370262a45118fd577c0f7ef70948ca356"},
     {"path":"controller/operations.mjs","sha256":"81e136fb6d0c7cb9acdebe22320fe878063f8018"}
   ],
-  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/XXXX"
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7496"
 }
