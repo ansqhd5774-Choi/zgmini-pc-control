@@ -17,7 +17,10 @@ const unknown=(code,observedAt)=>Object.freeze({
 /** Project only bounded evidence needed to correlate the latest fixed Legacy run. */
 export function projectLegacyCoreInvocationOperation(proof,{nowMs=Date.now()}={}){
  const observedAt=new Date(nowMs).toISOString();
- if(proof?.status!=='VERIFIED'||proof?.code!=='LEGACY_CORE_INVOCATION_PROOF_VERIFIED')
+ if(proof?.status!=='VERIFIED'||proof?.code!=='LEGACY_CORE_INVOCATION_PROOF_VERIFIED'||
+  proof?.independentProofVerified!==true||
+  proof?.evidenceKind!=='INDEPENDENT_CHECKOUT_FILE_READ'||
+  !SHA64.test(proof?.receiptObjectSha256??''))
   return unknown(proof?.code,observedAt);
  const source=proof.sourceSha;
  const coreCycleId=proof.coreCycleId;
@@ -45,6 +48,7 @@ export function projectLegacyCoreInvocationOperation(proof,{nowMs=Date.now()}={}
   source,
   coreCycleId,
   receiptSha256,
+  receiptObjectSha256:proof.receiptObjectSha256,
   completionSha256,
   configSha256,
   coreEntrypointSha256,
