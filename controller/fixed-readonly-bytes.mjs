@@ -17,6 +17,12 @@ const sameFileId=(left,right)=>{
  return leftDev!==null&&rightDev!==null&&leftIno!==null&&rightIno!==null&&
   leftDev===rightDev&&leftIno===rightIno;
 };
+const safeFileSize=stats=>{
+ const size=stats?.size;
+ if(typeof size==='bigint')
+  return size>=0n&&size<=BigInt(Number.MAX_SAFE_INTEGER)?Number(size):NaN;
+ return Number.isSafeInteger(size)?size:NaN;
+};
 const inside=(root,file)=>{
  const rel=path.relative(root,file);
  return rel!==''&&rel!=='..'&&!rel.startsWith('..'+path.sep)&&!path.isAbsolute(rel);
@@ -63,19 +69,20 @@ export function readFixedReadonlyBytes(file,{
   const flags=process.platform==='win32'?'r':
    fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0);
   fd=fileSystem.openSync(file,flags);
-  const opened=fileSystem.fstatSync(fd);
-  const openedIdentity=process.platform==='win32'?
-   fileSystem.fstatSync(fd,{bigint:true}):null;
-  if(process.platform==='win32'&&!hasStableWindowsFileId(openedIdentity))
+  // One fstat snapshot supplies both size and identity for this open handle.
+  const opened=fileSystem.fstatSync(fd,process.platform==='win32'?{bigint:true}:undefined);
+  if(process.platform==='win32'&&!hasStableWindowsFileId(opened))
    return failure('FILE_ID_UNAVAILABLE');
-  if(!opened.isFile()||opened.size<minBytes||opened.size>maxBytes)
+  const openedSize=safeFileSize(opened);
+  if(!opened.isFile()||!Number.isSafeInteger(openedSize)||
+   openedSize<minBytes||openedSize>maxBytes)
    return failure('SIZE_INVALID');
-  if(opened.size!==initialSize||
-   (process.platform==='win32'?!sameFileId(initialIdentity,openedIdentity):
+  if(openedSize!==initialSize||
+   (process.platform==='win32'?!sameFileId(initialIdentity,opened):
     ((initial.ino!==undefined&&opened.ino!==undefined&&initial.ino!==opened.ino)||
      (initial.dev!==undefined&&opened.dev!==undefined&&initial.dev!==opened.dev))))
    return failure('CHANGED_DURING_READ');
-  const bytes=Buffer.alloc(opened.size);
+  const bytes=Buffer.alloc(openedSize);
   let total=0;
   while(total<bytes.length){
    const read=fileSystem.readSync(fd,bytes,total,bytes.length-total,total);
@@ -83,17 +90,21 @@ export function readFixedReadonlyBytes(file,{
    total+=read;
   }
   if(total!==bytes.length)return failure('SHORT_READ');
-  const after=fileSystem.fstatSync(fd);
-  const afterIdentity=process.platform==='win32'?
-   fileSystem.fstatSync(fd,{bigint:true}):null;
-  if(process.platform==='win32'&&!hasStableWindowsFileId(afterIdentity))
+  // Read-time metadata and file identity are captured together on the same handle.
+  const after=fileSystem.fstatSync(fd,process.platform==='win32'?{bigint:true}:undefined);
+  if(process.platform==='win32'&&!hasStableWindowsFileId(after))
    return failure('FILE_ID_UNAVAILABLE');
-  if(!after.isFile()||after.size!==opened.size||
-   (process.platform==='win32'?!sameFileId(openedIdentity,afterIdentity):
+  const afterSize=safeFileSize(after);
+  const changedTime=process.platform==='win32'?
+   (typeof opened.mtimeNs==='bigint'&&typeof after.mtimeNs==='bigint'&&
+    opened.mtimeNs!==after.mtimeNs):
+   (Number.isFinite(opened.mtimeMs)&&Number.isFinite(after.mtimeMs)&&
+    opened.mtimeMs!==after.mtimeMs);
+  if(!after.isFile()||!Number.isSafeInteger(afterSize)||afterSize!==openedSize||
+   (process.platform==='win32'?!sameFileId(opened,after):
     ((opened.ino!==undefined&&after.ino!==undefined&&opened.ino!==after.ino)||
      (opened.dev!==undefined&&after.dev!==undefined&&opened.dev!==after.dev)))||
-   (Number.isFinite(opened.mtimeMs)&&Number.isFinite(after.mtimeMs)&&
-     opened.mtimeMs!==after.mtimeMs))
+   changedTime)
    return failure('CHANGED_DURING_READ');
   return {ok:true,bytes};
  }catch(error){
