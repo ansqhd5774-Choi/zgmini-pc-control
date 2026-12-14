@@ -387,3 +387,22 @@
 - PR verification/comment receipt: [#7202 final CI comment](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7202#issuecomment-7694927928).
 - #7184 remains a durable `BLOCKED / REGISTERED_A_OPERATION_REQUIRED` request due to the installed PC's missing/not-current Grade A operation registration. It must not be replayed. After independent review and merge of #7202, use the approved existing Controller B deployment route, verify the installed operation registry, then issue a new requestId for the live read-only receipt proof.
 - #6876 remains **8/14 (57.14%)**. No live receipt observation, production installation, Task/config mutation, DB/D1/provider operation or Archive retirement has been performed.
+
+
+## #7202 latest Main synchronization and exact-head CI — 2026-12-14 KST
+
+- Main at synchronization: `2fe01ebb38466431a151d253361f20616073bc07`.
+- Main-only delta: 2 commits / 3 files — one selective-target approval pin, one Controller B update manifest, one registration note. None overlaps the four #7202 feature paths.
+- Two-parent synchronization commit: `842641d8f0ea21ec0173184eeced1a05ea189389`; compare **45 ahead / 0 behind**; current PR reports mergeable=true.
+- Exact-head PR event CI: **9/9 completed SUCCESS** (runs `49263172880`, `49263172914`, `49263172846`, `49263172873`, `49263172863`, `49263172951`, `49263172865`, `49263172782`, `49263172814`).
+- PR #7202 OPEN / READY FOR REVIEW / UNMERGED. Independent review count remains 0; do not self-approve or merge until a genuine independent review is present.
+- Owner PC TEMP evidence still 14/14 Blob, 13/13 syntax, 76 PASS / 0 FAIL / 1 permitted EPERM symlink SKIP, 77/77 complete, mandatory Windows junction race PASS, process exit 0, all production/Task/DB/provider/operational counters 0.
+- [Latest PR verification comment](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7202#issuecomment-7695221204).
+
+## Controller B sequencing dependency for #7184
+
+- Exact PC Controller SHA observed in #7268/#7267: `89e90e7c2677ca5a9d36e4e3abb381a9fbc9836e`.
+- Actual old installed `config/operations.json` lacks `legacy-core-invocation-proof-readonly`; old installed `controller/operations.mjs` lacks the dispatch; `controller/legacy-core-invocation-readonly.mjs` is absent at that installed SHA. The Main operation is Grade A / 60s / light and is implemented in Main.
+- Existing selective Controller B update #7278 for the separate Core publication observer is already QUEUED with validated unique Claim, target `3c3fcd5e61c835f5d1959dc1630f8d0de6c5ef84`. Do not submit another Controller update while this effect is in flight. It will establish a new installed preimage if it succeeds.
+- After #7278 reaches a terminal receipt and its exact installed SHA is observed, prepare the Legacy proof operation as a separate minimal selective Controller B overlay on that then-current installed preimage. Required source closure includes the merged Legacy reader/dispatch/config registration and the #7202 hardened fixed-read helper; preserve all existing installed operations and rollback to the actual preimage. Do not replace the whole Controller tree with Main or reuse the stale 89e90e preimage.
+- #7184 remains durably BLOCKED and must not be replayed. Once the Legacy selective overlay is installed and verified, create a new requestId and execute the live read-only receipt A operation.
