@@ -1,0 +1,53 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "4a76d0524971414cbf3258a57ba563c9acd9c3a3",
+  "targetSha": "89e90e7c2677ca5a9d36e4e3abb381a9fbc9836e",
+  "sourceMainSha": "20eda412dab12dd02932e9f42c9ac8f78970e327",
+  "targetBranch": "codex/cline-4a76-installed-parent-overlay-20261214",
+  "customPaths": [
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/cline-communication-readonly.mjs",
+      "sha256": "a24f7b663ec20b65298701f5f087b14482b8fe0153be444ed917c174329e3906"
+    },
+    {
+      "path": "controller/cline-development-adapter.mjs",
+      "sha256": "6d56643e42df03f46dde3bb524ad976bca94bf02506ff420628000b8abd0d827"
+    },
+    {
+      "path": "controller/cline-development-approval.mjs",
+      "sha256": "df82503e5ab8a859faf3dc27091477b62cd8f262e031130fd3f9cc933afbd283"
+    },
+    {
+      "path": "controller/cline-development-host.mjs",
+      "sha256": "326f2d98d11e2e08adee3dd7ba095ece7b40adbb170c34e6699ac480a5d24f1e"
+    },
+    {
+      "path": "controller/cline-development-patch-validator.mjs",
+      "sha256": "09306cb4098b2c7c22de75f010529a67b95ce63a165fe285455b51dadf02e8a6"
+    },
+    {
+      "path": "controller/cline-development-request-contract.mjs",
+      "sha256": "c04fd926e14b4e858f344f91716bfb5442196fb73ca71cd1ef1e9932e083ae11"
+    },
+    {
+      "path": "controller/cline-development-result-contract.mjs",
+      "sha256": "5211f89718f14e13ce913f85f964cde6d3ec15c8b3f28cc950cafddccb3e600d"
+    },
+    {
+      "path": "controller/cline-development-sdk-integrity.mjs",
+      "sha256": "318243f528387539740bdc5c6bb9eb819afdc2c17d35f6a3aec92a0e213a083d"
+    },
+    {
+      "path": "controller/cline-development-sdk.mjs",
+      "sha256": "66031182ab401a495aa47227f6e4b2592e22351096203120b3e3abf49f594d7a"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "0ceead33731761760033092a185830e40cb2245c08badb3a72f1c25ddb8b5c75"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/0"
+}
