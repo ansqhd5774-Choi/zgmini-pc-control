@@ -12,8 +12,8 @@ import {
 
 const sha=text=>createHash('sha256').update(text,'utf8').digest('hex');
 const file='lib/synthetic.mjs';
-const original='const value = 1;\\n';
-const replacement='const value = 2;\\n';
+const original='const value = 1;\n';
+const replacement='const value = 2;\n';
 
 function fixture(){
   const request={
