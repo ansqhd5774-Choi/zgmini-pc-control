@@ -2,7 +2,7 @@
   "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
   "installedSha": "6904ff88b0afb9e17076556b604f0d18c112a067",
   "targetSha": "f2acea186aff4d84ed98e39bcc5c5c42b05414ae",
-  "sourceMainSha": "9bb9b21ef39b6e291df830b2c906f23aaaa9fee9",
+  "sourceMainSha": "66615cd828bee79a8f93f82778f21b9e3a20ec93",
   "targetBranch": "codex/6846-legacy-live-proof-overlay-20261214-r3",
   "customPaths": [
     "config/operations.json",
