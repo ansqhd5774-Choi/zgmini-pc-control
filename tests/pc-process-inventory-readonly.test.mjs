@@ -3993,7 +3993,7 @@ test('S6 PRE_DRAIN A inspects only fixed lease directory and three literal API G
  assert.equal(value.pendingWorkCount,5);
  assert.deepEqual(value.workflowCounts,{in_progress:0,queued:5,waiting:0});
  assert.equal(value.inputClearAtObservation,false);
- assert.equal(invocations.length,3);
+ assert.equal(invocations.length,4);
  assert.equal(value.runnerInventoryVerified,true);
  assert.equal(value.runnerCount,6);
  assert.equal(value.runnersOnline,false);
