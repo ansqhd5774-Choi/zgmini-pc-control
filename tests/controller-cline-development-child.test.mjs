@@ -35,11 +35,10 @@ function isolatedCopy(t){
 }
 function fakeAgent(input, mutate=x=>x){
   const state={loads:0,runs:0};
+  const model=Object.freeze({kind:'fake-prebuilt-ollama-model'});
   class Agent{
     constructor(options){
-      assert.equal(options.providerId,'ollama');
-      assert.equal(options.modelId,'qwen3:8b');
-      assert.equal(options.baseUrl,'http://127.0.0.1:11434');
+      assert.equal(options.model,model);
       assert.deepEqual(options.tools,[]);
       assert.deepEqual(options.modelTools,[]);
       assert.deepEqual(options.extensions,[]);
@@ -51,7 +50,24 @@ function fakeAgent(input, mutate=x=>x){
       return mutate({status:'completed',iterations:1,usage:{totalCost:0},outputText,messages:[{role:'user',content:[{type:'text',text:prompt}]},{role:'assistant',content:[{type:'text',text:outputText}]}]});
     }
   }
-  return {state,dependencies:{loadAgent:async()=>{state.loads++;return Agent;},now:()=>0}};
+  return {state,dependencies:{loadSdk:async()=>{
+    state.loads++;
+    return {
+      Agent,
+      createGateway(config){
+        assert.deepEqual(config.providerConfigs,[{
+          providerId:'ollama',
+          modelId:'qwen3:8b',
+          baseUrl:'http://127.0.0.1:11434',
+          timeoutMs:180000
+        }]);
+        return {createAgentModel(selection){
+          assert.deepEqual(selection,{providerId:'ollama',modelId:'qwen3:8b'});
+          return model;
+        }};
+      }
+    };
+  },now:()=>0}};
 }
 
 test('01 four exact pinned SDK files',()=>assert.deepEqual(verifyPinnedSdk(),{status:'PASS',code:'SDK_SOURCE_VERIFIED',sourceSha:SDK_SOURCE_SHA,verified:4}));
