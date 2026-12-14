@@ -1235,23 +1235,29 @@ async function readInstalledRecoveryRestIssues(){
 }
 let installedRecoveryRetryAt=0;
 let installedRecoveryRetryDelay=60000;
-async function readInstalledRecoveryIssues(readGraphqlFullInventoryAsync,now=Date.now){
+async function readInstalledRecoveryIssues(readGraphqlFullInventoryAsync,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))){
  if(now()<installedRecoveryRetryAt)code('INSTALLED_RECOVERY_GITHUB_RATE_LIMIT');
  let inventory;
- try{
-  inventory=await readGraphqlFullInventoryAsync(args=>installedRecoveryGhJson(args));
- }catch(error){
-  const reason=error?.code;
-  if(reason==='CONTROLLER_DISCOVERY_RATE_LIMIT'){
-   const reset=Date.parse(error.resetAt??'');
-   installedRecoveryRetryAt=Math.max(now()+installedRecoveryRetryDelay,Number.isFinite(reset)?reset+1000:0);
-   installedRecoveryRetryDelay=Math.min(installedRecoveryRetryDelay*2,900000);
-   code('INSTALLED_RECOVERY_GITHUB_RATE_LIMIT');
+ for(let attempt=0;attempt<3;attempt++){
+  try{
+   inventory=await readGraphqlFullInventoryAsync(args=>installedRecoveryGhJson(args));
+   break;
+  }catch(error){
+   const reason=error?.code;
+   if(reason==='CONTROLLER_DISCOVERY_RATE_LIMIT'){
+    const reset=Date.parse(error.resetAt??'');
+    installedRecoveryRetryAt=Math.max(now()+installedRecoveryRetryDelay,Number.isFinite(reset)?reset+1000:0);
+    installedRecoveryRetryDelay=Math.min(installedRecoveryRetryDelay*2,900000);
+    code('INSTALLED_RECOVERY_GITHUB_RATE_LIMIT');
+   }
+   if(reason==='CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE')return readInstalledRecoveryRestIssues();
+   if(reason==='GITHUB_READER_IDENTITY_MISMATCH')code('INSTALLED_RECOVERY_GITHUB_IDENTITY_MISMATCH');
+   if(reason==='GITHUB_ISSUE_INVENTORY_INCOMPLETE'){
+    if(attempt<2){await wait(1500);continue;}
+    code('INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID');
+   }
+   code('INSTALLED_RECOVERY_GITHUB_READ_FAILED');
   }
-  if(reason==='CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE')return readInstalledRecoveryRestIssues();
-  if(reason==='GITHUB_READER_IDENTITY_MISMATCH')code('INSTALLED_RECOVERY_GITHUB_IDENTITY_MISMATCH');
-  if(reason==='GITHUB_ISSUE_INVENTORY_INCOMPLETE')code('INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID');
-  code('INSTALLED_RECOVERY_GITHUB_READ_FAILED');
  }
  installedRecoveryRetryDelay=60000;
  installedRecoveryRetryAt=inventory.remaining===0?Math.max(now()+1000,Date.parse(inventory.resetAt)+1000):0;

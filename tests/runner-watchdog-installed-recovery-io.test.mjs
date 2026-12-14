@@ -34,7 +34,7 @@ function fixture(responses){
  vm.createContext(context);
  vm.runInContext(discovery+'\n'+receipt,context);
  return {calls,queue,discover:()=>context.readInstalledRecoveryRestIssues(),
-  primary:(read,now)=>context.readInstalledRecoveryIssues(read,now),
+  primary:(read,now,wait)=>context.readInstalledRecoveryIssues(read,now,wait),
   post:()=>context.postInstalledRecoveryReceipt(5024,'test-request',{status:'RECOVERED_INSTALLED_STATE',code:'TEST_OK'})};
 }
 const full=Array.from({length:100},(_,i)=>({number:i+1,title:'unrelated'}));
@@ -114,4 +114,36 @@ test('GraphQL transport outage preserves bounded asynchronous REST fallback',asy
  const f=fixture([[]]);
  assert.equal((await f.primary(async()=>{throw Object.assign(Error('transport'),{code:'CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE'});})).length,0);
  assert.equal(f.calls.length,1);
+});
+test('GraphQL transient inventory drift retries with bounded wait and succeeds without REST fallback',async()=>{
+ const f=fixture([]);let calls=0;const waits=[];
+ const read=async()=>{
+  calls++;
+  if(calls<3)throw Object.assign(Error('incomplete'),{code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE'});
+  return {issues:[request,{number:3,title:'ordinary'}],remaining:10,resetAt:'2026-12-15T00:00:00Z'};
+ };
+ const rows=await f.primary(read,()=>0,async ms=>{waits.push(ms);});
+ assert.equal(rows.length,1);assert.equal(rows[0].number,501);
+ assert.equal(calls,3);assert.deepEqual(waits,[1500,1500]);assert.equal(f.calls.length,0);
+});
+test('GraphQL persistent inventory drift fails closed after bounded retries without REST fallback',async()=>{
+ const f=fixture([]);let calls=0;const waits=[];
+ const read=async()=>{calls++;throw Object.assign(Error('incomplete'),{code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE'});};
+ await assert.rejects(f.primary(read,()=>0,async ms=>{waits.push(ms);}),{code:'INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID'});
+ assert.equal(calls,3);assert.deepEqual(waits,[1500,1500]);assert.equal(f.calls.length,0);
+});
+test('GraphQL retry stops immediately if a subsequent attempt hits rate limit or identity mismatch',async()=>{
+ for(const [secondCode,expectedCode] of [
+  ['CONTROLLER_DISCOVERY_RATE_LIMIT','INSTALLED_RECOVERY_GITHUB_RATE_LIMIT'],
+  ['GITHUB_READER_IDENTITY_MISMATCH','INSTALLED_RECOVERY_GITHUB_IDENTITY_MISMATCH']
+ ]){
+  const f=fixture([]);let calls=0;const waits=[];
+  const read=async()=>{
+   calls++;
+   if(calls===1)throw Object.assign(Error('incomplete'),{code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE'});
+   throw Object.assign(Error(secondCode),{code:secondCode});
+  };
+  await assert.rejects(f.primary(read,()=>1000,async ms=>{waits.push(ms);}),{code:expectedCode});
+  assert.equal(calls,2);assert.deepEqual(waits,[1500]);assert.equal(f.calls.length,0);
+ }
 });
