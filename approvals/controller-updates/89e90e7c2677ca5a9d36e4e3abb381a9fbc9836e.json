@@ -57,12 +57,12 @@
   "approval": {
     "grade": "B",
     "scope": "PC_CONTROL_CONTROLLER_UPDATE",
-    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7259"
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7263"
   },
   "checks": {
     "targetSha": "89e90e7c2677ca5a9d36e4e3abb381a9fbc9836e",
     "status": "PASS",
-    "manifestSha256": "fc872bf5be2977ee39ccfd42a35931f556171f79f16cb4537a41371447c108d7"
+    "manifestSha256": "ffc51d9d34f47f8cc463ce2856c7bb8044425b7d48470a0f28dd63f567f948d5"
   },
   "backup": {
     "strategy": "VERSIONED_SNAPSHOT",
