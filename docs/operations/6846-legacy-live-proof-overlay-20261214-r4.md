@@ -15,7 +15,7 @@
 - `controller/fixed-readonly-bytes.mjs`: hardened fixed-read helper; the installed #7360 helper was older and is replaced by the approved 446a... helper blob.
 
 ## Source provenance and tests
-- Source Main snapshot: `a5f4ea90404d8a09bb258252ebc97803dd1f9f38`.
+- Source Main snapshot: `ed5d110c5da74ddb598f95b404d1f7093464ae64`.
 - Reader blob `930a86e8007362894c5c6a2935a9fa42c8263012`; Helper blob `44658aa767e66643b2c4472bceb1dd4c87ee3fee`; Core runtime `2f2b6c883561cb773441e56e56d455e9f03a1e19`; Core native `9a2b70cafc854f190eb0ece3254f52a44b2dbf5f`.
 - Exact four-file allowlist fingerprint `14869d01a4ebcdf9f550f7b84d5606060ccc10efb9575c8c659b5ee5f3dda821`; rollback SHA is exact installed preimage `90fe703238c403a23bf67ea07b212d5cb8a26525`.
 - Existing regression contract remains: 14/14 immutable blobs, 13/13 syntax checks, 77 tests, zero failures/effects. R3 Owner-PC run output is not R4 evidence.
@@ -30,3 +30,8 @@
 - PR #7310 remains OPEN/DRAFT. Do not submit R4 B until exact R4 Owner-PC stdout/JSON is independently checked and PR review/approval conditions are satisfied.
 - After R4 B, verify target=actual, protected state unchanged, workflow enabled, result JSON/TXT, then a distinct `core-status` postcheck. Only then submit a new unique A/light live receipt read.
 - Do not replay #7184. Archive retirement and Task/VBS/XML/schedule, DB/D1/provider or production-data effects remain out of scope.
+## Main-versus-installed Controller source boundary (verified 2026-12-14)
+- Current Main contains a `legacy-core-invocation-proof-readonly` registration/import/dispatch plus additional Controller async/scheduler and audit-diagnostic additions.
+- The latest installed Controller preimage `90fe703238c403a23bf67ea07b212d5cb8a26525` does NOT contain the Legacy reader import/dispatch. Its installed `controller/operations.mjs` Git Blob is `ffa23156935bd9e1117bb935ae47de5fdff8026e`; current Main's is `7548359a60c1cf9614ac4ac5d0add5c3f0ff63fb`.
+- R4 intentionally does NOT copy the wholesale Main `controller/operations.mjs` or `config/operations.json` into the installed PC. It builds a four-file minimal overlay directly on the exact installed preimage, adding only the Legacy A operation registration, fixed reader dispatch, fixed-path reader and hardened fixed-read helper. This preserves every other Main-only not-yet-installed operation and avoids unintentionally installing unrelated scheduler/async/audit changes.
+- Current Main also has the operation registration, but that does not prove the Owner PC has it: the separate actual installed SHA still reads `90fe...`. The R4 exact preimage remains necessary unless an independently verified Controller B installation changes that SHA.
