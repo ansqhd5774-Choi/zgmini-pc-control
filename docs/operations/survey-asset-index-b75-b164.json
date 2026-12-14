@@ -415,11 +415,33 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 91,
+    "verifiedAssetVersions": 94,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 91
+    "unreconciledReportedDelta": 88
   },
   "entries": [
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/earnings-bea-unit-profit-source-r1.mjs",
+      "blobSha": "7a5ce977b8c929b11e52c35a03f9e2fb17ace505",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "batch": 133,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch133-6869.md",
+      "evidenceSha": "6b35613b821919658dc0a7dc55b0a5f29f09885c",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 133,
+          "path": "docs/operations/shared-skill-new-paths-batch133-6869.md",
+          "blobSha": "6b35613b821919658dc0a7dc55b0a5f29f09885c",
+          "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+        }
+      ]
+    },
     {
       "repository": "ansqhd5774-Choi/zgmini",
       "path": "scripts/pc-writer/EARNINGS_BEA_UNIT_NIPA_ARCHIVE_R1.mjs",
@@ -482,6 +504,50 @@
           "batch": 132,
           "path": "docs/operations/shared-skill-new-paths-batch132-6869.md",
           "blobSha": "7b71396fdec3efd27cf48ec00d5a94ba4cf63cb1",
+          "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/earnings-bea-unit-nipa-archive-r1.test.mjs",
+      "blobSha": "83ce312122636dcb6bfca7b132f283d984b51bf5",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "batch": 133,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch133-6869.md",
+      "evidenceSha": "6b35613b821919658dc0a7dc55b0a5f29f09885c",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 133,
+          "path": "docs/operations/shared-skill-new-paths-batch133-6869.md",
+          "blobSha": "6b35613b821919658dc0a7dc55b0a5f29f09885c",
+          "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/earnings-bea-unit-nipa-source-owner-r1.test.mjs",
+      "blobSha": "236779cadea4d2a0824a61ebc901cc98f74cf99a",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "batch": 133,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch133-6869.md",
+      "evidenceSha": "6b35613b821919658dc0a7dc55b0a5f29f09885c",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 133,
+          "path": "docs/operations/shared-skill-new-paths-batch133-6869.md",
+          "blobSha": "6b35613b821919658dc0a7dc55b0a5f29f09885c",
           "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
         }
       ]
@@ -2424,10 +2490,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 91,
+    "verifiedAssetVersions": 94,
     "unknownAssetVersions": 0,
     "uniqueVerifiedControllerPaths": 291,
-    "uniqueVerifiedProductPaths": 127,
-    "uniqueVerifiedPaths": 418
+    "uniqueVerifiedProductPaths": 130,
+    "uniqueVerifiedPaths": 421
   }
 }
