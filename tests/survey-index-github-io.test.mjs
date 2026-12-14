@@ -19,20 +19,20 @@ function fixture(overrides = {}) {
     expectedBlobSha: A,
     content: nextContent,
     readFile: async () => {
-      state.reads++;
       if (overrides.readFile) return overrides.readFile(state);
+      state.reads++;
       return { ...state.current };
     },
     writeFile: async input => {
-      state.writes++;
       if (overrides.writeFile) return overrides.writeFile(state, input);
+      state.writes++;
       assert.equal(input.sha, A);
       state.current = { sha: B, content: nextContent };
       return { commit_sha: C, content_sha: B };
     },
     readHead: async () => {
-      state.heads++;
       if (overrides.readHead) return overrides.readHead(state);
+      state.heads++;
       return { sha: C };
     },
   };
