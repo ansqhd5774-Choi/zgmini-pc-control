@@ -1,0 +1,63 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "97cf5872b1149c5077f0c5e1d76a61c2bacde021",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+  "sourceBranch": "codex/2258-reference-cycle-20261213",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": null,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-14T18:40:59.161Z",
+  "finishedAt": "2026-12-14T18:43:36.534Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49363111167-1-seat-5",
+  "requestId": "pc-7080-smoke-proposal-20261215-01",
+  "operation": "cline-development-proposal",
+  "seat": 5,
+  "status": "PASS",
+  "code": "DEV_PROPOSAL_LOCAL_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "DEV_PROPOSAL_LOCAL_VERIFIED",
+    "operationalWrites": 0,
+    "d1Writes": 0,
+    "modelInferenceCalls": null,
+    "providerCalls": null,
+    "durationMs": 92615,
+    "terminationVerified": true,
+    "sourceVerified": true,
+    "proposalValidated": true,
+    "proposalOnly": true,
+    "developmentStages": {
+      "proposalOnly": true
+    },
+    "proposal": {
+      "status": "PROPOSAL_STORED",
+      "code": "DEV_PROPOSAL_LOCAL_VERIFIED",
+      "sha256": "848cbe745ecff0cb99c64c40bc8a883e67a8ca07a73d3a9930215382d7d57bae",
+      "bytes": 4953,
+      "changesCount": 1,
+      "proposalOnly": true
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 9,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "97cf5872b1149c5077f0c5e1d76a61c2bacde021",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "57b44f893da440fe4836a3c223488805a0e31f6a5a5824263d1bb63e2bb5f30d",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
