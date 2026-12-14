@@ -129,12 +129,15 @@ export function projectTechnicalEvidence(value){
   // service/task inventory. Generic identifiers and free-form strings remain
   // redacted; this lets the owner verify retired-task absence without exposing
   // actions, arguments, command lines, credentials, or arbitrary scheduler data.
-  if(/^\\/snapshot\\/services\\/\\d+\\/name$/.test(pointer))
+  const pointerParts=pointer.split('/');
+  const inventoryGroup=pointerParts[1],inventoryIndex=pointerParts[2],inventoryField=pointerParts[3];
+  const inventoryIndexValid=/^\\d+$/.test(inventoryIndex??'');
+  if(pointerParts.length===4&&inventoryGroup==='services'&&inventoryIndexValid&&inventoryField==='name')
    return typeof v==='string'&&/^[a-z0-9_.-]{1,120}$/i.test(v)?v:(missing.push(pointer),undefined);
-  if(/^\\/snapshot\\/tasks\\/\\d+\\/name$/.test(pointer))
+  if(pointerParts.length===4&&inventoryGroup==='tasks'&&inventoryIndexValid&&inventoryField==='name')
    return typeof v==='string'&&/^ZGMINI[-_ ][a-z0-9_. -]{1,120}$/i.test(v)?v:(missing.push(pointer),undefined);
-  if(/^\\/snapshot\\/(?:services|tasks)\\/\\d+\\/state$/.test(pointer)){
-   const allowed=/^\\/snapshot\\/services\\//.test(pointer)
+  if(pointerParts.length===4&&['services','tasks'].includes(inventoryGroup)&&inventoryIndexValid&&inventoryField==='state'){
+   const allowed=inventoryGroup==='services'
     ?['Running','Stopped','Start Pending','Stop Pending','Paused','Unknown']
     :['Ready','Running','Disabled','Queued','Unknown'];
    return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
