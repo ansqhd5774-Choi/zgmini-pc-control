@@ -1,0 +1,30 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "16a51a0bbe81a6c196eb17c76cd12a32cf73faec",
+  "targetSha": "4bfcc41a02a4b683aa826ea6174860a293c33e23",
+  "sourceMainSha": "642886e6b309008ed3b036f5d97d99d93100f3eb",
+  "targetBranch": "codex/6846-legacy-live-proof-overlay-20261214-r5",
+  "customPaths": [
+    "config/operations.json",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "0fdbda9ebdaa63d6ccfc6be2555cfe609b076b7ec86f26114f6bcd301eb5f786"
+    },
+    {
+      "path": "controller/fixed-readonly-bytes.mjs",
+      "sha256": "f462ad447947669120c45593c309afbc82a8c0b39add49ad03e294e1efd19978"
+    },
+    {
+      "path": "controller/legacy-core-invocation-readonly.mjs",
+      "sha256": "538fe683ea124ab0b219b6ff208e43f7ff452cda30f579b409616ade230142bd"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "41544db417f9e3765b1c4da44a1878ef3a8303f04abbecfe6179bdc926a83d9e"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7310"
+}
