@@ -117,6 +117,13 @@ test('15 real Host to Child process retains authorization block', async () => {
   assert.equal(fs.existsSync(created),false);
 });
 
+test('SDK emits bounded stage callbacks around gateway and inference boundaries',async()=>{
+ const input=fixture(),f=fakeAgent(input),stages=[];
+ const out=await evaluateDevelopmentInput(input,{...f.dependencies,onStage:stage=>stages.push(stage)});
+ assert.equal(out.status,'ADAPTER_PROPOSAL_VALID');
+ for(const required of ['SDK_INPUT_VALIDATION_STARTED','SDK_PACKAGE_LOAD_STARTED','SDK_PACKAGE_LOAD_COMPLETED','SDK_GATEWAY_CREATE_STARTED','SDK_GATEWAY_CREATE_COMPLETED','SDK_MODEL_BINDING_COMPLETED','SDK_AGENT_CONSTRUCTION_COMPLETED','SDK_AGENT_RUN_STARTED','SDK_AGENT_RUN_COMPLETED','SDK_RESULT_DECODED'])assert.ok(stages.includes(required),required);
+});
+
 // #7080: text-only split responses retain exact prompt/output binding.
 test('SDK split assistant text accepted',async()=>{const input=fixture();const f=fakeAgent(input,r=>{const t=r.outputText;const n=Math.floor(t.length/2);r.messages.splice(1,1,{role:'assistant',content:[{type:'text',text:t.slice(0,n)}]},{role:'assistant',content:[{type:'text',text:t.slice(n)}]});return r;});assert.equal((await evaluateDevelopmentInput(input,f.dependencies)).status,'ADAPTER_PROPOSAL_VALID');});
 test('SDK unknown role rejected',async()=>{const input=fixture();const f=fakeAgent(input,r=>{r.messages.push({role:'tool',content:[{type:'text',text:'x'}]});return r;});assert.equal((await evaluateDevelopmentInput(input,f.dependencies)).code,'SDK_TRANSCRIPT_INVALID');});
