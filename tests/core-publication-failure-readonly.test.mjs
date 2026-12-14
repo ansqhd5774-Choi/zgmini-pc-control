@@ -188,3 +188,19 @@ test('unknown failure tokens are hashed and never returned verbatim',()=>{
   assert.equal(JSON.stringify(result).includes('SECRET_PRIVATE_VALUE'),false);
  }finally{f.cleanup();}
 });
+
+test('accepts the exact #7488 nine-key request body under the scoped request contract',()=>{
+ const exactRequest={
+  schema:'ZGMINI_PC_JOB_V1',
+  requestId:'pc-7367-request-shape-20261215-01',
+  chatId:'chat-1883-7367-request-shape-regression-20261215',
+  operation:'core-publication-failure-readonly',
+  sourceRepository:'ansqhd5774-Choi/zgmini',
+  sourceBranch:'main',
+  sourceSha:'1dad228a01dffbf7a6596641e6737ef2e56c68cf',
+  coreCycleId:'79873962-86d9-4be1-8902-60454bbe70ec',
+  expectedNativeSourceSha:'9a6552ce38157fdbf55ef7b893b33f05df23e9ec',
+ };
+ assert.equal(Object.keys(exactRequest).length,9);
+ assert.equal(validateRequest(exactRequest,policy),exactRequest);
+});
