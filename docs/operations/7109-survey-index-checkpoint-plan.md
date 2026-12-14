@@ -156,3 +156,16 @@
 - Main boundaries: B1 stored readers fail closed on coverage; close×volume is a turnover proxy, not exact exchange dollar volume; hash only binds canonical payload, not its source correctness; date/numeric validation differs across layers; R5 freshness/detail contract merits review; R2 final weights remain unapproved.
 - Static-only: no source execution/tests, DB/provider/publication or operational changes.
 - Next: **Batch182**, preserve B75–181 source/ledger pins and exclude all prior-mentioned paths.
+
+
+## #6869 Batch182 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch182 ledger: `docs/operations/shared-skill-new-paths-batch182-6869.md`, create commit `5d4b1ecba199b25ef901472e726dddade5cbf375`, readback blob `ebc13ef6adebe1703be03709b73e08c2871dfcf9`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: **108 fetched records** (2 B75 baseline indexes, 85 B76–164 manifest ledgers, 4 B81/B83/B89/B98 special evidence/receipt records, and 17 B165–181 delta ledgers). Eight selected source paths had zero exact-path matches and are absent from B75–B164 Product indexes.
+- Eight full Product source bodies reviewed: Commodities R3 shadow, Dollar FX R2.1/R2.2/R2.3/R2.4 shadows, Liquidity active public domain R1, Credit R2, and Breadth R2 provider client.
+- Accounting: **695/3,485 = 19.94%**, Controller 292 / Product 403; remaining 2,790.
+- Main boundaries: commodities and Dollar FX R2.1–R2.4 remain SHADOW_ONLY; R2.3/R2.4 expanding PIT percentile calculation still depends on upstream R54 source-vintage correctness; Credit R2 explicitly CURRENT_VINTAGE_ONLY/lookAheadSafe=false; SEC protected transport must be selected explicitly rather than assuming the native HTTPS helper participates in shared quota.
+- Static-only: no source execution/tests, DB/provider/publication or operating changes.
+- Next: **Batch183**, preserve B75–182 source/ledger pins and exclude all previously mentioned paths.
