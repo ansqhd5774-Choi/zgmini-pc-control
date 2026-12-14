@@ -131,3 +131,28 @@
 - Critical boundaries: commercial rights remain provider-specific; private parity is not publish authorization; BLS BED retrieval time is not PIT availability; CAS/one-shot D1 paths need independent approvals and readback.
 - No source/test/DB/provider/publication/operational changes.
 - Next: **Batch180**, exclude all eight Batch179 paths and preserve B75–179 pins.
+
+
+## #6869 Batch180 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch180 ledger: `docs/operations/shared-skill-new-paths-batch180-6869.md`, create commit `1a79bd6f5e66a9226c041043eaf412d58e7e17a0`, readback blob `341b4d5b691e07f42e3498adc2587cd4554a8d29`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: 106 fetched records (2 B75 baseline indexes, 85 B76–164 manifest ledgers, 4 B81/B83/B89/B98 special evidence/receipt records, 15 B165–179 delta ledgers). Eight selected market-data fallback paths had zero exact matches.
+- Eight complete Product source bodies reviewed: BLS/FRED consumer compatibility, fallback integration and policy, FRED API shadow/transport, BLS/FRED shadow normalization, live fallback adapter and payroll semantics.
+- Accounting: **679/3,485 = 19.48%**, Controller 292 / Product 387; remaining 2,806.
+- Main boundaries: source authority is distinct from transport provider; only eligible provider failures may reach fallback; latest-release state remains unknown for the inspected shadow source; route/worker deployment was not inferred.
+- Static-only: no source/tests/DB/provider/publication/operating changes.
+- Next: Batch181, exclude all eight Batch180 paths and preserve B75–180 evidence.
+
+## #6869 Batch181 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch181 ledger: `docs/operations/shared-skill-new-paths-batch181-6869.md`, create commit `4d0b0950f93ed5977a136a16dc00659131efd134`, readback blob `87136c5a4abccd461262ed11d65bfd31a4b738b8`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: 107 records (2 B75 baseline indexes, all 85 B76–164 checkpoint ledgers, 4 B81/B83/B89/B98 special evidence/receipt records and 16 B165–180 delta ledgers). Eight selected paths had zero exact-path mentions and were absent from B75–B164 Product indexes.
+- Eight complete Product source bodies reviewed: B1-R1 daily breadth, B1-R3 session gap audit, IEX B1-R3 provider, B1-R3 semantic hash contract, B1-R4 stored reader, B1-R5 stored reader and public worker-domain projection, plus B1-R2 candidate indicator functions.
+- Accounting: **687/3,485 = 19.71%**, Controller 292 / Product 395; remaining 2,798.
+- Main boundaries: B1 stored readers fail closed on coverage; close×volume is a turnover proxy, not exact exchange dollar volume; hash only binds canonical payload, not its source correctness; date/numeric validation differs across layers; R5 freshness/detail contract merits review; R2 final weights remain unapproved.
+- Static-only: no source execution/tests, DB/provider/publication or operational changes.
+- Next: **Batch182**, preserve B75–181 source/ledger pins and exclude all prior-mentioned paths.
