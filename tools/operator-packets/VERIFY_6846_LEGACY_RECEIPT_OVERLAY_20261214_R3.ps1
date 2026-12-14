@@ -11,7 +11,7 @@ $Pin = 'f2acea186aff4d84ed98e39bcc5c5c42b05414ae'
 $Node = 'E:\ZGmini\runtime\node.exe'
 $Git = 'C:\Program Files\Git\cmd\git.exe'
 $GH = 'C:\Program Files\GitHub CLI\gh.exe'
-$Temp = Join-Path $env:TEMP ('ZGMINI-6846-LEGACY-OVERLAY-R3-' + [guid]::NewGuid().ToString('N'))
+$Temp = Join-Path $env:TEMP ('ZGMINI-6846-LEGACY-OVERLAY-' + [guid]::NewGuid().ToString('N'))
 
 $Specs = @(
     @{ Path = 'controller/fixed-readonly-bytes.mjs'; Blob = '44658aa767e66643b2c4472bceb1dd4c87ee3fee'; Syntax = $true },
