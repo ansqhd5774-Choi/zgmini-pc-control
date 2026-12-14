@@ -4,7 +4,7 @@
   "branch": "codex/7109-survey-index-checkpoint-20261213",
   "sourceBaseCommit": "3262f9ebe63954e564b560acb3ac51433e5987b2",
   "indexPath": "docs/operations/survey-asset-index-b75-b164.json",
-  "indexBlobSha": "6e11b94be6b1e9a47adf77866f188df5604771d0",
+  "indexBlobSha": "3370ea7c54d140973743cdab1c8b28eb7c450c1f",
   "baselineIndexShas": {
     "controller": "9051c5bae7d9a296f702344b5189242106bdd908",
     "product": "48222b8b519b559721101a99e4bd7ea01f05a78c"
@@ -1338,14 +1338,23 @@
       "parentHeadSha": "1523de2af4b55a79ef31cd7f2cdb3c9d378717ce",
       "indexBlobSha": "6e11b94be6b1e9a47adf77866f188df5604771d0",
       "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "sequence": 80,
+      "batch": 160,
+      "path": "docs/operations/shared-skill-new-paths-batch160-6869.md",
+      "blobSha": "cf18f33b4d861aedc5d06584231f017da26ea09d",
+      "parentHeadSha": "3771284c293b367fa3d5018d95a85f3e4903dabf",
+      "indexBlobSha": "3370ea7c54d140973743cdab1c8b28eb7c450c1f",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
     }
   ],
-  "nextSequence": 80,
+  "nextSequence": 81,
   "nextLedger": {
-    "sequence": 80,
-    "batch": 160,
-    "path": "docs/operations/shared-skill-new-paths-batch160-6869.md",
-    "blobSha": "cf18f33b4d861aedc5d06584231f017da26ea09d",
+    "sequence": 81,
+    "batch": 161,
+    "path": "docs/operations/shared-skill-new-paths-batch161-6869.md",
+    "blobSha": "1732beb20c5cfa8e744a123c083664e65d10ded1",
     "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
   },
   "status": "READY",
