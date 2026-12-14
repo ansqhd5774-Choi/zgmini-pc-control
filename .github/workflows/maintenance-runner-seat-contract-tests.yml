@@ -6,6 +6,8 @@ on:
       - 'tools/update.mjs'
       - 'tests/maintenance-runner-seats.test.mjs'
       - 'tests/maintenance-drain-leases.test.mjs'
+      - 'tools/controller-seat-release-contract.mjs'
+      - 'tests/controller-seat-release-contract.test.mjs'
       - '.github/workflows/maintenance-runner-seat-contract-tests.yml'
 permissions:
   contents: read
@@ -25,3 +27,6 @@ jobs:
         run: node --test --test-name-pattern="global six-seat drain|per-seat request leases" tests/maintenance-runner-seats.test.mjs
       - name: Verify independent maintenance drain lease contracts
         run: node --test tests/maintenance-drain-leases.test.mjs
+      - name: Verify immutable release manifests and per-seat pointer CAS contract
+        run: node --test tests/controller-seat-release-contract.test.mjs
+
