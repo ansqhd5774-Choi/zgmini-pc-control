@@ -11,7 +11,7 @@ export function projectVerifiedReleaseInventory({manifest,descriptor,verifiedMan
  const seen=new Set(),files=[];
  for(const row of manifest.files){
   const p=row?.path;
-  if(typeof p!=='string'||p.length>1024||p.split('/').some(s=>!s||s==='.'||s==='..'||/[\\\\:\\x00-\\x1f<>"|?*]/.test(s)||/[. ]$/.test(s))||!HASH.test(row.sha256??'')||!Number.isSafeInteger(row.size)||row.size<0)return unknown('MANIFEST_ENTRY_INVALID');
+  if(typeof p!=='string'||p.length>1024||p.split('/').some(s=>!s||s==='.'||s==='..'||Array.from(s).some(ch=>ch.charCodeAt(0)<32||'\\:<>"|?*'.includes(ch))||/[. ]$/.test(s))||!HASH.test(row.sha256??'')||!Number.isSafeInteger(row.size)||row.size<0)return unknown('MANIFEST_ENTRY_INVALID');
   const key=p.toLowerCase();
   if(seen.has(key))return unknown('MANIFEST_PATH_COLLISION');
   seen.add(key);files.push({path:p,sha256:row.sha256,size:row.size});
