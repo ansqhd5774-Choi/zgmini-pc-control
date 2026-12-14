@@ -11,8 +11,8 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 function fixture(){
  const entries=new Map(),bytes=new Map();
  for(const [index,relative] of paths.entries()){
-  const file=root+'/'+relative.replaceAll('/','\\');
-  const parent=file.slice(0,file.lastIndexOf('\\'));
+  const file=path.join(root,...relative.split('/'));
+  const parent=path.dirname(file);
   entries.set(parent,{kind:'directory'});
   const content=Buffer.from('fixed-controller-source-'+index);
   bytes.set(file,content);
@@ -34,7 +34,7 @@ function fixture(){
  };
  const controllerFiles={};
  for(const relative of paths){
-  const file=root+'/'+relative.replaceAll('/','\\');
+  const file=path.join(root,...relative.split('/'));
   controllerFiles[relative]=hash(bytes.get(file));
  }
  return {entries,bytes,filesystem,host:{controllerFiles}};
@@ -52,7 +52,7 @@ test('fixed Controller files match their trusted host.json SHA-256 pins',()=>{
 });
 
 test('source drift is reported without returning source bytes',()=>{
- const f=fixture(),relative=paths[0],file=root+'/'+relative.replaceAll('/','\\');
+ const f=fixture(),relative=paths[0],file=path.join(root,...relative.split('/'));
  f.bytes.set(file,Buffer.from('different source'));
  const result=inspectPinnedControllerFileEvidence({filesystem:f.filesystem,controlRoot:root,host:f.host});
  assert.equal(result.status,'UNVERIFIED');
@@ -66,11 +66,11 @@ test('missing pins, links and mid-read file changes fail closed',()=>{
  delete f.host.controllerFiles[paths[0]];
  let result=inspectPinnedControllerFileEvidence({filesystem:f.filesystem,controlRoot:root,host:f.host});
  assert.equal(result.files[paths[0]].status,'PIN_UNAVAILABLE');
- const relative=paths[1],file=root+'/'+relative.replaceAll('/','\\');
+ const relative=paths[1],file=path.join(root,...relative.split('/'));
  f.entries.set(file,{kind:'symlink',size:25,mtimeMs:1001,ino:201,dev:3,nlink:1});
  result=inspectPinnedControllerFileEvidence({filesystem:f.filesystem,controlRoot:root,host:f.host});
  assert.equal(result.files[relative].status,'FILE_UNSAFE');
- const g=fixture(),target=root+'/'+paths[0].replaceAll('/','\\');
+ const g=fixture(),target=path.join(root,...paths[0].split('/'));
  const original=g.filesystem.readFileSync;
  g.filesystem.readFileSync=filePath=>{
   const value=original(filePath);
