@@ -415,9 +415,9 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 9,
+    "verifiedAssetVersions": 10,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 173
+    "unreconciledReportedDelta": 172
   },
   "entries": [
     {
@@ -575,6 +575,28 @@
     },
     {
       "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "tools/install-recovery-lane.mjs",
+      "blobSha": "cd2518e9d5fceec428abaa48a3929058a73bcefb",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 80,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch80-6869.md",
+      "evidenceSha": "34db59d5683092b4b2436c4c38fa861e38ac57ba",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 80,
+          "path": "docs/operations/shared-skill-new-paths-batch80-6869.md",
+          "blobSha": "34db59d5683092b4b2436c4c38fa861e38ac57ba",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
       "path": "tools/maintenance-agent.mjs",
       "blobSha": "fabac3b4d3a9eb70efee0b9607a667a9772f1a22",
       "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
@@ -620,10 +642,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 9,
+    "verifiedAssetVersions": 10,
     "unknownAssetVersions": 0,
-    "uniqueVerifiedControllerPaths": 213,
+    "uniqueVerifiedControllerPaths": 214,
     "uniqueVerifiedProductPaths": 124,
-    "uniqueVerifiedPaths": 337
+    "uniqueVerifiedPaths": 338
   }
 }
