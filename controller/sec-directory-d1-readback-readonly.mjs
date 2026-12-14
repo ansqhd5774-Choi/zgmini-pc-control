@@ -27,7 +27,7 @@ export function readCompanyPublicationLedgers(dataRoot,{fileSystem=fs}={}){
  const out={};
  for(const [slot,spec] of Object.entries(specs)){
   const read=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer',spec.file),{fileSystem,verifiedRoot:dataRoot,minBytes:2,maxBytes:spec.maxBytes});
-  if(!read.ok){out[slot]={state:read.reason==='NOT_FOUND'?'NOT_FOUND':'UNAVAILABLE'};continue;}
+  if(!read.ok){out[slot]={state:read.reason==='MISSING'?'NOT_FOUND':'UNAVAILABLE'};continue;}
   try{
    const value=JSON.parse(read.bytes.toString('utf8'));
    if(!value||Array.isArray(value)||value.schema!==spec.schema||value.key!==spec.key){out[slot]={state:'INVALID'};continue;}
