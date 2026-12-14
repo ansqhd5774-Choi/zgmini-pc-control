@@ -30,10 +30,15 @@ export function readFixedReadonlyBytes(file,{
   return failure('FILE_ID_UNAVAILABLE');
  if(initial.size<minBytes||initial.size>maxBytes||!Number.isSafeInteger(initial.size))
   return failure('SIZE_INVALID');
+ let canonicalRoot;
  try{
   const realpath=fileSystem.realpathSync.native??fileSystem.realpathSync;
+  // Resolve both values before containment comparison. Windows may return an
+  // 8.3 short name for the caller's root and a long name for the file; those
+  // are the same directory and must not be mistaken for an outside path.
+  canonicalRoot=realpath(verifiedRoot);
   resolved=realpath(file);
-  if(!inside(verifiedRoot,resolved))return failure('UNSAFE_FILE');
+  if(!inside(canonicalRoot,resolved))return failure('UNSAFE_FILE');
  }catch{return failure('UNSAFE_FILE');}
  let fd;
  try{
