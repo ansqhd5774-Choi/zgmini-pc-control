@@ -3,7 +3,7 @@
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
 - 기계 판독 인벤토리: [`docs/operations/.shared-skill-canonical-inventory-work.json`](./.shared-skill-canonical-inventory-work.json)
-- 인벤토리 Blob SHA: `3494d5d2d935bfd8986ed474e209114641c03129`
+- 인벤토리 Blob SHA: `05807514b4a545abca03c95cc3f1f224f3946f27`
 - 스키마: `ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1`
 
 ## 정정 결과
