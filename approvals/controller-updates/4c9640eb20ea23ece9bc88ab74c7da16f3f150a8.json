@@ -1,0 +1,66 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "7f97f88c58c8441120dba995a379d0789a597582",
+  "targetSha": "4c9640eb20ea23ece9bc88ab74c7da16f3f150a8",
+  "allowFiles": [
+    {
+      "path": "controller/cline-development-child.mjs",
+      "sha256": "b1d0afa0a3473c820d5a0debf345509b0e8c0abe716018d95f5aeb1b6c744f54"
+    },
+    {
+      "path": "controller/cline-development-host.mjs",
+      "sha256": "ad7b5cf4842d697ece42ae1d34e2c2f8971ff48c2f9f3f0079934d87b41b7c6c"
+    },
+    {
+      "path": "controller/cline-development-sdk-integrity.mjs",
+      "sha256": "5f23daa053e6c67c2e3e884e905f245e100e118c89ec3209ddb2860c607a03a7"
+    },
+    {
+      "path": "controller/cline-development-sdk.mjs",
+      "sha256": "33131a3fb3416b503fe2c39c9617d3af08e926eaf02c86e220605c28ba28a68e"
+    },
+    {
+      "path": "controller/core-source-context.mjs",
+      "sha256": "40d83c232e23e6b5e32292aedfe891b370262a45118fd577c0f7ef70948ca356"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "fe5e9b874ed486518e91440d7fb2a158b6718f1dd26d754e0a14ad86ec821848"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/7080-cline-stage-diagnostics-7f97-singlecommit-20261215",
+    "mainSha": "66ff08380d0564d3daffe2d35a9719109b7dc745",
+    "customPaths": [
+      "controller/cline-development-child.mjs",
+      "controller/cline-development-host.mjs",
+      "controller/cline-development-sdk-integrity.mjs",
+      "controller/cline-development-sdk.mjs",
+      "controller/core-source-context.mjs",
+      "controller/operations.mjs"
+    ]
+  },
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/999999"
+  },
+  "checks": {
+    "targetSha": "4c9640eb20ea23ece9bc88ab74c7da16f3f150a8",
+    "status": "PASS",
+    "manifestSha256": "539a309280242d5f960719c298a13d2752781cbabf9489b751ce78c218f4172a"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "7f97f88c58c8441120dba995a379d0789a597582"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "1db2394d146a29ffb52d7e3e89af5fdda0bdd581"
+}
