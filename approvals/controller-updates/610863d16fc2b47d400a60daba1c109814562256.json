@@ -10,18 +10,29 @@
     {"path":"controller/core-source-context.mjs","sha256":"98995df559ec53673df9beb20b676f4796f922e8e7d1c2137b542d22b90e411b"},
     {"path":"controller/operations.mjs","sha256":"c2601bcd9e5e1211a1a69155f3a5cc0629923d36707280babfa171805024ef90"}
   ],
-  "purpose":"pc-controller-maintenance",
-  "controllerOnlyInstall":true,
-  "selectiveSource":{
-    "schema":"ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
-    "branch":"codex/7080-cline-minimal-stage-overlay-direct-preimage-20261215",
-    "mainSha":"66ff08380d0564d3daffe2d35a9719109b7dc745",
-    "customPaths":["controller/cline-development-child.mjs","controller/cline-development-host.mjs","controller/cline-development-sdk-integrity.mjs","controller/cline-development-sdk.mjs","controller/core-source-context.mjs","controller/operations.mjs"]
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/7080-cline-minimal-stage-overlay-direct-preimage-20261215",
+    "mainSha": "66ff08380d0564d3daffe2d35a9719109b7dc745",
+    "customPaths": ["controller/cline-development-child.mjs","controller/cline-development-host.mjs","controller/cline-development-sdk-integrity.mjs","controller/cline-development-sdk.mjs","controller/core-source-context.mjs","controller/operations.mjs"]
   },
-  "approval":{"grade":"B","scope":"PC_CONTROL_CONTROLLER_UPDATE","ref":"https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7501"},
-  "checks":{"targetSha":"610863d16fc2b47d400a60daba1c109814562256","status":"PASS","manifestSha256":"b36e4a73b27cb5b7e36a07d49c8d948b858183e43b2312678ae8bda47826bbd3"},
-  "backup":{"strategy":"VERSIONED_SNAPSHOT","rollback":{"kind":"RESTORE_INSTALLED_SHA","sha":"7f97f88c58c8441120dba995a379d0789a597582"}},
-  "postOperation":"core-status",
-  "postSourceBranch":"main",
-  "postSourceSha":"1db2394d146a29ffb52d7e3e89af5fdda0bdd581"
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/XXXX"
+  },
+  "checks": {
+    "targetSha": "610863d16fc2b47d400a60daba1c109814562256",
+    "status": "PASS",
+    "manifestSha256": "b36e4a73b27cb5b7e36a07d49c8d948b858183e43b2312678ae8bda47826bbd3"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {"kind":"RESTORE_INSTALLED_SHA","sha":"7f97f88c58c8441120dba995a379d0789a597582"}
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "1db2394d146a29ffb52d7e3e89af5fdda0bdd581"
 }
