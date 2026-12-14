@@ -255,6 +255,39 @@ try {
 }
 
 
+# #6846: cache is scoped to one Listener lifetime and expires after 60 seconds.
+$PreviousRunnerCache=$script:ZgRunnerLogCache
+$cacheFixture=Join-Path $env:TEMP ('zgmini-runner-cache-tests-'+[guid]::NewGuid().ToString('N'))
+try {
+    $diag=Join-Path $cacheFixture '_diag'
+    New-Item -ItemType Directory -Path $diag -Force | Out-Null
+    $exe=Join-Path $cacheFixture 'bin\Runner.Listener.exe'
+    $listenerStart=[datetime]::UtcNow.AddMinutes(-1)
+    $started=$listenerStart.ToString('o')
+    $logName='Runner_'+$listenerStart.ToString('yyyyMMdd-HHmmss')+'-utc.log'
+    $logPath=Join-Path $diag $logName
+    [IO.File]::WriteAllText($logPath,"Listening for Jobs"+[Environment]::NewLine)
+    $script:ZgRunnerLogCache=@{}
+    $snapshot=[pscustomobject]@{ComponentPresence=[pscustomobject]@{RunnerIdentity=@([pscustomobject]@{Path=$exe;Started=$started})}}
+    $inventory=[pscustomobject]@{Registered=@($cacheFixture)}
+    $rows=@(Get-ZgRunnerEvidenceRows $snapshot $inventory)
+    Assert-Monitor ($rows.Count -eq 1 -and $rows[0].Status -eq '접수 연결 기록 있음' -and $rows[0].Detail -eq '현재 연결 미확정') 'connection record is not current-connectivity proof'
+    [IO.File]::AppendAllText($logPath,"runner connect error"+[Environment]::NewLine)
+    $cachedRows=@(Get-ZgRunnerEvidenceRows $snapshot $inventory)
+    Assert-Monitor ($cachedRows[0].Status -eq '접수 연결 기록 있음') 'same Listener uses bounded 60-second evidence cache'
+    $cacheKey="$exe/$started"
+    $script:ZgRunnerLogCache[$cacheKey].At=(Get-Date).AddSeconds(-61)
+    $expiredRows=@(Get-ZgRunnerEvidenceRows $snapshot $inventory)
+    Assert-Monitor ($expiredRows[0].Status -eq '마지막 연결 오류' -and $expiredRows[0].Category -eq 'WARNING') 'expired cache recomputes latest decisive log state'
+    $newListenerStart=[datetime]::UtcNow.AddSeconds(-5)
+    $newSnapshot=[pscustomobject]@{ComponentPresence=[pscustomobject]@{RunnerIdentity=@([pscustomobject]@{Path=$exe;Started=$newListenerStart.ToString('o')})}}
+    $newLifetimeRows=@(Get-ZgRunnerEvidenceRows $newSnapshot $inventory)
+    Assert-Monitor ($newLifetimeRows[0].Status -eq '연결 근거 부족' -and $newLifetimeRows[0].Category -eq 'WARNING') 'new Listener lifetime rejects stale prior log even with an unexpired old cache'
+} finally {
+    $script:ZgRunnerLogCache=$PreviousRunnerCache
+    if (Test-Path -LiteralPath $cacheFixture) { Remove-Item -LiteralPath $cacheFixture -Recurse -Force }
+}
+
 # #6837 provider health fixtures, no live network or operational DB.
 $pn=[DateTimeOffset]::Parse('2026-12-11T10:00:00Z')
 $good=@{version=1;source='PC_FUNCTIONAL_PROVIDER_V1';inventoryComplete=$true;observedAt=$pn.AddMinutes(-1).ToString('o');api=@{normal=14;failed=0;partial=0;unknown=0;total=14};http=@{normal=22;failed=0;partial=0;unknown=0;total=22}}
