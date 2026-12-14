@@ -1,0 +1,27 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "f7bbc855bf56d46f23e134365a9663b18959ff09",
+  "targetSha": "963856644fb51ce9dc650d31a662758c0c83d552",
+  "sourceMainSha": "e2653d1eb527615d3ce3d08277ecaff7efff9d52",
+  "targetBranch": "codex/cline-sdk-gateway-runtime-f7bbc-20261214",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/cline-development-child.mjs",
+      "sha256": "35b2ab3ffe80eda79d1c89d1bcbeb96e6d7fbd47abd7fa64cef5817ce1961a4c"
+    },
+    {
+      "path": "controller/cline-development-sdk-integrity.mjs",
+      "sha256": "2506e79a24f9455c35b26e4b6535e0ab397082f396bf487c4df971b658acb971"
+    },
+    {
+      "path": "controller/cline-development-sdk.mjs",
+      "sha256": "1bc0f03c9b711574b0a779aafb128e4ef7628710bed493817356ac9424c6f1a3"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "cf8ac68607b6793dda0c467c2cdd7d27004a9ad6cf969839b69c957118c6944e"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7305"
+}
