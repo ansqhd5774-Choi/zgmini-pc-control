@@ -1,0 +1,21 @@
+name: Native release comparison tests
+on:
+  pull_request:
+    paths:
+      - 'controller/native-release-*.mjs'
+      - 'controller/core-native-readonly.mjs'
+      - '.github/workflows/native-release-comparison-ci.yml'
+permissions:
+  contents: read
+jobs:
+  comparison-fixtures:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+      - run: node --test controller/native-release-inventory-readonly.test.mjs controller/native-release-inventory-compare.test.mjs controller/native-release-github-adapter.test.mjs controller/native-release-comparison-readonly.test.mjs
