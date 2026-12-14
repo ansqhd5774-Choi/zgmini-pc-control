@@ -18,7 +18,6 @@ const SHA40=/^[a-f0-9]{40}$/,SHA64=/^[a-f0-9]{64}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const base={providerCalls:0,d1Writes:0,sqliteWrites:0,operationalWrites:0};
 const SAFE_STATUS=/^[A-Z0-9_]{1,80}$/;
-const SHA64=/^[a-f0-9]{64}$/;
 const safeStatus=value=>typeof value==='string'&&SAFE_STATUS.test(value)?value:null;
 export function readCompanyPublicationLedgers(dataRoot,{fileSystem=fs}={}){
  const specs={
