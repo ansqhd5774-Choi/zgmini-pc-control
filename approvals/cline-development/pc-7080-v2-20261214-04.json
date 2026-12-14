@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_CLINE_APPROVAL_V1",
+  "status": "APPROVED",
+  "scope": "PROPOSAL_ONLY",
+  "request": {
+    "schema": "ZGMINI_CLINE_DEVELOPMENT_REQUEST_V1",
+    "requestId": "pc-7080-v2-20261214-04",
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+    "targetBranch": "codex/2258-reference-cycle-20261213",
+    "operation": "development-patch",
+    "allowedFiles": [
+      "tests/earnings-r5-reference-cycle-2258.test.mjs"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Make exactly one V2 partial edit to the one approved test file. Do not return a full-file replacement.\n\nThe edit must replace the unique exact oldText anchor below with newText. newText is the anchor line followed by the TWO complete JavaScript node:test cases supplied below. Copy these exact code lines; do not paraphrase, summarize, explain, or append any instruction text inside the file.\n\noldText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\n\nnewText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\ntest('non-boolean approval values fail closed before invoking dependencies', async () => {\n  for (const approved of [1, 'true', {}, []]) {\n    let refreshCalls = 0;\n    let executorFactoryCalls = 0;\n    const f = fixture();\n    const out = await runReferenceCycle2258({\n      ...f.opts,\n      approved,\n      refresh: async () => { refreshCalls++; return { status: 'UNEXPECTED' }; },\n      makeExecutor: () => { executorFactoryCalls++; return async () => ({ status: 'UNEXPECTED' }); }\n    });\n    assert.equal(out.status, 'REFERENCE_CYCLE_NOT_APPROVED');\n    assert.equal(refreshCalls, 0);\n    assert.equal(executorFactoryCalls, 0);\n  }\n});\n\ntest('rejected async admission fails without executing bounded work', async () => {\n  let executorCalls = 0;\n  const f = fixture();\n  const out = await runReferenceCycle2258({\n    ...f.opts,\n    admit: async () => { throw Error('fixture'); },\n    makeExecutor: () => async () => { executorCalls++; return { status: 'UNEXPECTED' }; },\n    refresh: async args => { await args.admit({}); return { status: 'UNEXPECTED' }; }\n  });\n  assert.equal(out.status, 'REFERENCE_CYCLE_FAILED');\n  assert.equal(out.productionWrites, 0);\n  assert.equal(out.publication, false);\n  assert.equal(executorCalls, 0);\n});\n\nReturn JSON only with schema ZGMINI_CLINE_PATCH_V2, the exact requestId and sourceSha, and one change containing this file path, its original beforeSha256, and exactly one edits item with oldText and newText. Do not add Markdown fences or commentary.\n\nPreserve all existing imports and tests. Do not alter production files, add files, read outside the supplied source, execute tools or commands, run tests, apply the proposal, commit, or publish. Proposal generation only.",
+    "issueNumber": 7385
+  },
+  "spec": {
+    "requestId": "pc-7080-v2-20261214-04",
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+    "targetBranch": "codex/2258-reference-cycle-20261213",
+    "operation": "development-patch",
+    "testProfile": "unit-focused",
+    "instruction": "Make exactly one V2 partial edit to the one approved test file. Do not return a full-file replacement.\n\nThe edit must replace the unique exact oldText anchor below with newText. newText is the anchor line followed by the TWO complete JavaScript node:test cases supplied below. Copy these exact code lines; do not paraphrase, summarize, explain, or append any instruction text inside the file.\n\noldText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\n\nnewText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\ntest('non-boolean approval values fail closed before invoking dependencies', async () => {\n  for (const approved of [1, 'true', {}, []]) {\n    let refreshCalls = 0;\n    let executorFactoryCalls = 0;\n    const f = fixture();\n    const out = await runReferenceCycle2258({\n      ...f.opts,\n      approved,\n      refresh: async () => { refreshCalls++; return { status: 'UNEXPECTED' }; },\n      makeExecutor: () => { executorFactoryCalls++; return async () => ({ status: 'UNEXPECTED' }); }\n    });\n    assert.equal(out.status, 'REFERENCE_CYCLE_NOT_APPROVED');\n    assert.equal(refreshCalls, 0);\n    assert.equal(executorFactoryCalls, 0);\n  }\n});\n\ntest('rejected async admission fails without executing bounded work', async () => {\n  let executorCalls = 0;\n  const f = fixture();\n  const out = await runReferenceCycle2258({\n    ...f.opts,\n    admit: async () => { throw Error('fixture'); },\n    makeExecutor: () => async () => { executorCalls++; return { status: 'UNEXPECTED' }; },\n    refresh: async args => { await args.admit({}); return { status: 'UNEXPECTED' }; }\n  });\n  assert.equal(out.status, 'REFERENCE_CYCLE_FAILED');\n  assert.equal(out.productionWrites, 0);\n  assert.equal(out.publication, false);\n  assert.equal(executorCalls, 0);\n});\n\nReturn JSON only with schema ZGMINI_CLINE_PATCH_V2, the exact requestId and sourceSha, and one change containing this file path, its original beforeSha256, and exactly one edits item with oldText and newText. Do not add Markdown fences or commentary.\n\nPreserve all existing imports and tests. Do not alter production files, add files, read outside the supplied source, execute tools or commands, run tests, apply the proposal, commit, or publish. Proposal generation only.",
+    "approvedAllowedFiles": [
+      "tests/earnings-r5-reference-cycle-2258.test.mjs"
+    ],
+    "issueNumber": 7385
+  }
+}
