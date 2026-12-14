@@ -208,3 +208,16 @@
 - Main boundaries: E1-R2/R4 use frozen PIT calibration but a current S&P universe; E1-R4 removes margin coverage as a stop while retaining margin as a weighted factor; SEC providers follow redirects and do not locally enforce response size/time limits; collection STORED status is not score/publication status; BEA sidecar authenticates stored envelope but declares CURRENT_VINTAGE_NOT_PIT and has no official release date.
 - Static-only: no source execution/tests, DB/provider requests, public route checks, publication, PC operation or configuration changes.
 - Next: **Batch186**, preserve B75–185 source/ledger pins and exclude all previously mentioned paths.
+
+
+## #6869 Batch186 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch186 ledger: `docs/operations/shared-skill-new-paths-batch186-6869.md`, commit `6612063004a9e72d544eb07909d2ae83d81929a4`, readback blob `9d8bb4b6eb64083f12e1f3ecacd352142be2d209`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: **112 fetched records** (2 B75 baseline indexes, 85 B76–164 checkpoint manifest ledgers, 4 B81/B83/B89/B98 special records and 21 B165–185 delta ledgers). Eight final Product paths had zero exact-path mentions and were absent from B75–B164 Product indexes. Growth R2 and Fund-flow R3 candidates with prior mentions were excluded.
+- Eight full-source reviews: Inflation R3.1 shadow formula; Inflation30 V1 input normalization, V2 mixed-frequency input/vintage selection and V1 calculation/backcast contract; Fund Flows R2 shadow component; SEC registered fund flow JSON/XLSX provider and XLSX parser; ICI combined-flow provider.
+- Accounting: **727/3,485 = 20.86%**, Controller 292 / Product 435; remaining 2,758.
+- Main boundaries: Inflation R3.1 and Fund Flows R2 remain SHADOW_ONLY; Inflation30 backcast explicitly CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT; V2 date-only availability needs sourceStoredAt/release-day consistency guard; Fund Flows R2 sums finite short-window values and should fail closed on missing weekly fields; SEC JSON lacks local body cap while SEC redirects are followed; ICI parser lacks duplicate-row/date rejection.
+- Static-only: no source execution/tests, DB/provider requests, official downloads, publication, PC operation or configuration changes.
+- Next: **Batch187**, preserve B75–186 source/ledger pins and exclude all previously mentioned paths.
