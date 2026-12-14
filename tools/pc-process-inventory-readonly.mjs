@@ -4361,7 +4361,23 @@ export function inspectS6ReceiverLedgerReadonly({
  * Current counts are not historical evidence or permission to retry a B.
  */
 const S6_PRE_DRAIN_STATUSES=Object.freeze(['in_progress','queued','waiting']);
-export function projectS6PreDrainInputsReadonly({relatedLeaseCount=null,workflowCounts=null}={},now=Date.now()){
+const S6_REQUIRED_RUNNERS=Object.freeze(Array.from({length:6},(_,n)=>`zgmini-pc-0${n+1}`));
+function projectS6RunnerInventory(response){
+ if(!response||!Array.isArray(response.runners)||!Number.isSafeInteger(response.total_count)||
+  response.total_count!==response.runners.length||response.total_count>100)return null;
+ const output=[];
+ for(const name of S6_REQUIRED_RUNNERS){
+  const matches=response.runners.filter(row=>row?.name===name);
+  if(matches.length!==1)return null;
+  const row=matches[0];
+  if(typeof row.busy!=='boolean'||!['online','offline'].includes(row.status))return null;
+  output.push({name,status:row.status,busy:row.busy});
+ }
+ return output;
+}
+export function projectS6PreDrainInputsReadonly({
+ relatedLeaseCount=null,workflowCounts=null,runnerInventory=null
+}={},now=Date.now()){
  const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000;
  const leaseOk=valid(relatedLeaseCount)&&relatedLeaseCount<=10000;
  const counts=workflowCounts&&typeof workflowCounts==='object'&&!Array.isArray(workflowCounts)
@@ -4371,8 +4387,15 @@ export function projectS6PreDrainInputsReadonly({relatedLeaseCount=null,workflow
  ]));
  const workflowOk=S6_PRE_DRAIN_STATUSES.every(k=>observedCounts[k]!==null);
  const count=workflowOk?S6_PRE_DRAIN_STATUSES.reduce((sum,k)=>sum+observedCounts[k],0):null;
+ const runnerStates=projectS6RunnerInventory(runnerInventory);
+ const runnerInventoryVerified=runnerStates!==null;
+ const runnersOnline=runnerInventoryVerified&&runnerStates.every(x=>x.status==='online');
+ const runnersIdle=runnerInventoryVerified&&runnerStates.every(x=>x.busy===false);
  const known=leaseOk&&workflowOk&&Number.isFinite(now);
  const status=known?'PASS':'STATE_UNKNOWN';
+ const inputClear=known?relatedLeaseCount===0&&count===0:null;
+ const fullClear=known&&runnerInventoryVerified
+  ?inputClear&&runnersOnline&&runnersIdle:null;
  return {schema:'ZGMINI_S6_PRE_DRAIN_INPUTS_A_V1',status,
   code:known?'S6_PRE_DRAIN_INPUTS_OBSERVED_ONLY':
    !leaseOk?'S6_PRE_DRAIN_LEASE_COUNT_UNVERIFIED':
@@ -4381,7 +4404,11 @@ export function projectS6PreDrainInputsReadonly({relatedLeaseCount=null,workflow
   relatedLeaseCount:leaseOk?relatedLeaseCount:null,
   relatedLeasesAbsent:leaseOk?relatedLeaseCount===0:null,
   workflowCounts:observedCounts,pendingWorkCount:count,
-  inputClearAtObservation:known?relatedLeaseCount===0&&count===0:null,
+  inputClearAtObservation:inputClear,
+  runnerInventoryVerified,runnerCount:runnerStates?.length??null,
+  runnerStates,runnersOnline:runnerInventoryVerified?runnersOnline:null,
+  runnersIdle:runnerInventoryVerified?runnersIdle:null,
+  fullDrainClearAtObservation:fullClear,
   independentlyAttested:false,historicalBlockerIdentified:false,
   bAuthorization:false,replayAuthorized:false,failoverTested:false,
   operationalWrites:0,providerCalls:0,d1Writes:0};
@@ -4390,7 +4417,7 @@ export function inspectS6PreDrainInputsReadonly({
  filesystem=fs,run=spawnSync,env=process.env,now=Date.now(),
  leaseRoot='E:/ZGmini/automation/pc-control/leases'
 }={}){
- let relatedLeaseCount=null,workflowCounts={};
+ let relatedLeaseCount=null,workflowCounts={},runnerInventory=null;
  // Exactly the same lease names are excluded in the independent S6 B port.
  try{
   const stat=filesystem.lstatSync(leaseRoot);
@@ -4421,8 +4448,20 @@ export function inspectS6PreDrainInputsReadonly({
        data.workflow_runs.length<=1)workflowCounts[state]=data.total_count;
    }catch{/* workflow count is unknown on auth/host errors, never fabricate 0 */}
   }
+  // One fixed, read-only runner inventory GET. Project only the six named
+  // maintenance seats and only their Online/Offline + Busy booleans.
+  try{
+   const result=run('C:/Program Files/GitHub CLI/gh.exe',
+    ['api','-X','GET','repos/ansqhd5774-Choi/zgmini-pc-control/actions/runners?per_page=100'],
+    {encoding:'utf8',windowsHide:true,timeout:12000,maxBuffer:65536,env:{...env,GH_TOKEN:token}});
+   if(result?.status===0&&!result?.error&&typeof result.stdout==='string'&&
+    result.stdout.length>=2&&result.stdout.length<=65536){
+    const data=JSON.parse(result.stdout);
+    if(projectS6RunnerInventory(data)!==null)runnerInventory=data;
+   }
+  }catch{/* runner inventory is unknown on API/auth/schema errors */}
  }
- return projectS6PreDrainInputsReadonly({relatedLeaseCount,workflowCounts},now);
+ return projectS6PreDrainInputsReadonly({relatedLeaseCount,workflowCounts,runnerInventory},now);
 }
 
 // #5779: current Runner environment only; not an attestation of the
