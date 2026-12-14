@@ -1,0 +1,52 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "startedAt": "2026-12-14T08:25:24.025Z",
+  "finishedAt": "2026-12-14T08:25:24.563Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49243945950-1-seat-4",
+  "requestId": "pc-7080-controller-state-20261214-02",
+  "operation": "controller-operating-audit-readonly",
+  "seat": 4,
+  "status": "PASS",
+  "code": "OPERATING_AUDIT_READONLY_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "OPERATING_AUDIT_READONLY_VERIFIED",
+    "watchdogReady": true,
+    "standbyPairReady": true,
+    "supervisorVerified": true,
+    "localPostcheckLedgerVerified": true,
+    "localRunnerSmokeLedgerVerified": true,
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 1,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "899706f838fb9e1712d3f05421cd4970e728cdaed7eafaea08918a085539f0b0",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
