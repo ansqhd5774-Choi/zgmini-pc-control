@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_CLINE_APPROVAL_V1",
+  "status": "APPROVED",
+  "scope": "PROPOSAL_ONLY",
+  "request": {
+    "schema": "ZGMINI_CLINE_DEVELOPMENT_REQUEST_V1",
+    "requestId": "pc-7080-v2-20261214-05",
+    "issueNumber": 7416,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+    "targetBranch": "codex/2258-reference-cycle-20261213",
+    "operation": "development-patch",
+    "allowedFiles": [
+      "tests/earnings-r5-reference-cycle-2258.test.mjs"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Return one V2 partial-edit JSON patch only. Modify only tests/earnings-r5-reference-cycle-2258.test.mjs. Replace the exact oldText below with the exact newText below. Copy it verbatim; do not add prose, Markdown, or other edits. Keep all other bytes unchanged.\n\noldText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\n\nnewText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\ntest('only literal true approval is accepted before dependencies run', async () => {\n  for (const approved of [1, 'true', {}, []]) {\n    const f = fixture();\n    const out = await runReferenceCycle2258({ ...f.opts, approved });\n    assert.equal(out.status, 'REFERENCE_CYCLE_NOT_APPROVED');\n    assert.equal(f.calls(), 0);\n    assert.equal(f.executors(), 0);\n  }\n});\n\nUse requestId pc-7080-v2-20261214-05 and sourceSha 2b65ad82bbbca82aea490c7844f91ab747e3c186. Return schema ZGMINI_CLINE_PATCH_V2 with exactly one change, exactly one edit, and the original beforeSha256. Do not use tools, run commands/tests, apply the patch, or commit. Proposal only."
+  },
+  "spec": {
+    "requestId": "pc-7080-v2-20261214-05",
+    "issueNumber": 7416,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+    "targetBranch": "codex/2258-reference-cycle-20261213",
+    "operation": "development-patch",
+    "testProfile": "unit-focused",
+    "instruction": "Return one V2 partial-edit JSON patch only. Modify only tests/earnings-r5-reference-cycle-2258.test.mjs. Replace the exact oldText below with the exact newText below. Copy it verbatim; do not add prose, Markdown, or other edits. Keep all other bytes unchanged.\n\noldText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\n\nnewText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\ntest('only literal true approval is accepted before dependencies run', async () => {\n  for (const approved of [1, 'true', {}, []]) {\n    const f = fixture();\n    const out = await runReferenceCycle2258({ ...f.opts, approved });\n    assert.equal(out.status, 'REFERENCE_CYCLE_NOT_APPROVED');\n    assert.equal(f.calls(), 0);\n    assert.equal(f.executors(), 0);\n  }\n});\n\nUse requestId pc-7080-v2-20261214-05 and sourceSha 2b65ad82bbbca82aea490c7844f91ab747e3c186. Return schema ZGMINI_CLINE_PATCH_V2 with exactly one change, exactly one edit, and the original beforeSha256. Do not use tools, run commands/tests, apply the patch, or commit. Proposal only.",
+    "approvedAllowedFiles": [
+      "tests/earnings-r5-reference-cycle-2258.test.mjs"
+    ]
+  }
+}
