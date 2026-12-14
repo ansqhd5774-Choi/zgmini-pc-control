@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {inspectPinnedControllerFileEvidence} from '../controller/operations.mjs';
 
