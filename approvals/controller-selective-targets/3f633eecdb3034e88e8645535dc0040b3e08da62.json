@@ -8,8 +8,8 @@
   "allowFiles": [
     {
       "path": "controller/core-publication-failure-readonly.mjs",
-      "sha256": "32bed858713079d23adfadf33165c2e0ad6667c5c88b68c46a592045bfff1677"
+      "sha256": "eb9686d4ddcc10dd7978b672288e724533559a6c64619d259d3b0c4855d40ee3"
     }
   ],
-  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7348"
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/0000"
 }
