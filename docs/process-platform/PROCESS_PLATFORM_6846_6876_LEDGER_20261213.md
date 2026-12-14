@@ -236,3 +236,14 @@
 - Latest verifier Git Blob: `31e9f2ea4c71bee981c4e01590367807ca02fe19`. Its ten input blobs were re-fetched from the pinned code commit and matched 10/10. Exact checks: 10 Git blobs, 10 Node syntax, 11+43+9 TAP; TEMP-only, 0 operational writes.
 - Actual owner PC run still unreceived. `pc-independent-research` cannot be used to launch arbitrary PowerShell/OS child processes; this limitation was confirmed from the existing execution contract, so no invalid job was submitted. The exact Owner PC invocation command is provided in the active task response for execution on the user's Windows PC.
 - No code/install/Task/VBS/config/DB/D1/provider/scheduler/Archive effect performed. Producer PR #2296 Windows 25/70 packets remain separate outstanding checks.
+
+
+## #7140 Owner PC TEMP 회귀 패킷 실증 완료 — 2026-12-14 KST
+
+- 사용자가 운영 Windows PC에서 `VERIFY_LEGACY_CORE_RECEIPT_PROOF_7140.ps1` 실행 결과를 제출. JSON `checkedAt=2026-12-14T15:05:33.9179574+09:00`, Node v24.19.0.
+- 패킷 Blob `31e9f2ea4c71bee981c4e01590367807ca02fe19` 일치 후 immutable code commit `f66e06e5b56af9dc3aae67924166d8b776f3dca5` 기준 입력 10개 Blob 10/10, Node syntax 10/10, Reader 11/11, Hybrid 43/43, Adapter 9/9, 총 63/63 PASS / 0 fail.
+- JSON counters: `productionFilesChanged=0`, `taskStarts=0`, `databaseWrites=0`, `providerCalls=0`, `operationalWrites=0`; `FINAL_STATUS PASS`.
+- PR #7150 latest head remains `404f6618fff5172eaa6ed1b0c493927c6d805984`, open/unmerged, draft=false; review list remains empty. Current main comparison 41 ahead / 4 behind. Latest PR-head CI runs observed: Windows Migration Tests, Public Event Negative Contract, Development Lifecycle Advisory, Public Migration Inventory Audit, Intake Focused Regression, CNN Sidecar B, Agent Handoff Evidence — all SUCCESS.
+- **Evidence boundary:** this is a real Owner PC TEMP-only Blob/syntax/fixture-regression run, not proof that deployed production currently has a valid `local-core-release-last-run.json` or that the live Legacy launcher issued a receipt. No production data or operating receipt was read by the packet. Live read-only receipt observation remains separate.
+- Report saved in #7140 comment [7689388117](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7140#issuecomment-7689388117), PR #7150 [7689388791](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7150#issuecomment-7689388791), #6876 [7689389595](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876#issuecomment-7689389595), #6846 [7689390500](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846#issuecomment-7689390500).
+- PR #7150 requires independent review and base synchronization (4 commits behind) before merge evaluation. No merge/install/Task/VBS/DB/provider/scheduler/Archive effect. #6876 overall completion remains 8/14 (57.14%); one Owner-PC verification gate under #7140 is now satisfied, but this does not complete the full #6876 rollout.
