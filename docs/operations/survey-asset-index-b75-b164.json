@@ -415,11 +415,77 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 88,
+    "verifiedAssetVersions": 91,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 94
+    "unreconciledReportedDelta": 91
   },
   "entries": [
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/EARNINGS_BEA_UNIT_NIPA_ARCHIVE_R1.mjs",
+      "blobSha": "ee6829b078f79ea9f05ab43c6d326bb86532b944",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "batch": 132,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch132-6869.md",
+      "evidenceSha": "7b71396fdec3efd27cf48ec00d5a94ba4cf63cb1",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 132,
+          "path": "docs/operations/shared-skill-new-paths-batch132-6869.md",
+          "blobSha": "7b71396fdec3efd27cf48ec00d5a94ba4cf63cb1",
+          "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/EARNINGS_BEA_UNIT_NIPA_EQUIVALENCE_R1.mjs",
+      "blobSha": "51788071cf52383d249f0e1777e38c2d2ab6ec40",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "batch": 132,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch132-6869.md",
+      "evidenceSha": "7b71396fdec3efd27cf48ec00d5a94ba4cf63cb1",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 132,
+          "path": "docs/operations/shared-skill-new-paths-batch132-6869.md",
+          "blobSha": "7b71396fdec3efd27cf48ec00d5a94ba4cf63cb1",
+          "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/EARNINGS_BEA_UNIT_NIPA_SOURCE_OWNER_R1.mjs",
+      "blobSha": "56ec70887b32dcb92a5a554a0a671f02521639cd",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "batch": 132,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch132-6869.md",
+      "evidenceSha": "7b71396fdec3efd27cf48ec00d5a94ba4cf63cb1",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 132,
+          "path": "docs/operations/shared-skill-new-paths-batch132-6869.md",
+          "blobSha": "7b71396fdec3efd27cf48ec00d5a94ba4cf63cb1",
+          "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+        }
+      ]
+    },
     {
       "repository": "ansqhd5774-Choi/zgmini-pc-control",
       "path": "agent-handoff/bot-direct-route.mjs",
@@ -2358,10 +2424,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 88,
+    "verifiedAssetVersions": 91,
     "unknownAssetVersions": 0,
     "uniqueVerifiedControllerPaths": 291,
-    "uniqueVerifiedProductPaths": 124,
-    "uniqueVerifiedPaths": 415
+    "uniqueVerifiedProductPaths": 127,
+    "uniqueVerifiedPaths": 418
   }
 }
