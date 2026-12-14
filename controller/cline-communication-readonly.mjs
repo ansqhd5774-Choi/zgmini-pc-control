@@ -1,6 +1,7 @@
 // Fixed A-grade capability observation. No Cline task, model generation,
 // arbitrary command, package installation, or configuration change.
 // Keep local model identifiers private; expose only the fixed target-model presence verdict.
+// The model-presence field is boolean only; null means at least one /api/tags identity was not safely recognized.
 import {runFixedPowerShell} from './process-inventory-readonly.mjs';
 import http from 'node:http';
 
