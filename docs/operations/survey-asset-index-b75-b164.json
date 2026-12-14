@@ -415,9 +415,9 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 162,
+    "verifiedAssetVersions": 163,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 20
+    "unreconciledReportedDelta": 19
   },
   "entries": [
     {
@@ -1274,6 +1274,28 @@
           "batch": 134,
           "path": "docs/operations/shared-skill-new-paths-batch134-6869.md",
           "blobSha": "37b127696c85a3353f377f91cb9c720411aa0d7f",
+          "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/research/ionq-sec-guard-runtime-readonly.mjs",
+      "blobSha": "bbd523a47318ab02545beabbf88d8db335b36b2a",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "batch": 155,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch155-6869.md",
+      "evidenceSha": "db9b31c273ca0e2de49e7741f4d881cfd6c46cfa",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 155,
+          "path": "docs/operations/shared-skill-new-paths-batch155-6869.md",
+          "blobSha": "db9b31c273ca0e2de49e7741f4d881cfd6c46cfa",
           "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
         }
       ]
@@ -3986,10 +4008,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 162,
+    "verifiedAssetVersions": 163,
     "unknownAssetVersions": 0,
     "uniqueVerifiedControllerPaths": 292,
-    "uniqueVerifiedProductPaths": 197,
-    "uniqueVerifiedPaths": 489
+    "uniqueVerifiedProductPaths": 198,
+    "uniqueVerifiedPaths": 490
   }
 }
