@@ -14,23 +14,23 @@ function fixture(paths=CORE_2258_NATIVE_PREIMAGE_PATHS){
  const lstat=()=>{const e=Error('not found');e.code='ENOENT';throw e;};
  return {manifest,descriptor,verifiedManifestSha256:manifestSha,lstat};
 }
-test('exact committed Native manifest yields only the three fixed #2258 entries',()=>{
+test('exact committed Native manifest yields the full fixed #2258 runtime and calculator closure',()=>{
  const f=fixture(),r=projectCore2258ManifestPreimage({...f,completeManifestVerified:true});
  assert.equal(r.status,'PASS');assert.equal(r.code,'NATIVE_CORE_MANIFEST_PREIMAGE_VERIFIED');
  assert.equal(r.manifestInventoryVerified,true);assert.equal(r.sourceSha,source);
  assert.equal(r.manifestSha256,manifestSha);assert.equal(r.closureSha256,closureSha);
- assert.equal(r.taskDefinitionSha256,taskSha);assert.equal(r.manifestFileCount,3);
+ assert.equal(r.taskDefinitionSha256,taskSha);assert.equal(r.manifestFileCount,CORE_2258_NATIVE_PREIMAGE_PATHS.length);
  assert.deepEqual(r.files.map(x=>x.path),CORE_2258_NATIVE_PREIMAGE_PATHS);
  assert.ok(r.files.every(x=>x.state==='PRESENT'&&/^[a-f0-9]{64}$/.test(x.sha256)&&x.size>=100));
 });
 test('a target absent from the verified manifest and absent on disk is explicitly ABSENT',()=>{
- const f=fixture(CORE_2258_NATIVE_PREIMAGE_PATHS.slice(0,2));
+ const f=fixture(CORE_2258_NATIVE_PREIMAGE_PATHS.slice(0,-1));
  const r=projectCore2258ManifestPreimage({...f,completeManifestVerified:true});
- assert.equal(r.status,'PASS');assert.equal(r.files[2].state,'ABSENT');
- assert.equal(Object.hasOwn(r.files[2],'sha256'),false);
+ assert.equal(r.status,'PASS');assert.equal(r.files.at(-1).state,'ABSENT');
+ assert.equal(Object.hasOwn(r.files.at(-1),'sha256'),false);
 });
 test('a file existing outside the committed manifest is never reported as absent',()=>{
- const f=fixture(CORE_2258_NATIVE_PREIMAGE_PATHS.slice(0,2));
+ const f=fixture(CORE_2258_NATIVE_PREIMAGE_PATHS.slice(0,-1));
  const r=projectCore2258ManifestPreimage({...f,completeManifestVerified:true,lstat:()=>({isFile:()=>true})});
  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'NATIVE_CORE_MANIFEST_UNPINNED_TARGET_PRESENT');
 });
@@ -68,7 +68,7 @@ test('technical evidence projection preserves only bounded hashes, relative path
  const f=fixture(),value=projectCore2258ManifestPreimage({...f,completeManifestVerified:true});
  const projected=projectTechnicalEvidence(value);
  assert.equal(projected.returnContract.status,'COMPLETE');
- assert.equal(projected.value.files.length,3);
+ assert.equal(projected.value.files.length,CORE_2258_NATIVE_PREIMAGE_PATHS.length);
  assert.equal(JSON.stringify(projected).includes('E:/ZGmini'),false);
  assert.equal(projected.value.manifestInventoryVerified,true);
 });
