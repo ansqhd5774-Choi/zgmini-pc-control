@@ -138,7 +138,7 @@ test('rejects symlinked fixed receipt and malformed progressive receipt',()=>{
   try{fs.symlinkSync(target,writer);}
   catch(error){if(['EPERM','EACCES','ENOTSUP'].includes(error.code))return;throw error;}
   assert.equal(inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native}).code,
-   'CORE_PUBLICATION_UNREADABLE');
+   'CORE_PUBLICATION_UNSAFE_FILE');
  }finally{f.cleanup();}
  const g=fixture();
  try{
