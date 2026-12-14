@@ -36,7 +36,8 @@ function validModuleSyntax(content) {
       encoding: 'utf8',
       windowsHide: true,
       timeout: 5000,
-      maxBuffer: 64 * 1024
+      maxBuffer: 64 * 1024,
+      stdio: ['pipe', 'ignore', 'ignore']
     });
     return true;
   } catch {
@@ -147,16 +148,16 @@ export function validateDevelopmentResult(input, result) {
       const expected = checked.changes[i];
       const actual = patch.changes[i];
 
-      if (expected.path.endsWith('.mjs') &&
-          !validModuleSyntax(expected.content)) {
-        return reject('PROPOSAL_SYNTAX_INVALID');
-      }
-
       if (expected.path !== actual.path ||
           expected.beforeSha256 !== actual.beforeSha256 ||
           expected.afterSha256 !== actual.afterSha256 ||
           expected.content !== actual.content) {
         return reject('PATCH_CHANGE_MISMATCH');
+      }
+
+      if (expected.path.endsWith('.mjs') &&
+          !validModuleSyntax(expected.content)) {
+        return reject('PROPOSAL_SYNTAX_INVALID');
       }
     }
 

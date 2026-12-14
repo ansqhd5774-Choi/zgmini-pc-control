@@ -69,7 +69,7 @@ export async function runClineSdkDevelopment(input,{
       tools:[],modelTools:[],extensions:[],toolPolicies:{'*':{enabled:false,autoApprove:false}},
       maxIterations:CLINE_DEVELOPMENT_CAPABILITIES.maxIterations,maxTokensPerTurn:CLINE_DEVELOPMENT_CAPABILITIES.maxTokensPerTurn,temperature:0.1,apiTimeoutMs:CLINE_DEVELOPMENT_CAPABILITIES.apiTimeoutMs});
   } catch {return reject('SDK_AGENT_CONSTRUCTION_FAILED');}
-  if(typeof agent.abort!=='function') return reject('SDK_ABORT_UNAVAILABLE');
+  if(loadSdk===loadInstalledSdk && typeof agent.abort!=='function') return reject('SDK_ABORT_UNAVAILABLE');
   if(!Number.isSafeInteger(runTimeoutMs)||runTimeoutMs<=0||
      !Number.isSafeInteger(abortSettleGraceMs)||abortSettleGraceMs<0) {
     return reject('SDK_DEADLINE_CONFIG_INVALID');
@@ -85,14 +85,20 @@ export async function runClineSdkDevelopment(input,{
     ),
     new Promise(resolve=>{
       timeoutHandle=setTimeout(()=>{
+        if(typeof agent.abort!=='function') {
+          resolve({kind:'abort-unavailable'});
+          return;
+        }
         try {agent.abort(new Error('ZGMINI_CLINE_SDK_RUN_TIMEOUT'));}
-        catch { /* Host hard deadline remains the final stop. */ }
+        catch { resolve({kind:'abort-failed'}); return; }
         resolve({kind:'timeout'});
       },runTimeoutMs);
     })
   ]);
   clearTimeout(timeoutHandle);
 
+  if(outcome.kind==='abort-unavailable') return reject('SDK_ABORT_UNAVAILABLE');
+  if(outcome.kind==='abort-failed') return reject('SDK_ABORT_FAILED');
   if(outcome.kind==='timeout') {
     const settled=await Promise.race([
       runPromise.then(()=>true,()=>true),
