@@ -1,0 +1,28 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "1dad228a01dffbf7a6596641e6737ef2e56c68cf",
+  "preimageIssueNumber": 7472,
+  "preimageRequestId": "pc-provider-popup-legacy-preimage-20261215-02",
+  "preimageManifestPath": "approvals/writer-preimage/provider-popup-legacy-20261215.json",
+  "preimageManifestSha256": "c61d3141e5338423a824be7c51a306773c85fe628864f9dd1424403a098be5b0",
+  "preimageExecutionSha": "7f97f88c58c8441120dba995a379d0789a597582",
+  "files": [
+    {
+      "candidateSha256": "1980ae87ad954e2505c1b25a288911ad068aa69696f23bd912e7f2030261621d",
+      "change": "M",
+      "insertions": [
+        {
+          "anchor": " let delivery=null;",
+          "position": "after",
+          "text": " // Legacy transport is record-only; the Native Writer owns verified functional alerts.\n return {active:Object.keys(state.active).length,changed,delivery:null,observed:log.status==='OBSERVED'};\n"
+        }
+      ],
+      "path": "scripts/pc-writer/local-data-alert.mjs",
+      "afterSha256": "9ffcfaafc846159234b5373564b75f4338b7717b1a5ad1f4249a866c64246489"
+    }
+  ],
+  "protectedPaths": []
+}
