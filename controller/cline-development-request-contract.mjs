@@ -12,9 +12,31 @@ export const MAX_INSTRUCTION_LENGTH = 16384;
 export const MAX_REQUEST_ID_LENGTH = 80;
 export const MIN_REQUEST_ID_LENGTH = 8;
 
+// Canonical capability description for the existing proposal-only operation.
+// Byte limits and model token limits are intentionally separate units.
+export const CLINE_DEVELOPMENT_CAPABILITIES = Object.freeze({
+  mode: 'proposal-only',
+  operation: 'cline-development-proposal',
+  proposalOnly: true,
+  appliesFiles: false,
+  executesTests: false,
+  createsCommitOrPr: false,
+  toolsEnabled: false,
+  maxAllowedFiles: MAX_APPROVED_ALLOWED_FILES,
+  maxInstructionBytes: MAX_INSTRUCTION_LENGTH,
+  maxPromptBytes: 48 * 1024,
+  maxOutputBytes: 256 * 1024,
+  maxTokensPerTurn: 2048,
+  maxIterations: 1,
+  apiTimeoutMs: 180000,
+  hostTimeoutMs: 195000,
+  hostInputBytes: 512 * 1024,
+  hostOutputBytes: 1024 * 1024
+});
+
 const REQUEST_ID_FORMAT = /^[A-Za-z0-9_-]+$/;
 const SHA40 = /^[0-9a-f]{40}$/;
-const CODEX_BRANCH = /^codex\/[A-Za-z0-9_.-]+$/;
+const DEVELOPMENT_BRANCH = /^(?:codex|fix)\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/;
 const DANGEROUS_GIT_REF = /^(refs\/|HEAD|\^|~|\.\.)/i;
 const WIN_RESERVED_NAMES = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.[^.]+)*$/i;
 const GIT_METADATA_PREFIXES = ['.git', '.github'];
@@ -47,19 +69,19 @@ function checkFilePathSecurity(filePath) {
   return null;
 }
 
-function validateTargetBranch(targetBranch) {
+export function validateTargetBranch(targetBranch) {
   if (typeof targetBranch !== 'string' || targetBranch === '') return 'INVALID_TARGET_BRANCH';
   const nb = targetBranch.trim().toLowerCase();
   if (nb === 'main' || nb === 'master') return 'MAIN_BRANCH_DENIED';
   if (DANGEROUS_GIT_REF.test(targetBranch)) return 'INVALID_TARGET_BRANCH';
-  if (!CODEX_BRANCH.test(targetBranch)) return 'UNAPPROVED_TARGET_BRANCH';
+  if (!DEVELOPMENT_BRANCH.test(targetBranch)) return 'UNAPPROVED_TARGET_BRANCH';
   if (targetBranch.includes('..')) return 'INVALID_TARGET_BRANCH';
   const segs = targetBranch.split('/');
   for (const seg of segs) {
     if (seg === '' || seg === '.') return 'INVALID_TARGET_BRANCH';
     if (seg.startsWith('.')) return 'INVALID_TARGET_BRANCH';
     if (seg.endsWith(' ') || seg.endsWith('.')) return 'INVALID_TARGET_BRANCH';
-    if (seg.endsWith('.lock')) return 'INVALID_TARGET_BRANCH';
+    if (seg.toLowerCase().endsWith('.lock') || WIN_RESERVED_NAMES.test(seg) || ['.git','.github'].includes(seg.toLowerCase())) return 'INVALID_TARGET_BRANCH';
   }
   return null;
 }

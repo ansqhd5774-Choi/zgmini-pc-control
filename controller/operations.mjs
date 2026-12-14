@@ -480,7 +480,7 @@ export async function runOperation(request,context){
   }
 
   if(child?.status==='ADAPTER_PROPOSAL_VALID'){
-    const {validateDevelopmentResult}=await import(
+    const {validateDevelopmentResult,describeDevelopmentResultStages}=await import(
      './cline-development-result-contract.mjs'
     );
 
@@ -542,6 +542,7 @@ export async function runOperation(request,context){
       sourceVerified:true,
       proposalValidated:true,
       proposalOnly:true,
+      developmentStages:describeDevelopmentResultStages(checked),
       proposal:stored
      };
    }

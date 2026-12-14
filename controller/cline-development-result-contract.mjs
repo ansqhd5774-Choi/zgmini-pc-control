@@ -1,3 +1,4 @@
+import {CLINE_DEVELOPMENT_CAPABILITIES as caps} from './cline-development-request-contract.mjs';
 import {
   prepareClineDevelopment,
   CLINE_DEVELOPMENT_PROVIDER,
@@ -48,7 +49,7 @@ export function validateDevelopmentResult(input, result) {
       return reject('INVALID_MODEL');
     }
 
-    if (result.agentIterations !== 1) {
+    if (result.agentIterations !== caps.maxIterations) {
       return reject('INVALID_ITERATIONS');
     }
 
@@ -153,4 +154,15 @@ export function validateDevelopmentResult(input, result) {
   } catch {
     return reject('RESULT_VALIDATION_FAILED');
   }
+}
+// Derived reporting only; keep the persisted result envelope compatible.
+export function describeDevelopmentResultStages(result) {
+  return {
+    proposal: result?.status === 'RESULT_VALID' ? 'VALIDATED' : 'UNVERIFIED',
+    apply: 'NOT_EXECUTED',
+    test: 'NOT_EXECUTED',
+    commitOrPr: 'NOT_EXECUTED',
+    deployment: 'NOT_EXECUTED',
+    proposalOnly: caps.proposalOnly
+  };
 }
