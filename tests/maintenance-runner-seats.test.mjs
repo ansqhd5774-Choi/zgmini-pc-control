@@ -107,7 +107,7 @@ test('global six-seat drain is required while one Supervisor owns and terminates
  const backupStart=updater.indexOf('  backup:async()=>{',drainStart);
  assert.ok(drainStart>=0&&backupStart>drainStart);
  const drain=updater.slice(drainStart,backupStart);
- assert.ok(drain.includes('const seats=dedicatedPcRunnerRows(rows);'));
+ assert.ok(drain.includes('const rows=apiRunners(),seats=dedicatedPcRunnerRows(rows);'));
  assert.ok(drain.includes("seats.every(x=>x.status==='online')"));
  assert.ok(drain.includes('const busy=seats.some(x=>x.busy)'));
  assert.ok(drain.includes('if(!busy&&!leases.length&&!pending)'));
