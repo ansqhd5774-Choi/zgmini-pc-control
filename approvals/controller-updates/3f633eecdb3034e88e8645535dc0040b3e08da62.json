@@ -5,19 +5,19 @@
   "allowFiles": [
     {
       "path": "controller/core-publication-failure-readonly.mjs",
-      "sha256": "32bed858713079d23adfadf33165c2e0ad6667c5c88b68c46a592045bfff1677"
+      "sha256": "eb9686d4ddcc10dd7978b672288e724533559a6c64619d259d3b0c4855d40ee3"
     }
   ],
   "purpose": "pc-controller-maintenance",
   "approval": {
     "grade": "B",
-    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7348",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7354",
     "scope": "PC_CONTROL_CONTROLLER_UPDATE"
   },
   "checks": {
     "targetSha": "3f633eecdb3034e88e8645535dc0040b3e08da62",
     "status": "PASS",
-    "manifestSha256": "2013a6d1f5763bdc317fda9df734620c8068b55a48a4aa742941af4011df38be"
+    "manifestSha256": "6ed91e4fdc9fefad68986012532a7388f51eeca716291959808421959d68a64c"
   },
   "backup": {
     "strategy": "VERSIONED_SNAPSHOT",
