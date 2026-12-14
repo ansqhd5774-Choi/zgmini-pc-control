@@ -168,6 +168,8 @@ export function inspectWriterPublicationEvidence(dataRoot,{fileSystem=fs,
    (result.output.key&&x?.id===`feed:${result.output.key}`)).slice(0,3)
   .map(x=>({stage:x.id,reason:safeStatus(x.reason)}));
  result.writer={at:safeTime(w.at),source:SHA40.test(w.source??'')?w.source:null,
+  coreCycleId:typeof w.coreCycleId==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(w.coreCycleId)?w.coreCycleId:null,
+  nativeRunId:typeof w.nativeRunId==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(w.nativeRunId)?w.nativeRunId:null,
   mode:w.mode==='PUBLISH'?'PUBLISH':w.mode==='DRY_RUN'?'DRY_RUN':null,
   status:safeStatus(w.status)};
  result.er1Future={status:safeStatus(w.er1Future?.status),months,failures:failed};
