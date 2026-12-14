@@ -105,3 +105,76 @@ test('malformed options and forced I/O errors fail without source leakage',t=>{
  assert.doesNotMatch(JSON.stringify(out),/PRIVATE_VALUE/);
 });
 
+
+
+test('Windows reads fail closed when stable file identity is unavailable',t=>{
+ if(process.platform!=='win32'){t.skip('WINDOWS_FILE_ID_REQUIRED');return;}
+ const f=fixture(t);fs.writeFileSync(f.file,'KNOWN_BYTES');
+ const noIdentity={
+  ...fs,
+  lstatSync:file=>Object.assign(Object.create(fs.lstatSync(file)),{ino:0}),
+ };
+ assert.deepEqual(f.read({fileSystem:noIdentity}),{
+  ok:false,reason:'FILE_ID_UNAVAILABLE'
+ });
+});
+
+test('Windows directory-junction swap after realpath and before open is rejected by handle identity',t=>{
+ if(process.platform!=='win32'){t.skip('WINDOWS_REPARSE_RACE_REQUIRED');return;}
+ const f=fixture(t);
+ const nested=path.join(f.allowed,'nested');
+ const parked=path.join(f.allowed,'nested.original');
+ const file=path.join(nested,'snapshot.json');
+ const outsideFile=path.join(f.outside,'snapshot.json');
+ fs.mkdirSync(nested);
+ const insideBytes=Buffer.alloc(64,0x49);
+ const outsideBytes=Buffer.alloc(64,0x4f);
+ fs.writeFileSync(file,insideBytes);
+ fs.writeFileSync(outsideFile,outsideBytes);
+
+ const before=fs.lstatSync(file);
+ const outside=fs.statSync(outsideFile);
+ const fd=fs.openSync(outsideFile,'r');
+ let opened;
+ try{opened=fs.fstatSync(fd);}finally{fs.closeSync(fd);}
+ assert.ok(Number.isSafeInteger(before.dev)&&Number.isSafeInteger(before.ino)&&before.ino>0,
+  'Windows lstat must expose a stable volume/file identity');
+ assert.ok(Number.isSafeInteger(opened.dev)&&Number.isSafeInteger(opened.ino)&&opened.ino>0,
+  'Windows opened handle must expose a stable volume/file identity');
+ assert.notEqual(before.ino,outside.ino,
+  'same-volume files must have different file identities');
+
+ let swapped=false;
+ const fileSystem={
+  lstatSync:fs.lstatSync.bind(fs),
+  realpathSync:{native:fs.realpathSync.native.bind(fs)},
+  openSync(target,flags){
+   if(!swapped&&path.resolve(target).toLowerCase()===path.resolve(file).toLowerCase()){
+    // The helper has completed lstat + realpath containment at this point.
+    // Replace only the intermediate directory with a junction before CreateFile/open.
+    fs.renameSync(nested,parked);
+    fs.symlinkSync(f.outside,nested,'junction');
+    swapped=true;
+   }
+   return fs.openSync(target,flags);
+  },
+  fstatSync:fs.fstatSync.bind(fs),
+  readSync:fs.readSync.bind(fs),
+  closeSync:fs.closeSync.bind(fs),
+ };
+
+ let result;
+ try{
+  result=readFixedReadonlyBytes(file,{
+   fileSystem,verifiedRoot:f.allowed,minBytes:1,maxBytes:2048
+  });
+ }finally{
+  if(swapped){
+   fs.rmSync(nested,{recursive:true,force:true});
+   fs.renameSync(parked,nested);
+  }
+ }
+ assert.equal(swapped,true,'race hook must replace the directory before open');
+ assert.deepEqual(result,{ok:false,reason:'CHANGED_DURING_READ'});
+ assert.equal(Object.hasOwn(result,'bytes'),false);
+});
