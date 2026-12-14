@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "af660c82d22bf2ebb6b765acbc3490b55f9a39d9",
+  "targetSha": "4989c7cdcdbf8b0b4ad4204ac996f597bc2a7b84",
+  "sourceMainSha": "1db2394d146a29ffb52d7e3e89af5fdda0bdd581",
+  "targetBranch": "codex/7428-provider-timeout-readonly-af660-singlecommit-20261214",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/cline-communication-readonly.mjs",
+      "sha256": "8bfea35d5459988e43829684bb3696626f08179c49b3fa211a87928663396cb4"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/1db2394d146a29ffb52d7e3e89af5fdda0bdd581"
+}
