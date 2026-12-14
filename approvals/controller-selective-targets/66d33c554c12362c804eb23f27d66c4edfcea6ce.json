@@ -3,7 +3,7 @@
   "installedSha": "f7bbc855bf56d46f23e134365a9663b18959ff09",
   "targetSha": "66d33c554c12362c804eb23f27d66c4edfcea6ce",
   "sourceMainSha": "e2653d1eb527615d3ce3d08277ecaff7efff9d52",
-  "targetBranch": "codex/2292-sec-evidence-pin-f7bbc-20261214",
+  "targetBranch": "codex/2292-sec-evidence-f7bbc-preimage-20261214",
   "customPaths": [],
   "allowFiles": [
     {
