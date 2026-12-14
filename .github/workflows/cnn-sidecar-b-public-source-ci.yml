@@ -75,6 +75,7 @@ jobs:
             'sidecar-b/research/archive-successor-action-policy-6876.mjs',
             'tests/legacy-core-invocation-readonly.test.mjs',
             'tests/legacy-core-invocation-hybrid-bridge.test.mjs',
+            'tests/legacy-core-invocation-operation.test.mjs',
             'sidecar-b/research/hybrid-archive-policy-6876.test.mjs',
             'sidecar-b/research/archive-successor-action-policy-6876.test.mjs'
           )
