@@ -88,16 +88,17 @@ test('independent rollback preflights inventory before pausing intake',()=>{
 });
 
 
+
 test('global six-seat drain is required while one Supervisor owns and terminates all six listener trees',()=>{
  const supervisor=readFileSync(new URL('../controller/supervisor.mjs',import.meta.url),'utf8');
  const updater=readFileSync(new URL('../tools/update.mjs',import.meta.url),'utf8');
 
  // One Supervisor launches seats 1..6 and its shutdown path terminates each
  // child tree. A busy child is therefore not an unrelated spare Runner.
- assert.match(supervisor,/for\\(let seat=1;seat<=6;seat\\+\\+\\)launch\\(seat\\)/);
- assert.match(supervisor,/function terminateChildTree\\(pid\\)/);
- assert.match(supervisor,/taskkill\\.exe.*\\['PID',String\\(pid\\),''\\/T'',''\\/F''\\]/s);
- assert.match(supervisor,/for\\(const c of live\\)terminateChildTree\\(c\\?\\.pid\\)/);
+ assert.ok(supervisor.includes('for(let seat=1;seat<=6;seat++)launch(seat)'));
+ assert.ok(supervisor.includes('function terminateChildTree(pid)'));
+ assert.ok(supervisor.includes("spawnSync('taskkill.exe',['/PID',String(pid),'/T','/F']"));
+ assert.ok(supervisor.includes('for(const c of live)terminateChildTree(c?.pid)'));
 
  // The updater requires all six named seats online and idle, no blocking
  // leases, and no in-progress/queued/waiting PC Jobs before stopping the
@@ -106,16 +107,16 @@ test('global six-seat drain is required while one Supervisor owns and terminates
  const backupStart=updater.indexOf('  backup:async()=>{',drainStart);
  assert.ok(drainStart>=0&&backupStart>drainStart);
  const drain=updater.slice(drainStart,backupStart);
- assert.match(drain,/const seats=dedicatedPcRunnerRows\\(rows\\)/);
- assert.match(drain,/seats\\.every\\(x=>x\\.status==='online'\\)/);
- assert.match(drain,/const busy=seats\\.some\\(x=>x\\.busy\\)/);
- assert.match(drain,/if\\(!busy&&!leases\\.length&&!pending\\)/);
- assert.match(drain,/quiet>=2/);
+ assert.ok(drain.includes('const seats=dedicatedPcRunnerRows(rows);'));
+ assert.ok(drain.includes("seats.every(x=>x.status==='online')"));
+ assert.ok(drain.includes('const busy=seats.some(x=>x.busy)'));
+ assert.ok(drain.includes('if(!busy&&!leases.length&&!pending)'));
+ assert.ok(drain.includes('quiet>=2'));
 
  const stopStart=updater.indexOf('  stopOwnSupervisor:async()=>{');
  const switchStart=updater.indexOf('  switchVersion:async()=>{',stopStart);
  assert.ok(stopStart>=0&&switchStart>stopStart);
  const stop=updater.slice(stopStart,switchStart);
- assert.match(stop,/waitForSupervisorStopIdle\\(/);
- assert.match(stop,/taskkill\\.exe.*'\\/T','\\/F'/s);
+ assert.ok(stop.includes('waitForSupervisorStopIdle('));
+ assert.ok(stop.includes("execFileSync('taskkill.exe',['/PID',String(oldOwner.owner.pid),'/T','/F']"));
 });
