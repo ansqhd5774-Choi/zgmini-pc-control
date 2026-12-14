@@ -218,3 +218,13 @@
 - Scope coverage: 11 Reader + 43 Hybrid + 9 Adapter = 63; Windows-hosted CI has been run. Earlier run #49130766359 had 60/63 due three tests; run #49222033547 62/63 due one unchanged negative-test fixture value. Fixture was corrected (`core-origin-wmi` hash mutation now differs from fixture), and Adapter tests were routed through independent reader entry with valid/missing proof variants.
 - Latest HEAD `f66e06e5b56af9dc3aae67924166d8b776f3dca5`; hosted Windows Sidecar B CI run #49222233549 / Job `151426293171`: SUCCESS, syntax check passed, existing suite 100/100 PASS and new Legacy proof/Hybrid consumer suite **63/63 PASS, 0 FAIL**. This is hosted PR Windows CI, not the owner PC TEMP packet.
 - Owner PC TEMP-only verifier pins 10 blobs and expects 10 syntax checks + 63 tests; no owner-PC execution evidence received yet. #2296 producer PR and 25/70 Windows packets remain outstanding. No Task/VBS/XML/config/DB/D1/provider/live-data/scheduler/install/Archive-retirement effect performed.
+
+
+## #7140 Owner PC verifier exact-pin reconciliation — 2026-12-14 KST
+
+- Latest hosted Windows CI-passing code commit `f66e06e5b56af9dc3aae67924166d8b776f3dca5` was fixed as the immutable input pin in `tools/operator-packets/VERIFY_LEGACY_CORE_RECEIPT_PROOF_7140.ps1`.
+- The packet's 10 file paths were re-fetched from that exact commit. Every expected Git Blob SHA matched 10/10. Packet Blob: `31e9f2ea4c71bee981c4e01590367807ca02fe19`. Packet/PR latest head: `404f6618fff5172eaa6ed1b0c493927c6d805984`.
+- Hosted Windows Sidecar B CI on the pinned code head remains 63/63 PASS (11 Reader + 43 Hybrid + 9 Adapter) and original suite 100/100 PASS.
+- Generic `pc-independent-research` is contractually limited to trusted Node stored-data research exports and denies OS child-process execution; therefore it is not a valid route for running the exact PowerShell TEMP packet. No unsupported `pc-job` operation, arbitrary process runner, new workflow or bypass was invented.
+- Owner-PC execution and independent code review remain outstanding. #7140/PR #7150 remains open/unmerged; #2296 producer 25-case and #6876 integrated 70-case Owner-PC packets remain separate outstanding items. No installation, Task/VBS/XML/config, DB/D1/provider, scheduler, Legacy restore or Archive retirement effect occurred.
+- Comments/links recorded in #7140 (`7689148302`), #6876 (`7689148870`) and #6846 (`7689149384`).
