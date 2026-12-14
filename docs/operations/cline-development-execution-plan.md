@@ -79,3 +79,8 @@ DEV_HOST_EXECUTION_FAILED는 단독 원인이 아니다. 기존 결과의 stage=
 - Draft PR [#7275](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7275) 생성. PR head ca6b1c24a124ddb5c0a768114060028d19b5e17c; 변경 파일 20개. PR 생성 직후 해당 SHA의 status/check 조회는 비어 있어 CI 실행 증거는 아직 없다.
 - 통합 위험: 전용 브랜치는 현재 Main 대비 32 commits ahead / 168 commits behind, merge base aa528b2440799e4022fba36a5fcbbbf46c421036. PR은 draft이며 GitHub mergeable=false. 최신 Main과의 통합/충돌 검토 및 PR CI가 선행되어야 한다. 오래된 브랜치를 강제 rebase/병합하거나 운영 설치하지 않는다.
 - 다음: PR workflow run/status를 확인하고 Cline focused regression 실행 결과를 확보한다. CI가 통과하고 최신 Main 통합을 안전하게 해결한 뒤에만 기존 승인된 Controller 선택 설치/운영 검증으로 이어간다. #7271 원본 요청을 재실행하지 않는다.
+
+### 2026-12-14 회귀 보강 및 CI 재조회
+- `tests/controller-cline-development-child-failure-diagnostic.test.mjs`에도 `SDK_GATEWAY_MISSING`, `SDK_MODEL_BINDING_MISSING`의 실제 보존 검증을 추가했다. commit `ed471eb871be0364328b42b956b71a9ab38eeee3`.
+- Draft PR #7275 최신 head `6a0b28936f818fd5266f0106edcc692c40532899`에 대해 Checks API는 `total_count=0`, Actions runs API의 `event=pull_request`도 `total_count=0`. status/check PASS가 아니라 현재 실행 기록 자체가 없다.
+- 브랜치 최신 head는 후속 테스트 커밋 반영 뒤 다시 확인해야 한다. PR draft/mergeable=false 유지. 수동 workflow dispatch 도구가 연결되어 있지 않아 이 대화에서 강제 CI 실행은 불가능하다.
