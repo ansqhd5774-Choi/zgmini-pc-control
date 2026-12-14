@@ -375,6 +375,29 @@ test('15 timeout requests termination', async () => {
   assert.equal(f.pending.size, 0);
 });
 
+test('timeout captures only an allowlisted final child stage', async () => {
+  const f = fixture();
+  const promise = f.run();
+  f.child.stderr.emit('data', Buffer.from('ZGMINI_CLINE_STAGE_V1 {"stage":"SDK_AGENT_RUN_STARTED"}\n'));
+  f.child.stderr.emit('data', Buffer.from('PRIVATE_TOKEN=do-not-return\n'));
+  f.fire(TIMEOUT_MS);
+  f.close(null, 'SIGTERM');
+  const result = await promise;
+  assert.equal(result.code, 'TIMEOUT');
+  assert.equal(result.lastStage, 'SDK_AGENT_RUN_STARTED');
+  assert.equal(JSON.stringify(result).includes('PRIVATE_TOKEN'), false);
+});
+
+test('unrecognized child stage is never surfaced', async () => {
+  const f = fixture();
+  const promise = f.run();
+  f.child.stderr.emit('data', Buffer.from('ZGMINI_CLINE_STAGE_V1 {"stage":"PRIVATE_TOKEN"}\n'));
+  f.fire(TIMEOUT_MS);
+  f.close(null, 'SIGTERM');
+  const result = await promise;
+  assert.equal(result.lastStage, undefined);
+});
+
 test('16 unverified termination returns STATE_UNKNOWN', async () => {
   const f = fixture();
   const promise = f.run();
