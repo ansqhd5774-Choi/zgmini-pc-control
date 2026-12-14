@@ -100,12 +100,20 @@ test('rejects stale cycle and selected Native source or manifest mismatch',()=>{
   assert.equal(inspectCorePublicationFailureReadonly(f.root,{
    request:{...request,coreCycleId:'6050772a-424a-4f35-90f9-055e18704688'},nativeCore:native
   }).status,'STATE_UNKNOWN');
-  assert.equal(inspectCorePublicationFailureReadonly(f.root,{
+  const sourceMismatch=inspectCorePublicationFailureReadonly(f.root,{
    request:{...request,expectedNativeSourceSha:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'},nativeCore:native
-  }).code,'CORE_PUBLICATION_NATIVE_IDENTITY_MISMATCH');
-  assert.equal(inspectCorePublicationFailureReadonly(f.root,{
+  });
+  assert.equal(sourceMismatch.code,'CORE_PUBLICATION_NATIVE_IDENTITY_MISMATCH');
+  assert.equal(sourceMismatch.bindingEvidence.native.selectedSourceMatchesExpected,false);
+  assert.deepEqual(Object.values(sourceMismatch.bindingEvidence.native).filter(v=>typeof v!=='boolean'),[]);
+  assert.equal(JSON.stringify(sourceMismatch).includes(source),false);
+  assert.equal(JSON.stringify(sourceMismatch).includes(runId),false);
+  const manifestMismatch=inspectCorePublicationFailureReadonly(f.root,{
    request,nativeCore:{...native,selected:{...native.selected,manifestSha256:'a'.repeat(64)}}
-  }).code,'CORE_PUBLICATION_NATIVE_IDENTITY_MISMATCH');
+  });
+  assert.equal(manifestMismatch.code,'CORE_PUBLICATION_NATIVE_IDENTITY_MISMATCH');
+  assert.equal(manifestMismatch.bindingEvidence.native.selectedManifestShaValid,true);
+  assert.equal(manifestMismatch.bindingEvidence.native.completedManifestMatchesSelected,false);
  }finally{f.cleanup();}
 });
 
