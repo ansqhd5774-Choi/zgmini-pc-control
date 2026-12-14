@@ -5,7 +5,7 @@
 - Independent Controller audit #7346: PASS, actual execution SHA `8e14ac186acae3c13d2bb9daaa2f350a711430a7`, Watchdog/standby/Supervisor and local postcheck/smoke ledger verified; operating writes/provider/D1 writes/SQLite opens all zero.
 - The one-file Controller update #7344 completed successfully with target=actual `8e14ac186acae3c13d2bb9daaa2f350a711430a7`, protected state unchanged, workflow enabled and uploaded result pair verified. This supersedes the earlier #7310 preimage `f7bbc855bf56d46f23e134365a9663b18959ff09`.
 - Exact target: `47ab2f422537266a296567070b6596c502ad4685`, a one-parent child of the actual installed preimage. No merge from Main and no other installed files are included.
-- Source Main snapshot used by the selective-source manifest: `e2126ec98260dd12201adb7809b78612c62cece2`.
+- Source Main snapshot used by the selective-source manifest: `985a57f789ee5983864530f4770c9d4d6c07aaf5`.
 
 ## Exact four-file Controller effect
 1. `config/operations.json` — add one `legacy-core-invocation-proof-readonly` Grade A / 60s / light registration.
