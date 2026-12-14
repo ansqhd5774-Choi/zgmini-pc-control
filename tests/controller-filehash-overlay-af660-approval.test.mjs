@@ -12,7 +12,7 @@ const installed='af660c82d22bf2ebb6b765acbc3490b55f9a39d9';
 const target='146b11eba9b552235d0fd2031f7570398335350a';
 const sourceMain='2d41ff9ad23c59ece366e1b93bdc36296433dcf3';
 const targetBranch='codex/7367-installed-hash-observer-af660-preimage-20261214';
-const approvalRef='https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7376';
+const approvalRef='https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7423';
 const manifestPath='approvals/controller-updates/'+target+'.json';
 const pinPath='approvals/controller-selective-targets/'+target+'.json';
 const read=p=>JSON.parse(fs.readFileSync(path.join(root,p),'utf8'));
@@ -30,6 +30,7 @@ test('af660 hash observer overlay is the exact one-file child with pinned manife
  assert.equal(manifest.approval.grade,'B');
  assert.equal(manifest.approval.scope,'PC_CONTROL_CONTROLLER_UPDATE');
  assert.equal(manifest.approval.ref,approvalRef);
+ assert.equal(git('cat-file','-e','3938c7fce4cb9a160094118d6795a4148d42a124:approvals/controller-selective-targets/'+target+'.json'), '');
  assert.deepEqual(manifest.checks,{targetSha:target,status:'PASS',manifestSha256:manifestFingerprint(manifest.allowFiles).sha256});
  assert.deepEqual(manifest.backup,{strategy:'VERSIONED_SNAPSHOT',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:installed}});
  assert.equal(manifest.postOperation,'core-status');
