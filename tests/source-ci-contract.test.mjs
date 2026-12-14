@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './survey-index-checkpoint.test.mjs';
+import './survey-index-github-io.test.mjs';
 import {LEGACY_SOURCE_CI,matchesLegacySourceCI,matchesCandidateSourceCI,verifyCandidateSourceEvidence,readCandidateSourceEvidence,createCandidateEvidencePorts} from '../ci-approval/source-ci-contract.mjs';
 const head='a'.repeat(40);
 const run={id:1,workflow_id:LEGACY_SOURCE_CI.id,path:LEGACY_SOURCE_CI.path,event:'pull_request',status:'completed',conclusion:'success',repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},head_repository:{id:1442936296},head_sha:head};
@@ -129,8 +131,8 @@ test('regression evidence serializes run identity as JSON numbers',async()=>{
 
 test('regression test contract digest has one authoritative file list',async()=>{
  const {REGRESSION_EVIDENCE_TEST_FILES,computeRegressionTestContractSha256}=await import('../ci-approval/source-ci-contract.mjs');
- assert.equal(REGRESSION_EVIDENCE_TEST_FILES.length,11);
- assert.equal(new Set(REGRESSION_EVIDENCE_TEST_FILES).size,11);
+ assert.equal(REGRESSION_EVIDENCE_TEST_FILES.length,13);
+ assert.equal(new Set(REGRESSION_EVIDENCE_TEST_FILES).size,13);
  const digest=computeRegressionTestContractSha256(path=>Buffer.from('fixture:'+path));
  assert.match(digest,/^[a-f0-9]{64}$/);
  assert.equal(computeRegressionTestContractSha256(path=>Buffer.from('fixture:'+path)),digest);

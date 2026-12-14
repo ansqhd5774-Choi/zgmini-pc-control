@@ -1,0 +1,60 @@
+# #7109 계획·진행 원장
+
+기준: 2026-12-14 KST. 저장소 `ansqhd5774-Choi/zgmini-pc-control`, 작업 브랜치 `codex/7109-survey-index-checkpoint-20261213`. 독립 구현 PR은 #7129이며 base는 #6869 작업 브랜치 `codex/shared-skill-library-20261212`다. #7109 PR은 같은 head를 `main`에 직접 비교해 상위 #6869 변경을 함께 노출하는 중복·잘못된 base의 초안이다.
+
+## 진행 단계
+
+- [x] 25%: 관련 이슈·지침·기존 색인 및 복구 코드 후보 조사.
+- [x] 30%: 독립 작업 브랜치와 구현 PR 등록, 계획 원장 작성.
+- [x] 45%: B75 기준 색인 및 B76–164 원장 메타데이터 대조.
+- [x] 55%: 순수 Node 핵심 모듈과 14개 회귀 테스트 구현.
+- [x] 70%: GitHub Contents API 어댑터 구현. 저장 전 SHA-CAS, 충돌 감지, write 응답 유실 readback 복구, 저장 후 정확한 원격 readback.
+- [x] 80%: 핵심 14개 + I/O 어댑터 14개, 총 28개 테스트를 source regression 체인에 편입.
+- [x] 90%: 실제 격리 경로 Contents API create/update/readback 및 stale SHA 409 거부 확인.
+- [x] 100%: crash-window 회귀 CI, 재사용 계약 문서, 자산 정합성, 85개 lineage 증거 및 최신 HEAD CI를 확정.
+
+현재 독립 개발 진행률: **100% (구현·기능 검증 완료)**. #6869 원 프로젝트의 조사 누적률과 별도 관리한다. PR 병합과 #6869 통합은 별도 검토 단계이며 이 진행률에 포함하지 않는다.
+
+## 2026-12-14 원격 자산 정합성 및 계보
+
+- 고정 기준 #6869 HEAD: `3262f9ebe63954e564b560acb3ac51433e5987b2`.
+- B75 기준: Controller 204 + Product 124 = **328 경로**.
+- B76–164 통합 색인: 자산 버전 183, VERIFIED 183 / UNKNOWN 0.
+- 신규 고유 경로: Controller 88 + Product 94 = **182**. 누적 고유 경로 510.
+- reconciliation=RECONCILED, unreconciledReportedDelta=0.
+- ledger manifest 85 / completed 85, nextSequence=85, nextLedger=null, status=COMPLETE. known-zero batches 81, 83, 89, 98은 별도 표시.
+- 85개 completed record의 parentHeadSha를 feature branch 커밋 이력과 대조: **85/85 존재, 누락 0, batch 순서 역행 0, 중복 SHA 0**.
+- 최종 index SHA `88bf0d514330f701bf518785629468a825225d48`는 마지막 ledger 단계 SHA `f5faef99850f115506e0d7ec24c676dfcb0fae21`와 별도 finalization으로 연결된다. B164 처리 완료 commit `6549d56ca3f17a03457b2ce591ed14934f7af624`, unique-path reconciliation commit `7a9efb9df7fa5497302f4a12cd5f15782e29bfe6`, checkpoint binding commit `59e9c08334ef978bce57b8639f5b3ae8b099167e`. 각 batch 완료 당시 SHA는 변경하지 않고 checkpoint의 `indexFinalization`에 별도 기록했다.
+- 최종 통합 색인 파일 blob SHA와 checkpoint 최상위 indexBlobSha 일치.
+
+## 구현 및 검증
+
+- 핵심: `controller/survey-index-checkpoint.mjs` — 저장소+경로+blob SHA 식별, immutable version merge, provenance/evidence occurrence, UNKNOWN 분류, ordered checkpoint/resume/CAS.
+- I/O: `controller/survey-index-github-io.mjs` — injected Contents API ports, pre-read SHA-CAS, no-op replay, collision refusal, lost-write 응답 복구, post-write exact content/blob readback.
+- 테스트: `tests/survey-index-checkpoint.test.mjs` **14건** + `tests/survey-index-github-io.test.mjs` **14건**. `tests/source-ci-contract.test.mjs`에서 import되며 regression test contract 13개 파일에 포함된다.
+- crash-window 결함 수정: exact payload가 이미 저장된 경우에도 readHead로 실제 branch HEAD를 회수한다. readHead 누락·실패·오염은 fail-closed. 재실행은 불필요한 재쓰기 없이 checkpoint parent를 복구한다.
+- 새 회귀는 stale SHA exact replay checkpoint 전진, unchanged ledger-only replay, missing readHead 차단을 포함한다.
+- 실제 Contents API smoke: 격리 파일 `docs/operations/survey-index-checkpoint-live-smoke-7109.json`. create commit `0daa71a22f9297bca32b3fa18e628a7bcb3b8e68`, conditional update commit `9ace85153d225791ab769a30125433410b617be0`. create→update→exact readback 성공, 과거 SHA 업데이트는 409 CONFLICT로 거부. 두 commit은 smoke 파일 하나만 변경했다. 운영 색인·원장 원본은 smoke 대상으로 사용하지 않았다.
+- 실제 네트워크 단절을 강제해 GitHub write 응답 유실을 만들지는 않았다. 해당 경계는 단 한 번의 write 후 exact readback 및 branch-head 확인을 수행하는 결정적 fake-port 회귀로 검증했다.
+- 재사용 계약: `docs/operations/7109-survey-index-checkpoint-reuse.md`. 재개 순서, exact replay, CAS conflict, checkpoint 전진, 자동 호출 보장 한계 및 #6869 재사용 경계를 기술한다.
+
+## 최신 CI — 현재 코드 HEAD 고정 증거
+
+- 검증 HEAD: `5b65b738097699128c1dd8e49270c5557e84298f`.
+- GitHub Actions run **49236530061**, job **151472623698**, workflow `Intake focused regression`, attempt 1: completed / success.
+- source regression **909 tests / 904 pass / 5 skipped / 0 fail**. 신규 checkpoint·I/O 테스트 총 28건이 동일 실행에서 통과했으며, crash-window 복구 테스트는 test 849–851에서 확인했다.
+- 인접 회귀 suites: 52/52, 258 tests (256 pass / 2 skipped / 0 fail), 245/245, 275/275, 80/80. 모두 실패 0.
+- regression artifact: `regression-evidence-49236530061-1`, artifact ID `16726643822`, SHA-256 `da1647a00391bdbfafae53633296d1793bd5e9653120a31c6316e512df21bd7a`. Artifact 내부 summary의 commit 및 run ID가 해당 HEAD/run과 일치하며 contract SHA-256은 `33404b9132218c1b7a90e827775b8e2bf2439abbc360982449eec380224830c3`.
+- 이후 문서만 변경한 경우에도 코드·테스트 파일의 불변 digest는 위 증거로 추적한다. 최신 문서 커밋이 새 HEAD가 되면 해당 HEAD의 PR regression 결과를 다시 확인한다.
+
+## PR 계보와 병합 범위
+
+- 정식 구현 PR: [#7129](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7129), 동일 head, base `codex/shared-skill-library-20261212`, changed files 11, mergeable=true 확인 시점 기준. #6869 고정 HEAD와의 차이는 #7109 전용 11개 파일로 제한된다.
+- 중복·잘못된 base PR #7109는 동일 head를 `main`에 직접 비교해 378 ahead / 264 behind, 변경 파일 178개로 #6869 상위 조사 자료까지 함께 표시했다. GitHub가 #7129와 같은 base/head 조합의 PR이 이미 존재한다고 응답해 #7109 base 변경을 거부했다. 이를 정식 구현 PR과 분리해 정리해야 한다. 이 상태를 코드 실패나 테스트 실패로 오인하지 않는다.
+- #7129는 #6869와 분리된 stacked PR이다. #6869 branch에 통합하기 전까지 #7129를 main에 직접 병합하지 않는다.
+
+## 불변 계약 및 잔여 경계
+
+기존 #6869 조사 원장과 B75 색인을 수정·재생성하지 않는다. repository+path+blob SHA로 자산 버전을 식별하고 source commit 및 evidence path/blob SHA 연결을 유지한다. 확인 불가 값은 UNKNOWN으로 둔다. GPT 내부 호출 누락 자동 탐지·자동 재개를 보장하지 않는다. #7057/#7080 Cline 운영 계약과 중복 구현하지 않는다. 운영 Controller·Runner·Workflow·예약 변경 및 신규 전역 Gate를 추가하지 않는다.
+
+기능 개발·검증 잔여: **없음**. 후속은 정식 PR 계보 정리, 리뷰, #6869 branch 병합 순서 관리다.
