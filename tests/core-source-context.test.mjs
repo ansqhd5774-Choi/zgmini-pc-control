@@ -66,3 +66,64 @@ test('W05 public report carries only bounded deployment verdict, never current M
  assert.equal(publicPcReportProjection({...fixture,result:{...fixture.result,expectedBuildVersionActive:false}}).cloudflareDeployment.pinnedHistoricalBuildVersion,'NOT_ACTIVE');
  assert.equal(publicPcReportProjection({...fixture,operation:'core-status'}).cloudflareDeployment,undefined);
 });
+
+
+test('Core publication cycle binding evidence is projected through an exact 12-boolean contract',()=>{
+ const fields=[
+  'laneCore','cycleIdMatches','checkoutSourceMatches','releaseSchemaMatches',
+  'nativeOriginVerified','releaseSourceMatches','nativeRunIdMatches','lineageVerified',
+  'lineageCycleIdMatches','collectionCycleIdMatches','writerCycleIdMatches','writerSourceMatches'
+ ];
+ const identity=Object.fromEntries(fields.map(k=>[k,true]));
+ const fixture={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-909001-1-seat-1',
+  requestId:'core-binding-evidence-fixture',operation:'core-publication-failure-readonly',
+  seat:1,status:'STATE_UNKNOWN',code:'CORE_PUBLICATION_CYCLE_BINDING_MISMATCH',
+  actualExecutionSha:a,result:{status:'STATE_UNKNOWN',
+   code:'CORE_PUBLICATION_CYCLE_BINDING_MISMATCH',
+   bindingEvidence:{cycle:{...identity},completed:{...identity}},
+   operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false}};
+ const baseline=publicPcReportProjection(fixture);
+ assert.deepEqual(baseline.result.bindingEvidence,{cycle:identity,completed:identity});
+ assert.equal(baseline.returnContract.status,'COMPLETE');
+ for(const group of ['cycle','completed']){
+  for(const field of fields){
+   const row={...identity,[field]:false};
+   const mutated={...fixture,result:{...fixture.result,
+    bindingEvidence:{cycle:{...identity},completed:{...identity},[group]:row}}};
+   const projected=publicPcReportProjection(mutated);
+   assert.equal(projected.result.bindingEvidence[group][field],false,group+'/'+field);
+   assert.equal(projected.returnContract.status,'COMPLETE');
+  }
+ }
+});
+
+test('Core publication binding evidence fails closed on missing, non-boolean or extra fields',()=>{
+ const fields=[
+  'laneCore','cycleIdMatches','checkoutSourceMatches','releaseSchemaMatches',
+  'nativeOriginVerified','releaseSourceMatches','nativeRunIdMatches','lineageVerified',
+  'lineageCycleIdMatches','collectionCycleIdMatches','writerCycleIdMatches','writerSourceMatches'
+ ];
+ const identity=Object.fromEntries(fields.map(k=>[k,true]));
+ const baseReport={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-909002-1-seat-1',
+  requestId:'core-binding-evidence-invalid-fixture',
+  operation:'core-publication-failure-readonly',seat:1,status:'STATE_UNKNOWN',
+  code:'CORE_PUBLICATION_CYCLE_BINDING_MISMATCH',actualExecutionSha:a,
+  result:{status:'STATE_UNKNOWN',code:'CORE_PUBLICATION_CYCLE_BINDING_MISMATCH',
+   bindingEvidence:{cycle:{...identity},completed:{...identity}}}};
+ const cases=[
+  {cycle:{...identity,cycleIdMatches:undefined},completed:{...identity}},
+  {cycle:{...identity,nativeOriginVerified:'false'},completed:{...identity}},
+  {cycle:{...identity,unapproved:true},completed:{...identity}},
+  {cycle:{...identity},completed:null},
+  {cycle:{...identity},completed:{...identity},extra:'must-not-leak'}
+ ];
+ for(const bindingEvidence of cases){
+  const out=publicPcReportProjection({...baseReport,result:{...baseReport.result,bindingEvidence}});
+  assert.equal(out.returnContract.status,'INCOMPLETE');
+  assert.equal(Object.hasOwn(out.result,'bindingEvidence'),false);
+ }
+ const safe=publicPcReportProjection({...baseReport,result:{...baseReport.result,
+  bindingEvidence:{cycle:{...identity,token:'DO_NOT_PUBLISH_TEST_SECRET'},completed:{...identity}}}});
+ assert.equal(safe.returnContract.status,'INCOMPLETE');
+ assert.doesNotMatch(JSON.stringify(safe),/DO_NOT_PUBLISH_TEST_SECRET|token/);
+});
