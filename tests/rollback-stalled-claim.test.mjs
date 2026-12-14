@@ -118,3 +118,28 @@ test('independent rollback accepts numbered ZGMINI PC Job run-name when authenti
  forgedPath.run.path='.github/workflows/other.yml';
  assert.equal(validateConfirmedPostcheckFailure(forgedPath),false);
 });
+test('independent rollback recognizes public-approved-a pinned guard failure when allowlist execution was skipped',()=>{
+ const guardFailed=()=>{
+  const base=postcheckFixture();
+  return {
+   ...base,
+   job:{
+    ...base.job,
+    name:'public-approved-a',
+    steps:[
+     {name:'Verify pinned installed Public A Controller before all host actions',
+      status:'completed',conclusion:'failure'},
+     {name:'Execute fixed host allowlist entry',
+      status:'completed',conclusion:'skipped'},
+    ],
+   },
+  };
+ };
+ assert.equal(validateConfirmedPostcheckFailure(guardFailed()),true);
+ const nonSkipped=guardFailed();
+ nonSkipped.job.steps[1].conclusion='success';
+ assert.equal(validateConfirmedPostcheckFailure(nonSkipped),false);
+ const wrongJob=guardFailed();
+ wrongJob.job.name='approved-pc-job';
+ assert.equal(validateConfirmedPostcheckFailure(wrongJob),false);
+});
