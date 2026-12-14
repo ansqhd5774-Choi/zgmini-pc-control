@@ -5,7 +5,8 @@ param(
     [ValidateRange(5,40)][int]$HistoryLimit = 12,
     [switch]$Once,
     [switch]$Json,
-    [switch]$LibraryOnly
+    [switch]$LibraryOnly,
+    [switch]$TransportDetails
 )
 
 # Read-only observer: existing health/quota queries only; no provider requests, task control or log writes.
@@ -1683,6 +1684,24 @@ function Show-ZgFunctionalDetails($Public) {
     }
 }
 
+function Show-ZgTransportHistory {
+    Write-Host '[통신 요청 이력 - 기능 장애 집계와 별도]' -ForegroundColor DarkGray
+    $alerts=Get-ZgTransportAlerts
+    if ($alerts.Status -ne 'OBSERVED') {
+        Write-Host ('통신 이력 조회 미확인: '+$alerts.Status) -ForegroundColor Yellow
+    }
+    $providers=@($alerts.Active | Group-Object HostName | Sort-Object Name)
+    foreach ($provider in $providers) {
+        $codes=@($provider.Group | ForEach-Object {$_.Code -split ',\s*'} | Sort-Object -Unique)
+        $last=@($provider.Group | Sort-Object Last -Descending)[0].Last
+        $codeText=(@($codes | ForEach-Object {
+            if ($_ -match '^[45]\d\d$') {'HTTP '+$_}
+            elseif ($_ -eq 'CODE_UNVERIFIED') {'오류 코드 미확인'}
+            else {$_}
+        }) -join ', ')
+        Write-Host ("- {0} | {1} | 미해제 경로 {2}개 | 마지막 관측 {3}" -f $provider.Name,$codeText,$provider.Count,(Format-ZgProviderTime $last)) -ForegroundColor DarkGray
+    }
+}
 function Show-ZgProviderHealth {
     Write-Host '[외부 데이터 공급자]' -ForegroundColor Cyan
     $public=Get-ZgProviderPublicState
@@ -1695,21 +1714,9 @@ function Show-ZgProviderHealth {
         Write-Host ('집계 조회 미확인: '+$public.Status) -ForegroundColor Yellow
     }
 
-    $alerts=Get-ZgTransportAlerts
-    if ($alerts.Status -ne 'OBSERVED') {
-        Write-Host ('통신 장애 조회 미확인: '+$alerts.Status) -ForegroundColor Yellow
-    }
-    $providers=@($alerts.Active | Group-Object HostName | Sort-Object Name)
-    for ($i=0; $i -lt $providers.Count; $i++) {
-        $provider=$providers[$i]
-        $codes=@($provider.Group | ForEach-Object {$_.Code -split ',\s*'} | Sort-Object -Unique)
-        $codeText=(@($codes | ForEach-Object {
-            if ($_ -match '^[45]\d\d$') {'HTTP '+$_}
-            elseif ($_ -eq 'CODE_UNVERIFIED') {'오류 코드 미확인'}
-            else {$_}
-        }) -join ', ')
-        Write-Host ("- 장애 {0} | {1} | {2}" -f ($i+1),$provider.Name,$codeText) -ForegroundColor Red
-    }
+    # Only the functional evidence determines current provider health. An
+    # unresolved route receipt is retained history, not a second health verdict.
+    if ($TransportDetails) { Show-ZgTransportHistory }
     # Surface the existing exact local functional-role evidence beside the public counts.
     Show-ZgFunctionalDetails $public
     Write-Host ''
