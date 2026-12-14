@@ -1,0 +1,58 @@
+# #6869 공통 스킬 라이브러리 — B75~B254 고유 경로 정정 원장
+
+- 기준 브랜치: `codex/shared-skill-library-20261212`
+- 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
+- 기계 판독 인벤토리: [`docs/operations/.shared-skill-canonical-inventory-work.json`](./.shared-skill-canonical-inventory-work.json)
+- 인벤토리 Blob SHA: `c8bd44a3343c714010dbe82a056dd3d7fd94fb87`
+- 스키마: `ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_DRAFT_V1`
+
+## 정정 결과
+
+| 구분 | 고유 경로 수 |
+|---|---:|
+| Controller (`zgmini-pc-control`) | **292** |
+| Product (`zgmini`) | **707** |
+| 합계 | **999** |
+
+원장 레코드 999개는 저장소와 상대 경로를 키로 삼아 전역 중복 제거한 결과다. B75~B164 구간의 고유 경로 510개와 B165~B254 구간에서 추가된 고유 경로 489개를 합산했다.
+
+- B165~B254 배치: 90개, 연속 번호 전체 반영.
+- 동일 저장소·동일 경로의 중복 기록: **83개 경로**.
+- 중복 추가 발생분: **98건**.
+- 중복은 최초 등장 배치를 보존하고 후속 배치는 `occurrences`에 귀속했다. 중복 경로를 신규 자산으로 재합산하지 않았다.
+- 중복된 항목에서 확인된 소스 Blob SHA 변경: **0건**.
+
+## 증거 무결성 및 제한
+
+| 검증 항목 | 결과 |
+|---|---:|
+| Product 경로 Blob SHA 확인 | **707/707** |
+| Product 고정 recursive tree SHA 일치 | **707/707** |
+| Product tree truncated | **false** |
+| Controller Blob SHA 보유 | **89/292** |
+| Controller Blob SHA 미보유 | **203/292** |
+| Product pinned 누락 / SHA 불일치 | **0 / 0** |
+
+Controller의 SHA 미보유 203개는 주로 B75 Controller 기준 인벤토리에서 경로만 확보된 항목이다. 이 203개는 저장소·경로 기준으로는 중복 제거했지만, 당시 원본 Blob SHA가 없어 바이트 단위 동일성은 소급 검증하지 못했다. 따라서 Controller 292개 전부가 원본 바이트 수준으로 검증됐다고 주장하지 않는다.
+
+Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive tree(3,057 entries, `truncated=false`)와 대조했다. 인벤토리의 Product 707개는 모두 Blob SHA와 pinned tree SHA가 일치한다.
+
+## 진행률 표기 정정
+
+이전 누적치 **1,263/3,485 = 36.24%**는 중복을 포함한 집계여서 철회한다.
+
+- 재집계 고유 경로: **999개**.
+- 기존 조사 대상 분모 3,485를 그대로 적용한 참고 비율: **28.67%** (`999 / 3485 × 100`).
+- 단, 3,485는 기존 조사에서 상속된 분모이며 이번 정정 과정에서 전체 저장소 트리로부터 다시 산출하지 않았다. 그러므로 28.67%를 독립 검증된 전체 프로젝트 완료율로 해석하지 않는다.
+- 여기서 999는 조사·검토 원장에 기록된 고유 경로 수이지, 재사용 승인된 공통 스킬 수나 운영 배포 완료 수가 아니다.
+
+## 후속 작업
+
+1. Controller SHA 미보유 203개에 대해 고정 소스 커밋 또는 기존 원본 영수증에서 Blob SHA를 보강할 수 있는지 조사한다. 복구 불가 항목은 미검증으로 유지한다.
+2. 3,485 분모를 원본 저장소 트리와 조사 범위 정의에서 독립 재구성한다. 확정 전에는 진행률을 참고치로만 표기한다.
+3. 재사용 후보의 범용성·권한·입출력 계약·검증 수준을 경로 인벤토리와 분리해 평가한다.
+4. 이후 신규 배치는 이 canonical inventory를 기준으로 저장소+경로 exact-match 중복 검사를 통과한 경우에만 누적한다.
+
+## 범위 제한
+
+이 정정은 조사 원장과 집계 기록만 변경한다. 운영 코드, Controller/Runner/Watchdog 설정, PC 상태, Workflow, 설치, 예약, 공급자 호출, DB/D1/API 및 프로덕션 발행은 변경하거나 실행하지 않았다.
