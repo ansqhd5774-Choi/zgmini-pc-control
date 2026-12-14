@@ -16,7 +16,7 @@
 ## Index and duplicate reconciliation
 
 - Re-fetched Batch225 final ledger blob `574d56720fa516e0bb85fee7758fde38161e9285`; branch HEAD before Batch226: `a4c3827faa9a4d0f36021991f3548e44f7b351d7`.
-- Re-fetched B75 Product baseline and B76–B164 consolidated index. Product baseline contains 124 paths. Consolidated index blob: `88bf0d514330f701bf518785629468a825225b48`. Checkpoint blob: `2f3302d0303237eea28570b38c8d8693787b2f4a`.
+- Re-fetched B75 Product baseline and B76–B164 consolidated index. Product baseline contains 124 paths. Consolidated index blob: `88bf0d514330f701bf518785629468a825225d48`. Checkpoint blob: `2f3302d0303237eea28570b38c8d8693787b2f4a`.
 - Retrieved all 228 #6869 issue comments. Selected exact-path comparisons against returned comment bodies: 0.
 - Product source tree at pinned commit: 3,057 entries; recursive listing `truncated=false`.
 - All eight selected paths exist in the pinned Product tree and are absent from B75 Product baseline, B76–B164 consolidated index and all 228 returned issue-comment bodies. Exact-path duplicates: 0.
