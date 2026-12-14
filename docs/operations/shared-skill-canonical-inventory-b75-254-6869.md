@@ -3,12 +3,18 @@
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
 - 기계 판독 인벤토리: [`docs/operations/.shared-skill-canonical-inventory-work.json`](./.shared-skill-canonical-inventory-work.json)
-- 인벤토리 Blob SHA: `2da87026f824d3b65dfddfcad3a267e175481f73`
+- 인벤토리 Blob SHA: `3494d5d2d935bfd8986ed474e209114641c03129`
 - 스키마: `ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1`
 
 ## 정정 결과
 
 | 구분 | 고유 경로 수 |
+|---|---:|
+| 전체 고유 경로 | **999** |
+| 그중 MJS 경로 | **983** |
+| 비-MJS 경로 (`.cmd` 12, `.ts` 3, `.tsx` 1) | **16** |
+
+| 저장소 | 고유 경로 수 |
 |---|---:|
 | Controller (`zgmini-pc-control`) | **292** |
 | Product (`zgmini`) | **707** |
@@ -24,6 +30,8 @@
 
 ## 증거 무결성 및 제한
 
+Controller 고정 트리: commit `484f239bbe4ebdb8a9a42bf437098486dedf6b57`, tree `4d396279526a9597b614b8ef0211ef4289df976b`. Product 고정 트리: commit `584c3aec41edb91ca0b3a51c467fcddc9efa9022`, tree `ddf902ad35713fd876843f0aacd2e61fb542e91d`. 별도 source mirror tree `5b2db84694367711c766781a5e72f371909b9e57`는 분모에서 제외했다.
+
 | 검증 항목 | 결과 |
 |---|---:|
 | Product 경로 Blob SHA 확인 | **707/707** |
@@ -38,20 +46,23 @@ Controller는 최초 조사 댓글에 고정된 커밋 `484f239bbe4ebdb8a9a42bf4
 
 Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive tree(3,057 entries, `truncated=false`)와 대조했다. 인벤토리의 Product 707개는 모두 Blob SHA와 pinned tree SHA가 일치한다.
 
-## 진행률 표기 정정
+## 분모와 진행률 — 고정 트리에서 독립 재검증
 
-이전 누적치 **1,263/3,485 = 36.24%**는 중복을 포함한 집계여서 철회한다.
-
-- 재집계 고유 경로: **999개**.
-- 기존 조사 대상 분모 3,485를 그대로 적용한 참고 비율: **28.67%** (`999 / 3485 × 100`).
-- 단, 3,485는 기존 조사에서 상속된 분모이며 이번 정정 과정에서 전체 저장소 트리로부터 다시 산출하지 않았다. 그러므로 28.67%를 독립 검증된 전체 프로젝트 완료율로 해석하지 않는다.
-- 여기서 999는 조사·검토 원장에 기록된 고유 경로 수이지, 재사용 승인된 공통 스킬 수나 운영 배포 완료 수가 아니다.
+- Controller 고정 트리: 1,309개 `.mjs`.
+- Product 고정 트리: 2,176개 `.mjs`.
+- 합계 분모: **3,485개 `.mjs`**, 두 tree 모두 `truncated=false`.
+- 분모에서 제외: Controller `.js` 4개, Product `.js` 1개, 별도 source mirror `.mjs` 5개. 따라서 더 넓은 JavaScript 계열 합계 3,495개와 조사 분모 3,485개는 범위가 다르다.
+- 정합한 분자는 999개 전체 경로가 아니라 동일 확장자 `.mjs`만 계산한 **983개**다.
+- MJS 범위 조사율: **983/3,485 = 28.21%**. 미조사 MJS 경로: **2,502개**.
+- 기존 1,263/3,485(36.24%)와 999/3,485(28.67%)는 중복 또는 확장자 혼합 집계이므로 진행률로 사용하지 않는다.
+- 999개 전체는 조사·검토 원장에 기록된 고유 경로 수이지, 재사용 승인된 공통 스킬 수나 운영 배포 완료 수가 아니다.
 
 ## 후속 작업
 
-1. 3,485 분모를 원본 저장소 트리와 조사 범위 정의에서 독립 재구성한다. 확정 전에는 진행률을 참고치로만 표기한다.
-2. 재사용 후보의 범용성·권한·입출력 계약·검증 수준을 경로 인벤토리와 분리해 평가한다.
-3. 이후 신규 배치는 이 canonical inventory를 기준으로 저장소+경로 exact-match 중복 검사를 통과한 경우에만 누적한다.
+1. MJS 잔여 2,502개에서 실제 호출·공통성·부작용·검증 증거를 조사한다.
+2. 비-MJS 16개는 MJS 분모와 분리해 필요성 및 재사용 가능성을 평가한다.
+3. 재사용 후보의 범용성·권한·입출력 계약·검증 수준을 경로 인벤토리와 분리해 평가한다.
+4. 이후 신규 배치는 이 canonical inventory를 기준으로 저장소+경로 exact-match 중복 검사를 통과한 경우에만 누적한다.
 
 ## 범위 제한
 
