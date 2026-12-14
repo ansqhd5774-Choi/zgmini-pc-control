@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-70800000-0000-4000-8000-202612140007",
+  "targetControllerSha": "89e90e7c2677ca5a9d36e4e3abb381a9fbc9836e",
+  "status": "BLOCKED",
+  "code": "UPDATE_TARGET_CHECKS_NOT_VERIFIED",
+  "lastPass": "NONE",
+  "firstFail": "UPDATE_TARGET_CHECKS_NOT_VERIFIED",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
