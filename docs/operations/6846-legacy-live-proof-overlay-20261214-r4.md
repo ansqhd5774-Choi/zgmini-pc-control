@@ -15,7 +15,7 @@
 - `controller/fixed-readonly-bytes.mjs`: hardened fixed-read helper; the installed #7360 helper was older and is replaced by the approved 446a... helper blob.
 
 ## Source provenance and tests
-- Source Main snapshot: `05347f3624312a3ff4d7deff0ea1f13d15b6bda2`.
+- Source Main snapshot: `8ff2a47c2616e51940f05b95507cfaf318b2b7e4`.
 - Reader blob `930a86e8007362894c5c6a2935a9fa42c8263012`; Helper blob `44658aa767e66643b2c4472bceb1dd4c87ee3fee`; Core runtime `2f2b6c883561cb773441e56e56d455e9f03a1e19`; Core native `9a2b70cafc854f190eb0ece3254f52a44b2dbf5f`.
 - Exact four-file allowlist fingerprint `14869d01a4ebcdf9f550f7b84d5606060ccc10efb9575c8c659b5ee5f3dda821`; rollback SHA is exact installed preimage `90fe703238c403a23bf67ea07b212d5cb8a26525`.
 - Existing regression contract remains: 14/14 immutable blobs, 13/13 syntax checks, 77 tests, zero failures/effects. R3 Owner-PC run output is not R4 evidence.
