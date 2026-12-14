@@ -415,9 +415,9 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 125,
+    "verifiedAssetVersions": 129,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 57
+    "unreconciledReportedDelta": 53
   },
   "entries": [
     {
@@ -592,6 +592,94 @@
           "batch": 138,
           "path": "docs/operations/shared-skill-new-paths-batch138-6869.md",
           "blobSha": "e54a638f9f530626d8bfb29be29d514307a27484",
+          "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/EARNINGS_CENSUS_QFR_R1_READONLY.mjs",
+      "blobSha": "81172219972e71f505813180ca6ac036ae1dab71",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "batch": 142,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch142-6869.md",
+      "evidenceSha": "9d61b601f45c66b22fa3e43e0b4364fcc545d367",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 142,
+          "path": "docs/operations/shared-skill-new-paths-batch142-6869.md",
+          "blobSha": "9d61b601f45c66b22fa3e43e0b4364fcc545d367",
+          "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/EARNINGS_CENSUS_QFR_R1_READONLY.test.mjs",
+      "blobSha": "43f680b45a5bbdef209310b581e895fa702acfff",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "batch": 142,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch142-6869.md",
+      "evidenceSha": "9d61b601f45c66b22fa3e43e0b4364fcc545d367",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 142,
+          "path": "docs/operations/shared-skill-new-paths-batch142-6869.md",
+          "blobSha": "9d61b601f45c66b22fa3e43e0b4364fcc545d367",
+          "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/EARNINGS_CENSUS_QFR_R2_SQLITE_APPEND.mjs",
+      "blobSha": "95059aae7122b8442deba14aefe528b9cdc55050",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "batch": 142,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch142-6869.md",
+      "evidenceSha": "9d61b601f45c66b22fa3e43e0b4364fcc545d367",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 142,
+          "path": "docs/operations/shared-skill-new-paths-batch142-6869.md",
+          "blobSha": "9d61b601f45c66b22fa3e43e0b4364fcc545d367",
+          "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/EARNINGS_CENSUS_QFR_R2_SQLITE_APPEND.test.mjs",
+      "blobSha": "de3f5c296878fed643a0dd5a556642d64b6e0f9c",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "batch": 142,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch142-6869.md",
+      "evidenceSha": "9d61b601f45c66b22fa3e43e0b4364fcc545d367",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 142,
+          "path": "docs/operations/shared-skill-new-paths-batch142-6869.md",
+          "blobSha": "9d61b601f45c66b22fa3e43e0b4364fcc545d367",
           "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
         }
       ]
@@ -3172,10 +3260,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 125,
+    "verifiedAssetVersions": 129,
     "unknownAssetVersions": 0,
     "uniqueVerifiedControllerPaths": 292,
-    "uniqueVerifiedProductPaths": 160,
-    "uniqueVerifiedPaths": 452
+    "uniqueVerifiedProductPaths": 164,
+    "uniqueVerifiedPaths": 456
   }
 }
