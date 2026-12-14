@@ -30,8 +30,8 @@ export function projectLegacyCoreInvocationOperation(proof,{nowMs=Date.now()}={}
   !receiptRecordedAt||![receiptSha256,completionSha256,configSha256,coreEntrypointSha256].every(x=>SHA64.test(x??''))||
   !Number.isSafeInteger(proof.receiptAgeMs)||proof.receiptAgeMs<0||
   !Array.isArray(proof.coreProofFileSha256))return unknown('LEGACY_RECEIPT_PROJECTION_INPUT_INVALID',observedAt);
- const proofFileHashes=proof.coreProofFileSha256.map(x=>({
-  path:x.path,sha256:x.sha256
+ const proofFileHashes=Object.entries(proof.coreProofFileSha256??{}).map(([name,sha256])=>({
+  path:name,sha256
  }));
  if(proofFileHashes.length!==3||proofFileHashes.some(x=>
   !['core-cycle-id.mjs','core-origin-runtime.mjs','core-origin-wmi.mjs'].includes(x.path)||
