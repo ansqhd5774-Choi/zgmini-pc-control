@@ -21,7 +21,7 @@ test('fixed bounded file returns only exact bytes without writing',t=>{
  fs.writeFileSync(f.file,value);
  const before=fs.statSync(f.file);
  const result=f.read();
- assert.equal(result.ok,true);
+ assert.equal(result.ok,true,JSON.stringify({reason:result.reason,file:f.file,root:f.allowed,realpath:fs.realpathSync.native(f.file)}));
  assert.equal(result.bytes.toString('utf8'),value);
  const after=fs.statSync(f.file);
  assert.equal(before.size,after.size);
