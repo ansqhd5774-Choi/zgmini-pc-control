@@ -14,6 +14,9 @@ on:
       - 'tools/controller-audit-public-b-operator-once.mjs'
       - 'tests/controller-operating-audit-selective.test.mjs'
       - 'tests/controller-operating-audit-b-manifest.test.mjs'
+      - 'tests/controller-filehash-overlay-approval.test.mjs'
+      - 'approvals/controller-updates/c9a095932a9b3d4d81d8fd22976b4220b0032186.json'
+      - 'approvals/controller-selective-targets/c9a095932a9b3d4d81d8fd22976b4220b0032186.json'
       - 'tests/controller-operating-audit-installed-file-hashes.test.mjs'
       - 'tests/controller-audit-public-b-operator-once.test.mjs'
       - 'tests/controller-audit-lineage-approval.test.mjs'
@@ -71,6 +74,7 @@ jobs:
           node --test --test-concurrency=1
           tests/controller-operating-audit-selective.test.mjs
           tests/controller-operating-audit-b-manifest.test.mjs
+          tests/controller-filehash-overlay-approval.test.mjs
           tests/controller-operating-audit-installed-file-hashes.test.mjs
           tests/controller-audit-public-b-operator-once.test.mjs
           tests/controller-audit-lineage-approval.test.mjs
