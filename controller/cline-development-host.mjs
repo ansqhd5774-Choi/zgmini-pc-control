@@ -18,6 +18,34 @@ export const INPUT_LIMIT = CLINE_DEVELOPMENT_CAPABILITIES.hostInputBytes;
 export const OUTPUT_LIMIT = CLINE_DEVELOPMENT_CAPABILITIES.hostOutputBytes;
 export const TIMEOUT_MS = CLINE_DEVELOPMENT_CAPABILITIES.hostTimeoutMs;
 export const CLOSE_GRACE_MS = 5000;
+const STAGE_PREFIX = 'ZGMINI_CLINE_STAGE_V1 ';
+const ALLOWED_CHILD_STAGES = new Set([
+  'CHILD_INPUT_READ_STARTED',
+  'CHILD_INPUT_READ_COMPLETED',
+  'SDK_PIN_LOAD_STARTED',
+  'SDK_PIN_LOAD_COMPLETED',
+  'SDK_PIN_LOAD_FAILED',
+  'SDK_INPUT_PREPARE_STARTED',
+  'SDK_INPUT_PREPARE_COMPLETED',
+  'SDK_RUN_ENTERED',
+  'SDK_RUN_RETURNED',
+  'SDK_INPUT_VALIDATION_STARTED',
+  'SDK_INPUT_VALIDATION_COMPLETED',
+  'SDK_PACKAGE_LOAD_STARTED',
+  'SDK_PACKAGE_LOAD_COMPLETED',
+  'SDK_PACKAGE_LOAD_FAILED',
+  'SDK_GATEWAY_CREATE_STARTED',
+  'SDK_GATEWAY_CREATE_COMPLETED',
+  'SDK_GATEWAY_CREATE_FAILED',
+  'SDK_MODEL_BINDING_COMPLETED',
+  'SDK_MODEL_BINDING_FAILED',
+  'SDK_AGENT_CONSTRUCTION_COMPLETED',
+  'SDK_AGENT_CONSTRUCTION_FAILED',
+  'SDK_AGENT_RUN_STARTED',
+  'SDK_AGENT_RUN_COMPLETED',
+  'SDK_AGENT_RUN_FAILED',
+  'SDK_RESULT_DECODED'
+]);
 
 export function filterEnvironment(env = {}) {
   const allowed = new Map([
@@ -178,7 +206,31 @@ export async function executeBoundHost(input, trusted) {
     let closeTimer = null;
     let observedExit = null;
     let stdoutBytes = 0;
+    let stderrBytes = 0;
+    let stderrPending = '';
+    let stageCaptureDisabled = false;
+    let lastStage = null;
     const chunks = [];
+    function captureStageLine(line) {
+      if (!line.startsWith(STAGE_PREFIX) || line.length > 256) return;
+      try {
+        const event = JSON.parse(line.slice(STAGE_PREFIX.length));
+        if (event && typeof event === 'object' && !Array.isArray(event) &&
+            Object.keys(event).length === 1 && typeof event.stage === 'string' &&
+            ALLOWED_CHILD_STAGES.has(event.stage)) lastStage = event.stage;
+      } catch {}
+    }
+    function consumeStderr(data) {
+      if (stageCaptureDisabled) return;
+      const chunk = Buffer.isBuffer(data) ? data : Buffer.from(data);
+      stderrBytes += chunk.length;
+      if (stderrBytes > 16384) { stageCaptureDisabled = true; stderrPending = ''; return; }
+      const text = stderrPending + chunk.toString('utf8');
+      const lines = text.split('\n');
+      stderrPending = lines.pop() ?? '';
+      if (stderrPending.length > 256) { stageCaptureDisabled = true; stderrPending = ''; return; }
+      for (const line of lines) captureStageLine(line.replace(/\r$/, ''));
+    }
 
     function finish(value, cleanup = false) {
       if (settled) return;
@@ -215,7 +267,8 @@ export async function executeBoundHost(input, trusted) {
         finish(result('STATE_UNKNOWN', reason, {
           exitObserved: observedExit !== null,
           hostPid:Number.isSafeInteger(child?.pid)
-            ?child.pid:null
+            ?child.pid:null,
+          ...(lastStage ? {lastStage} : {})
         }));
       }, CLOSE_GRACE_MS);
 
@@ -263,7 +316,8 @@ export async function executeBoundHost(input, trusted) {
       const details = {
         exitCode: code ?? null,
         signal: signal ?? null,
-        terminationVerified: true
+        terminationVerified: true,
+        ...(reason && lastStage ? {lastStage} : {})
       };
 
       if (reason) {
@@ -294,9 +348,7 @@ export async function executeBoundHost(input, trusted) {
       chunks.push(chunk);
     });
 
-    child.stderr.on('data', () => {
-      // Drain stderr without returning potentially sensitive text.
-    });
+    child.stderr.on('data', consumeStderr);
 
     child.stdout.on('error', () => requestStop('STDOUT_ERROR'));
     child.stderr.on('error', () => requestStop('STDERR_ERROR'));
