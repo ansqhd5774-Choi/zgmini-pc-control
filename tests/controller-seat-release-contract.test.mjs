@@ -104,7 +104,7 @@ test('per-seat pointer binds exact Runner seat, generation, release manifest dig
  assert.throws(()=>parseSeatReleasePointer(rawManifest({...currentPointer,runnerName:'zgmini-pc-05'}),oldRelease),{code:'SEAT_RELEASE_POINTER_FIELDS_INVALID'});
  assert.throws(()=>parseSeatReleasePointer(rawManifest({...currentPointer,releaseManifestSha256:'0'.repeat(64)}),oldRelease),{code:'SEAT_RELEASE_POINTER_MANIFEST_MISMATCH'});
  assert.throws(()=>parseSeatReleasePointer(rawManifest({...currentPointer,generation:0}),oldRelease),{code:'SEAT_RELEASE_POINTER_FIELDS_INVALID'});
- assert.throws(()=>parseSeatReleasePointer(rawManifest({...currentPointer,pointerNonce:randomUUID()}),oldRelease),{code:'SEAT_RELEASE_POINTER_FIELDS_INVALID'});
+ assert.throws(()=>parseSeatReleasePointer(rawManifest({...currentPointer,pointerNonce:'11111111-1111-1111-8111-111111111111'}),oldRelease),{code:'SEAT_RELEASE_POINTER_FIELDS_INVALID'});
 });
 
 test('pointer CAS plans one seat transition and declares all other seats unchanged without committing',()=>{
@@ -146,4 +146,10 @@ test('pointer plan rejects an Issue-selected path or extra pointer authority fie
  const x=pair();
  assert.throws(()=>parseSeatReleasePointer(rawManifest({...x.nextPointer,releaseRoot:'../../outside'}),x.nextRelease),{code:'SEAT_RELEASE_POINTER_FIELDS_INVALID'});
  assert.throws(()=>parseSeatReleasePointer(rawManifest({...x.nextPointer,force:true}),x.nextRelease),{code:'SEAT_RELEASE_POINTER_FIELDS_INVALID'});
+});
+
+test('release wrapper is rehashed before pointer binding so mutated parsed metadata cannot spoof manifest bytes',()=>{
+ const {oldRelease,currentPointer}=pair();
+ const forged={...oldRelease,manifest:{...oldRelease.manifest,sourceSha:nextHash,releaseId:nextHash}};
+ assert.throws(()=>parseSeatReleasePointer(rawManifest(currentPointer),forged),{code:'RELEASE_MANIFEST_DIGEST_MISMATCH'});
 });
