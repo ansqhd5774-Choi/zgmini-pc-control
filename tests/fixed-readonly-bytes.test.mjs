@@ -158,6 +158,7 @@ test('Windows directory-junction swap after realpath and before open fails close
 
  let swapped=false;
  let lstatCalls=0;
+ let fstatCalls=0;
  const fileSystem={
   lstatSync(target,options){
    lstatCalls++;
@@ -174,7 +175,10 @@ test('Windows directory-junction swap after realpath and before open fails close
    }
    return fs.openSync(target,flags);
   },
-  fstatSync:fs.fstatSync.bind(fs),
+  fstatSync(fd,options){
+   fstatCalls++;
+   return fs.fstatSync(fd,options);
+  },
   readSync:fs.readSync.bind(fs),
   closeSync:fs.closeSync.bind(fs),
  };
@@ -191,6 +195,7 @@ test('Windows directory-junction swap after realpath and before open fails close
   }
  }
  assert.equal(lstatCalls,1,'file type, size and identity must come from one lstat snapshot');
+ assert.equal(fstatCalls,2,'opened and post-read metadata must each come from one fstat snapshot');
  assert.equal(swapped,true,'race hook must replace the directory before open');
  assert.deepEqual(result,{
   ok:false,
