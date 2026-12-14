@@ -87,6 +87,13 @@ function validateCompatibility(value){
  }
  return true;
 }
+function deepFreeze(value){
+ if(value&&typeof value==='object'&&!Object.isFrozen(value)){
+  for(const child of Object.values(value))deepFreeze(child);
+  Object.freeze(value);
+ }
+ return value;
+}
 function validateFiles(files){
  if(!Array.isArray(files)||files.length<REQUIRED_FILES.length||files.length>4096)
   fail('RELEASE_FILE_MAP_INVALID');
@@ -117,8 +124,8 @@ export function validateControllerReleaseManifest(value,{expectedSourceSha}={}){
 
 export function parseControllerReleaseManifest(raw,{expectedSourceSha}={}){
  const {bytes,parsed}=canonicalJsonBytes(raw,'RELEASE_MANIFEST_BYTES_INVALID');
- const manifest=validateControllerReleaseManifest(parsed,{expectedSourceSha});
- return Object.freeze({
+ const manifest=deepFreeze(validateControllerReleaseManifest(parsed,{expectedSourceSha}));
+ return deepFreeze({
   manifest,
   manifestSha256:digest(bytes),
   releaseRootRelative:'releases/'+manifest.releaseId
@@ -130,6 +137,16 @@ export function controllerReleaseRootRelative(sourceSha){
  return 'releases/'+sourceSha;
 }
 
+function validateParsedRelease(release){
+ if(!plain(release)||!plain(release.manifest)||!SHA64.test(release.manifestSha256??''))
+  fail('RELEASE_MANIFEST_PARSED_VALUE_INVALID');
+ const manifest=validateControllerReleaseManifest(release.manifest);
+ const canonical=Buffer.from(JSON.stringify(manifest)+'\\n','utf8');
+ if(digest(canonical)!==release.manifestSha256||
+  release.releaseRootRelative!=='releases/'+manifest.releaseId)
+  fail('RELEASE_MANIFEST_DIGEST_MISMATCH');
+ return manifest;
+}
 export function validateSeatReleasePointer(value,release){
  if(!exactKeys(value,POINTER_KEYS)||value.schema!==SEAT_RELEASE_POINTER_SCHEMA||
   !Number.isSafeInteger(value.seatId)||value.seatId<1||value.seatId>6||
@@ -142,8 +159,8 @@ export function validateSeatReleasePointer(value,release){
   !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value.updatedAtUtc)||
   new Date(value.updatedAtUtc).toISOString()!==value.updatedAtUtc)
   fail('SEAT_RELEASE_POINTER_FIELDS_INVALID');
- if(!release||!plain(release.manifest)||!SHA64.test(release.manifestSha256??'')||
-  value.releaseId!==release.manifest.sourceSha||
+ const manifest=validateParsedRelease(release);
+ if(value.releaseId!==manifest.sourceSha||
   value.releaseManifestSha256!==release.manifestSha256)
   fail('SEAT_RELEASE_POINTER_MANIFEST_MISMATCH');
  return value;
@@ -156,9 +173,9 @@ export function parseSeatReleasePointer(raw,release){
 }
 
 export function assertControllerReleasePairCompatible(current,next){
- validateControllerReleaseManifest(current.manifest);
- validateControllerReleaseManifest(next.manifest);
- const a=current.manifest.compatibility,b=next.manifest.compatibility;
+ const currentManifest=validateParsedRelease(current);
+ const nextManifest=validateParsedRelease(next);
+ const a=currentManifest.compatibility,b=nextManifest.compatibility;
  if(a.dataRootRef!==b.dataRootRef)fail('RELEASE_DATA_ROOT_MISMATCH');
  for(const name of CONTRACT_NAMES){
   const old=a.contracts[name],fresh=b.contracts[name];
@@ -174,8 +191,8 @@ export function assertControllerReleasePairCompatible(current,next){
 export function planSeatReleasePointerCas({
  currentPointer,currentRelease,nextPointer,nextRelease,expectedCurrent
 }={}){
- validateControllerReleaseManifest(currentRelease?.manifest);
- validateControllerReleaseManifest(nextRelease?.manifest);
+ validateParsedRelease(currentRelease);
+ validateParsedRelease(nextRelease);
  validateSeatReleasePointer(currentPointer,currentRelease);
  validateSeatReleasePointer(nextPointer,nextRelease);
  if(!exactKeys(expectedCurrent,EXPECTED_KEYS)||
