@@ -65,7 +65,7 @@
 - 계획 원장 최종화 HEAD `a72b5e8f6a8a1aee47694f642c15de803c82f04d`: run `49237163211`, job `151474697098`, success. Source regression 904 tests / 899 pass / 5 skipped / 0 fail. 변경분은 문서 및 완료 원장 정리다.
 - #6869 브랜치 squash merge commit `59e876f16dbbadf4772a753c3e46962371f5d45a`에서 파일 원격 readback 확인. Combined status는 별도 항목을 반환하지 않았으므로 병합 commit의 독립 CI 완료 여부를 PASS로 주장하지 않는다.
 
-기능 개발·검증 및 #6869 브랜치 통합: **완료**. #6869 후속 조사 Batch175도 완료했으며, 다음은 Batch176이다. Batch175는 B174까지의 원장·색인·체크포인트를 계승하고 신규 자산 9개만 조사했다.
+기능 개발·검증 및 #6869 브랜치 통합: **완료**. #6869 후속 조사 Batch175도 완료했으며, 다음은 Batch177이다. Batch175는 B174까지의 원장·색인·체크포인트를 계승하고 신규 자산 9개만 조사했다.
 
 
 ## #6869 Batch175 downstream survey reference
@@ -77,3 +77,16 @@
 - Accounting: 640/3,485 = 18.36%; Controller 292 / Product 348; remaining 2,845.
 - Static-only: no source execution, tests, DB, provider, publication or operating changes. Asset bubble date-regex escaping is a validation candidate, not a confirmed defect.
 - Next parent-project step: Batch176, exclude all nine Batch175 paths and preserve source pins/ledger history.
+
+
+## #6869 Batch176 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch176 ledger: `docs/operations/shared-skill-new-paths-batch176-6869.md`, create commit `d547319477aab2db07fbe239f56c718bbafaf65f`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: 102 fetched records (2 B75 baseline indexes, 89 B76–164 records including four special zero-batch records, 11 B165–175 ledgers). Candidate exact-path matches 0 across this set and baseline indexes.
+- Seven full Product source bodies reviewed. Batch176 ledger source blobs are recorded per row. No source execution, tests, DB/provider/publication or operational changes.
+- Accounting: **647/3,485 = 18.57%**, Controller 292 / Product 355; remaining 2,838.
+- Batch176 review focuses on published-domain intraday chart overlays, fund-flow shadow percentile, BLS bounded retry, current-vintage consumption backcast, stored-only B1-R3 breadth, public-feed scheduler boundaries and development-only composite archive lineage.
+- Notable review boundary: public-feed-refresh uses temporary global fetch replacement only in explicitly dedicated CNN single-feed path; keep isolation. No confirmed runtime defect declared.
+- Next parent-project step: **Batch177**, exclude all seven Batch176 paths and preserve the previous source/ledger pins.
