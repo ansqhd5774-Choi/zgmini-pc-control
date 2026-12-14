@@ -131,7 +131,7 @@ export function projectTechnicalEvidence(value){
   // actions, arguments, command lines, credentials, or arbitrary scheduler data.
   const pointerParts=pointer.split('/');
   const inventoryGroup=pointerParts[2],inventoryIndex=pointerParts[3],inventoryField=pointerParts[4];
-  const inventoryIndexValid=/^\\d+$/.test(inventoryIndex??'');
+  const inventoryIndexValid=/^[0-9]+$/.test(inventoryIndex??'');
   if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryGroup==='services'&&inventoryIndexValid&&inventoryField==='name')
    return typeof v==='string'&&/^[a-z0-9_.-]{1,120}$/i.test(v)?v:(missing.push(pointer),undefined);
   if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryGroup==='tasks'&&inventoryIndexValid&&inventoryField==='name')
