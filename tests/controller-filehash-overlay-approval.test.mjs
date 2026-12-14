@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {manifestFingerprint,validateControllerSelectivePin} from '../tools/maintenance-contract.mjs';
 
@@ -16,10 +17,6 @@ const manifestPath='approvals/controller-updates/'+target+'.json';
 const pinPath='approvals/controller-selective-targets/'+target+'.json';
 const read=p=>JSON.parse(fs.readFileSync(path.join(root,p),'utf8'));
 const git=(...args)=>execFileSync('git',args,{cwd:root,windowsHide:true,timeout:10000,encoding:'utf8'}).trim();
-const execFileSync=(...args)=>importChildProcess(...args);
-const importChildProcess=(...args)=>{
- const {execFileSync}=require('node:child_process');return execFileSync(...args);
-};
 const bytes=(sha,p)=>execFileSync('git',['show',sha+':'+p],{cwd:root,windowsHide:true,timeout:10000,maxBuffer:2_000_000});
 const sha256=b=>createHash('sha256').update(b).digest('hex');
 
