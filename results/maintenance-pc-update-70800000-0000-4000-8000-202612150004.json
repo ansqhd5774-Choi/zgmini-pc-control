@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-70800000-0000-4000-8000-202612150004",
+  "targetControllerSha": "4fd5e2cc7d18c6922eb9bc2931dfb887ecfc56d2",
+  "status": "BLOCKED",
+  "code": "CONTROLLER_IMPORT_MISSING",
+  "lastPass": "BLOCKED",
+  "firstFail": "RECEIVED",
+  "actualControllerSha": "7f97f88c58c8441120dba995a379d0789a597582",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": true
+}
