@@ -21,8 +21,8 @@
 
 ## R8 Owner-PC TEMP verifier
 - Path: `tools/operator-packets/VERIFY_6846_LEGACY_RECEIPT_OVERLAY_20261215_R8.ps1`.
-- Immutable packet Blob: `0514b4394146bcaa183debb4b853c7861590ce6f`.
-- Packet must verify 14/14 exact blobs, 13/13 Node syntax, A/light/60s registry and dispatch, 77 completed tests, zero failures, junction-race PASS and zero operational effects.
+- Immutable packet Blob (with explicit #7446 observer-preservation assertion): `180321e8c65f942dc4c3873a25f882a592db3f44`.
+- Packet must verify 14/14 exact blobs, 13/13 Node syntax, A/light/60s Legacy registry and dispatch, plus preserved #7446 observer registration/function/call/dispatch/return field exactly once; 77 completed tests, zero failures, junction-race PASS and zero operational effects.
 - **R8 Owner-PC TEMP packet has NOT been run.** R5/R6/R7 outputs do not substitute for this exact combined source.
 - TEMP-only; no Controller B installation, Task start, live Legacy receipt read, DB/D1/provider or operational writes.
 
