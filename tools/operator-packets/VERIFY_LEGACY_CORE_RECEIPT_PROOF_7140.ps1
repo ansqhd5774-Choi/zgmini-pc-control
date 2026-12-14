@@ -1,26 +1,30 @@
 #Requires -Version 5.1
-# #7140 independent Legacy receipt consumer verifier. TEMP-only, no host effects.
+# #7140 independent Legacy receipt proof and installed A-operation contract verifier.
+# TEMP-only: fetch immutable blobs, syntax and fixture tests; no production side effects.
 [CmdletBinding()]
 param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $Repo='ansqhd5774-Choi/zgmini-pc-control'
-$Pin='f66e06e5b56af9dc3aae67924166d8b776f3dca5'
+$Pin='2623149363bec19d46d6422eeb3940498d83760e'
 $Node='E:\ZGmini\runtime\node.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Temp=Join-Path $env:TEMP ('ZGMINI-7140-RECEIPT-PROOF-'+[guid]::NewGuid().ToString('N'))
 $Specs=@(
- @{Path='controller/legacy-core-invocation-readonly.mjs';Blob='1012e03be5fc0447374f74fedaf7df8d07edfcc8';Test=$false},
- @{Path='tests/legacy-core-invocation-readonly.test.mjs';Blob='d47044d4dffeb9fa64d99b72c0258a5919daaaaf';Test=$true},
- @{Path='tests/legacy-core-invocation-hybrid-bridge.test.mjs';Blob='03fd713506f81df501bc1a2f2ffa3fc829f3a55b';Test=$true},
- @{Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Blob='2fc2d000322c534d7d8d16e1d36166e65f9d1163';Test=$false},
- @{Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Blob='18922312661117180fbe5e6c0321f0275355fc9b';Test=$true},
- @{Path='sidecar-b/research/archive-successor-action-policy-6876.mjs';Blob='b8c9c0cd65baea0309bc45258f66df510bb4c73b';Test=$false},
- @{Path='sidecar-b/research/archive-successor-action-policy-6876.test.mjs';Blob='247074bff788d5e002d00e09fab8947e50f6b5b8';Test=$true},
- @{Path='controller/fixed-readonly-bytes.mjs';Blob='94927a3f937a44f40e9867ca83aa54f8763e8cfa';Test=$false},
- @{Path='controller/core-runtime-source-readonly.mjs';Blob='2f2b6c883561cb773441e56e56d455e9f03a1e19';Test=$false},
- @{Path='controller/core-native-readonly.mjs';Blob='0f85f2d68b89815c543db1c5dcea463973dc7151';Test=$false}
+ @{Path='controller/legacy-core-invocation-readonly.mjs';Blob='930a86e8007362894c5c6a2935a9fa42c8263012';Syntax=$true},
+ @{Path='tests/legacy-core-invocation-readonly.test.mjs';Blob='d47044d4dffeb9fa64d99b72c0258a5919daaaaf';Syntax=$true},
+ @{Path='tests/legacy-core-invocation-hybrid-bridge.test.mjs';Blob='77c137de8e0bd96ef3a9b1ddd002f7a24d8982be';Syntax=$true},
+ @{Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Blob='2fc2d000322c534d7d8d16e1d36166e65f9d1163';Syntax=$true},
+ @{Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Blob='18922312661117180fbe5e6c0321f0275355fc9b';Syntax=$true},
+ @{Path='sidecar-b/research/archive-successor-action-policy-6876.mjs';Blob='b8c9c0cd65baea0309bc45258f66df510bb4c73b';Syntax=$true},
+ @{Path='sidecar-b/research/archive-successor-action-policy-6876.test.mjs';Blob='247074bff788d5e002d00e09fab8947e50f6b5b8';Syntax=$true},
+ @{Path='controller/fixed-readonly-bytes.mjs';Blob='94927a3f937a44f40e9867ca83aa54f8763e8cfa';Syntax=$true},
+ @{Path='controller/core-runtime-source-readonly.mjs';Blob='2f2b6c883561cb773441e56e56d455e9f03a1e19';Syntax=$true},
+ @{Path='controller/core-native-readonly.mjs';Blob='5e23dae8e6a677f93cfba6461fd45c4ad9ba7b97';Syntax=$true},
+ @{Path='controller/operations.mjs';Blob='31db72f40c4124327dfe8b92660820d96a304fe7';Syntax=$true},
+ @{Path='tests/legacy-core-invocation-operation.test.mjs';Blob='d2ec57131d7a32d2878e005fe46dfa357d8d994f';Syntax=$true},
+ @{Path='config/operations.json';Blob='fe85832a2948872dc82ef35d3e75f0a752a71b7a';Syntax=$false}
 )
 $BlobPass=0
 $SyntaxPass=0
@@ -30,18 +34,21 @@ $HybridPassed=''
 $HybridFailed=''
 $AdapterPassed=''
 $AdapterFailed=''
+$OperationPassed=''
+$OperationFailed=''
 $ReaderExit=99
 $HybridExit=99
 $AdapterExit=99
+$OperationExit=99
 try{
  foreach($Exe in @($Node,$Git,$GH)){
   if(!(Test-Path -LiteralPath $Exe -PathType Leaf)){throw "REQUIRED_TOOL_MISSING: $Exe"}
  }
  New-Item -ItemType Directory -Path $Temp -Force | Out-Null
- Write-Host '=== 1. FETCH TEN EXACT INPUT FILES AND VERIFY GIT BLOBS ==='
+ Write-Host '=== 1. FETCH 13 EXACT INPUT FILES AND VERIFY GIT BLOBS ==='
  foreach($Spec in $Specs){
-  $Encoded=& $GH api "repos/$Repo/contents/$($Spec.Path)?ref=$Pin" --jq .content
-  if($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Encoded)){throw "GITHUB_FETCH_FAILED: $($Spec.Path)"}
+  $Encoded=& $GH api "repos/$Repo/git/blobs/$($Spec.Blob)" --jq .content
+  if($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Encoded)){throw "GITHUB_BLOB_FETCH_FAILED: $($Spec.Path)"}
   $Bytes=[Convert]::FromBase64String(($Encoded -replace '\s',''))
   $Target=Join-Path $Temp ($Spec.Path -replace '/', [IO.Path]::DirectorySeparatorChar)
   $Parent=Split-Path -Parent $Target
@@ -52,8 +59,9 @@ try{
   $BlobPass++
   Write-Host "BLOB_PASS $Actual $($Spec.Path)"
  }
- Write-Host '=== 2. NODE SYNTAX: ALL TEN FILES ==='
+ Write-Host '=== 2. NODE SYNTAX: ALL 12 JAVASCRIPT FILES ==='
  foreach($Spec in $Specs){
+  if(!$Spec.Syntax){continue}
   $Target=Join-Path $Temp ($Spec.Path -replace '/', [IO.Path]::DirectorySeparatorChar)
   & $Node --check $Target
   if($LASTEXITCODE -ne 0){throw "NODE_SYNTAX_FAILED: $($Spec.Path)"}
@@ -94,16 +102,28 @@ try{
  $AdapterPassed=[regex]::Match($AdapterReport,'(?m)^# pass (\d+)\s*$').Groups[1].Value
  $AdapterFailed=[regex]::Match($AdapterReport,'(?m)^# fail (\d+)\s*$').Groups[1].Value
  if($AdapterExit -ne 0 -or $AdapterPassed -ne '9' -or $AdapterFailed -ne '0'){throw 'SUCCESSOR_ADAPTER_TEST_FAILED'}
- $Success=$BlobPass -eq 10 -and $SyntaxPass -eq 10 -and $ReaderExit -eq 0 -and $HybridExit -eq 0 -and $AdapterExit -eq 0
+ Write-Host '=== 6. LIVE RECEIPT A-OPERATION PROJECTION: 4 TESTS ==='
+ Push-Location $Temp
+ try{
+  $OperationOutput=& $Node --test --test-reporter=tap '.\tests\legacy-core-invocation-operation.test.mjs' 2>&1
+  $OperationExit=$LASTEXITCODE
+  $OperationOutput | ForEach-Object { Write-Host $_ }
+ }finally{Pop-Location}
+ $OperationReport=$OperationOutput -join [Environment]::NewLine
+ $OperationPassed=[regex]::Match($OperationReport,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $OperationFailed=[regex]::Match($OperationReport,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($OperationExit -ne 0 -or $OperationPassed -ne '4' -or $OperationFailed -ne '0'){throw 'LEGACY_RECEIPT_OPERATION_TEST_FAILED'}
+ $Success=$BlobPass -eq 13 -and $SyntaxPass -eq 12 -and
+  $ReaderExit -eq 0 -and $HybridExit -eq 0 -and $AdapterExit -eq 0 -and $OperationExit -eq 0
  [ordered]@{
   issue=7140
-  stage='INDEPENDENT_LEGACY_RECEIPT_SOURCE_PROOF_AND_HYBRID_CONSUMER'
+  stage='INDEPENDENT_LEGACY_RECEIPT_SOURCE_PROOF_AND_LIVE_A_OPERATION'
   checkedAt=[DateTimeOffset]::Now.ToString('o')
   sourceCommit=$Pin
   verifiedBlobs=$BlobPass
-  expectedBlobs=10
+  expectedBlobs=13
   syntaxChecks=$SyntaxPass
-  expectedSyntaxChecks=10
+  expectedSyntaxChecks=12
   readerExpectedTests=11
   readerPassedTests=$ReaderPassed
   readerFailedTests=$ReaderFailed
@@ -116,8 +136,12 @@ try{
   adapterPassedTests=$AdapterPassed
   adapterFailedTests=$AdapterFailed
   adapterTestExit=$AdapterExit
-  totalExpectedTests=63
-  totalPassedTests=([int]$ReaderPassed+[int]$HybridPassed+[int]$AdapterPassed)
+  operationExpectedTests=4
+  operationPassedTests=$OperationPassed
+  operationFailedTests=$OperationFailed
+  operationTestExit=$OperationExit
+  totalExpectedTests=67
+  totalPassedTests=([int]$ReaderPassed+[int]$HybridPassed+[int]$AdapterPassed+[int]$OperationPassed)
   productionFilesChanged=0
   taskStarts=0
   databaseWrites=0
