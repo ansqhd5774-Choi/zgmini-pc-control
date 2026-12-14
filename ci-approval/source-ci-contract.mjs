@@ -13,6 +13,7 @@ export const REGRESSION_EVIDENCE_TEST_FILES=Object.freeze([
  'tests/ci-controller-b-activation-readonly.test.mjs',
  'tests/ci-controller-b-public-workflow-pin-handoff.test.mjs',
  'tests/survey-index-checkpoint.test.mjs',
+ 'tests/survey-index-github-io.test.mjs',
  'tests/maintenance-request.test.mjs',
  'tests/ci-approval-github-ci-evidence.test.mjs',
  'tests/ci-approval-approval-source-integrity.test.mjs',
