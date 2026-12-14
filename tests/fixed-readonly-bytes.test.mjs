@@ -20,9 +20,23 @@ test('fixed bounded file returns only exact bytes without writing',t=>{
  const f=fixture(t),value='{"source":"KNOWN"}';
  fs.writeFileSync(f.file,value);
  const before=fs.statSync(f.file);
- const result=f.read();
+ const calls={lstat:0,fstat:0};
+ const fileSystem={
+  ...fs,
+  lstatSync(target,options){
+   calls.lstat++;
+   return fs.lstatSync(target,options);
+  },
+  fstatSync(fd,options){
+   calls.fstat++;
+   return fs.fstatSync(fd,options);
+  },
+ };
+ const result=f.read({fileSystem});
  assert.equal(result.ok,true,JSON.stringify({reason:result.reason,file:f.file,root:f.allowed,realpath:fs.realpathSync.native(f.file)}));
  assert.equal(result.bytes.toString('utf8'),value);
+ assert.equal(calls.lstat,1,'normal read must take one initial lstat snapshot');
+ assert.equal(calls.fstat,2,'successful read must take one open and one post-read fstat snapshot');
  const after=fs.statSync(f.file);
  assert.equal(before.size,after.size);
  assert.equal(before.mtimeMs,after.mtimeMs);
@@ -195,7 +209,7 @@ test('Windows directory-junction swap after realpath and before open fails close
   }
  }
  assert.equal(lstatCalls,1,'file type, size and identity must come from one lstat snapshot');
- assert.equal(fstatCalls,2,'opened and post-read metadata must each come from one fstat snapshot');
+ assert.equal(fstatCalls,1,'opened-handle identity mismatch must stop before any read/post-read fstat');
  assert.equal(swapped,true,'race hook must replace the directory before open');
  assert.deepEqual(result,{
   ok:false,
