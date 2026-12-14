@@ -415,9 +415,9 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 32,
+    "verifiedAssetVersions": 34,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 150
+    "unreconciledReportedDelta": 148
   },
   "entries": [
     {
@@ -862,6 +862,28 @@
     },
     {
       "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "tests/resource-recheck-readback.test.mjs",
+      "blobSha": "223802cd7b148349716a18e587f7d3783bc81884",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 102,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch102-6869.md",
+      "evidenceSha": "44a6a774ee05730b8082de2b31e2454ba47e6e0d",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 102,
+          "path": "docs/operations/shared-skill-new-paths-batch102-6869.md",
+          "blobSha": "44a6a774ee05730b8082de2b31e2454ba47e6e0d",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
       "path": "tests/retained-pc-result-return.test.mjs",
       "blobSha": "ccfad3157044c5d202e006a484c3cdafc85a3af1",
       "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
@@ -922,6 +944,28 @@
           "batch": 100,
           "path": "docs/operations/shared-skill-new-paths-batch100-6869.md",
           "blobSha": "94f10ed81f7728dd2deae71771bb03f8ad6cc9b5",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "tests/shared-resource-release-readonly.test.mjs",
+      "blobSha": "efda63393bf747973f255cab3b2f993978e2ecc9",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 102,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch102-6869.md",
+      "evidenceSha": "44a6a774ee05730b8082de2b31e2454ba47e6e0d",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 102,
+          "path": "docs/operations/shared-skill-new-paths-batch102-6869.md",
+          "blobSha": "44a6a774ee05730b8082de2b31e2454ba47e6e0d",
           "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
         }
       ]
@@ -1126,10 +1170,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 32,
+    "verifiedAssetVersions": 34,
     "unknownAssetVersions": 0,
-    "uniqueVerifiedControllerPaths": 235,
+    "uniqueVerifiedControllerPaths": 237,
     "uniqueVerifiedProductPaths": 124,
-    "uniqueVerifiedPaths": 359
+    "uniqueVerifiedPaths": 361
   }
 }
