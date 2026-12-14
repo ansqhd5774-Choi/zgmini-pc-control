@@ -1,0 +1,27 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "f7bbc855bf56d46f23e134365a9663b18959ff09",
+  "targetSha": "66d33c554c12362c804eb23f27d66c4edfcea6ce",
+  "sourceMainSha": "e2653d1eb527615d3ce3d08277ecaff7efff9d52",
+  "targetBranch": "codex/2292-sec-evidence-pin-f7bbc-20261214",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/company-sec-evidence-projection.mjs",
+      "sha256": "2e96e6670b63219b7464da9cfa66e51bb2784e9d4c9edb3b68c6268fbc9d0891"
+    },
+    {
+      "path": "controller/sec-directory-d1-readback-contract.mjs",
+      "sha256": "db6d905059bfa68b1e991b1dfb1817b0d40ae92ce79e573f4504a93bc9db7a19"
+    },
+    {
+      "path": "controller/sec-directory-d1-readback-readonly.mjs",
+      "sha256": "a6bec1d52ac0da9291136d895ee3adaba9c359b7bff62be4742bb8e2c6c0a36e"
+    },
+    {
+      "path": "controller/writer-publication-evidence-readonly.mjs",
+      "sha256": "62ebba35c5a5c79ecbede9cf94707ffaffe305f838a2cc61cfc751b28c6aafde"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7308"
+}
