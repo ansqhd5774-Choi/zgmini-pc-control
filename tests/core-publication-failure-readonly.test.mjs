@@ -109,6 +109,22 @@ test('rejects stale cycle and selected Native source or manifest mismatch',()=>{
  }finally{f.cleanup();}
 });
 
+test('cycle binding mismatch exposes only per-field booleans and no receipt values',()=>{
+ const f=fixture();
+ try{
+  const c=JSON.parse(fs.readFileSync(path.join(f.writerRoot,'local-cycle-last-run.json'),'utf8'));
+  c.coreReleaseExecution.source='a'.repeat(40);
+  fs.writeFileSync(path.join(f.writerRoot,'local-cycle-last-run.json'),JSON.stringify(c));
+  const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
+  assert.equal(result.code,'CORE_PUBLICATION_CYCLE_BINDING_MISMATCH');
+  assert.equal(result.bindingEvidence.cycle.releaseSourceMatches,false);
+  assert.equal(result.bindingEvidence.completed.releaseSourceMatches,true);
+  assert.equal(result.bindingEvidence.cycle.cycleIdMatches,true);
+  assert.deepEqual(Object.values(result.bindingEvidence.cycle).filter(v=>typeof v!=='boolean'),[]);
+  assert.equal(JSON.stringify(result).includes(source),false);
+  assert.equal(JSON.stringify(result).includes(runId),false);
+ }finally{f.cleanup();}
+});
 test('missing, corrupt and oversized fixed receipts fail closed',()=>{
  const f=fixture();
  try{
