@@ -17,7 +17,7 @@
   "checks": {
     "targetSha": "3f633eecdb3034e88e8645535dc0040b3e08da62",
     "status": "PASS",
-    "manifestSha256": "47a69f2677b2db84af6e1a9d290de3078e19bebed346eaeb5132ca6404319f10"
+    "manifestSha256": "6ed91e4fdc9fefad68986012532a7388f51eeca716291959808421959d68a64c"
   },
   "backup": {
     "strategy": "VERSIONED_SNAPSHOT",
