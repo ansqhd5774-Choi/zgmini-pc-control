@@ -154,8 +154,8 @@ test('service/task inventory projects only bounded names and states needed for r
  assert.doesNotMatch(JSON.stringify(out),/startMode/);
  const unsafe=publicPcReportProjection({...fixture,result:{...fixture.result,
   snapshot:{...fixture.result.snapshot,tasks:[
-   {name:'ZGMINI-PC-Local-Core',state:'Ready',commandLine:'secret'}
+   {name:'ZGMINI-PC-Local-Core',state:'UNKNOWN_STATE',commandLine:'secret'}
   ]}}});
  assert.equal(unsafe.returnContract.status,'INCOMPLETE');
- assert.doesNotMatch(JSON.stringify(unsafe),/commandLine|secret/);
+ assert.doesNotMatch(JSON.stringify(unsafe),/commandLine|secret|UNKNOWN_STATE/);
 });
