@@ -396,7 +396,7 @@ test('Legacy proof must be independently read, verified and tied to exact receip
   p=>p.sourceSha='f'.repeat(40),p=>p.coreCycleId='9813b946-fcc3-41d8-9095-0066ae117afe',
   p=>p.completionSha256='f'.repeat(64),p=>p.configSha256='f'.repeat(64),
   p=>p.coreEntrypointSha256='f'.repeat(64),
-  p=>p.coreProofFileSha256['core-origin-wmi.mjs']='f'.repeat(64),
+  p=>p.coreProofFileSha256['core-origin-wmi.mjs']='0'.repeat(64),
  ]){
   const f=legacyFixture();mutate(f.legacyProof);
   const d=decideHybridArchive(f);
