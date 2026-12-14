@@ -417,7 +417,10 @@
     "status": "RECONCILED",
     "verifiedAssetVersions": 183,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": -1
+    "unreconciledReportedDelta": 0,
+    "verifiedUniqueControllerPaths": 88,
+    "verifiedUniqueProductPaths": 94,
+    "verifiedUniqueNewPaths": 182
   },
   "entries": [
     {
