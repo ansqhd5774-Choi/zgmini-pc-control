@@ -1,0 +1,195 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
+import {nativeCoreForDataRoot} from './core-native-readonly.mjs';
+
+const SHA40=/^[a-f0-9]{40}$/;
+const SHA64=/^[a-f0-9]{64}$/;
+const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const FILES=Object.freeze({
+ cycle:'local-cycle-last-run.json',
+ completed:'local-core-completed-last-run.json',
+ writer:'local-writer-last-run.json',
+});
+const WRITER_STATUSES=new Set(['VERIFIED','VERIFIED_WITH_GAPS','FAILED','DRY_RUN_PASS','DRY_RUN_PARTIAL']);
+const CYCLE_STATUSES=new Set(['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS','PUBLICATION_NOT_VERIFIED']);
+const AUX_STATUSES=new Set(['COMPLETE','FAILED_PREVIOUS_INPUTS_PRESERVED','SKIPPED_KOREA_LANE','NOT_APPLICABLE','UNKNOWN']);
+const PROGRESS_REASONS=new Set(['AUXILIARY_INPUTS_UNCHANGED','CHECKPOINT_UNAVAILABLE_OR_EARLY_NOT_VERIFIED','AUXILIARY_INPUTS_CHANGED']);
+const FAILURE_IDS=new Set([
+ 'market','korea-calculation','us-breadth-calculation','composite-observed-publication',
+ 'market-publication','us-breadth-publication','projection-publication:health',
+ 'projection-publication:earnings','projection-publication:inflation',
+ 'projection-publication:employment','projection-publication:assetBubble',
+ 'asset-r10-sidecars-publication','inflation-19-publication','inflation-7-publication',
+ 'w05-stored-sidecar-publication','ionq-publication','ionq-history-publication',
+ 'ionq-supplemental-publication','rate-sentiment-publication','korea-publication',
+ 'cnn-current-publication','cnn-observed-archive-publication',
+ 'employment-r6-one-year-publication','company-rpo-publication',
+ 'company-directory-publication','api-connection-health-snapshot',
+ 'market-calendar-er1-future','market-calendar-r44-delta',
+ 'market-calendar-taxonomy','market-calendar-sec-taxonomy',
+ 'earnings-r5-reference-display'
+]);
+const FAILURE_CODES=new Set([
+ 'LOCAL_PUBLICATION_NOT_APPROVED','LOCAL_PUBLICATION_SOURCE_MISMATCH',
+ 'LOCAL_PUBLICATION_SOURCE_DIRTY','LOCAL_SEED_INCOMPLETE',
+ 'D1_WRITE_FAILED','D1_READBACK_FAILED','D1_READBACK_MISMATCH',
+ 'D1_READBACK_UNVERIFIED','D1_RESPONSE_INVALID','D1_HTTP_ERROR',
+ 'OUTPUT_VALIDATION_FAILED','PROJECTION_NOT_READY','PROJECTION_SOURCE_MISSING',
+ 'PROJECTION_SOURCE_STALE','PROJECTION_BUILD_FAILED','PROJECTION_PUBLICATION_FAILED',
+ 'MARKET_PUBLICATION_FAILED','MARKET_NOT_READY','MARKET_SOURCE_UNVERIFIED',
+ 'PUBLICATION_COMPATIBILITY_BLOCKED','PUBLICATION_SOURCE_NOT_APPROVED',
+ 'PUBLICATION_READBACK_FAILED','PUBLICATION_BODY_MISMATCH',
+ 'PUBLICATION_LEDGER_WRITE_FAILED','LOCAL_WRITER_FAILED',
+ 'LOCAL_PUBLICATION_FAILED','LOCAL_D1_CLIENT_FAILED','LOCAL_DATABASE_UNAVAILABLE',
+ 'EARNINGS_R5_REFERENCE_INPUT_UNVERIFIED','EARNINGS_R5_REFERENCE_CACHE_UNAVAILABLE',
+ 'EARNINGS_REFERENCE_CACHE_INVALID','EARNINGS_CURRENT_NOT_VERIFIED'
+]);
+const effects={operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
+const unknown=code=>({status:'STATE_UNKNOWN',code,...effects});
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+const safeTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&
+ new Date(Date.parse(value)).toISOString()===value?value:null;
+const safeExit=value=>Number.isInteger(value)&&value>=-1&&value<=255?value:null;
+const safeEnum=(value,set)=>typeof value==='string'&&set.has(value)?value:null;
+
+function readFixedJson(dataRoot,name,fileSystem,maxBytes=8*1024*1024){
+ const file=path.join(dataRoot,'pc-writer',name);
+ const result=readFixedReadonlyBytes(file,{verifiedRoot:dataRoot,fileSystem,minBytes:2,maxBytes});
+ if(!result.ok)return {ok:false,reason:result.reason};
+ let value;
+ try{value=JSON.parse(result.bytes.toString('utf8'));}
+ catch{return {ok:false,reason:'INVALID_JSON'};}
+ if(!value||typeof value!=='object'||Array.isArray(value))return {ok:false,reason:'INVALID_OBJECT'};
+ let stat;
+ try{stat=fileSystem.lstatSync(file);}
+ catch{return {ok:false,reason:'UNREADABLE'};}
+ if(!stat.isFile()||stat.isSymbolicLink()||stat.size!==result.bytes.length)
+  return {ok:false,reason:'FILE_CHANGED'};
+ return {ok:true,value,meta:{bytes:result.bytes.length,sha256:digest(result.bytes),
+  modifiedAt:Number.isFinite(stat.mtimeMs)?new Date(stat.mtimeMs).toISOString():null}};
+}
+function digestUnknownCode(value){
+ if(typeof value!=='string'||value.length>120||!/^[A-Z0-9_]{1,120}$/.test(value))return null;
+ return createHash('sha256').update(value,'utf8').digest('hex');
+}
+function projectFailure(item){
+ const id=typeof item?.id==='string'&&FAILURE_IDS.has(item.id)?item.id:'UNCLASSIFIED_STAGE';
+ const raw=typeof item?.reason==='string'?item.reason:
+  typeof item?.code==='string'?item.code:null;
+ const code=raw&&FAILURE_CODES.has(raw)?raw:'UNCLASSIFIED_FAILURE';
+ const out={id,code};
+ if(code==='UNCLASSIFIED_FAILURE'){
+  const hash=digestUnknownCode(raw);
+  if(hash)out.failureTokenSha256=hash;
+ }
+ return out;
+}
+function validCoreIdentity(native,request){
+ const selected=native?.selected,completed=native?.completed;
+ return native?.mode==='NATIVE'&&selected?.status==='VERIFIED'&&
+  selected.sourceSha===request.expectedNativeSourceSha&&
+  SHA40.test(selected.sourceSha??'')&&SHA64.test(selected.manifestSha256??'')&&
+  completed?.status==='VERIFIED'&&completed.lineageVerified===true&&
+  completed.sourceSha===selected.sourceSha&&
+  completed.manifestSha256===selected.manifestSha256&&
+  completed.coreCycleId===request.coreCycleId&&
+  UUID.test(completed.nativeRunId??'');
+}
+function sameCoreRecord(record,request,native){
+ const run=record?.coreReleaseExecution;
+ const lineage=record?.coreResultLineage;
+ return record?.lane==='core'&&record.coreCycleId===request.coreCycleId&&
+  record.coreCheckoutSourceSha===request.expectedNativeSourceSha&&
+  run?.schema==='ZGMINI_CORE_RELEASE_EXECUTION_V1'&&
+  run.nativeOriginVerified===true&&run.coreRelease?.source===request.expectedNativeSourceSha&&
+  run.runId===native.completed.nativeRunId&&
+  lineage?.status==='VERIFIED'&&lineage.coreCycleId===request.coreCycleId&&
+  lineage.collection?.coreCycleId===request.coreCycleId&&
+  lineage.writer?.coreCycleId===request.coreCycleId&&
+  lineage.writer?.source===request.expectedNativeSourceSha;
+}
+export function inspectCorePublicationFailureReadonly(dataRoot,{
+ request,nativeCore=null,readNative=()=>nativeCoreForDataRoot(dataRoot),
+ fileSystem=fs,
+}={}){
+ if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot)||
+  !request||!UUID.test(request.coreCycleId??'')||
+  !SHA40.test(request.expectedNativeSourceSha??''))
+  return unknown('CORE_PUBLICATION_REQUEST_INVALID');
+ let native;
+ try{native=nativeCore??readNative();}catch{return unknown('CORE_PUBLICATION_NATIVE_IDENTITY_UNAVAILABLE');}
+ if(!validCoreIdentity(native,request))
+  return unknown('CORE_PUBLICATION_NATIVE_IDENTITY_MISMATCH');
+ const cycle=readFixedJson(dataRoot,FILES.cycle,fileSystem);
+ const completed=readFixedJson(dataRoot,FILES.completed,fileSystem);
+ const writer=readFixedJson(dataRoot,FILES.writer,fileSystem);
+ for(const item of [cycle,completed,writer]){
+  if(!item.ok)return unknown('CORE_PUBLICATION_'+item.reason);
+ }
+ const c=cycle.value,done=completed.value,w=writer.value;
+ if(!sameCoreRecord(c,request,native)||!sameCoreRecord(done,request,native))
+  return unknown('CORE_PUBLICATION_CYCLE_BINDING_MISMATCH');
+ const start=safeTime(c.coreCycleStartedAt),end=safeTime(c.at);
+ const writerAt=safeTime(w.at),lineageWriter=c.coreResultLineage?.writer;
+ if(!start||!end||!writerAt||Date.parse(start)>Date.parse(end)||
+  Date.parse(writerAt)<Date.parse(start)||Date.parse(writerAt)>Date.parse(end)||
+  w.source!==request.expectedNativeSourceSha||lineageWriter?.source!==w.source||
+  lineageWriter?.at!==w.at||lineageWriter?.status!==w.status||
+  !WRITER_STATUSES.has(w.status)||w.mode!=='PUBLISH')
+  return unknown('CORE_PUBLICATION_WRITER_BINDING_MISMATCH');
+ if(done.coreCycleId!==c.coreCycleId||done.at!==c.at||
+  done.coreResultLineage?.writer?.at!==w.at||
+  done.coreResultLineage?.writer?.source!==w.source)
+  return unknown('CORE_PUBLICATION_COMPLETION_RECEIPT_MISMATCH');
+ if(!CYCLE_STATUSES.has(c.status)||!Number.isInteger(c.collectionExit)||
+  !Number.isInteger(c.publicationExit)||c.progressive?.enabled!==true||
+  !safeEnum(c.progressive?.auxiliaryStatus,AUX_STATUSES)||
+  !safeEnum(c.progressive?.reason,PROGRESS_REASONS))
+  return unknown('CORE_PUBLICATION_PROGRESSIVE_RECEIPT_INCOMPLETE');
+ const failures=Array.isArray(w.failures)?w.failures.slice(0,64).map(projectFailure):[];
+ const failureCount=Array.isArray(w.failures)?w.failures.length:0;
+ const result={
+  status:c.publicationExit===0&&w.status==='VERIFIED'&&failureCount===0?'PASS':'PARTIAL',
+  code:c.publicationExit===0&&w.status==='VERIFIED'&&failureCount===0?
+   'CORE_PUBLICATION_CYCLE_VERIFIED':'CORE_PUBLICATION_FAILURE_STAGE_OBSERVED',
+  sourceSha:native.selected.sourceSha,manifestSha256:native.selected.manifestSha256,
+  coreCycleId:c.coreCycleId,nativeRunId:native.completed.nativeRunId,
+  cycle:{status:c.status,collectionStatus:safeEnum(c.collectionStatus,new Set(['COMPLETE','PARTIAL','FAILED'])),
+   collectionExit:safeExit(c.collectionExit),publicationExit:safeExit(c.publicationExit),
+   at:end,startedAt:start},
+  progressive:{enabled:true,earlyExit:safeExit(c.progressive.earlyExit),
+   auxiliaryStatus:c.progressive.auxiliaryStatus,finalSkipped:c.progressive.finalSkipped===true,
+   reason:c.progressive.reason,
+   stageTiming:c.progressive.stageTiming&&typeof c.progressive.stageTiming==='object'?{
+    totalMs:Number.isSafeInteger(c.progressive.stageTiming.totalMs)&&c.progressive.stageTiming.totalMs>=0?c.progressive.stageTiming.totalMs:null,
+    earlyPublicationMs:Number.isSafeInteger(c.progressive.stageTiming.earlyPublicationMs)&&c.progressive.stageTiming.earlyPublicationMs>=0?c.progressive.stageTiming.earlyPublicationMs:null,
+    auxiliaryMs:Number.isSafeInteger(c.progressive.stageTiming.auxiliaryMs)&&c.progressive.stageTiming.auxiliaryMs>=0?c.progressive.stageTiming.auxiliaryMs:null,
+    checkpointMs:Number.isSafeInteger(c.progressive.stageTiming.checkpointMs)&&c.progressive.stageTiming.checkpointMs>=0?c.progressive.stageTiming.checkpointMs:null,
+    finalPublicationMs:Number.isSafeInteger(c.progressive.stageTiming.finalPublicationMs)&&c.progressive.stageTiming.finalPublicationMs>=0?c.progressive.stageTiming.finalPublicationMs:null,
+   }:null},
+  writer:{status:w.status,mode:w.mode,at:writerAt,error:typeof w.error==='string'&&FAILURE_CODES.has(w.error)?w.error:null,
+   failureCount,failures:failures.slice(0,16),failuresTruncated:failureCount>16,
+   receipt:{bytes:writer.meta.bytes,sha256:writer.meta.sha256}},
+  receipts:{
+   cycle:{bytes:cycle.meta.bytes,sha256:cycle.meta.sha256,modifiedAt:cycle.meta.modifiedAt},
+   completed:{bytes:completed.meta.bytes,sha256:completed.meta.sha256,modifiedAt:completed.meta.modifiedAt},
+  },
+  providerCalls:0,d1Writes:0,operationalWrites:0,sqliteOpened:false,
+ };
+ if(typeof w.error==='string'&&!FAILURE_CODES.has(w.error)){
+  result.writer.error='UNCLASSIFIED_FAILURE';
+  const hash=digestUnknownCode(w.error);
+  if(hash)result.writer.errorTokenSha256=hash;
+ }
+ if(failureCount===0&&c.publicationExit!==0){
+  result.primaryFailure={id:'UNCLASSIFIED_STAGE',code:'UNCLASSIFIED_FAILURE'};
+ }
+ else if(failures.length){
+  result.primaryFailure=failures[0];
+ }
+ if(Buffer.byteLength(JSON.stringify(result),'utf8')>16384)
+  return unknown('CORE_PUBLICATION_REPORT_TOO_LARGE');
+ return result;
+}
