@@ -205,7 +205,8 @@ try {
 
     $TotalPassed = [int]$HelperPassed + [int]$ReaderPassed + [int]$HybridPassed + [int]$AdapterPassed + [int]$OperationPassed
     $TotalSkipped = [int]$HelperSkipped
-    $Success = $BlobPass -eq 14 -and $SyntaxPass -eq 13 -and $TotalPassed -eq 77 -and
+    $TotalCompleted = $TotalPassed + $TotalSkipped
+    $Success = $BlobPass -eq 14 -and $SyntaxPass -eq 13 -and $TotalCompleted -eq 77 -and
         $TotalSkipped -le 1 -and $JunctionRacePassed
 
     $Result = [ordered]@{
@@ -241,6 +242,7 @@ try {
         operationTestExit = $OperationExit
         totalExpectedTests = 77
         totalPassedTests = $TotalPassed
+        totalCompletedTests = $TotalCompleted
         totalSkippedTests = $TotalSkipped
         productionFilesChanged = 0
         taskStarts = 0
