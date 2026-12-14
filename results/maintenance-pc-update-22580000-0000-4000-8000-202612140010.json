@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-22580000-0000-4000-8000-202612140010",
+  "targetControllerSha": "e6d274e5614fc38821f7ff61b870558083aa20b2",
+  "status": "BLOCKED",
+  "code": "RETIRED_IRAN_INVENTORY_UNAVAILABLE",
+  "lastPass": "PRE_INSTALL_REJECTED",
+  "firstFail": "RETIRED_IRAN_INVENTORY_UNAVAILABLE",
+  "actualControllerSha": "16a51a0bbe81a6c196eb17c76cd12a32cf73faec",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
