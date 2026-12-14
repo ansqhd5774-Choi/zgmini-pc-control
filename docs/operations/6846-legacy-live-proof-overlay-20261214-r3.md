@@ -16,7 +16,7 @@
 - `controller/fixed-readonly-bytes.mjs`: hardened fixed-read and Windows reparse-race helper.
 
 ## Current source provenance
-- Main snapshot: `9bb9b21ef39b6e291df830b2c906f23aaaa9fee9`.
+- Main snapshot: `66615cd828bee79a8f93f82778f21b9e3a20ec93`.
 - Reader/helper/core-runtime/core-native dependency blobs rechecked byte-identical: `930a86e8007362894c5c6a2935a9fa42c8263012`, `44658aa767e66643b2c4472bceb1dd4c87ee3fee`, `2f2b6c883561cb773441e56e56d455e9f03a1e19`, `9a2b70cafc854f190eb0ece3254f52a44b2dbf5f`.
 - Four-file allowlist and rollback-to-actual-preimage are in the R3 manifest; fingerprint: `14869d01a4ebcdf9f550f7b84d5606060ccc10efb9575c8c659b5ee5f3dda821`.
 
