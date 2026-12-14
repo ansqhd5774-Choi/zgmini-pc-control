@@ -66,3 +66,16 @@ DEV_HOST_EXECUTION_FAILED는 단독 원인이 아니다. 기존 결과의 stage=
 - 최신 Cline 전용 regression step 및 전체 Intake regression PASS: Run `49110819277`, HEAD `ac94599619febe03abcbe8aa7cadbe8fc1c77b07`.
 - Public Intake 관측 pin과 필수 단계 목록은 새 workflow blob/8개 단계로 갱신했다. observer test fixture의 historical 7-step workflow 변환은 이전 Cline step line을 제거해 과거 pin을 보존한다.
 - 다음 필수 행동: 해당 최신 관측 정합화 commit의 CI 결과를 확인한다. 변경 영향 내 CI가 통과하면 Draft PR #7082를 검토 후 일반 소스 PR 절차로 Main 병합한다. 운영 변경이 실제 필요하면 그 뒤 현재 설치 preimage와 보호 상태를 읽고 기존 승인 manifest/CAS/backup/independent Watchdog B 절차로 선택 설치한다. 설치 완료 전 실제 모델 run을 운영 완료로 주장하지 않는다.
+
+## 2026-12-14 — #7271 실사용 TIMEOUT 원인과 수정 상태
+
+- 원본 [#7271 결과](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7271#issuecomment-7694696903): Run 49259570999, Job 151549836824. Host 하위 결과 stage=DEVELOPMENT_HOST, cause.code=TIMEOUT, SIGTERM, terminationVerified=true, cleanupFailed=false. 시작/종료 시각 기준 약 198초. 모델 호출 수는 null이며 추론 완료·실패를 구분할 수 없다. 운영 쓰기/D1 쓰기 0, 보호 상태 해시 불변.
+- 운영 소스 89e90e7c2677ca5a9d36e4e3abb381a9fbc9836e의 Host는 TIMEOUT_MS=195000, 종료 유예 5000ms. SDK API timeout capability는 180000ms.
+- Cline SDK 공식 sdk/sdk/v0.2.2의 AgentRuntimeConfigWithProvider에는 providerConfig 필드가 없다. Agent provider-mode 생성자는 providerId, modelId, apiKey, baseUrl, headers, options를 분해해 createGateway({providerConfigs:[...]})에 전달한다. 따라서 Agent 생성자에 전달한 임의 providerConfig는 Gateway 공급자 설정으로 전달되지 않는다. GatewayProviderSettings에는 별도 timeoutMs가 정의되어 있다.
+- 실제 수정: controller/cline-development-sdk.mjs에서 SDK Llms.createGateway를 사용하고, 고정 Ollama provider/model/baseUrl 및 canonical 180000ms timeout을 providerConfigs에 직접 바인딩한 뒤 prebuilt model을 Agent에 전달한다. Agent runtime의 apiTimeoutMs도 180000ms로 유지한다. Host 195초 한도는 유지하여 공급자 요청 timeout 뒤 종료/정리 여유를 둔다. 무조건 timeout 상향·모델 변경·fallback 추가 없음.
+- 신규 테스트 tests/controller-cline-development-capability-alignment.test.mjs는 Gateway provider timeout, model binding, Agent API timeout, no-tool/max iteration 구성을 검증한다. 실제 네트워크/provider 호출은 하지 않는다.
+- controller/operations.mjs child failure classifier에 SDK_GATEWAY_MISSING, SDK_MODEL_BINDING_MISSING를 추가해 binding failure가 구체 코드로 보존되도록 했다.
+- 변경 커밋: 0364256b14e9b70d9a4a5c95bc626a7c3c190049, d55a82173ddc85e11564ac27a6be7b15ad8174e0, ca6b1c24a124ddb5c0a768114060028d19b5e17c.
+- Draft PR [#7275](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7275) 생성. PR head ca6b1c24a124ddb5c0a768114060028d19b5e17c; 변경 파일 20개. PR 생성 직후 해당 SHA의 status/check 조회는 비어 있어 CI 실행 증거는 아직 없다.
+- 통합 위험: 전용 브랜치는 현재 Main 대비 32 commits ahead / 168 commits behind, merge base aa528b2440799e4022fba36a5fcbbbf46c421036. PR은 draft이며 GitHub mergeable=false. 최신 Main과의 통합/충돌 검토 및 PR CI가 선행되어야 한다. 오래된 브랜치를 강제 rebase/병합하거나 운영 설치하지 않는다.
+- 다음: PR workflow run/status를 확인하고 Cline focused regression 실행 결과를 확보한다. CI가 통과하고 최신 Main 통합을 안전하게 해결한 뒤에만 기존 승인된 Controller 선택 설치/운영 검증으로 이어간다. #7271 원본 요청을 재실행하지 않는다.
