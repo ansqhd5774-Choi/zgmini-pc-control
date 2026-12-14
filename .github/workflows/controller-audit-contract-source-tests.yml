@@ -16,6 +16,9 @@ on:
       - 'tests/controller-operating-audit-b-manifest.test.mjs'
       - 'tests/controller-filehash-overlay-approval.test.mjs'
       - 'tests/controller-filehash-overlay-90fe-approval.test.mjs'
+      - 'tests/controller-filehash-overlay-af660-approval.test.mjs'
+      - 'approvals/controller-updates/146b11eba9b552235d0fd2031f7570398335350a.json'
+      - 'approvals/controller-selective-targets/146b11eba9b552235d0fd2031f7570398335350a.json'
       - 'approvals/controller-updates/f4d3dac3a5f04e511af861edb3f14413f2d3ae20.json'
       - 'approvals/controller-selective-targets/f4d3dac3a5f04e511af861edb3f14413f2d3ae20.json'
       - 'approvals/controller-updates/c9a095932a9b3d4d81d8fd22976b4220b0032186.json'
@@ -79,6 +82,7 @@ jobs:
           tests/controller-operating-audit-b-manifest.test.mjs
           tests/controller-filehash-overlay-approval.test.mjs
           tests/controller-filehash-overlay-90fe-approval.test.mjs
+          tests/controller-filehash-overlay-af660-approval.test.mjs
           tests/controller-operating-audit-installed-file-hashes.test.mjs
           tests/controller-audit-public-b-operator-once.test.mjs
           tests/controller-audit-lineage-approval.test.mjs
