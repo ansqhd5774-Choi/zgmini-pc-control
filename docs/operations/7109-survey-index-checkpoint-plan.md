@@ -182,3 +182,16 @@
 - Main boundaries: B1 R2 equal weights approved only within a candidate method, while runtime remains productionWired=false; Employment R4 records collection/backfill but score/public score remain unchanged; Equibles PRO entitlement does not replace explicit public-display-rights attestation; inflation and Rate R2/R3 histories are CURRENT_VINTAGE_ONLY and not PIT-safe.
 - Static-only: no source execution/tests, DB/provider requests, public reads, publication or operating changes.
 - Next: **Batch184**, preserve B75–183 source/ledger pins and exclude all prior-mentioned paths.
+
+
+## #6869 Batch184 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch184 ledger: `docs/operations/shared-skill-new-paths-batch184-6869.md`, commit `681b4cafd3d2f9619115fc7d52841f3255e77f05`, readback blob `de8aa0c8f731c2e675aa707469a6b8d8b22c518f`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: **110 fetched records** (2 B75 baseline indexes, all 85 B76–164 checkpoint manifest ledgers, 4 B81/B83/B89/B98 special records and 19 B165–183 ledgers). Eight selected Product paths had zero exact-path mentions and were absent from B75–B164 Product indexes.
+- Eight full-source reviews: Rate Sentiment R1 research-only composite; Sector Fear & Greed R1 stored-input parser and shadow formula; Sector Fear & Greed R3 validated public projection and rolling PIT GICS source; S&P 500 official change-history PIT universe reconstruction; BEA manufacturing profit FRED-CSV preview; SEC fund-flow vintage catalog.
+- Accounting: **711/3,485 = 20.40%**, Controller 292 / Product 419; remaining 2,774.
+- Main boundaries: Rate Sentiment is research-only, not FedWatch and not production-approved; sector R1 inputs are current-universe-only/not PIT; sector R3 252-date alignment does not prove source historical availability; BEA manufacturing profits preview lacks official release date and is non-PIT; SEC catalog is research-only and requires independent workbook/content verification.
+- Static-only: no source execution/tests, DB/provider requests, official downloads, publication, PC operation or configuration changes.
+- Next: **Batch185**, preserve B75–184 source/ledger pins and exclude all previously mentioned paths.
