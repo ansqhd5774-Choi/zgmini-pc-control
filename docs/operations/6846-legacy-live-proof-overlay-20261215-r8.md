@@ -14,7 +14,7 @@
 - R8 `controller/operations.mjs` preserves the #7446 `inspectPinnedControllerFileEvidence` function and its `controller-operating-audit-readonly` return field. It adds exactly one fixed Legacy reader import and one fixed `legacy-core-invocation-proof-readonly` dispatch. It does not copy unrelated Main operations.
 - #7439 Cline communication overlay remains in the installed parent `7f97...`, unchanged.
 - The fixed helper, Legacy reader and config content are reused from the R7-tested inputs. Combined dispatcher is newly constructed and must be validated by R8 TEMP and hosted CI.
-- Latest Control Main provenance: `5e92c858e3c3d4e8834047f65e97f87e15806344`. Since `3b26c0b...`, Main added only separate provider-popup approval data, the #7457 blocked-result TXT, and the process-inventory readonly test/module. These paths do not overlap R8's 14 packet inputs. The 12 non-custom R8 dependency blobs were verified unchanged; the two custom paths are intentionally pinned to the exact R8 target.
+- Latest Control Main provenance: `1a7dfde0f5895a3c2e71a54d784ff63a32586a36`. Since `3b26c0b...`, Main added only separate provider-popup approval data, the #7457 blocked-result TXT, and the process-inventory readonly test/module. These paths do not overlap R8's 14 packet inputs. The 12 non-custom R8 dependency blobs were verified unchanged; the two custom paths are intentionally pinned to the exact R8 target.
 - R8 branch: `codex/6846-legacy-live-proof-overlay-20261215-r8`.
 - Manifest fingerprint: `3fce26d161bc37c0c4671f5f627e5860802f02d283597043e8d6ae20c5517c52`.
 - Rollback: exact installed preimage `7f97f88c58c8441120dba995a379d0789a597582`.
