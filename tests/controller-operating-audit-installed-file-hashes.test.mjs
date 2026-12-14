@@ -53,7 +53,7 @@ test('fixed Controller files match their trusted host.json SHA-256 pins',()=>{
 
 test('source drift is reported without returning source bytes',()=>{
  const f=fixture(),relative=paths[0],file=path.join(root,...relative.split('/'));
- f.bytes.set(file,Buffer.from('different source'));
+ f.bytes.set(file,Buffer.from('different-controller-data'));
  const result=inspectPinnedControllerFileEvidence({filesystem:f.filesystem,controlRoot:root,host:f.host});
  assert.equal(result.status,'UNVERIFIED');
  assert.equal(result.files[relative].status,'PIN_MISMATCH');
