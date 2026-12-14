@@ -1396,5 +1396,21 @@
     "evidenceSha": "d3fdf139cd563edd2da35f408e8ac114c469cbe9",
     "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
     "status": "VERIFIED"
+  },
+  "indexFinalization": {
+    "status": "VERIFIED",
+    "purpose": "POST_LEDGER_UNIQUE_PATH_RECONCILIATION",
+    "previousBlobSha": "f5faef99850f115506e0d7ec24c676dfcb0fae21",
+    "finalBlobSha": "88bf0d514330f701bf518785629468a825225d48",
+    "indexCommitSha": "7a9efb9df7fa5497302f4a12cd5f15782e29bfe6",
+    "indexCommitParentSha": "6549d56ca3f17a03457b2ce591ed14934f7af624",
+    "checkpointBindingCommitSha": "59e9c08334ef978bce57b8639f5b3ae8b099167e",
+    "checkpointBindingParentSha": "7a9efb9df7fa5497302f4a12cd5f15782e29bfe6",
+    "readback": {
+      "path": "docs/operations/survey-asset-index-b75-b164.json",
+      "branch": "codex/7109-survey-index-checkpoint-20261213",
+      "blobSha": "88bf0d514330f701bf518785629468a825225d48",
+      "status": "VERIFIED"
+    }
   }
 }
