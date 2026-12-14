@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {SDK_HASHES} from '../controller/cline-development-sdk-integrity.mjs';
 
 import {
   prepareClineDevelopment
@@ -107,4 +109,11 @@ test('04 unconfirmed SDK abort stays distinguishable for Host hard stop',async()
   });
   assert.equal(aborted,1);
   assert.deepEqual(result,{status:'ADAPTER_REJECTED',code:'SDK_ABORT_UNCONFIRMED'});
+});
+
+
+test('05 pinned SDK hash matches the controller SDK source',()=>{
+  const source=readFileSync(new URL('../controller/cline-development-sdk.mjs',import.meta.url));
+  const actual=createHash('sha256').update(source).digest('hex');
+  assert.equal(actual,SDK_HASHES['cline-development-sdk.mjs']);
 });
