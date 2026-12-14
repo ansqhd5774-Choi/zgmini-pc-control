@@ -6,14 +6,14 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $Repo='ansqhd5774-Choi/zgmini-pc-control'
-$Pin='ec1dda05937c83d92c94eb552ce0fde8229f2d07'
+$Pin='32c61dac9300d5e752c27fa2fa9b6ce83ddc1aca'
 $Node='E:\ZGmini\runtime\node.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Temp=Join-Path $env:TEMP ('ZGMINI-7202-REPARSE-RACE-'+[guid]::NewGuid().ToString('N'))
 $Specs=@(
  @{Path='controller/fixed-readonly-bytes.mjs';Blob='6f7c8741ecea668721840ecbb8fc3f5de2fc5cd7';Syntax=$true},
- @{Path='tests/fixed-readonly-bytes.test.mjs';Blob='8d15b34f633cc891d781ab6eeea2c982ab4517e5';Syntax=$true},
+ @{Path='tests/fixed-readonly-bytes.test.mjs';Blob='25691de60bae2d142c920ee50735781a9090e76d';Syntax=$true},
  @{Path='controller/legacy-core-invocation-readonly.mjs';Blob='930a86e8007362894c5c6a2935a9fa42c8263012';Syntax=$true},
  @{Path='tests/legacy-core-invocation-readonly.test.mjs';Blob='d47044d4dffeb9fa64d99b72c0258a5919daaaaf';Syntax=$true},
  @{Path='tests/legacy-core-invocation-hybrid-bridge.test.mjs';Blob='77c137de8e0bd96ef3a9b1ddd002f7a24d8982be';Syntax=$true},
@@ -29,7 +29,7 @@ $Specs=@(
 )
 $BlobPass=0
 $SyntaxPass=0
-$HelperPassed='';$HelperFailed='';$HelperExit=99;$JunctionRacePassed=$false
+$HelperPassed='';$HelperFailed='';$HelperSkipped='';$HelperExit=99;$JunctionRacePassed=$false;$HelperPassValid=$false
 $ReaderPassed='';$ReaderFailed='';$ReaderExit=99
 $HybridPassed='';$HybridFailed='';$HybridExit=99
 $AdapterPassed='';$AdapterFailed='';$AdapterExit=99
@@ -74,9 +74,406 @@ try {
  } finally {Pop-Location}
  $Report=$Output -join [Environment]::NewLine
  $HelperPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
- $HelperFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
- $JunctionRacePassed=$Report -match '(?m)^ok 10 - Windows directory-junction swap after realpath and before open is rejected by handle identity\s*$'
- if($HelperExit -ne 0 -or $HelperPassed -ne '10' -or $HelperFailed -ne '0' -or !$JunctionRacePassed){throw 'FIXED_READONLY_OR_WINDOWS_REPARSE_RACE_FAILED'}
+ $HelperFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*
+
+ Write-Host '=== 4. LEGACY RECEIPT READER: 11 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\tests\legacy-core-invocation-readonly.test.mjs' 2>&1
+  $ReaderExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $ReaderPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $ReaderFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($ReaderExit -ne 0 -or $ReaderPassed -ne '11' -or $ReaderFailed -ne '0'){throw 'LEGACY_RECEIPT_READER_TEST_FAILED'}
+
+ Write-Host '=== 5. HYBRID EXECUTION POLICY: 43 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\sidecar-b\research\hybrid-archive-policy-6876.test.mjs' 2>&1
+  $HybridExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $HybridPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $HybridFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($HybridExit -ne 0 -or $HybridPassed -ne '43' -or $HybridFailed -ne '0'){throw 'HYBRID_POLICY_TEST_FAILED'}
+
+ Write-Host '=== 6. SUCCESSOR ADAPTER: 9 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\sidecar-b\research\archive-successor-action-policy-6876.test.mjs' 2>&1
+  $AdapterExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $AdapterPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $AdapterFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($AdapterExit -ne 0 -or $AdapterPassed -ne '9' -or $AdapterFailed -ne '0'){throw 'SUCCESSOR_ADAPTER_TEST_FAILED'}
+
+ Write-Host '=== 7. A-OPERATION PROJECTION: 4 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\tests\legacy-core-invocation-operation.test.mjs' 2>&1
+  $OperationExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $OperationPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $OperationFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($OperationExit -ne 0 -or $OperationPassed -ne '4' -or $OperationFailed -ne '0'){throw 'A_OPERATION_PROJECTION_TEST_FAILED'}
+
+ $Success=$BlobPass -eq 14 -and $SyntaxPass -eq 13 -and $JunctionRacePassed -and
+  $HelperExit -eq 0 -and $ReaderExit -eq 0 -and $HybridExit -eq 0 -and
+  $AdapterExit -eq 0 -and $OperationExit -eq 0
+ [ordered]@{
+  issue=7202
+  stage='WINDOWS_FIXED_READONLY_REPARSE_RACE_TEMP_PROOF'
+  checkedAt=[DateTimeOffset]::Now.ToString('o')
+  sourceCommit=$Pin
+  verifiedBlobs=$BlobPass
+  expectedBlobs=14
+  syntaxChecks=$SyntaxPass
+  expectedSyntaxChecks=13
+  helperExpectedTests=10
+  helperPassedTests=$HelperPassed
+  helperFailedTests=$HelperFailed
+  helperSkippedTests=$HelperSkipped
+  helperTestExit=$HelperExit
+  windowsJunctionRacePassed=$JunctionRacePassed
+  readerExpectedTests=11
+  readerPassedTests=$ReaderPassed
+  readerFailedTests=$ReaderFailed
+  readerTestExit=$ReaderExit
+  hybridExpectedTests=43
+  hybridPassedTests=$HybridPassed
+  hybridFailedTests=$HybridFailed
+  hybridTestExit=$HybridExit
+  adapterExpectedTests=9
+  adapterPassedTests=$AdapterPassed
+  adapterFailedTests=$AdapterFailed
+  adapterTestExit=$AdapterExit
+  operationExpectedTests=4
+  operationPassedTests=$OperationPassed
+  operationFailedTests=$OperationFailed
+  operationTestExit=$OperationExit
+  totalExpectedTests=77
+  totalPassedTests=([int]$HelperPassed+[int]$ReaderPassed+[int]$HybridPassed+[int]$AdapterPassed+[int]$OperationPassed)
+  totalSkippedTests=([int]$HelperSkipped)
+  productionFilesChanged=0
+  taskStarts=0
+  databaseWrites=0
+  providerCalls=0
+  operationalWrites=0
+  sqliteOpened=$false
+  status=$(if($Success){'PASS'}else{'FAIL'})
+ } | ConvertTo-Json -Depth 5
+ if(!$Success){throw 'WINDOWS_FIXED_READONLY_REPARSE_RACE_PROOF_FAILED'}
+ Write-Host 'FINAL_STATUS PASS'
+} finally {
+ if(Test-Path -LiteralPath $Temp){Remove-Item -LiteralPath $Temp -Recurse -Force}
+}
+).Groups[1].Value
+ $HelperSkipped=[regex]::Match($Report,'(?m)^# skipped (\d+)\s*
+
+ Write-Host '=== 4. LEGACY RECEIPT READER: 11 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\tests\legacy-core-invocation-readonly.test.mjs' 2>&1
+  $ReaderExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $ReaderPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $ReaderFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($ReaderExit -ne 0 -or $ReaderPassed -ne '11' -or $ReaderFailed -ne '0'){throw 'LEGACY_RECEIPT_READER_TEST_FAILED'}
+
+ Write-Host '=== 5. HYBRID EXECUTION POLICY: 43 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\sidecar-b\research\hybrid-archive-policy-6876.test.mjs' 2>&1
+  $HybridExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $HybridPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $HybridFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($HybridExit -ne 0 -or $HybridPassed -ne '43' -or $HybridFailed -ne '0'){throw 'HYBRID_POLICY_TEST_FAILED'}
+
+ Write-Host '=== 6. SUCCESSOR ADAPTER: 9 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\sidecar-b\research\archive-successor-action-policy-6876.test.mjs' 2>&1
+  $AdapterExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $AdapterPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $AdapterFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($AdapterExit -ne 0 -or $AdapterPassed -ne '9' -or $AdapterFailed -ne '0'){throw 'SUCCESSOR_ADAPTER_TEST_FAILED'}
+
+ Write-Host '=== 7. A-OPERATION PROJECTION: 4 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\tests\legacy-core-invocation-operation.test.mjs' 2>&1
+  $OperationExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $OperationPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $OperationFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($OperationExit -ne 0 -or $OperationPassed -ne '4' -or $OperationFailed -ne '0'){throw 'A_OPERATION_PROJECTION_TEST_FAILED'}
+
+ $Success=$BlobPass -eq 14 -and $SyntaxPass -eq 13 -and $JunctionRacePassed -and
+  $HelperExit -eq 0 -and $ReaderExit -eq 0 -and $HybridExit -eq 0 -and
+  $AdapterExit -eq 0 -and $OperationExit -eq 0
+ [ordered]@{
+  issue=7202
+  stage='WINDOWS_FIXED_READONLY_REPARSE_RACE_TEMP_PROOF'
+  checkedAt=[DateTimeOffset]::Now.ToString('o')
+  sourceCommit=$Pin
+  verifiedBlobs=$BlobPass
+  expectedBlobs=14
+  syntaxChecks=$SyntaxPass
+  expectedSyntaxChecks=13
+  helperExpectedTests=10
+  helperPassedTests=$HelperPassed
+  helperFailedTests=$HelperFailed
+  helperTestExit=$HelperExit
+  windowsJunctionRacePassed=$JunctionRacePassed
+  readerExpectedTests=11
+  readerPassedTests=$ReaderPassed
+  readerFailedTests=$ReaderFailed
+  readerTestExit=$ReaderExit
+  hybridExpectedTests=43
+  hybridPassedTests=$HybridPassed
+  hybridFailedTests=$HybridFailed
+  hybridTestExit=$HybridExit
+  adapterExpectedTests=9
+  adapterPassedTests=$AdapterPassed
+  adapterFailedTests=$AdapterFailed
+  adapterTestExit=$AdapterExit
+  operationExpectedTests=4
+  operationPassedTests=$OperationPassed
+  operationFailedTests=$OperationFailed
+  operationTestExit=$OperationExit
+  totalExpectedTests=77
+  totalPassedTests=([int]$HelperPassed+[int]$ReaderPassed+[int]$HybridPassed+[int]$AdapterPassed+[int]$OperationPassed)
+  productionFilesChanged=0
+  taskStarts=0
+  databaseWrites=0
+  providerCalls=0
+  operationalWrites=0
+  sqliteOpened=$false
+  status=$(if($Success){'PASS'}else{'FAIL'})
+ } | ConvertTo-Json -Depth 5
+ if(!$Success){throw 'WINDOWS_FIXED_READONLY_REPARSE_RACE_PROOF_FAILED'}
+ Write-Host 'FINAL_STATUS PASS'
+} finally {
+ if(Test-Path -LiteralPath $Temp){Remove-Item -LiteralPath $Temp -Recurse -Force}
+}
+).Groups[1].Value
+ $JunctionRacePassed=$Report -match '(?m)^ok 10 - Windows directory-junction swap after realpath and before open fails closed on handle identity\s*
+
+ Write-Host '=== 4. LEGACY RECEIPT READER: 11 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\tests\legacy-core-invocation-readonly.test.mjs' 2>&1
+  $ReaderExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $ReaderPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $ReaderFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($ReaderExit -ne 0 -or $ReaderPassed -ne '11' -or $ReaderFailed -ne '0'){throw 'LEGACY_RECEIPT_READER_TEST_FAILED'}
+
+ Write-Host '=== 5. HYBRID EXECUTION POLICY: 43 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\sidecar-b\research\hybrid-archive-policy-6876.test.mjs' 2>&1
+  $HybridExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $HybridPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $HybridFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($HybridExit -ne 0 -or $HybridPassed -ne '43' -or $HybridFailed -ne '0'){throw 'HYBRID_POLICY_TEST_FAILED'}
+
+ Write-Host '=== 6. SUCCESSOR ADAPTER: 9 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\sidecar-b\research\archive-successor-action-policy-6876.test.mjs' 2>&1
+  $AdapterExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $AdapterPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $AdapterFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($AdapterExit -ne 0 -or $AdapterPassed -ne '9' -or $AdapterFailed -ne '0'){throw 'SUCCESSOR_ADAPTER_TEST_FAILED'}
+
+ Write-Host '=== 7. A-OPERATION PROJECTION: 4 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\tests\legacy-core-invocation-operation.test.mjs' 2>&1
+  $OperationExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $OperationPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $OperationFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($OperationExit -ne 0 -or $OperationPassed -ne '4' -or $OperationFailed -ne '0'){throw 'A_OPERATION_PROJECTION_TEST_FAILED'}
+
+ $Success=$BlobPass -eq 14 -and $SyntaxPass -eq 13 -and $JunctionRacePassed -and
+  $HelperExit -eq 0 -and $ReaderExit -eq 0 -and $HybridExit -eq 0 -and
+  $AdapterExit -eq 0 -and $OperationExit -eq 0
+ [ordered]@{
+  issue=7202
+  stage='WINDOWS_FIXED_READONLY_REPARSE_RACE_TEMP_PROOF'
+  checkedAt=[DateTimeOffset]::Now.ToString('o')
+  sourceCommit=$Pin
+  verifiedBlobs=$BlobPass
+  expectedBlobs=14
+  syntaxChecks=$SyntaxPass
+  expectedSyntaxChecks=13
+  helperExpectedTests=10
+  helperPassedTests=$HelperPassed
+  helperFailedTests=$HelperFailed
+  helperTestExit=$HelperExit
+  windowsJunctionRacePassed=$JunctionRacePassed
+  readerExpectedTests=11
+  readerPassedTests=$ReaderPassed
+  readerFailedTests=$ReaderFailed
+  readerTestExit=$ReaderExit
+  hybridExpectedTests=43
+  hybridPassedTests=$HybridPassed
+  hybridFailedTests=$HybridFailed
+  hybridTestExit=$HybridExit
+  adapterExpectedTests=9
+  adapterPassedTests=$AdapterPassed
+  adapterFailedTests=$AdapterFailed
+  adapterTestExit=$AdapterExit
+  operationExpectedTests=4
+  operationPassedTests=$OperationPassed
+  operationFailedTests=$OperationFailed
+  operationTestExit=$OperationExit
+  totalExpectedTests=77
+  totalPassedTests=([int]$HelperPassed+[int]$ReaderPassed+[int]$HybridPassed+[int]$AdapterPassed+[int]$OperationPassed)
+  productionFilesChanged=0
+  taskStarts=0
+  databaseWrites=0
+  providerCalls=0
+  operationalWrites=0
+  sqliteOpened=$false
+  status=$(if($Success){'PASS'}else{'FAIL'})
+ } | ConvertTo-Json -Depth 5
+ if(!$Success){throw 'WINDOWS_FIXED_READONLY_REPARSE_RACE_PROOF_FAILED'}
+ Write-Host 'FINAL_STATUS PASS'
+} finally {
+ if(Test-Path -LiteralPath $Temp){Remove-Item -LiteralPath $Temp -Recurse -Force}
+}
+
+ $AllowedSymlinkSkip=($HelperSkipped -eq '0') -or ($HelperSkipped -eq '1' -and $Report -match '(?m)^ok 4 - symlinks cannot read outside-root private files # SKIP SYMLINK_UNVERIFIED: Windows symlink creation denied \((EPERM|EACCES)\)\s*
+
+ Write-Host '=== 4. LEGACY RECEIPT READER: 11 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\tests\legacy-core-invocation-readonly.test.mjs' 2>&1
+  $ReaderExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $ReaderPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $ReaderFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($ReaderExit -ne 0 -or $ReaderPassed -ne '11' -or $ReaderFailed -ne '0'){throw 'LEGACY_RECEIPT_READER_TEST_FAILED'}
+
+ Write-Host '=== 5. HYBRID EXECUTION POLICY: 43 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\sidecar-b\research\hybrid-archive-policy-6876.test.mjs' 2>&1
+  $HybridExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $HybridPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $HybridFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($HybridExit -ne 0 -or $HybridPassed -ne '43' -or $HybridFailed -ne '0'){throw 'HYBRID_POLICY_TEST_FAILED'}
+
+ Write-Host '=== 6. SUCCESSOR ADAPTER: 9 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\sidecar-b\research\archive-successor-action-policy-6876.test.mjs' 2>&1
+  $AdapterExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $AdapterPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $AdapterFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($AdapterExit -ne 0 -or $AdapterPassed -ne '9' -or $AdapterFailed -ne '0'){throw 'SUCCESSOR_ADAPTER_TEST_FAILED'}
+
+ Write-Host '=== 7. A-OPERATION PROJECTION: 4 TESTS ==='
+ Push-Location $Temp
+ try {
+  $Output=& $Node --test --test-reporter=tap '.\tests\legacy-core-invocation-operation.test.mjs' 2>&1
+  $OperationExit=$LASTEXITCODE
+  $Output | ForEach-Object { Write-Host $_ }
+ } finally {Pop-Location}
+ $Report=$Output -join [Environment]::NewLine
+ $OperationPassed=[regex]::Match($Report,'(?m)^# pass (\d+)\s*$').Groups[1].Value
+ $OperationFailed=[regex]::Match($Report,'(?m)^# fail (\d+)\s*$').Groups[1].Value
+ if($OperationExit -ne 0 -or $OperationPassed -ne '4' -or $OperationFailed -ne '0'){throw 'A_OPERATION_PROJECTION_TEST_FAILED'}
+
+ $Success=$BlobPass -eq 14 -and $SyntaxPass -eq 13 -and $JunctionRacePassed -and
+  $HelperExit -eq 0 -and $ReaderExit -eq 0 -and $HybridExit -eq 0 -and
+  $AdapterExit -eq 0 -and $OperationExit -eq 0
+ [ordered]@{
+  issue=7202
+  stage='WINDOWS_FIXED_READONLY_REPARSE_RACE_TEMP_PROOF'
+  checkedAt=[DateTimeOffset]::Now.ToString('o')
+  sourceCommit=$Pin
+  verifiedBlobs=$BlobPass
+  expectedBlobs=14
+  syntaxChecks=$SyntaxPass
+  expectedSyntaxChecks=13
+  helperExpectedTests=10
+  helperPassedTests=$HelperPassed
+  helperFailedTests=$HelperFailed
+  helperTestExit=$HelperExit
+  windowsJunctionRacePassed=$JunctionRacePassed
+  readerExpectedTests=11
+  readerPassedTests=$ReaderPassed
+  readerFailedTests=$ReaderFailed
+  readerTestExit=$ReaderExit
+  hybridExpectedTests=43
+  hybridPassedTests=$HybridPassed
+  hybridFailedTests=$HybridFailed
+  hybridTestExit=$HybridExit
+  adapterExpectedTests=9
+  adapterPassedTests=$AdapterPassed
+  adapterFailedTests=$AdapterFailed
+  adapterTestExit=$AdapterExit
+  operationExpectedTests=4
+  operationPassedTests=$OperationPassed
+  operationFailedTests=$OperationFailed
+  operationTestExit=$OperationExit
+  totalExpectedTests=77
+  totalPassedTests=([int]$HelperPassed+[int]$ReaderPassed+[int]$HybridPassed+[int]$AdapterPassed+[int]$OperationPassed)
+  productionFilesChanged=0
+  taskStarts=0
+  databaseWrites=0
+  providerCalls=0
+  operationalWrites=0
+  sqliteOpened=$false
+  status=$(if($Success){'PASS'}else{'FAIL'})
+ } | ConvertTo-Json -Depth 5
+ if(!$Success){throw 'WINDOWS_FIXED_READONLY_REPARSE_RACE_PROOF_FAILED'}
+ Write-Host 'FINAL_STATUS PASS'
+} finally {
+ if(Test-Path -LiteralPath $Temp){Remove-Item -LiteralPath $Temp -Recurse -Force}
+}
+)
+ $HelperPassValid=($HelperPassed -eq '10' -and $HelperSkipped -eq '0') -or ($HelperPassed -eq '9' -and $HelperSkipped -eq '1')
+ if($HelperExit -ne 0 -or !$HelperPassValid -or $HelperFailed -ne '0' -or !$AllowedSymlinkSkip -or !$JunctionRacePassed){throw 'FIXED_READONLY_OR_WINDOWS_REPARSE_RACE_FAILED'}
 
  Write-Host '=== 4. LEGACY RECEIPT READER: 11 TESTS ==='
  Push-Location $Temp
