@@ -125,6 +125,20 @@ export function projectTechnicalEvidence(value){
       (pointer.endsWith('/historyMode')&&v==='STORED_DAILY_R65'))return v;
    missing.push(pointer);return undefined;
   }
+  // Explicitly expose only the bounded name/state fields of the fixed
+  // service/task inventory. Generic identifiers and free-form strings remain
+  // redacted; this lets the owner verify retired-task absence without exposing
+  // actions, arguments, command lines, credentials, or arbitrary scheduler data.
+  if(/^\\/snapshot\\/services\\/\\d+\\/name$/.test(pointer))
+   return typeof v==='string'&&/^[a-z0-9_.-]{1,120}$/i.test(v)?v:(missing.push(pointer),undefined);
+  if(/^\\/snapshot\\/tasks\\/\\d+\\/name$/.test(pointer))
+   return typeof v==='string'&&/^ZGMINI[-_ ][a-z0-9_. -]{1,120}$/i.test(v)?v:(missing.push(pointer),undefined);
+  if(/^\\/snapshot\\/(?:services|tasks)\\/\\d+\\/state$/.test(pointer)){
+   const allowed=/^\\/snapshot\\/services\\//.test(pointer)
+    ?['Running','Stopped','Start Pending','Stop Pending','Paused','Unknown']
+    :['Ready','Running','Disabled','Queued','Unknown'];
+   return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
+  }
   if(typeof v==='boolean')return v;
   if(typeof v==='number'&&Number.isFinite(v)&&numericKey(key))return v;
   if(typeof v==='string'){
