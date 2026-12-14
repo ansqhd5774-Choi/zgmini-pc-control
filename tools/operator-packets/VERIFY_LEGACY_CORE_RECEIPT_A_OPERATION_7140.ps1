@@ -5,14 +5,14 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $Repo='ansqhd5774-Choi/zgmini-pc-control'
-$Pin='c579d2ebd06f1eee5526a6934b14d5a119555e0'
+$Pin='82ce595c59f360e64b3565faabb338dfa6aac286'
 $Node='E:\ZGmini\runtime\node.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Temp=Join-Path $env:TEMP ('ZGMINI-7140-A-RECEIPT-'+[guid]::NewGuid().ToString('N'))
 $Specs=@(
  @{Path='controller/legacy-core-invocation-readonly.mjs';Blob='65d084a0f0eae9fd5139ed43e813faaeb134948f';Syntax=$true},
- @{Path='controller/legacy-core-invocation-operation.mjs';Blob='9839a54c3a1f047f67564f22062e5cc792f1dce4';Syntax=$true},
+ @{Path='controller/legacy-core-invocation-operation.mjs';Blob='ef4ba2481dedfdc502d9a34114002dd66683b03a';Syntax=$true},
  @{Path='controller/operations.mjs';Blob='b24a102d2643250404644cea777980c3cbbc77e1';Syntax=$true},
  @{Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Blob='2fc2d000322c534d7d8d16e1d36166e65f9d1163';Syntax=$true},
  @{Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Blob='18922312661117180fbe5e6c0321f0275355fc9b';Syntax=$true},
@@ -20,7 +20,7 @@ $Specs=@(
  @{Path='sidecar-b/research/archive-successor-action-policy-6876.test.mjs';Blob='247074bff788d5e002d00e09fab8947e50f6b5b8';Syntax=$true},
  @{Path='tests/legacy-core-invocation-hybrid-bridge.test.mjs';Blob='03fd713506f81df501bc1a2f2ffa3fc829f3a55b';Syntax=$true},
  @{Path='tests/legacy-core-invocation-readonly.test.mjs';Blob='d47044d4dffeb9fa64d99b72c0258a5919daaaaf';Syntax=$true},
- @{Path='tests/legacy-core-invocation-operation.test.mjs';Blob='30670e28a0c3af1689d04e262b7a8f973860f013';Syntax=$true},
+ @{Path='tests/legacy-core-invocation-operation.test.mjs';Blob='1b9f5a070fefb0e5bb0b5d473325091bb31cefbd';Syntax=$true},
  @{Path='controller/fixed-readonly-bytes.mjs';Blob='94927a3f937a44f40e9867ca83aa54f8763e8cfa';Syntax=$true},
  @{Path='controller/core-runtime-source-readonly.mjs';Blob='2f2b6c883561cb773441e56e56d455e9f03a1e19';Syntax=$true},
  @{Path='controller/core-native-readonly.mjs';Blob='5e23dae8e6a677f93cfba6461fd45c4ad9ba7b97';Syntax=$true},
