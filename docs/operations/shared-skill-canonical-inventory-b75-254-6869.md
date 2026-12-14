@@ -3,8 +3,8 @@
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
 - 기계 판독 인벤토리: [`docs/operations/.shared-skill-canonical-inventory-work.json`](./.shared-skill-canonical-inventory-work.json)
-- 인벤토리 Blob SHA: `c8bd44a3343c714010dbe82a056dd3d7fd94fb87`
-- 스키마: `ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_DRAFT_V1`
+- 인벤토리 Blob SHA: `2da87026f824d3b65dfddfcad3a267e175481f73`
+- 스키마: `ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1`
 
 ## 정정 결과
 
@@ -29,11 +29,12 @@
 | Product 경로 Blob SHA 확인 | **707/707** |
 | Product 고정 recursive tree SHA 일치 | **707/707** |
 | Product tree truncated | **false** |
-| Controller Blob SHA 보유 | **89/292** |
-| Controller Blob SHA 미보유 | **203/292** |
+| Controller Blob SHA 및 고정 tree SHA 일치 | **292/292** |
+| Controller 기준 tree | **8,558 entries, truncated=false** |
+| B75 Controller SHA 복구 | **203개** |
 | Product pinned 누락 / SHA 불일치 | **0 / 0** |
 
-Controller의 SHA 미보유 203개는 주로 B75 Controller 기준 인벤토리에서 경로만 확보된 항목이다. 이 203개는 저장소·경로 기준으로는 중복 제거했지만, 당시 원본 Blob SHA가 없어 바이트 단위 동일성은 소급 검증하지 못했다. 따라서 Controller 292개 전부가 원본 바이트 수준으로 검증됐다고 주장하지 않는다.
+Controller는 최초 조사 댓글에 고정된 커밋 `484f239bbe4ebdb8a9a42bf437098486dedf6b57` 및 tree SHA `4d396279526a9597b614b8ef0211ef4289df976b`를 다시 조회했다. 재귀 tree 8,558개 항목(`truncated=false`)에서 Controller 292개 경로가 모두 확인됐다. 기존 SHA가 있던 89개는 tree SHA와 모두 일치했고, B75 Controller 경로 204개 중 누락됐던 203개의 SHA를 동일 tree에서 복구했다. 전체 Controller 경로의 SHA mismatch는 0이다.
 
 Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive tree(3,057 entries, `truncated=false`)와 대조했다. 인벤토리의 Product 707개는 모두 Blob SHA와 pinned tree SHA가 일치한다.
 
@@ -48,10 +49,9 @@ Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive
 
 ## 후속 작업
 
-1. Controller SHA 미보유 203개에 대해 고정 소스 커밋 또는 기존 원본 영수증에서 Blob SHA를 보강할 수 있는지 조사한다. 복구 불가 항목은 미검증으로 유지한다.
-2. 3,485 분모를 원본 저장소 트리와 조사 범위 정의에서 독립 재구성한다. 확정 전에는 진행률을 참고치로만 표기한다.
-3. 재사용 후보의 범용성·권한·입출력 계약·검증 수준을 경로 인벤토리와 분리해 평가한다.
-4. 이후 신규 배치는 이 canonical inventory를 기준으로 저장소+경로 exact-match 중복 검사를 통과한 경우에만 누적한다.
+1. 3,485 분모를 원본 저장소 트리와 조사 범위 정의에서 독립 재구성한다. 확정 전에는 진행률을 참고치로만 표기한다.
+2. 재사용 후보의 범용성·권한·입출력 계약·검증 수준을 경로 인벤토리와 분리해 평가한다.
+3. 이후 신규 배치는 이 canonical inventory를 기준으로 저장소+경로 exact-match 중복 검사를 통과한 경우에만 누적한다.
 
 ## 범위 제한
 
