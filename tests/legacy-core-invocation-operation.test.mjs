@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {runOperation} from '../controller/operations.mjs';
 import {publicPcReportProjection} from '../controller/common.mjs';
 import {projectLegacyCoreInvocationOperation} from '../controller/legacy-core-invocation-operation.mjs';
@@ -105,4 +106,13 @@ test('runtime and receipt status remain independently represented when either si
  assert.equal(result.status,'PASS');
  assert.equal(result.legacyInvocationReceipt.status,'STATE_UNKNOWN');
  assert.equal(result.legacyInvocationReceipt.code,'LEGACY_RECEIPT_READ_UNAVAILABLE');
+});
+
+test('live receipt is exposed through the already registered A/light operation, without adding a new operation',()=>{
+ const policy=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
+ assert.equal(policy.operations['core-runtime-source-readonly']?.grade,'A');
+ assert.equal(policy.operations['core-runtime-source-readonly']?.resource,'light');
+ assert.equal(Object.hasOwn(policy.operations,'legacy-core-invocation-readonly'),false);
+ const source=fs.readFileSync(new URL('../controller/operations.mjs',import.meta.url),'utf8');
+ assert.match(source,/request\.operation==='core-runtime-source-readonly'[\s\S]*?attachLegacyCoreInvocationObservation/);
 });
