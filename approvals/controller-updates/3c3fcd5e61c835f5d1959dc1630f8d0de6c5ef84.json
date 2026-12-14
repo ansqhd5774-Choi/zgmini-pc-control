@@ -48,7 +48,6 @@
     "mainSha": "12e24aa5180b91d617c19d93216678fa257164ef",
     "customPaths": [
       "config/operations.json",
-      "controller/common.mjs",
       "controller/operations.mjs"
     ]
   }
