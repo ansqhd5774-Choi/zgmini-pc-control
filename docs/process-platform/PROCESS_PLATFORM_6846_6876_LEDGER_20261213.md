@@ -274,13 +274,13 @@
    - 현재 PR: [#7202](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7202), OPEN / DRAFT / UNMERGED, mergeable=true, independent review 0으로 조회됐다.
    - 현재 PR branch: `codex/7202-reparse-race-hardening-20261214`; 현재 HEAD `0597d87fc6479d9435e7268c72733fed200ab829` (2026-12-14 18:46 KST 생성). Main의 최신 승인 증거를 보존하는 merge commit이다.
    - 직전 정확 HEAD `6c51dfad034ec79213525fa9d4a42bdf065fcf1a`에 대한 Hosted Windows run `49254871293`은 PS 5.1 parser PASS, helper 10/10(0 skip), BigInt file identity available, junction race PASS, Legacy/Hybrid/A-operation 71/71, public-safe 100/100로 성공했다.
-   - **중요:** 위 CI는 현재 PR HEAD `0597d87...` 이전 커밋 기준이다. Main 동기화 이후 현재 HEAD에 대한 정확-head CI PASS는 아직 확인하지 못했으므로 최신 CI 완료로 승격하지 않는다.
+   - 현재 HEAD `0597d87fc6479d9435e7268c72733fed200ab829`에 대해 2026-12-14 18:52 KST 조회한 PR 이벤트 Workflow Runs 9개가 모두 completed/success였다. 확인 run IDs: `49257715025`, `49257714615`, `49257714282`, `49257714640`, `49257714575`, `49257714693`, `49257714614`(CNN Sidecar B Public Source CI), `49257714273`, `49257714270`. 따라서 Main 동기화 이후 정확-head Hosted CI 게이트는 PASS로 갱신한다.
    - 현재 Owner PC 패킷은 `tools/operator-packets/VERIFY_FIXED_READONLY_REPARSE_RACE_7202.ps1`, Blob `e77b2928262ad32c25529a622699dbe2091560a1`, source pin `438a570f25c9bc08105dbf0203db984b78c70f40`. 요구 검증은 14 Blob, 13 JS syntax, 77 TAP(Helper 10 + Reader 11 + Hybrid 43 + Adapter 9 + A-operation 4).
    - 이 최신 패킷의 Owner PC 실행 증거는 미수신이다. 이전 두 번의 FAIL 및 구형 패킷 ParserError는 이미 교체된 packet/source 기준이며, 최신 `e77b...` 결과로 혼합하지 않는다.
    - #7202의 기능적·fixture 검증은 생산 코드 설치나 live receipt proof가 아니다. 운영 효과·설치·Task·DB/D1·provider·Archive 변경 권한은 생성되지 않았다.
 
 ### 다음 실행 순서 — 선행 조건 유지
-1. 현재 PR HEAD `0597d87...`의 GitHub Actions 실행을 확인한다. 해당 HEAD를 직접 대상으로 한 완료 run이 없으면 CI 완료로 기록하지 않는다.
+1. 현재 PR HEAD `0597d87...`의 PR 이벤트 Workflow Runs 9개는 모두 SUCCESS로 확인했다. 새로운 commit이 추가되면 해당 새 HEAD의 CI 결과를 다시 확인한다.
 2. Owner PC에서는 **최신 packet Blob `e77b2928262ad32c25529a622699dbe2091560a1`만** VS Code의 문서화된 PowerShell 5.1 경로로 실행한다. 이전 `4a539...`, `db054...` packet을 재사용하지 않는다. 결과 전문에서 14/14 Blob, 13/13 syntax, helper 10/10, Reader 11/11, Hybrid 43/43, Adapter 9/9, A-operation 4/4, 총 77/77 및 보호 카운터 0을 각각 대조한다. 실행 stdout/stderr와 결과 JSON을 보존한다.
 3. #7202의 exact-head CI와 최신 Owner PC packet이 모두 통과한 뒤에도 PR은 독립 reviewer의 실질 검토를 받아야 한다. 본인 COMMENT 리뷰나 hosted/owner fixture PASS를 독립 APPROVE로 취급하지 않는다.
 4. 별도 단계로 deployed Controller의 실제 live Legacy receipt 및 현재 실행 경로를 read-only로 확인한다. TEMP fixture 결과를 대체 증거로 쓰지 않는다. 미존재·불일치·불안정은 UNKNOWN/BLOCK으로 유지한다.
@@ -290,6 +290,6 @@
 - #6846 조사/계획: CLOSED (역사 보존).
 - #7140 TEMP 회귀 packet: 63/63 PASS (해당 고정 revision만).
 - #7162 하위 구현: MERGED; hosted/fixture 범위에 한함.
-- #7202: OPEN/DRAFT; latest exact-head CI 및 Owner PC 77-case packet, 독립 리뷰 미확보.
+- #7202: OPEN/DRAFT; latest exact-head CI 9/9 SUCCESS. Owner PC 77-case packet과 독립 리뷰는 미확보.
 - #6876 운영 전환: 미완료. 전체 완료율 8/14 유지.
 - 운영 설치/Task/DB/D1/provider/Archive/생산 데이터 변경: 이 갱신에서 수행하지 않았다.
