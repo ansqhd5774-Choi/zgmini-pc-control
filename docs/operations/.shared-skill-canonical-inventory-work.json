@@ -107,7 +107,8 @@
     254,
     255,
     256,
-    257
+    257,
+    258
   ],
   "records": [
     {
@@ -11284,14 +11285,110 @@
       "pinnedTreeSha": "52ef36080991d58c2d77b3f525d6586723962b41",
       "sourceBlobShaOrigin": "fixed_product_tree",
       "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/cnn-observed-history-r1.mjs",
+      "firstBatch": "B258",
+      "sourceBlobSha": "8fa9618d77c52f105702de80c9802c3f3dab46ad",
+      "occurrences": [
+        "B258"
+      ],
+      "pinnedTreeSha": "8fa9618d77c52f105702de80c9802c3f3dab46ad",
+      "sourceBlobShaOrigin": "fixed_product_tree",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/cnn-current-session-history-r4.mjs",
+      "firstBatch": "B258",
+      "sourceBlobSha": "98663c4127c926edbbdca4acda71c6a4fbb41a96",
+      "occurrences": [
+        "B258"
+      ],
+      "pinnedTreeSha": "98663c4127c926edbbdca4acda71c6a4fbb41a96",
+      "sourceBlobShaOrigin": "fixed_product_tree",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/us-market-inspection-r1.mjs",
+      "firstBatch": "B258",
+      "sourceBlobSha": "2202ebeb97a4557eb43f281a6245b0153a0223ef",
+      "occurrences": [
+        "B258"
+      ],
+      "pinnedTreeSha": "2202ebeb97a4557eb43f281a6245b0153a0223ef",
+      "sourceBlobShaOrigin": "fixed_product_tree",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-calendar-cftc-time.mjs",
+      "firstBatch": "B258",
+      "sourceBlobSha": "bb6d8f9179dea0c765ba05346d4a381f75c93151",
+      "occurrences": [
+        "B258"
+      ],
+      "pinnedTreeSha": "bb6d8f9179dea0c765ba05346d4a381f75c93151",
+      "sourceBlobShaOrigin": "fixed_product_tree",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-calendar-issuer-timing.mjs",
+      "firstBatch": "B258",
+      "sourceBlobSha": "9103105d45f757e0387b4d5f9bf7155af36261a9",
+      "occurrences": [
+        "B258"
+      ],
+      "pinnedTreeSha": "9103105d45f757e0387b4d5f9bf7155af36261a9",
+      "sourceBlobShaOrigin": "fixed_product_tree",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-calendar-source-classifier.mjs",
+      "firstBatch": "B258",
+      "sourceBlobSha": "3cbebb65f7c4268b20664513f106ac6b52db0d10",
+      "occurrences": [
+        "B258"
+      ],
+      "pinnedTreeSha": "3cbebb65f7c4268b20664513f106ac6b52db0d10",
+      "sourceBlobShaOrigin": "fixed_product_tree",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-calendar-source-links.mjs",
+      "firstBatch": "B258",
+      "sourceBlobSha": "eafbf1515c632b71224e009180336f77db2919ae",
+      "occurrences": [
+        "B258"
+      ],
+      "pinnedTreeSha": "eafbf1515c632b71224e009180336f77db2919ae",
+      "sourceBlobShaOrigin": "fixed_product_tree",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-calendar-taxonomy-public.mjs",
+      "firstBatch": "B258",
+      "sourceBlobSha": "e8b853b4fa60ba5da39751e400ea846ecc91026b",
+      "occurrences": [
+        "B258"
+      ],
+      "pinnedTreeSha": "e8b853b4fa60ba5da39751e400ea846ecc91026b",
+      "sourceBlobShaOrigin": "fixed_product_tree",
+      "sourceCommit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022"
     }
   ],
   "summary": {
     "uniqueController": 292,
-    "uniqueProduct": 731,
-    "uniqueTotal": 1023,
+    "uniqueProduct": 739,
+    "uniqueTotal": 1031,
     "denominator": 3485,
-    "completionPct": "28.90",
+    "completionPct": "29.12",
     "duplicates": 83,
     "duplicateOccurrences": 98,
     "productPinnedMissing": 0,
@@ -11304,17 +11401,17 @@
     "controllerTreeTruncated": false,
     "controllerTreeEntries": 8558,
     "controllerShaVerified": 292,
-    "uniqueMjs": 1007,
+    "uniqueMjs": 1015,
     "uniqueNonMjs": 16,
     "denominatorVerified": true,
     "denominatorControllerMjs": 1309,
     "denominatorProductMjs": 2176,
     "denominatorNonMjsExcluded": 10,
-    "comparableCompletionPct": "28.90",
-    "remainingMjs": 2478,
+    "comparableCompletionPct": "29.12",
+    "remainingMjs": 2470,
     "priorMixedExtensionRatio": "WITHDRAWN",
     "completionNumerator": "uniqueMjs",
-    "totalUniquePaths": 1023,
+    "totalUniquePaths": 1031,
     "nonMjsExtensionCounts": {
       "cmd": 12,
       "ts": 3,
@@ -11325,7 +11422,9 @@
     "newBatch256Unique": 8,
     "newBatch256Duplicates": 0,
     "newBatch257Unique": 8,
-    "newBatch257Duplicates": 0
+    "newBatch257Duplicates": 0,
+    "newBatch258Unique": 8,
+    "newBatch258Duplicates": 0
   },
   "earlyBatches": [
     {
@@ -11415,7 +11514,7 @@
   },
   "recordExtensionCounts": {
     "tsx": 1,
-    "mjs": 1007,
+    "mjs": 1015,
     "cmd": 12,
     "ts": 3
   }
