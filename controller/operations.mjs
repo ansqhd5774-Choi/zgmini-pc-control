@@ -1,4 +1,4 @@
-import {nativeCoreForDataRoot} from './core-native-readonly.mjs';
+import {nativeCoreForDataRoot,readNativeCoreSnapshotSync} from './core-native-readonly.mjs';
 import {coreSourceContextForDataRoot,coreRecordSourceBinding,publicTechnicalCode} from './core-source-context.mjs';
 import {inspectW06FixedReceiptsReadonly} from './w06-fixed-receipt-readonly.mjs';
 import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
@@ -620,6 +620,13 @@ export async function runOperation(request,context){
  if(request.operation==='sector-r3-dated-ledger-readonly')return inspectSectorR3DatedLedger(dataRoot);
  if(request.operation==='sector-r3-d1-api-readback-readonly')return inspectSectorR3D1ApiReadback(dataRoot);
  if(request.operation==='core-runtime-source-readonly')return inspectCoreRuntimeSource();
+  if(request.operation==='core-native-release-preimage-readonly'){
+   const snapshot=readNativeCoreSnapshotSync();
+   const evidence=snapshot?.selectedManifestPreimage;
+   return evidence&&['PASS','STATE_UNKNOWN'].includes(evidence.status)?evidence:{
+    status:'STATE_UNKNOWN',code:'NATIVE_CORE_SELECTED_MANIFEST_PREIMAGE_UNAVAILABLE',
+    manifestInventoryVerified:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
+  }
  if(request.operation==='inflation-core-lock-observation-readonly')
   return observeInflationCoreLock({queryTask});
  if(request.operation==='inflation-event129-evidence-readonly')
