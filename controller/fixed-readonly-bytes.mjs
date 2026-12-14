@@ -32,8 +32,10 @@ export function readFixedReadonlyBytes(file,{
   return failure('UNSAFE_FILE');
  let initial,resolved,initialIdentity;
  try{
-  initial=fileSystem.lstatSync(file);
-  if(process.platform==='win32')initialIdentity=fileSystem.lstatSync(file,{bigint:true});
+  // On Windows, take file type, size and 64-bit identity from one lstat snapshot.
+  // A second lstat would create an avoidable replacement window before realpath/open.
+  initial=fileSystem.lstatSync(file,process.platform==='win32'?{bigint:true}:undefined);
+  if(process.platform==='win32')initialIdentity=initial;
  }
  catch(error){return failure(error?.code==='ENOENT'?'MISSING':'UNREADABLE');}
  if(!initial.isFile()||initial.isSymbolicLink())return failure('UNSAFE_FILE');
@@ -42,7 +44,9 @@ export function readFixedReadonlyBytes(file,{
  // with the opened handle so a reparse-point swap between realpath and open fails closed.
  if(process.platform==='win32'&&!hasStableWindowsFileId(initialIdentity))
   return failure('FILE_ID_UNAVAILABLE');
- if(initial.size<minBytes||initial.size>maxBytes||!Number.isSafeInteger(initial.size))
+ const initialSize=typeof initial.size==='bigint'?
+  (initial.size<=BigInt(Number.MAX_SAFE_INTEGER)?Number(initial.size):NaN):initial.size;
+ if(!Number.isSafeInteger(initialSize)||initialSize<minBytes||initialSize>maxBytes)
   return failure('SIZE_INVALID');
  let canonicalRoot;
  try{
@@ -66,7 +70,7 @@ export function readFixedReadonlyBytes(file,{
    return failure('FILE_ID_UNAVAILABLE');
   if(!opened.isFile()||opened.size<minBytes||opened.size>maxBytes)
    return failure('SIZE_INVALID');
-  if(opened.size!==initial.size||
+  if(opened.size!==initialSize||
    (process.platform==='win32'?!sameFileId(initialIdentity,openedIdentity):
     ((initial.ino!==undefined&&opened.ino!==undefined&&initial.ino!==opened.ino)||
      (initial.dev!==undefined&&opened.dev!==undefined&&initial.dev!==opened.dev))))
