@@ -247,3 +247,49 @@
 - **Evidence boundary:** this is a real Owner PC TEMP-only Blob/syntax/fixture-regression run, not proof that deployed production currently has a valid `local-core-release-last-run.json` or that the live Legacy launcher issued a receipt. No production data or operating receipt was read by the packet. Live read-only receipt observation remains separate.
 - Report saved in #7140 comment [7689388117](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7140#issuecomment-7689388117), PR #7150 [7689388791](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7150#issuecomment-7689388791), #6876 [7689389595](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876#issuecomment-7689389595), #6846 [7689390500](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846#issuecomment-7689390500).
 - PR #7150 requires independent review and base synchronization (4 commits behind) before merge evaluation. No merge/install/Task/VBS/DB/provider/scheduler/Archive effect. #6876 overall completion remains 8/14 (57.14%); one Owner-PC verification gate under #7140 is now satisfied, but this does not complete the full #6876 rollout.
+
+
+## 총괄 상태 갱신 — 2026-12-15 KST 기준점 (2026-12-14 18:50 KST 조회)
+
+### 상태 확인 기준
+- 이 갱신의 대상은 총괄 보존 브랜치 `codex/controller-ops-lessons-20261105`이며, 갱신 직전 HEAD는 `b33a41f7d22e43d97d196113e56404105e1fb1ca`이다.
+- #6846은 CLOSED 상태를 유지한다. 정정 계획 R3-03과 기존 5개 조사 기록은 변경하지 않는다.
+- #6876은 OPEN이며, 후속 실행·검증 추적의 기준 이슈다. #6846의 종결을 #6876 운영 복구 완료로 해석하지 않는다.
+- 총괄 보존 브랜치는 과거 대규모 분기 이력이 있으므로 운영 기준 브랜치로 사용하지 않는다. 이 문서는 이력/절차 인덱스 전용이며 main 병합·리베이스·운영 배포 대상으로 취급하지 않는다.
+
+### 최근 증거의 정확한 범위
+1. **#7140 / PR #7150**
+   - Owner PC TEMP packet: immutable code commit `f66e06e5b56af9dc3aae67924166d8b776f3dca5`, packet Blob `31e9f2ea4c71bee981c4e01590367807ca02fe19`.
+   - 실제 Owner PC 실행은 2026-12-14 15:05:33 KST, Git Blob 10/10, syntax 10/10, Reader 11/11, Hybrid 43/43, Adapter 9/9, aggregate 63/63 PASS.
+   - 보호 카운터 productionFilesChanged/taskStarts/databaseWrites/providerCalls/operationalWrites 모두 0.
+   - 범위는 TEMP fixture·Blob·구문 회귀시험이다. 실제 deployed Controller가 live 운영 Legacy receipt를 읽었다는 증거가 아니다.
+   - PR #7150은 현재 CLOSED이며 merged=false로 확인됐다. 이를 병합 완료로 기록하지 않는다. 후속 통합은 #7162의 병합 기록과 #7202의 현재 상태를 각각 구분한다.
+
+2. **#6876 / #7162**
+   - #7162는 #6876 하위 구현 PR로 병합 기록이 있다. hosted Windows 회귀 71/71 및 기존 public-safe suite 100/100 PASS가 보고됐고, Owner PC의 TEMP 증거와 live receipt/deployed Controller 증거는 별개다.
+   - 병합 후 고정 읽기 helper의 Windows reparse-point 교체 구간이 추가 보강 대상으로 분리되어 #7202로 추적된다.
+   - #6876 전체 단계 완료율은 마지막 원장 기록 기준 8/14(57.14%)이며, #7202 검증·실 운영 영수증 관측·승인된 전환 및 자연 예약 실행 전까지 높이지 않는다.
+
+3. **#7202 Windows fixed-read / reparse race hardening**
+   - 현재 PR: [#7202](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7202), OPEN / DRAFT / UNMERGED, mergeable=true, independent review 0으로 조회됐다.
+   - 현재 PR branch: `codex/7202-reparse-race-hardening-20261214`; 현재 HEAD `0597d87fc6479d9435e7268c72733fed200ab829` (2026-12-14 18:46 KST 생성). Main의 최신 승인 증거를 보존하는 merge commit이다.
+   - 직전 정확 HEAD `6c51dfad034ec79213525fa9d4a42bdf065fcf1a`에 대한 Hosted Windows run `49254871293`은 PS 5.1 parser PASS, helper 10/10(0 skip), BigInt file identity available, junction race PASS, Legacy/Hybrid/A-operation 71/71, public-safe 100/100로 성공했다.
+   - **중요:** 위 CI는 현재 PR HEAD `0597d87...` 이전 커밋 기준이다. Main 동기화 이후 현재 HEAD에 대한 정확-head CI PASS는 아직 확인하지 못했으므로 최신 CI 완료로 승격하지 않는다.
+   - 현재 Owner PC 패킷은 `tools/operator-packets/VERIFY_FIXED_READONLY_REPARSE_RACE_7202.ps1`, Blob `e77b2928262ad32c25529a622699dbe2091560a1`, source pin `438a570f25c9bc08105dbf0203db984b78c70f40`. 요구 검증은 14 Blob, 13 JS syntax, 77 TAP(Helper 10 + Reader 11 + Hybrid 43 + Adapter 9 + A-operation 4).
+   - 이 최신 패킷의 Owner PC 실행 증거는 미수신이다. 이전 두 번의 FAIL 및 구형 패킷 ParserError는 이미 교체된 packet/source 기준이며, 최신 `e77b...` 결과로 혼합하지 않는다.
+   - #7202의 기능적·fixture 검증은 생산 코드 설치나 live receipt proof가 아니다. 운영 효과·설치·Task·DB/D1·provider·Archive 변경 권한은 생성되지 않았다.
+
+### 다음 실행 순서 — 선행 조건 유지
+1. 현재 PR HEAD `0597d87...`의 GitHub Actions 실행을 확인한다. 해당 HEAD를 직접 대상으로 한 완료 run이 없으면 CI 완료로 기록하지 않는다.
+2. Owner PC에서는 **최신 packet Blob `e77b2928262ad32c25529a622699dbe2091560a1`만** VS Code의 문서화된 PowerShell 5.1 경로로 실행한다. 이전 `4a539...`, `db054...` packet을 재사용하지 않는다. 결과 전문에서 14/14 Blob, 13/13 syntax, helper 10/10, Reader 11/11, Hybrid 43/43, Adapter 9/9, A-operation 4/4, 총 77/77 및 보호 카운터 0을 각각 대조한다. 실행 stdout/stderr와 결과 JSON을 보존한다.
+3. #7202의 exact-head CI와 최신 Owner PC packet이 모두 통과한 뒤에도 PR은 독립 reviewer의 실질 검토를 받아야 한다. 본인 COMMENT 리뷰나 hosted/owner fixture PASS를 독립 APPROVE로 취급하지 않는다.
+4. 별도 단계로 deployed Controller의 실제 live Legacy receipt 및 현재 실행 경로를 read-only로 확인한다. TEMP fixture 결과를 대체 증거로 쓰지 않는다. 미존재·불일치·불안정은 UNKNOWN/BLOCK으로 유지한다.
+5. 위 증거와 독립 승인, exact before/after hash 및 복구·rollback 계약이 모두 확정되기 전에는 #6876 Archive 전환 후보의 운영 설치·Task/VBS/config 변경·Archive retirement를 하지 않는다. 이후에만 #6876의 자연 예약 실행과 기존 CNN/composite/API/history 보존 여부를 검증한다.
+
+### 현재 판정
+- #6846 조사/계획: CLOSED (역사 보존).
+- #7140 TEMP 회귀 packet: 63/63 PASS (해당 고정 revision만).
+- #7162 하위 구현: MERGED; hosted/fixture 범위에 한함.
+- #7202: OPEN/DRAFT; latest exact-head CI 및 Owner PC 77-case packet, 독립 리뷰 미확보.
+- #6876 운영 전환: 미완료. 전체 완료율 8/14 유지.
+- 운영 설치/Task/DB/D1/provider/Archive/생산 데이터 변경: 이 갱신에서 수행하지 않았다.
