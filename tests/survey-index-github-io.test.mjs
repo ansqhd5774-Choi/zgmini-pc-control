@@ -119,9 +119,12 @@ test('a successful write with a stale or altered readback is rejected', async ()
 
 test('a readback SHA must match the GitHub write receipt', async () => {
   const { ports } = fixture({
-    readFile: async s => s.reads === 1
-      ? { sha: A, content: initialContent }
-      : { sha: C, content: nextContent },
+    readFile: async s => {
+      s.reads++;
+      return s.reads === 1
+        ? { sha: A, content: initialContent }
+        : { sha: C, content: nextContent };
+    },
   });
   await assert.rejects(saveSurveyFileCAS(ports), error => error.code === 'SURVEY_SAVE_READBACK_SHA_MISMATCH');
 });
