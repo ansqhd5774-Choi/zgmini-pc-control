@@ -65,4 +65,15 @@
 - 계획 원장 최종화 HEAD `a72b5e8f6a8a1aee47694f642c15de803c82f04d`: run `49237163211`, job `151474697098`, success. Source regression 904 tests / 899 pass / 5 skipped / 0 fail. 변경분은 문서 및 완료 원장 정리다.
 - #6869 브랜치 squash merge commit `59e876f16dbbadf4772a753c3e46962371f5d45a`에서 파일 원격 readback 확인. Combined status는 별도 항목을 반환하지 않았으므로 병합 commit의 독립 CI 완료 여부를 PASS로 주장하지 않는다.
 
-기능 개발·검증 및 #6869 브랜치 통합: **완료**. 다음 프로젝트 작업은 상위 issue #6869의 마지막 확인 지시대로 Batch175이며, B174까지의 원장·색인·체크포인트를 재사용하고 이미 조사한 자산은 재조사하지 않는다.
+기능 개발·검증 및 #6869 브랜치 통합: **완료**. #6869 후속 조사 Batch175도 완료했으며, 다음은 Batch176이다. Batch175는 B174까지의 원장·색인·체크포인트를 계승하고 신규 자산 9개만 조사했다.
+
+
+## #6869 Batch175 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch175 ledger: `docs/operations/shared-skill-new-paths-batch175-6869.md`, blob SHA `595697bebd4f904a7fe1d22ca37cfb390aeb18ad`, create commit `39666b09970b62b60b8804f0d8add0215fa3dfb3`.
+- Fixed Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior records: 100 checked (2 B75 indexes + 98 prior delta/evidence records), 9 candidates selected, 0 previous-path matches, 9 full source bodies reviewed.
+- Accounting: 640/3,485 = 18.36%; Controller 292 / Product 348; remaining 2,845.
+- Static-only: no source execution, tests, DB, provider, publication or operating changes. Asset bubble date-regex escaping is a validation candidate, not a confirmed defect.
+- Next parent-project step: Batch176, exclude all nine Batch175 paths and preserve source pins/ledger history.
