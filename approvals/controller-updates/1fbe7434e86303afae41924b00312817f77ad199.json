@@ -1,0 +1,195 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "610863d16fc2b47d400a60daba1c109814562256",
+  "targetSha": "1fbe7434e86303afae41924b00312817f77ad199",
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "baf0dd5cc8da2aa3d20aec8b955e3c03ee2a5b888567b106e218a41f08a16dfb"
+    },
+    {
+      "path": "controller/active-task-action-fingerprint-readonly.mjs",
+      "sha256": "32cd086e7f1af889c248bde03910a0d24a9e07a2377c53d5185d3968a566fbdf"
+    },
+    {
+      "path": "controller/cnn-public-d1-api-readback-readonly.mjs",
+      "sha256": "15fa0b32bb2d51174b07b5e02b7423a4ee2029956ee84e895ebd040675f4beb0"
+    },
+    {
+      "path": "controller/cnn-r10-guard-replay-readonly.mjs",
+      "sha256": "b44851b0a33c482ced5fc97b26e50fdbebf3d0fd99fc8be81999d63d475bf2c9"
+    },
+    {
+      "path": "controller/cnn-r10-line19-file-existence-readonly.mjs",
+      "sha256": "23cb08becb827b7b762d925b43a9e2fd9759b2cebd854a8501b6a103e77d2e81"
+    },
+    {
+      "path": "controller/cnn-sidecar-git-predicates-readonly.mjs",
+      "sha256": "08669650182d3076a135d73d0e2376e6f58e6e25701f38b506a1c2fc67d7effc"
+    },
+    {
+      "path": "controller/core-publication-failure-readonly.mjs",
+      "sha256": "eea1ef85bff22b3178405d8ef2b331fa3b6755aff9db1e0140571481bfd2e23e"
+    },
+    {
+      "path": "controller/d05-lineage-readonly.mjs",
+      "sha256": "10f6b9cba2abbb03172adec733253cf201890e3917634c5124dde47fd0fdb800"
+    },
+    {
+      "path": "controller/earnings-c-checkpoint-readonly.mjs",
+      "sha256": "88da7a01d07cfc35d35a124d989a5a6278e52a22e7c3a77358fcaea7af184736"
+    },
+    {
+      "path": "controller/engine.mjs",
+      "sha256": "8ec862f3cd6f5ce508b6d147f6690cceee676631a227d7db4b3cff32c8c8245c"
+    },
+    {
+      "path": "controller/entry.mjs",
+      "sha256": "10afcc69ad2f57783eb5f80dc2c3dc5b81a1105c91ec754ec7a0cffab7a85ab5"
+    },
+    {
+      "path": "controller/fixed-readonly-bytes.mjs",
+      "sha256": "f462ad447947669120c45593c309afbc82a8c0b39add49ad03e294e1efd19978"
+    },
+    {
+      "path": "controller/growth-public-d1-api-readback-readonly.mjs",
+      "sha256": "8745c6661c9d78ce2aa234d04b52c3bb45898b85d308e0156a127b9cbb301a02"
+    },
+    {
+      "path": "controller/insert-only-patch.mjs",
+      "sha256": "42b5c3b2ca3d5cfad63ceb5ecee94ca6688bdc3ad551c2f3c78e83ed974be697"
+    },
+    {
+      "path": "controller/installed-recovery-readiness-5259.mjs",
+      "sha256": "3f71d796fc57852a656fe9e3fbcd789b5b8cd99e45a2edc3f5ac97bfad4a36d9"
+    },
+    {
+      "path": "controller/issue-lifecycle-eligibility.mjs",
+      "sha256": "c22933e4615ed19262800cc0acfb33cd141fdb47aa7b37bb978dfad16cf4fc7e"
+    },
+    {
+      "path": "controller/issue-lifecycle-github-reader.mjs",
+      "sha256": "a4ef7ed54c69f367e1bdf0c627b0f33cbbfdad68d8a3b08720ce58975e60004d"
+    },
+    {
+      "path": "controller/issue-lifecycle-process-evidence.mjs",
+      "sha256": "a8118ead539ea3a8d1599deb1b674523825c18331332b4d9b8be5395a79fc8f2"
+    },
+    {
+      "path": "controller/issue-lifecycle-review-evidence.mjs",
+      "sha256": "23fef2a51c7651506d6a4513181d5c6bfec76d24990af3ee791582ea13eb8ce4"
+    },
+    {
+      "path": "controller/legacy-core-invocation-readonly.mjs",
+      "sha256": "538fe683ea124ab0b219b6ff208e43f7ff452cda30f579b409616ade230142bd"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "e2c64b81c3e88f38c8d6ca370cc6f5afd52811ba9df41a97d57bf2f0af29e329"
+    },
+    {
+      "path": "controller/orphan-no-spawn-heartbeat-actor.mjs",
+      "sha256": "bcf0c69b51f5d78078f3d63ece4dfa8bb48a6277408cfed3fb876d7527a4c61e"
+    },
+    {
+      "path": "controller/orphan-no-spawn-monitor-contract.mjs",
+      "sha256": "baef8f4ace3a8cb7b7d413e1134511756550e2014afcfc1202089a85adf1d782"
+    },
+    {
+      "path": "controller/orphan-owner-continuity-contract.mjs",
+      "sha256": "5df7cae9c96198c49d49dbad367b3c45aafa6df87c1ef761539838f698649693"
+    },
+    {
+      "path": "controller/orphan-runner-readonly-contract.mjs",
+      "sha256": "77a77174e19c2bbd9fe765fd878b40e5d172ca7aa6b58df24db716daab2b9561"
+    },
+    {
+      "path": "controller/pc-source-origin-readonly.mjs",
+      "sha256": "1a4e7f6c1e89f5f38dc4e96f6370141323d2dd34e98ec47e20efa0383ab7036f"
+    },
+    {
+      "path": "controller/policy-cas-readonly.mjs",
+      "sha256": "12e76107b60a493d063bfe84b75a58af07aabea8f55d239922040631a32d74c1"
+    },
+    {
+      "path": "controller/preimage-manifest-contract.mjs",
+      "sha256": "0b2582dec18409b5a5715b8bdc0ea56117335d4e353fb0b5a1c5b19a2c0a2b39"
+    },
+    {
+      "path": "controller/process-inventory-readonly.mjs",
+      "sha256": "a5e58c921242a57862fde1be7a94cf02884529ea22c788f291314ee7c731ab13"
+    },
+    {
+      "path": "controller/sec-native-preflight-evidence-2292.mjs",
+      "sha256": "777f23d6d45a2a2a7c81f4dea92b5dbbbf40c1dd50a838b182854971efce6fbc"
+    },
+    {
+      "path": "controller/source-inventory-runtime-readonly.mjs",
+      "sha256": "e39ac68615fcf4c2971b05348f2d2f97fb53ac88550fcfc686366b25c3ae562c"
+    },
+    {
+      "path": "controller/supervisor.mjs",
+      "sha256": "52cfded30f933b689245101125b550d631725d7c4256b2e9b5b2f8b3d472b454"
+    },
+    {
+      "path": "controller/task-vbs-chain.mjs",
+      "sha256": "7d3adc9f4ed9ffc0de7090da60c227a0d4b019223faf3dd3f0a018dc18cdd069"
+    },
+    {
+      "path": "controller/us-breadth-r17-preflight.mjs",
+      "sha256": "d994121cbf9dd225337e183ea8622c58b85bc80ecded949b1986d5bb9329b3b9"
+    },
+    {
+      "path": "controller/us-breadth-r17-runtime-readonly.mjs",
+      "sha256": "16b51ec255d3bd1eed5d7060995cf6b0272e3fa283b6050c707b8182c13aaae4"
+    },
+    {
+      "path": "controller/us-breadth-r2-private-readonly.mjs",
+      "sha256": "a935dda5e4d1a46404c2d2d016f2a9c62474d8bb9df8771d78036eef400bb10e"
+    },
+    {
+      "path": "controller/w05-writer-inventory-chunk-readonly.mjs",
+      "sha256": "1c0e350fdb50fcda827fc738a053e70c03ed4ffa30c15b3c605847da08b8a7b5"
+    },
+    {
+      "path": "controller/w06-cnn-minute-tick-evidence-readonly.mjs",
+      "sha256": "9ce21c0e5c44f81513cdfe09e8f3eec3339df8efa4631672d0e10512515cb282"
+    },
+    {
+      "path": "controller/w06-fixed-receipt-readonly.mjs",
+      "sha256": "6bbf8e592a3858e0ef4a7fc312a73c306eb7c4e1619e8e68d4a28554bb0af19f"
+    },
+    {
+      "path": "controller/writer-install-preimage-readonly.mjs",
+      "sha256": "e91a9693472f3bf42a9466f09adc4869870b49ad8d11726d2580217a1440c657"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/7508-align-installed-610863d1-to-main-20261215",
+    "mainSha": "df8c40c939a004286c480179e4152e1224775509",
+    "customPaths": []
+  },
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7512"
+  },
+  "checks": {
+    "targetSha": "1fbe7434e86303afae41924b00312817f77ad199",
+    "status": "PASS",
+    "manifestSha256": "5920ed749d33b4316d21eaad5dd150066afdc499c7e9417c4e04dbe812b5b62b"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "610863d16fc2b47d400a60daba1c109814562256"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "1db2394d146a29ffb52d7e3e89af5fdda0bdd581"
+}
