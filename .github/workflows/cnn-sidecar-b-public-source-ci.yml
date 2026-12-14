@@ -4,6 +4,12 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - 'sidecar-b/**'
+      - 'controller/legacy-core-invocation-readonly.mjs'
+      - 'controller/legacy-core-invocation-operation.mjs'
+      - 'controller/operations.mjs'
+      - 'tests/legacy-core-invocation-readonly.test.mjs'
+      - 'tests/legacy-core-invocation-hybrid-bridge.test.mjs'
+      - 'tests/legacy-core-invocation-operation.test.mjs'
       - '.github/workflows/cnn-sidecar-b-public-source-ci.yml'
       - '.github/workflows/cnn-sidecar-b-source-ci.yml'
       - '.github/workflows/cnn-sidecar-b-once.yml'
@@ -61,6 +67,32 @@ jobs:
             node --check "sidecar-b/$module"
             if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $module" }
           }
+      - name: Syntax-check independent Legacy receipt proof and Core A operation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $modules = @(
+            'controller/legacy-core-invocation-readonly.mjs',
+            'controller/legacy-core-invocation-operation.mjs',
+            'controller/operations.mjs',
+            'sidecar-b/research/hybrid-archive-policy-6876.mjs',
+            'sidecar-b/research/archive-successor-action-policy-6876.mjs',
+            'tests/legacy-core-invocation-readonly.test.mjs',
+            'tests/legacy-core-invocation-hybrid-bridge.test.mjs',
+            'tests/legacy-core-invocation-operation.test.mjs',
+            'sidecar-b/research/hybrid-archive-policy-6876.test.mjs',
+            'sidecar-b/research/archive-successor-action-policy-6876.test.mjs'
+          )
+          foreach ($module in $modules) {
+            node --check $module
+            if ($LASTEXITCODE -ne 0) { throw "Legacy receipt syntax check failed: $module" }
+          }
+      - name: Run independent Legacy receipt proof and Core A operation regressions
+        run: >-
+          node --test --test-concurrency=1
+          tests/legacy-core-invocation-readonly.test.mjs
+          tests/legacy-core-invocation-hybrid-bridge.test.mjs
+          tests/legacy-core-invocation-operation.test.mjs
       - name: Run public-safe contract, approval and mocked adapter suites
         run: >-
           node --test --test-concurrency=1
