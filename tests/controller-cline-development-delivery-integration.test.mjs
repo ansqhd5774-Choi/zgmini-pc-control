@@ -92,11 +92,10 @@ function fixture(){
 }
 function fakeAgent(input, mutate=x=>x){
   const state={loads:0,runs:0};
+  const model=Object.freeze({kind:'fake-prebuilt-ollama-model'});
   class Agent{
     constructor(options){
-      assert.equal(options.providerId,'ollama');
-      assert.equal(options.modelId,'qwen3:8b');
-      assert.equal(options.baseUrl,'http://127.0.0.1:11434');
+      assert.equal(options.model,model);
       assert.deepEqual(options.tools,[]);
       assert.deepEqual(options.modelTools,[]);
       assert.deepEqual(options.extensions,[]);
@@ -108,193 +107,24 @@ function fakeAgent(input, mutate=x=>x){
       return mutate({status:'completed',iterations:1,usage:{totalCost:0},outputText,messages:[{role:'user',content:[{type:'text',text:prompt}]},{role:'assistant',content:[{type:'text',text:outputText}]}]});
     }
   }
-  return {state,dependencies:{loadAgent:async()=>{state.loads++;return Agent;},now:()=>0}};
-}
-
-async function prepared(){
- const f=fixture();
-
- const bound=bindApprovedDevelopmentInput(
-  f.raw,f.scope,f.originals
- );
-
- assert.equal(bound.status,'INPUT_BOUND');
-
- const agent=fakeAgent(bound.input);
-
- const result=await evaluateDevelopmentInput(
-  bound.input,agent.dependencies
- );
-
- assert.equal(result.status,'ADAPTER_PROPOSAL_VALID');
-
- return {input:bound.input,result};
-}
-
-async function isolated(fn){
- const root=fs.mkdtempSync(
-  path.join(os.tmpdir(),'zgmini-proposal-test-')
- );
- try{await fn(root);}
- finally{fs.rmSync(root,{recursive:true,force:true});}
-}
-
-
-
-import {
- recoverDevelopmentDelivery,
- recoverInstalledDevelopmentDelivery
-} from '../controller/cline-development-delivery-recovery.mjs';
-
-import {
- publicPcReportProjection
-} from '../controller/common.mjs';
-
-import {
- deployableControllerTreePaths
-} from '../tools/maintenance-contract.mjs';
-
-async function deliveryFixture(fn){
- await isolated(async temp=>{
-  const root=fs.realpathSync.native(temp);
-  const p=await prepared();
-
-  const requestId=p.input.request.requestId;
-  const sourceSha=p.input.request.sourceSha;
-  const jobId='run-6568001-1-seat-1';
-
-  const workspace=path.join(root,'jobs',jobId);
-  const ledger=path.join(root,'ledger');
-
-  fs.mkdirSync(workspace,{recursive:true});
-  fs.mkdirSync(ledger);
-
-  const proposal=storeDevelopmentProposal(
-   workspace,p.input,p.result
-  );
-
-  assert.equal(proposal.status,'PROPOSAL_STORED');
-
-  const artifact=path.join(
-   workspace,proposal.fileName
-  );
-
-  const bytes=fs.readFileSync(artifact);
-
-  assert.equal(hash(bytes),proposal.sha256);
-  assert.equal(bytes.length,proposal.bytes);
-
-  const report={
-   schema:'ZGMINI_PC_RESULT_V1',
-   jobId,
-   requestId,
-   operation:'cline-development-proposal',
-   sourceRepository:'ansqhd5774-Choi/zgmini',
-   requestedSourceSha:sourceSha,
-   actualExecutionSha:sourceSha,
-   status:'PASS',
-   code:'DEV_PROPOSAL_LOCAL_VERIFIED',
-   protectedStateUnchanged:true,
-   operationalWrites:0,
-   providerCalls:null,
-   modelInferenceCalls:null,
-   seat:1,
-   result:{
-    status:'PASS',
-    code:'DEV_PROPOSAL_LOCAL_VERIFIED',
-    proposalOnly:true,
-    proposal
-   }
-  };
-
-  const ledgerFile=path.join(
-   ledger,requestId+'.json'
-  );
-
-  function save(){
-   fs.writeFileSync(
-    ledgerFile,JSON.stringify({report})
-   );
-  }
-
-  save();
-
-  const state={
-   calls:0,
-   puts:0,
-   remote:null,
-   timeout:false,
-   denied:false
-  };
-
-  const repository='repos/ansqhd5774-Choi/zgmini-private-results';
-
-  const endpoint=repository+
-   '/contents/cline-development/'+requestId+
-   '/'+sourceSha+'/'+proposal.sha256+'.json';
-
-  async function api(route,options={}){
-   state.calls++;
-
-   if(state.denied)
-    throw Error('AUTH_UNAVAILABLE');
-
-   if(route===repository){
+  return {state,dependencies:{loadSdk:async()=>{
+    state.loads++;
     return {
-     id:1483026037,
-     owner:{id:327938088},
-     full_name:'ansqhd5774-Choi/zgmini-private-results',
-     private:true,
-     visibility:'private',
-     permissions:{push:true}
+      Agent,
+      createGateway(config){
+        assert.deepEqual(config.providerConfigs,[{
+          providerId:'ollama',
+          modelId:'qwen3:8b',
+          baseUrl:'http://127.0.0.1:11434',
+          timeoutMs:180000
+        }]);
+        return {createAgentModel(selection){
+          assert.deepEqual(selection,{providerId:'ollama',modelId:'qwen3:8b'});
+          return model;
+        }};
+      }
     };
-   }
-
-   assert.equal(route,endpoint);
-
-   if(options.method==='PUT'){
-    state.puts++;
-
-    assert.equal(options.body.sha,undefined);
-
-    state.remote=Buffer.from(
-     options.body.content,'base64'
-    );
-
-    if(state.timeout){
-     state.timeout=false;
-     throw Error('AMBIGUOUS_COMMIT');
-    }
-
-    return {};
-   }
-
-   if(!state.remote)
-    throw Object.assign(Error('missing'),{
-     status:404
-    });
-
-   return {
-    type:'file',
-    size:state.remote.length,
-    sha:createHash('sha1')
-     .update(Buffer.from(
-      'blob '+state.remote.length+'\0'
-     ))
-     .update(state.remote).digest('hex')
-   };
-  }
-
-  const recover=()=>recoverDevelopmentDelivery({
-   root,requestId,api
-  });
-
-  await fn({
-   root,report,save,state,recover,
-   workspace,artifact,bytes,proposal,
-   ledgerFile,requestId,sourceSha
-  });
- });
+  },now:()=>0}};
 }
 
 test('01 actual validated proposal reaches private transport',async()=>{
