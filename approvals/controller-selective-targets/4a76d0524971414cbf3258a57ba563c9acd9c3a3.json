@@ -1,0 +1,34 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575",
+  "targetSha": "4a76d0524971414cbf3258a57ba563c9acd9c3a3",
+  "sourceMainSha": "67b3579303ba8b9b4c482f9eda6e47ccd14ea65a",
+  "targetBranch": "codex/sec-directory-c2eb-preimage-2292-20261214",
+  "customPaths": [
+    "config/operations.json",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "716f0158769de90fa4dd57031906e63ae1ab194ac5ee25c436c20bd5da876044"
+    },
+    {
+      "path": "controller/ionq-d1-readback-readonly.mjs",
+      "sha256": "8b3c925a78f94060dd2c493f375413a6796389fcf0dc5520416a02de40fa10d5"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "5b25ebf23865307fbeef42de8d28110f4dbbc3032949eab89af6f95f9a4c08f6"
+    },
+    {
+      "path": "controller/sec-directory-d1-readback-contract.mjs",
+      "sha256": "46a22fd86486eb4c10ea86142feb440bb5f7988af9b0dd6e3bfa75caf38a12d5"
+    },
+    {
+      "path": "controller/sec-directory-d1-readback-readonly.mjs",
+      "sha256": "c56f6f2b07701e045c9a3a6f970e4b49f63b5818b537db3680efa84d807835eb"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7230"
+}
