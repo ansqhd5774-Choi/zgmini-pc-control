@@ -7,16 +7,22 @@ import {createHash} from 'node:crypto';
 const EXACT_REPLACE_PATHS=new Set(['scripts/pc-writer/local-cycle.mjs','scripts/pc-writer/run-local.mjs']);
 const SEC_CORE_SELECTORS=new Set(['@zgmini:sec-core:entry','@zgmini:sec-core:quota']);
 
-/** Validate bounded insertion operations for native-after preimage manifests and workers. */
+export const WRITER_INSERTION_CONTRACT_VERSION='ZGMINI_WRITER_INSERTIONS_V1';
+
+/** Shared by A staging, native-after preview and B overlay preparation. */
 export function validateInsertions(insertions,{filePath=null}={}){
  if(!Array.isArray(insertions)||insertions.length<1||insertions.length>16)throw Object.assign(Error('WRITER_B_INSERT_COUNT_STOP'),{code:'WRITER_B_INSERT_COUNT_STOP'});
  let total=0;const seen=new Set();
  for(const op of insertions){
-  const valid=op&&typeof op==='object'&&!Array.isArray(op)&&Object.keys(op).sort().join('|')==='anchor|position|text'&&
-   (['before','after'].includes(op.position)||op.position==='replace-exact'&&EXACT_REPLACE_PATHS.has(filePath))&&
-   typeof op.anchor==='string'&&op.anchor.length>=8&&op.anchor.length<=500&&!/[\r\n\0]/.test(op.anchor)&&
-   typeof op.text==='string'&&op.text.length>=2&&op.text.length<=4096&&op.text.endsWith('\n')&&!op.text.includes('\r')&&!op.text.includes('\0');
-  if(!valid)throw Object.assign(Error('WRITER_B_INSERT_CONTRACT_STOP'),{code:'WRITER_B_INSERT_CONTRACT_STOP'});
+  let guardCheck=null;
+  if(!op||typeof op!=='object'||Array.isArray(op)||Object.keys(op).sort().join('|')!=='anchor|position|text')guardCheck='INSERT_OPERATION_SHAPE';
+  else if(!(['before','after'].includes(op.position)||op.position==='replace-exact'&&EXACT_REPLACE_PATHS.has(filePath)))guardCheck='INSERT_POSITION_UNSUPPORTED';
+  else if(typeof op.anchor!=='string'||op.anchor.length<8||op.anchor.length>500)guardCheck='INSERT_ANCHOR_RANGE';
+  else if(/[\r\n\0]/.test(op.anchor))guardCheck='INSERT_ANCHOR_CONTROL_CHARACTER';
+  else if(typeof op.text!=='string'||op.text.length<2||op.text.length>4096)guardCheck='INSERT_TEXT_RANGE';
+  else if(!op.text.endsWith('\n'))guardCheck='INSERT_TEXT_TERMINAL_LF';
+  else if(op.text.includes('\r')||op.text.includes('\0'))guardCheck='INSERT_TEXT_CONTROL_CHARACTER';
+  if(guardCheck)throw Object.assign(Error('WRITER_B_INSERT_CONTRACT_STOP'),{code:'WRITER_B_INSERT_CONTRACT_STOP',guardCheck});
   if(op.position==='replace-exact'&&(op.anchor.startsWith('@zgmini:')||op.text.slice(0,-1)===op.anchor))throw Object.assign(Error('WRITER_B_EXACT_REPLACE_CONTRACT_STOP'),{code:'WRITER_B_EXACT_REPLACE_CONTRACT_STOP'});
   if(op.anchor.startsWith('@zgmini:sec-core:')&&!SEC_CORE_SELECTORS.has(op.anchor))throw Object.assign(Error('WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP'),{code:'WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP'});
   total+=Buffer.byteLength(op.anchor)+Buffer.byteLength(op.text);
