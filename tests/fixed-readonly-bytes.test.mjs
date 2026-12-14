@@ -141,19 +141,20 @@ test('Windows directory-junction swap after realpath and before open fails close
  fs.writeFileSync(file,insideBytes);
  fs.writeFileSync(outsideFile,outsideBytes);
 
- const before=fs.lstatSync(file);
- const outside=fs.statSync(outsideFile);
+ const before=fs.lstatSync(file,{bigint:true});
+ const outside=fs.statSync(outsideFile,{bigint:true});
  const fd=fs.openSync(outsideFile,'r');
  let opened;
- try{opened=fs.fstatSync(fd);}finally{fs.closeSync(fd);}
- const identityAvailable=Number.isSafeInteger(opened.dev)&&
-  Number.isSafeInteger(opened.ino)&&opened.ino>0;
- assert.ok(Number.isSafeInteger(before.dev)&&Number.isSafeInteger(before.ino)&&before.ino>0,
-  'Windows lstat must expose a stable volume/file identity');
+ try{opened=fs.fstatSync(fd,{bigint:true});}finally{fs.closeSync(fd);}
+ const hasFileId=s=>typeof s?.dev==='bigint'&&typeof s?.ino==='bigint'&&s.ino>0n;
+ const identityAvailable=hasFileId(opened);
+ assert.ok(hasFileId(before),
+  'Windows lstat BigInt stats must expose a stable volume/file identity');
  if(identityAvailable){
   assert.notEqual(before.ino,outside.ino,
    'same-volume files must have different file identities');
  }
+ t.diagnostic('WINDOWS_HANDLE_IDENTITY='+(identityAvailable?'AVAILABLE_BIGINT':'UNAVAILABLE_FAIL_CLOSED'));
 
  let swapped=false;
  const fileSystem={
