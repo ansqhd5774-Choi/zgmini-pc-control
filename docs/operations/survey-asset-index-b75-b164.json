@@ -422,28 +422,6 @@
   "entries": [
     {
       "repository": "ansqhd5774-Choi/zgmini-pc-control",
-      "path": "controller/report-upload-verified.mjs",
-      "blobSha": "a8f6c90b23ee43661337d0016ddfaad591cd3736",
-      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
-      "batch": 92,
-      "evidencePath": "docs/operations/shared-skill-new-paths-batch92-6869.md",
-      "evidenceSha": "9e9264f6f804d16b01834b960536506752ff9a91",
-      "status": "VERIFIED",
-      "reason": null,
-      "sourceCommits": [
-        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
-      ],
-      "evidenceOccurrences": [
-        {
-          "batch": 92,
-          "path": "docs/operations/shared-skill-new-paths-batch92-6869.md",
-          "blobSha": "9e9264f6f804d16b01834b960536506752ff9a91",
-          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
-        }
-      ]
-    },
-    {
-      "repository": "ansqhd5774-Choi/zgmini-pc-control",
       "path": "tests/independent-cas-abc-execution.test.mjs",
       "blobSha": "70420114c27270f25eaad95f110eca08c5f22f8c",
       "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
@@ -795,6 +773,28 @@
     },
     {
       "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "tests/w05-r304-report-recovery.test.mjs",
+      "blobSha": "40e05dc89aeee307b356915a60c06c6bcb7c2dce",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 92,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch92-6869.md",
+      "evidenceSha": "9e9264f6f804d16b01834b960536506752ff9a91",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 92,
+          "path": "docs/operations/shared-skill-new-paths-batch92-6869.md",
+          "blobSha": "9e9264f6f804d16b01834b960536506752ff9a91",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
       "path": "tools/independent-cas-install.mjs",
       "blobSha": "dc2f78f2cae19a5bc0dbb78372fe9ff77b243fa6",
       "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
@@ -908,8 +908,8 @@
     "baselinePaths": 328,
     "verifiedAssetVersions": 22,
     "unknownAssetVersions": 0,
-    "uniqueVerifiedControllerPaths": 225,
+    "uniqueVerifiedControllerPaths": 226,
     "uniqueVerifiedProductPaths": 124,
-    "uniqueVerifiedPaths": 349
+    "uniqueVerifiedPaths": 350
   }
 }
