@@ -209,3 +209,12 @@
 - Packet new Blob `b4aec22b91e205fa12ade741a06abb5866b0305c`. Existing Hybrid policy/test and adapter/test remain pinned at control repo commit `9015588ff130c069891e593e685d2144b6bdfc0e`.
 - Six remote input files fetched from immutable pins and matched expected blobs 6/6. Combined expected tests remain 25+39+6=70. Exact Windows execution still outstanding; no 70/70 claim.
 - #6876 comment added with this source-pin alignment evidence. Overall completion remains 8/14 (57.14%); no operating file, Task, DB, provider, scheduler or install changed.
+
+
+## #7140 independent Legacy receipt proof consumer — 2026-12-14 KST
+
+- #7140 is implemented in `codex/7140-legacy-receipt-proof-reader-20261213`; PR #7150 remains open/unmerged. It independently reads the nested `legacyInvocation` envelope, approved source/config/worktree, completion record, entrypoint and three Core proof files; it compares exact Git blobs and rejects changed reads.
+- Hybrid Legacy mode requires the reader proof; Adapter entry `projectArchiveSuccessorActionWithIndependentProof` obtains proof itself, does not trust caller proof, and preserves `executionAuthorized:false` / `effectAuthorized:false`.
+- Scope coverage: 11 Reader + 43 Hybrid + 9 Adapter = 63; Windows-hosted CI has been run. Earlier run #49130766359 had 60/63 due three tests; run #49222033547 62/63 due one unchanged negative-test fixture value. Fixture was corrected (`core-origin-wmi` hash mutation now differs from fixture), and Adapter tests were routed through independent reader entry with valid/missing proof variants.
+- Latest HEAD `f66e06e5b56af9dc3aae67924166d8b776f3dca5`; hosted Windows Sidecar B CI run #49222233549 is currently in progress. No 63/63 claim until its final job completes.
+- Owner PC TEMP-only verifier pins 10 blobs and expects 10 syntax checks + 63 tests; no owner-PC execution evidence received yet. #2296 producer PR and 25/70 Windows packets remain outstanding. No Task/VBS/XML/config/DB/D1/provider/live-data/scheduler/install/Archive-retirement effect performed.
