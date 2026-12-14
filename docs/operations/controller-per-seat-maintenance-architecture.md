@@ -2,6 +2,8 @@
 
 상태: **설계/안전 경계 고정 단계 — 구현·실PC 적용 전**
 
+S1 세부 계약: [불변 Release 경로·좌석별 active-release pointer 설계](controller-per-seat-release-layout-s1.md). 현재 updater의 6-seat drain 조건은 변경하지 않는다.
+
 연결 이슈: [#7466](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7466)
 
 ## 요약
