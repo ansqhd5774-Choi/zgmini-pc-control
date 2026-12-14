@@ -200,7 +200,11 @@ export function validateRequest(request,policy){
  const keys=['schema','requestId','chatId','operation','sourceRepository','sourceBranch','sourceSha'];
  const extra=['preimageManifestPath','preimageManifestSha256'];
  const devExtra=['developmentManifestPath','developmentManifestSha256'];
+ const corePublicationExtra=['coreCycleId','expectedNativeSourceSha'];
  const devScoped=request.operation==='cline-development-proposal';
+ const corePublicationScoped=request.operation==='core-publication-failure-readonly'&&
+  Object.keys(request).length===keys.length+corePublicationExtra.length&&
+  corePublicationExtra.every(k=>Object.hasOwn(request,k));
  const scoped=request.operation==='writer-install-preimage-readonly'&&
   Object.keys(request).length===keys.length+extra.length&&
   extra.every(k=>Object.hasOwn(request,k));
@@ -215,13 +219,24 @@ export function validateRequest(request,policy){
  need(!(pit04&&pit0605)&&!(pit0605&&pit0408Private)
   &&(!pit0408Private||(pit04&&request.pit04Offset===0))
   &&Object.keys(request).length===keys.length+(scoped?extra.length:0)+(devScoped?devExtra.length:0)
+    +(corePublicationScoped?corePublicationExtra.length:0)
     +(pit04?1:0)+(pit0605?1:0)+(pit0408Private?1:0)
   &&keys.every(k=>Object.hasOwn(request,k))
   &&(!devScoped||devExtra.every(k=>Object.hasOwn(request,k)))
+  &&(!corePublicationScoped||corePublicationExtra.every(k=>Object.hasOwn(request,k)))
   &&Object.keys(request).every(k=>keys.includes(k)||(scoped&&extra.includes(k))||(devScoped&&devExtra.includes(k))
+    ||(corePublicationScoped&&corePublicationExtra.includes(k))
     ||(pit04&&k==='pit04Offset')||(pit0605&&k==='pit0605Raw')
     ||(pit0408Private&&k==='pit0408Private')),
   'REQUEST_FIELDS');
+ if(corePublicationScoped){
+  need(typeof request.coreCycleId==='string'&&
+   /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.coreCycleId),
+   'CORE_PUBLICATION_CYCLE_ID');
+  need(typeof request.expectedNativeSourceSha==='string'&&
+   /^[a-f0-9]{40}$/.test(request.expectedNativeSourceSha),
+   'CORE_PUBLICATION_SOURCE_SHA');
+ }
  if(pit04)need(Number.isSafeInteger(request.pit04Offset)&&request.pit04Offset>=0
    &&request.pit04Offset<=50000,'PIT04_OFFSET_INVALID');
  if(pit0605)need(request.pit0605Raw===true,'PIT0605_FLAG_INVALID');
