@@ -28,7 +28,7 @@ const configSafe=c=>SHA40.test(c?.source??'')&&
 
 // Reuse the same fixed, already installed Writer checkout and git integrity
 // checks as the separate W01/W04 A-grade D1 readbacks.
-function approvedCheckout(dataRoot,config,fileSystem){
+export function approvedCheckout(dataRoot,config,fileSystem=fs){
  const fixed=path.resolve(dataRoot,'..','projects','zgmini-earnings-history-pc-release');
  let root;
  try{
