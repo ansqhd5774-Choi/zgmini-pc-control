@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {SDK_HASHES} from '../controller/cline-development-sdk-integrity.mjs';
 
 import {
  bindApprovedDevelopmentInput
@@ -254,4 +256,10 @@ test('approved chain validates SDK proposal without production execution',async(
   Object.hasOwn(checked.changes[0],'content'),
   false
  );
+});
+
+test('pinned SDK hash matches controller SDK source',()=>{
+ const source=readFileSync(new URL('../controller/cline-development-sdk.mjs',import.meta.url));
+ const actual=hash(source);
+ assert.equal(actual,SDK_HASHES['cline-development-sdk.mjs']);
 });
