@@ -1,0 +1,23 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575",
+  "targetSha": "b480048421bd2750c27b7ed0bbf7d7208963204c",
+  "sourceMainSha": "e2ef93462cb6030adb9494814b8c3cba6e9ea89b",
+  "targetBranch": "codex/cline-ollama-install-core-status-postcheck-20261214",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/cline-communication-readonly.mjs",
+      "sha256": "a24f7b663ec20b65298701f5f087b14482b8fe0153be444ed917c174329e3906"
+    },
+    {
+      "path": "controller/cline-development-sdk-integrity.mjs",
+      "sha256": "318243f528387539740bdc5c6bb9eb819afdc2c17d35f6a3aec92a0e213a083d"
+    },
+    {
+      "path": "controller/cline-development-sdk.mjs",
+      "sha256": "66031182ab401a495aa47227f6e4b2592e22351096203120b3e3abf49f594d7a"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7228"
+}
