@@ -2,6 +2,7 @@ name: Independent CAS Source Tests
 on:
   pull_request:
     paths:
+      - 'controller/core-source-context.mjs'
       - 'controller/pc-source-readonly.mjs'
       - 'controller/preimage-manifest-contract.mjs'
       - 'controller/insert-only-patch.mjs'
