@@ -158,9 +158,11 @@ try {
     if (!$OperationRegistrationVerified) { throw 'LEGACY_A_OPERATION_REGISTRATION_INVALID' }
 
     $OperationsText = [IO.File]::ReadAllText($OperationsPath)
-    $ImportPattern = "(?m)^import \\{readLegacyCoreInvocationProof,projectLegacyCoreInvocationProof\\} from './legacy-core-invocation-readonly\\.mjs';$"
-    $DispatchPattern = "if\\(request\\.operation==='legacy-core-invocation-proof-readonly'\\)\\s*return projectLegacyCoreInvocationProof\\(readLegacyCoreInvocationProof\\(\\)\\);"
-    $ImportCount = [regex]::Matches($OperationsText, $ImportPattern).Count
+    $ImportLine = "import {readLegacyCoreInvocationProof,projectLegacyCoreInvocationProof} from './legacy-core-invocation-readonly.mjs';"
+    $DispatchHeader = "if(request.operation==='legacy-core-invocation-proof-readonly')"
+    $DispatchReturn = "return projectLegacyCoreInvocationProof(readLegacyCoreInvocationProof());"
+    $ImportCount = [regex]::Matches($OperationsText, [regex]::Escape($ImportLine)).Count
+    $DispatchPattern = [regex]::Escape($DispatchHeader) + '\s*' + [regex]::Escape($DispatchReturn)
     $DispatchCount = [regex]::Matches($OperationsText, $DispatchPattern).Count
     $OperationDispatchVerified = ($ImportCount -eq 1 -and $DispatchCount -eq 1)
     if (!$OperationDispatchVerified) {

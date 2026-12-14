@@ -34,3 +34,5 @@ The reader's direct dependency `controller/core-runtime-source-readonly.mjs` is 
 - Requires 13 Node syntax checks, exact Grade A/light/60s registry and fixed dispatch checks, helper 10 (one narrowly permitted Windows symlink EPERM skip), Reader 11, Hybrid 43, Adapter 9, A-operation projection 4; total 77 completed.
 - It uses only a unique TEMP directory, verifies local Git blob hashes, runs tests, and deletes TEMP. It does not read the live receipt, start a Task, access production DB/provider, or change operating files.
 - Owner PC execution is still required; packet preparation is not a PASS result.
+
+Packet Blob SHA-1 (Git): `PENDING_BLOB`.
