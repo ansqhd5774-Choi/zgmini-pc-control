@@ -289,3 +289,10 @@ test('26 malformed input fails closed', () => {
     ['error', 'status']
   );
 });
+
+test('27 invalid JavaScript module prose is rejected after hash and patch validation', () =>
+  rejectCase((i,r) => {
+    const item = r.patch.changes[0];
+    item.content += "\\nTest A: model instruction text is not JavaScript.\\n";
+    item.afterSha256 = sha(item.content);
+  }, 'PROPOSAL_SYNTAX_INVALID'));

@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import {CLINE_DEVELOPMENT_CAPABILITIES as caps} from './cline-development-request-contract.mjs';
 import {
   prepareClineDevelopment,
@@ -23,6 +24,25 @@ const reject = error => ({
   status: 'RESULT_INVALID',
   error
 });
+
+// Parse proposal modules with the pinned Node runtime only. This is syntax
+// checking, not source execution, test execution, or patch application.
+function validModuleSyntax(content) {
+  try {
+    execFileSync(process.execPath, [
+      '--check', '--input-type=module'
+    ], {
+      input: content,
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 5000,
+      maxBuffer: 64 * 1024
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function validateDevelopmentResult(input, result) {
   try {
@@ -126,6 +146,11 @@ export function validateDevelopmentResult(input, result) {
     for (let i = 0; i < checked.changes.length; i++) {
       const expected = checked.changes[i];
       const actual = patch.changes[i];
+
+      if (expected.path.endsWith('.mjs') &&
+          !validModuleSyntax(expected.content)) {
+        return reject('PROPOSAL_SYNTAX_INVALID');
+      }
 
       if (expected.path !== actual.path ||
           expected.beforeSha256 !== actual.beforeSha256 ||
