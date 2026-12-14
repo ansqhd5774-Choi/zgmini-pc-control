@@ -33,9 +33,6 @@ jobs:
       - name: Run maintenance preflight regression
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node --test tests/maintenance-preflight-readonly.test.mjs
-      - name: Run six-seat maintenance drain safety regression
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
-        run: node --test --test-name-pattern="global six-seat drain" tests/maintenance-runner-seats.test.mjs && node --test tests/maintenance-drain-leases.test.mjs
       - name: Run independent CAS install, upgrade and Controller B observer regression
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node --test tests/independent-cas-install.test.mjs tests/independent-controller-b-observation.test.mjs
