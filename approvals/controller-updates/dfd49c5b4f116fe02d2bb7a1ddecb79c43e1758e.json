@@ -45,7 +45,7 @@
   "selectiveSource": {
     "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
     "branch": "codex/6846-legacy-live-proof-overlay-20261215-r8",
-    "mainSha": "580a94a183bd66105b8d5f1e3ba222f3c6bac19e",
+    "mainSha": "514a22133a54383ccd52735acc12142f6667742a",
     "customPaths": [
       "config/operations.json",
       "controller/operations.mjs"
