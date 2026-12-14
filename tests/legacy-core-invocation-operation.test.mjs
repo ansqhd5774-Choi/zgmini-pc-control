@@ -11,7 +11,7 @@ const h=n=>String(n).repeat(64);
 const proof=()=>({
  status:'VERIFIED',code:'LEGACY_CORE_INVOCATION_PROOF_VERIFIED',
  independentProofVerified:true,evidenceKind:'INDEPENDENT_CHECKOUT_FILE_READ',
- sourceSha:source,coreCycleId:cycle,
+ receiptObjectSha256:h(8),sourceSha:source,coreCycleId:cycle,
  receiptSha256:h(1),completionSha256:h(2),configSha256:h(3),
  coreEntrypointSha256:h(4),
  coreProofFileSha256:{
@@ -30,6 +30,7 @@ test('projection returns bounded proof summary and never publishes raw receipt o
  assert.equal(out.code,'LEGACY_CORE_INVOCATION_RECEIPT_VERIFIED');
  assert.equal(out.source,source);
  assert.equal(out.coreCycleId,cycle);
+ assert.equal(out.receiptObjectSha256,h(8));
  assert.equal(out.proofFileHashes.length,3);
  assert.equal(out.receiptRecordedAt,'2026-12-14T06:00:00.000Z');
  assert.equal(out.receiptAgeMs,5000);
@@ -45,6 +46,9 @@ test('missing, malformed or unverified live receipt remains STATE_UNKNOWN',()=>{
  for(const input of [
   null,
   {status:'UNVERIFIED',code:'LEGACY_RECEIPT_JSON_INVALID'},
+  {...proof(),independentProofVerified:false},
+  {...proof(),evidenceKind:'CALLER_SUPPLIED'},
+  {...proof(),receiptObjectSha256:'invalid'},
   {...proof(),receiptAgeMs:-1},
   {...proof(),coreProofFileSha256:{'core-cycle-id.mjs':h(5)}},
  ]){
