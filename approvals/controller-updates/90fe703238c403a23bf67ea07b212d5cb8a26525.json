@@ -1,0 +1,47 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "6904ff88b0afb9e17076556b604f0d18c112a067",
+  "targetSha": "90fe703238c403a23bf67ea07b212d5cb8a26525",
+  "allowFiles": [
+    {
+      "path": "controller/cline-development-child.mjs",
+      "sha256": "35b2ab3ffe80eda79d1c89d1bcbeb96e6d7fbd47abd7fa64cef5817ce1961a4c"
+    },
+    {
+      "path": "controller/cline-development-sdk-integrity.mjs",
+      "sha256": "ec914469e15d5ef8c1181e2e9660b2b91254129a6912d545b2b3f18c613524b1"
+    },
+    {
+      "path": "controller/cline-development-sdk.mjs",
+      "sha256": "f0cee4e9e6a933ab35740c09c66467b1394ca1cc477bb1348be61eb94e8a2359"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/cline-sdk-gateway-runtime-6904-singlecommit-20261214",
+    "mainSha": "9bb9b21ef39b6e291df830b2c906f23aaaa9fee9",
+    "customPaths": []
+  },
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7358"
+  },
+  "checks": {
+    "targetSha": "90fe703238c403a23bf67ea07b212d5cb8a26525",
+    "status": "PASS",
+    "manifestSha256": "b170c1d41db0b70245578c16aaf9d0a52b3e6415dd8d5bb4b0a0e0d59313857c"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "6904ff88b0afb9e17076556b604f0d18c112a067"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "9bb9b21ef39b6e291df830b2c906f23aaaa9fee9"
+}
