@@ -150,9 +150,7 @@ test('07 bounded stderr stage marker survives Host timeout without exposing raw 
   env:{},
   timers
  });
- child.stderr.write('PRIVATE_TOKEN=never-return-this\\n');
- child.stderr.write('ZGMINI_CLINE_STAGE_V1 {"stage":"SDK_AGENT_RUN_STARTED"}\\n');
- await new Promise(resolve=>setImmediate(resolve));
+ child.stderr.emit('data',Buffer.from('PRIVATE_TOKEN=never-return-this\nZGMINI_CLINE_STAGE_V1 {"stage":"SDK_AGENT_RUN_STARTED"}\n'));
  assert.equal(scheduled.length,1);
  scheduled[0].fn();
  const result=await resultPromise;
