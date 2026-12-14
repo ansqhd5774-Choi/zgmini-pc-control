@@ -65,7 +65,7 @@
 - 계획 원장 최종화 HEAD `a72b5e8f6a8a1aee47694f642c15de803c82f04d`: run `49237163211`, job `151474697098`, success. Source regression 904 tests / 899 pass / 5 skipped / 0 fail. 변경분은 문서 및 완료 원장 정리다.
 - #6869 브랜치 squash merge commit `59e876f16dbbadf4772a753c3e46962371f5d45a`에서 파일 원격 readback 확인. Combined status는 별도 항목을 반환하지 않았으므로 병합 commit의 독립 CI 완료 여부를 PASS로 주장하지 않는다.
 
-기능 개발·검증 및 #6869 브랜치 통합: **완료**. #6869 후속 조사 Batch175도 완료했으며, 다음은 Batch179이다. Batch175는 B174까지의 원장·색인·체크포인트를 계승하고 신규 자산 9개만 조사했다.
+기능 개발·검증 및 #6869 브랜치 통합: **완료**. #6869 후속 조사 Batch175도 완료했으며, 다음은 Batch180이다. Batch175는 B174까지의 원장·색인·체크포인트를 계승하고 신규 자산 9개만 조사했다.
 
 
 ## #6869 Batch175 downstream survey reference
@@ -117,3 +117,17 @@
 - Key boundaries: sidecar publication is multi-key/non-atomic and requires readback after unknown outcomes; current READY score is distinct from optional historical reconstruction; current-vintage is not PIT; R3/R4 public contracts remain version-specific.
 - No source/test/DB/provider/publication/operating changes.
 - Next: **Batch179**, preserve B75–178 evidence and exclude all eight Batch178 paths.
+
+
+## #6869 Batch179 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch179 ledger: `docs/operations/shared-skill-new-paths-batch179-6869.md`, create commit `450dcd43c0df87cc6ac5917b03d43d7cb295f809`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: 105 fetched records (2 B75 baseline indexes, 85 B76–164 manifest ledgers, 4 B81/B83/B89/B98 special records, 14 B165–178 delta ledgers) plus exact checks of consolidated B76–164 index. All eight selected Product paths had zero exact mentions. Excluded QFR R4 draft and Rate R2 provider because they already occur in B75 product/asset index; excluded earnings-risk raw source because Batch174 had mentioned it.
+- Eight complete Product source bodies reviewed; Contents API blob SHAs and technical boundaries are recorded in Batch179 ledger.
+- Accounting: **671/3,485 = 19.25%**, Controller 292 / Product 379; remaining 2,814.
+- Survey scope: Employment R4 BED quarterly provider/runtime; paid MarketParquet daily/hourly archive; GMH-only R178 rights/CAS publication boundary; AI semiconductor private readiness; optional theme cycle; archived R10 history one-shot path.
+- Critical boundaries: commercial rights remain provider-specific; private parity is not publish authorization; BLS BED retrieval time is not PIT availability; CAS/one-shot D1 paths need independent approvals and readback.
+- No source/test/DB/provider/publication/operational changes.
+- Next: **Batch180**, exclude all eight Batch179 paths and preserve B75–179 pins.
