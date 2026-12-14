@@ -1714,8 +1714,8 @@ function Show-ZgProviderHealth {
         Write-Host ('집계 조회 미확인: '+$public.Status) -ForegroundColor Yellow
     }
 
-    # Only the functional evidence determines current provider health. An
-    # unresolved route receipt is retained history, not a second health verdict.
+    # Only functional evidence determines current provider health.
+    # Unresolved route receipts remain available as explicit transport history.
     if ($TransportDetails) { Show-ZgTransportHistory }
     # Surface the existing exact local functional-role evidence beside the public counts.
     Show-ZgFunctionalDetails $public
