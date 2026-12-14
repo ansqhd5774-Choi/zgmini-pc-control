@@ -15,7 +15,7 @@ $Temp = Join-Path $env:TEMP ('ZGMINI-6846-LEGACY-OVERLAY-R5-' + [guid]::NewGuid(
 
 $Specs = @(
     @{ Path = 'controller/fixed-readonly-bytes.mjs'; Blob = '44658aa767e66643b2c4472bceb1dd4c87ee3fee'; Syntax = $true },
-    @{ Path = 'tests/fixed-readonly-bytes.test.mjs'; Blob = 'a89f42b9369a191fc9026e49a243ea80c4cf65e1'; Syntax = $true },
+    @{ Path = 'tests/fixed-readonly-bytes.test.mjs'; Blob = '96368cf76d69a4dbc76a8b9384c0a5eabd9e23d8'; Syntax = $true },
     @{ Path = 'controller/legacy-core-invocation-readonly.mjs'; Blob = '930a86e8007362894c5c6a2935a9fa42c8263012'; Syntax = $true },
     @{ Path = 'tests/legacy-core-invocation-readonly.test.mjs'; Blob = 'd47044d4dffeb9fa64d99b72c0258a5919daaaaf'; Syntax = $true },
     @{ Path = 'tests/legacy-core-invocation-hybrid-bridge.test.mjs'; Blob = '77c137de8e0bd96ef3a9b1ddd002f7a24d8982be'; Syntax = $true },
