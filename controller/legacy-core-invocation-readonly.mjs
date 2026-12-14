@@ -183,7 +183,8 @@ export function readLegacyCoreInvocationProof({
   const config=safeJson(configBytes,'LEGACY_RECEIPT_CONFIG_JSON_INVALID');
   const envelope=safeJson(receiptBytes,'LEGACY_RECEIPT_JSON_INVALID');
   const receipt=envelope.legacyInvocation;
-  if(typeof envelope.at!=='string'||!Number.isFinite(Date.parse(envelope.at)))
+  const envelopeAtMs=typeof envelope.at==='string'?Date.parse(envelope.at):NaN;
+  if(!Number.isFinite(envelopeAtMs)||envelopeAtMs>Date.now()+60000)
    return fail('LEGACY_RECEIPT_ENVELOPE_TIME_INVALID');
   const completion=safeJson(completionBytes,'LEGACY_RECEIPT_COMPLETION_JSON_INVALID');
   if(envelope.status!=='CHILD_EXIT_OBSERVED'||envelope.exitCode!==0||
@@ -214,6 +215,9 @@ export function readLegacyCoreInvocationProof({
    completionSha256,configSha256,
   });
   if(first.status!=='VERIFIED')return first;
+  const completionAtMs=isoMs(receipt.completedAt);
+  if(!Number.isFinite(completionAtMs)||envelopeAtMs<completionAtMs)
+   return fail('LEGACY_RECEIPT_ENVELOPE_PRECEDES_COMPLETION');
   // Re-read every record, every producer file and approved source identity.
   // Any concurrent replacement or source/config drift invalidates the proof.
   const configAgain=read(CONFIG_FILE,DATA_ROOT,65536);
@@ -234,7 +238,10 @@ export function readLegacyCoreInvocationProof({
   const identityAgain=identityReader(SOURCE_ROOT,{configFile:CONFIG_FILE});
   if(JSON.stringify(identityAgain)!==JSON.stringify(identity))
    return fail('LEGACY_RECEIPT_SOURCE_IDENTITY_CHANGED_DURING_READ');
+  const observedAt=new Date().toISOString();
   return Object.freeze({...first,receipt,receiptObjectSha256:digest(Buffer.from(JSON.stringify(receipt),'utf8')),
+   receiptRecordedAt:new Date(envelopeAtMs).toISOString(),
+   receiptAgeMs:Math.max(0,Date.now()-envelopeAtMs),observedAt,
    checkpoint:{receiptSha256,completionSha256,configSha256,
     sourceSha:identity.sourceSha,proofHashes:Object.freeze(hashes)}});
  }catch(error){
