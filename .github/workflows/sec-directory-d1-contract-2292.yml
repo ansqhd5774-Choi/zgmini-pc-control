@@ -2,6 +2,8 @@ name: SEC Directory D1 Contract 2292
 on:
   pull_request:
     paths:
+      - 'controller/fixed-readonly-bytes.mjs'
+      - 'tests/fixed-readonly-bytes.test.mjs'
       - 'controller/sec-directory-d1-readback-contract.mjs'
       - 'controller/company-sec-evidence-projection.mjs'
       - 'controller/company-sec-evidence-projection.test.mjs'
@@ -13,7 +15,7 @@ on:
       - 'config/operations.json'
       - 'tests/sec-directory-d1-readback-contract-2292.test.mjs'
       - 'tests/sec-directory-d1-readback-native-2292.test.mjs'
-      - 'tests/sec-directory-publication-ledger-readonly-2292.test.mjs'
+      - 'tests/sec-directory-publication-ledger-readonly-2292.test.mjs tests/fixed-readonly-bytes.test.mjs'
       - 'tests/sec-native-preflight-evidence-2292.test.mjs'
       - 'tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1'
       - '.github/workflows/sec-directory-d1-contract-2292.yml'
@@ -31,6 +33,7 @@ jobs:
           node-version: '22'
       - name: Validate registered operation and syntax
         run: |
+          node --check controller/fixed-readonly-bytes.mjs
           node --check controller/sec-directory-d1-readback-contract.mjs
           node --check controller/company-sec-evidence-projection.mjs
           node --check controller/writer-publication-evidence-readonly.mjs
