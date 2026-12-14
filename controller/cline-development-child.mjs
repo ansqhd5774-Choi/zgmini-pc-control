@@ -5,6 +5,37 @@ import { loadPinnedSdk } from './cline-development-sdk-integrity.mjs';
 
 const INPUT_LIMIT = 512 * 1024;
 const OUTPUT_LIMIT = 1024 * 1024;
+const STAGE_EVENTS = new Set([
+  'CHILD_INPUT_READ_STARTED',
+  'CHILD_INPUT_READ_COMPLETED',
+  'SDK_PIN_LOAD_STARTED',
+  'SDK_PIN_LOAD_COMPLETED',
+  'SDK_PIN_LOAD_FAILED',
+  'SDK_INPUT_PREPARE_STARTED',
+  'SDK_INPUT_PREPARE_COMPLETED',
+  'SDK_RUN_ENTERED',
+  'SDK_RUN_RETURNED',
+  'SDK_INPUT_VALIDATION_STARTED',
+  'SDK_INPUT_VALIDATION_COMPLETED',
+  'SDK_PACKAGE_LOAD_STARTED',
+  'SDK_PACKAGE_LOAD_COMPLETED',
+  'SDK_PACKAGE_LOAD_FAILED',
+  'SDK_GATEWAY_CREATE_STARTED',
+  'SDK_GATEWAY_CREATE_COMPLETED',
+  'SDK_GATEWAY_CREATE_FAILED',
+  'SDK_MODEL_BINDING_COMPLETED',
+  'SDK_MODEL_BINDING_FAILED',
+  'SDK_AGENT_CONSTRUCTION_COMPLETED',
+  'SDK_AGENT_CONSTRUCTION_FAILED',
+  'SDK_AGENT_RUN_STARTED',
+  'SDK_AGENT_RUN_COMPLETED',
+  'SDK_AGENT_RUN_FAILED',
+  'SDK_RESULT_DECODED'
+]);
+const reportStage = stage => {
+  if (!STAGE_EVENTS.has(stage)) return;
+  try { process.stderr.write('ZGMINI_CLINE_STAGE_V1 '+JSON.stringify({stage})+'\n'); } catch {}
+};
 const rejected = code => ({status:'REJECTED',code});
 const failed = code => ({status:'FAILED',code});
 const exact = (value, fields) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === fields.length && fields.every(k=>Object.hasOwn(value,k));
@@ -28,19 +59,24 @@ export async function readDevelopmentInput(stream) {
 
 // The second argument is callable test code, never deserialized input.
 // Real provider execution is not enabled by this module yet.
-export async function evaluateDevelopmentInput(input, testDependencies) {
+export async function evaluateDevelopmentInput(input, testDependencies={}) {
   if (!exact(input,['request','spec','originals'])) return rejected('INVALID_INPUT_ENVELOPE');
+  const stage=typeof testDependencies.onStage==='function'?testDependencies.onStage:()=>{};
+  try { stage('SDK_PIN_LOAD_STARTED'); } catch {}
   let sdk;
   try { sdk=await loadPinnedSdk(); }
-  catch { return failed('SDK_IMPORT_FAILED'); }
+  catch { try { stage('SDK_PIN_LOAD_FAILED'); } catch {} return failed('SDK_IMPORT_FAILED'); }
+  try { stage('SDK_PIN_LOAD_COMPLETED'); } catch {}
   if (sdk.status!=='PASS') return sdk;
   try {
+    try { stage('SDK_INPUT_PREPARE_STARTED'); } catch {}
     const ready=sdk.prepare(input);
+    try { stage('SDK_INPUT_PREPARE_COMPLETED'); } catch {}
     if (ready.status!=='ADAPTER_READY') return ready;
-    if (!testDependencies || typeof testDependencies.loadSdk!=='function') {
+    if (typeof testDependencies.loadSdk!=='function') {
       return {status:'BLOCKED',code:'APPROVAL_BINDING_NOT_READY'};
     }
-    return await sdk.run(input,{loadSdk:testDependencies.loadSdk,now:testDependencies.now??Date.now});
+    return await sdk.run(input,{loadSdk:testDependencies.loadSdk,now:testDependencies.now??Date.now,onStage:stage});
   } catch { return failed('SDK_EVALUATION_FAILED'); }
 }
 
@@ -49,33 +85,43 @@ export async function evaluateDevelopmentInput(input, testDependencies) {
  * The caller establishes approval before invoking this function.
  * This is not an independent OS security boundary.
  */
-export async function executeControllerApprovedInput(input) {
+export async function executeControllerApprovedInput(input,onStage=()=>{}) {
   if (!exact(input,['request','spec','originals'])) {
     return rejected('INVALID_INPUT_ENVELOPE');
   }
 
   try {
+    try { onStage('SDK_PIN_LOAD_STARTED'); } catch {}
     const sdk=await loadPinnedSdk();
+    try { onStage('SDK_PIN_LOAD_COMPLETED'); } catch {}
 
     if(sdk.status!=='PASS') return sdk;
 
     const snapshot=structuredClone(input);
+    try { onStage('SDK_INPUT_PREPARE_STARTED'); } catch {}
     const ready=sdk.prepare(snapshot);
+    try { onStage('SDK_INPUT_PREPARE_COMPLETED'); } catch {}
 
     if(ready.status!=='ADAPTER_READY') return ready;
 
-    return await sdk.run(snapshot);
+    try { onStage('SDK_RUN_ENTERED'); } catch {}
+    const result=await sdk.run(snapshot,{onStage});
+    try { onStage('SDK_RUN_RETURNED'); } catch {}
+    return result;
   } catch {
     return failed('SDK_EVALUATION_FAILED');
   }
 }
 
 export async function runChild(stream,controllerApproved=false) {
+  const onStage=controllerApproved?reportStage:()=>{};
+  try { onStage('CHILD_INPUT_READ_STARTED'); } catch {}
   const parsed=await readDevelopmentInput(stream);
+  try { onStage('CHILD_INPUT_READ_COMPLETED'); } catch {}
   if(parsed.status!=='READY') return parsed;
   return controllerApproved
-    ? executeControllerApprovedInput(parsed.input)
-    : evaluateDevelopmentInput(parsed.input);
+    ? executeControllerApprovedInput(parsed.input,onStage)
+    : evaluateDevelopmentInput(parsed.input,{onStage});
 }
 
 if(process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url) {

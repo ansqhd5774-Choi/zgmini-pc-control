@@ -6,6 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {openSqliteReadonly} from './common.mjs';
 import {gunzipSync} from 'node:zlib';
+import {inspectEarningsCCheckpoint} from './earnings-c-checkpoint-readonly.mjs';
 
 const DB_NAMES=Object.freeze(['core','history']);
 const TABLES=Object.freeze({
@@ -260,7 +261,7 @@ function inspectDb(file,root,{filesystem=fs,openDatabase=openSqliteReadonly}={})
    tableAvailability:Object.fromEntries(Object.entries(TABLES).map(([k,v])=>[k,tables.has(v)])),
    batch:null,employment:null,employmentR6:null,breadth:null,breadthUniverse:null,
    earningsUniverse:null,consumption:null,publicFeeds:null,census2027Diagnostic:null,
-   treasuryTawsInput:null,r54StoredEvent:null};
+   treasuryTawsInput:null,earningsCompanionC:null,r54StoredEvent:null};
   // R54 probe must never invalidate unrelated source inventory results.
   queryStage='R54_STORED_SNAPSHOT';
   try{out.r54StoredEvent=r54StoredEventSummary(db,tables);}
@@ -307,6 +308,9 @@ function inspectDb(file,root,{filesystem=fs,openDatabase=openSqliteReadonly}={})
    const x=row('SELECT trade_date,member_count FROM market_score_breadth_b1_r3_universe_v1 ORDER BY trade_date DESC LIMIT 1');
    out.breadthUniverse={latestTradeDate:stamp(x?.trade_date),reportedMemberCount:integer(x?.member_count)};
   }
+  // An independent, fixed-key BLS receipt; a missing C dataset must never
+  // fail inventory checks for other source families.
+  out.earningsCompanionC=inspectEarningsCCheckpoint(db);
   if(has('earningsUniverse')){
    queryStage='EARNINGS_UNIVERSE';
    const x=row('SELECT period_end,security_count,issuer_count,retrieved_at FROM market_score_earnings_e1_r3_universe_v1 ORDER BY period_end DESC LIMIT 1');
