@@ -29,7 +29,7 @@ export function projectLegacyCoreInvocationOperation(proof,{nowMs=Date.now()}={}
  if(!SHA40.test(source??'')||!/^([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.test(coreCycleId??'')||
   !receiptRecordedAt||![receiptSha256,completionSha256,configSha256,coreEntrypointSha256].every(x=>SHA64.test(x??''))||
   !Number.isSafeInteger(proof.receiptAgeMs)||proof.receiptAgeMs<0||
-  !Array.isArray(proof.coreProofFileSha256))return unknown('LEGACY_RECEIPT_PROJECTION_INPUT_INVALID',observedAt);
+  !proof.coreProofFileSha256||typeof proof.coreProofFileSha256!=='object'||Array.isArray(proof.coreProofFileSha256))return unknown('LEGACY_RECEIPT_PROJECTION_INPUT_INVALID',observedAt);
  const proofFileHashes=Object.entries(proof.coreProofFileSha256??{}).map(([name,sha256])=>({
   path:name,sha256
  }));
