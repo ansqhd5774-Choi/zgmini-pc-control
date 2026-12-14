@@ -415,9 +415,9 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 65,
+    "verifiedAssetVersions": 66,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 117
+    "unreconciledReportedDelta": 116
   },
   "entries": [
     {
@@ -658,6 +658,28 @@
           "batch": 104,
           "path": "docs/operations/shared-skill-new-paths-batch104-6869.md",
           "blobSha": "4c67bc93a96562a7e202c051ba1900651387000c",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "ci-approval/native-publisher-entry.mjs",
+      "blobSha": "136fb4f2816ff999efd39e337841cbf05fe4e82a",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 120,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch120-6869.md",
+      "evidenceSha": "975c2dead5b168006ec729db366b13130d6ff38b",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 120,
+          "path": "docs/operations/shared-skill-new-paths-batch120-6869.md",
+          "blobSha": "975c2dead5b168006ec729db366b13130d6ff38b",
           "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
         }
       ]
@@ -1852,10 +1874,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 65,
+    "verifiedAssetVersions": 66,
     "unknownAssetVersions": 0,
-    "uniqueVerifiedControllerPaths": 268,
+    "uniqueVerifiedControllerPaths": 269,
     "uniqueVerifiedProductPaths": 124,
-    "uniqueVerifiedPaths": 392
+    "uniqueVerifiedPaths": 393
   }
 }
