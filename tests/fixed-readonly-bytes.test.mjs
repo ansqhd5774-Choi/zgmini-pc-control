@@ -21,7 +21,7 @@ test('fixed bounded file returns only exact bytes without writing',t=>{
  fs.writeFileSync(f.file,value);
  const before=fs.statSync(f.file);
  const result=f.read();
- assert.equal(result.ok,true);
+ assert.equal(result.ok,true,JSON.stringify({reason:result.reason,file:f.file,root:f.allowed,realpath:fs.realpathSync.native(f.file)}));
  assert.equal(result.bytes.toString('utf8'),value);
  const after=fs.statSync(f.file);
  assert.equal(before.size,after.size);
@@ -84,24 +84,112 @@ test('rejects mutation detected after the file was read',t=>{
 });
 test('opened handle with invalid size retains the original size error classification',t=>{
  const f=fixture(t);fs.writeFileSync(f.file,'{"safe":true}');
- const oversized={...fs,fstatSync:fd=>{
-  const s=fs.fstatSync(fd);
-  return Object.assign(Object.create(s),{size:2049});
- }};
+ const stable=(s,extra={})=>Object.assign(Object.create(s),{
+  dev:1,ino:101,...extra
+ });
+ const oversized={
+  ...fs,
+  lstatSync:file=>stable(fs.lstatSync(file)),
+  fstatSync:fd=>stable(fs.fstatSync(fd),{size:2049})
+ };
  assert.deepEqual(f.read({fileSystem:oversized}),{ok:false,reason:'SIZE_INVALID'});
- const empty={...fs,fstatSync:fd=>{
-  const s=fs.fstatSync(fd);
-  return Object.assign(Object.create(s),{size:0});
- }};
+ const empty={
+  ...fs,
+  lstatSync:file=>stable(fs.lstatSync(file)),
+  fstatSync:fd=>stable(fs.fstatSync(fd),{size:0})
+ };
  assert.deepEqual(f.read({fileSystem:empty}),{ok:false,reason:'SIZE_INVALID'});
 });
 test('malformed options and forced I/O errors fail without source leakage',t=>{
  const f=fixture(t);fs.writeFileSync(f.file,'PRIVATE_VALUE');
  assert.equal(f.read({maxBytes:0}).reason,'UNSAFE_FILE');
  assert.equal(f.read({verifiedRoot:null}).reason,'UNSAFE_FILE');
- const inaccessible={...fs,openSync:()=>{const err=Error('access denied');err.code='EACCES';throw err;}};
+ const inaccessible={
+  ...fs,
+  lstatSync:file=>Object.assign(Object.create(fs.lstatSync(file)),{dev:1,ino:101}),
+  openSync:()=>{const err=Error('access denied');err.code='EACCES';throw err;}
+ };
  const out=f.read({fileSystem:inaccessible});
  assert.deepEqual(out,{ok:false,reason:'UNREADABLE'});
  assert.doesNotMatch(JSON.stringify(out),/PRIVATE_VALUE/);
 });
 
+
+
+test('Windows reads fail closed when stable file identity is unavailable',t=>{
+ if(process.platform!=='win32'){t.skip('WINDOWS_FILE_ID_REQUIRED');return;}
+ const f=fixture(t);fs.writeFileSync(f.file,'KNOWN_BYTES');
+ const noIdentity={
+  ...fs,
+  lstatSync:file=>Object.assign(Object.create(fs.lstatSync(file)),{ino:0}),
+ };
+ assert.deepEqual(f.read({fileSystem:noIdentity}),{
+  ok:false,reason:'FILE_ID_UNAVAILABLE'
+ });
+});
+
+test('Windows directory-junction swap after realpath and before open fails closed on handle identity',t=>{
+ if(process.platform!=='win32'){t.skip('WINDOWS_REPARSE_RACE_REQUIRED');return;}
+ const f=fixture(t);
+ const nested=path.join(f.allowed,'nested');
+ const parked=path.join(f.allowed,'nested.original');
+ const file=path.join(nested,'snapshot.json');
+ const outsideFile=path.join(f.outside,'snapshot.json');
+ fs.mkdirSync(nested);
+ const insideBytes=Buffer.alloc(64,0x49);
+ const outsideBytes=Buffer.alloc(64,0x4f);
+ fs.writeFileSync(file,insideBytes);
+ fs.writeFileSync(outsideFile,outsideBytes);
+
+ const before=fs.lstatSync(file,{bigint:true});
+ const outside=fs.statSync(outsideFile,{bigint:true});
+ const fd=fs.openSync(outsideFile,'r');
+ let opened;
+ try{opened=fs.fstatSync(fd,{bigint:true});}finally{fs.closeSync(fd);}
+ const hasFileId=s=>typeof s?.dev==='bigint'&&typeof s?.ino==='bigint'&&s.ino>0n;
+ const identityAvailable=hasFileId(opened);
+ assert.ok(hasFileId(before),
+  'Windows lstat BigInt stats must expose a stable volume/file identity');
+ if(identityAvailable){
+  assert.notEqual(before.ino,outside.ino,
+   'same-volume files must have different file identities');
+ }
+ t.diagnostic('WINDOWS_HANDLE_IDENTITY='+(identityAvailable?'AVAILABLE_BIGINT':'UNAVAILABLE_FAIL_CLOSED'));
+
+ let swapped=false;
+ const fileSystem={
+  lstatSync:fs.lstatSync.bind(fs),
+  realpathSync:{native:fs.realpathSync.native.bind(fs)},
+  openSync(target,flags){
+   if(!swapped&&path.resolve(target).toLowerCase()===path.resolve(file).toLowerCase()){
+    // The helper has completed lstat + realpath containment at this point.
+    // Replace only the intermediate directory with a junction before CreateFile/open.
+    fs.renameSync(nested,parked);
+    fs.symlinkSync(f.outside,nested,'junction');
+    swapped=true;
+   }
+   return fs.openSync(target,flags);
+  },
+  fstatSync:fs.fstatSync.bind(fs),
+  readSync:fs.readSync.bind(fs),
+  closeSync:fs.closeSync.bind(fs),
+ };
+
+ let result;
+ try{
+  result=readFixedReadonlyBytes(file,{
+   fileSystem,verifiedRoot:f.allowed,minBytes:1,maxBytes:2048
+  });
+ }finally{
+  if(swapped){
+   fs.rmSync(nested,{recursive:true,force:true});
+   fs.renameSync(parked,nested);
+  }
+ }
+ assert.equal(swapped,true,'race hook must replace the directory before open');
+ assert.deepEqual(result,{
+  ok:false,
+  reason:identityAvailable?'CHANGED_DURING_READ':'FILE_ID_UNAVAILABLE'
+ });
+ assert.equal(Object.hasOwn(result,'bytes'),false);
+});
