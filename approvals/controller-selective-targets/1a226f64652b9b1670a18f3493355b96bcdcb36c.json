@@ -1,0 +1,23 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "8e14ac186acae3c13d2bb9daaa2f350a711430a7",
+  "targetSha": "1a226f64652b9b1670a18f3493355b96bcdcb36c",
+  "sourceMainSha": "132062899cc2e1e8092aa29dc731a7788dcc6b6e",
+  "targetBranch": "codex/cline-sdk-gateway-runtime-8e14-singlecommit-20261214",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/cline-development-child.mjs",
+      "sha256": "35b2ab3ffe80eda79d1c89d1bcbeb96e6d7fbd47abd7fa64cef5817ce1961a4c"
+    },
+    {
+      "path": "controller/cline-development-sdk-integrity.mjs",
+      "sha256": "ec914469e15d5ef8c1181e2e9660b2b91254129a6912d545b2b3f18c613524b1"
+    },
+    {
+      "path": "controller/cline-development-sdk.mjs",
+      "sha256": "f0cee4e9e6a933ab35740c09c66467b1394ca1cc477bb1348be61eb94e8a2359"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/132062899cc2e1e8092aa29dc731a7788dcc6b6e"
+}
