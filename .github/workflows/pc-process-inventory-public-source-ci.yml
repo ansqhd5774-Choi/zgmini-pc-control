@@ -62,6 +62,9 @@ on:
       - 'tools/maintenance-lock.mjs'
       - 'tools/update.mjs'
       - 'controller/fixed-readonly-bytes.mjs'
+      - 'tools/independent-writer/fixed-readonly-bytes.mjs'
+      - 'tests/independent-writer-fixed-readonly-bytes.test.mjs'
+      - 'tests/independent-cas-writer.test.mjs'
       - 'watchdog-b/standby-r6-contract.mjs'
       - 'tools/marketparquet-task-source-readonly.mjs'
       - 'shared-resource/issue-admission.mjs'
@@ -124,6 +127,16 @@ jobs:
         run: |
           node --test tests/controller-cline-communication-readonly.test.mjs tests/controller-cline-fixed-communication.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Cline capability source tests failed' }
+      - name: Verify independent Writer fixed-read safety and controller parity
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --check tools/independent-writer/fixed-readonly-bytes.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Independent Writer fixed-read syntax failed' }
+          node --check tests/independent-writer-fixed-readonly-bytes.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Independent Writer fixed-read test syntax failed' }
+          node --test --test-concurrency=1 tests/independent-writer-fixed-readonly-bytes.test.mjs tests/independent-cas-writer.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Independent Writer fixed-read race or parity regression failed' }
       - name: Verify process inventory and shared resource contracts
         shell: pwsh
         run: |
