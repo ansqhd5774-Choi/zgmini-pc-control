@@ -47,7 +47,7 @@ const FAILURE_CODES=new Set([
  'EARNINGS_REFERENCE_CACHE_INVALID','EARNINGS_CURRENT_NOT_VERIFIED'
 ]);
 const effects={operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
-const unknown=code=>({status:'STATE_UNKNOWN',code,...effects});
+const unknown=(code,details=null)=>({status:'STATE_UNKNOWN',code,...(details?{bindingEvidence:details}:{}),...effects});
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const safeTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&
  new Date(Date.parse(value)).toISOString()===value?value:null;
@@ -109,18 +109,26 @@ function validCoreIdentity(native,request){
   completed.coreCycleId===request.coreCycleId&&
   UUID.test(completed.nativeRunId??'');
 }
-function sameCoreRecord(record,request,native){
+function coreRecordBindingEvidence(record,request,native){
  const run=record?.coreReleaseExecution;
  const lineage=record?.coreResultLineage;
- return record?.lane==='core'&&record.coreCycleId===request.coreCycleId&&
-  record.coreCheckoutSourceSha===request.expectedNativeSourceSha&&
-  run?.schema==='ZGMINI_CORE_RELEASE_EXECUTION_V1'&&
-  run.nativeOriginVerified===true&&run.source===request.expectedNativeSourceSha&&
-  run.runId===native.completed.nativeRunId&&
-  lineage?.status==='VERIFIED'&&lineage.coreCycleId===request.coreCycleId&&
-  lineage.collection?.coreCycleId===request.coreCycleId&&
-  lineage.writer?.coreCycleId===request.coreCycleId&&
-  lineage.writer?.source===request.expectedNativeSourceSha;
+ return {
+  laneCore:record?.lane==='core',
+  cycleIdMatches:record?.coreCycleId===request.coreCycleId,
+  checkoutSourceMatches:record?.coreCheckoutSourceSha===request.expectedNativeSourceSha,
+  releaseSchemaMatches:run?.schema==='ZGMINI_CORE_RELEASE_EXECUTION_V1',
+  nativeOriginVerified:run?.nativeOriginVerified===true,
+  releaseSourceMatches:run?.source===request.expectedNativeSourceSha,
+  nativeRunIdMatches:run?.runId===native.completed.nativeRunId,
+  lineageVerified:lineage?.status==='VERIFIED',
+  lineageCycleIdMatches:lineage?.coreCycleId===request.coreCycleId,
+  collectionCycleIdMatches:lineage?.collection?.coreCycleId===request.coreCycleId,
+  writerCycleIdMatches:lineage?.writer?.coreCycleId===request.coreCycleId,
+  writerSourceMatches:lineage?.writer?.source===request.expectedNativeSourceSha,
+ };
+}
+function sameCoreRecord(record,request,native){
+ return Object.values(coreRecordBindingEvidence(record,request,native)).every(Boolean);
 }
 export function inspectCorePublicationFailureReadonly(dataRoot,{
  request,nativeCore=null,readNative=()=>nativeCoreForDataRoot(dataRoot),
@@ -142,7 +150,10 @@ export function inspectCorePublicationFailureReadonly(dataRoot,{
  }
  const c=cycle.value,done=completed.value,w=writer.value;
  if(!sameCoreRecord(c,request,native)||!sameCoreRecord(done,request,native))
-  return unknown('CORE_PUBLICATION_CYCLE_BINDING_MISMATCH');
+  return unknown('CORE_PUBLICATION_CYCLE_BINDING_MISMATCH',{
+   cycle:coreRecordBindingEvidence(c,request,native),
+   completed:coreRecordBindingEvidence(done,request,native),
+  });
  const start=safeTime(c.coreCycleStartedAt),end=safeTime(c.at);
  const writerAt=safeTime(w.at),lineageWriter=c.coreResultLineage?.writer;
  if(!start||!end||!writerAt||Date.parse(start)>Date.parse(end)||
