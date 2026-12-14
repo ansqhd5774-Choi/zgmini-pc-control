@@ -127,3 +127,35 @@ test('Core publication binding evidence fails closed on missing, non-boolean or 
  assert.equal(safe.returnContract.status,'INCOMPLETE');
  assert.doesNotMatch(JSON.stringify(safe),/DO_NOT_PUBLISH_TEST_SECRET|token/);
 });
+
+
+test('service/task inventory projects only bounded names and states needed for retired-task verification',()=>{
+ const fixture={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-909003-1-seat-1',
+  requestId:'service-task-evidence-fixture',operation:'process-service-task-inventory-readonly',
+  seat:1,status:'PASS',code:'SERVICE_TASK_INVENTORY_COLLECTED',
+  actualExecutionSha:a,result:{status:'PASS',code:'SERVICE_TASK_INVENTORY_COLLECTED',
+   snapshot:{
+    services:[{name:'Schedule',state:'Running',startMode:'Auto'}],
+    tasks:[
+     {name:'ZGMINI-PC-Local-Core',state:'Ready'},
+     {name:'ZGMINI-PC-Local-Korea',state:'Running'},
+     {name:'ZGMINI-PC-Iran-Progress-R13',state:'Ready'}
+    ],
+    startup:[]
+   },operationalWrites:0,providerCalls:0,d1Writes:0}};
+ const out=publicPcReportProjection(fixture);
+ assert.equal(out.returnContract.status,'COMPLETE');
+ assert.deepEqual(out.result.snapshot.services,[{name:'Schedule',state:'Running'}]);
+ assert.deepEqual(out.result.snapshot.tasks,[
+  {name:'ZGMINI-PC-Local-Core',state:'Ready'},
+  {name:'ZGMINI-PC-Local-Korea',state:'Running'},
+  {name:'ZGMINI-PC-Iran-Progress-R13',state:'Ready'}
+ ]);
+ assert.doesNotMatch(JSON.stringify(out),/startMode/);
+ const unsafe=publicPcReportProjection({...fixture,result:{...fixture.result,
+  snapshot:{...fixture.result.snapshot,tasks:[
+   {name:'ZGMINI-PC-Local-Core',state:'Ready',commandLine:'secret'}
+  ]}}});
+ assert.equal(unsafe.returnContract.status,'INCOMPLETE');
+ assert.doesNotMatch(JSON.stringify(unsafe),/commandLine|secret/);
+});
