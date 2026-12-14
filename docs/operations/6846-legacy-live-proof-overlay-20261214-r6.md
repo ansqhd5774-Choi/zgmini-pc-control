@@ -17,7 +17,7 @@
   4. `controller/fixed-readonly-bytes.mjs`
 - The parent retains the separately installed `controller/core-source-context.mjs` inventory projection (Blob `da6d85b0186cf1716e3b866caed023aef14f02b0`). No rollback or replacement of that unrelated #2258 feature.
 - R6 reuses the exact four tested R5 content Blobs because the corresponding base config/dispatcher/helper were unchanged at the new installed preimage. The Reader is an added fixed-path file.
-- Latest Control Main snapshot used for non-custom source dependencies: `bfe30f119cff959e4e26e3cefd0b0a91e51e66b4`. Current Main Reader and fixed-read Helper blobs remain `930a86e8007362894c5c6a2935a9fa42c8263012` and `44658aa767e66643b2c4472bceb1dd4c87ee3fee`, byte-identical to the R5 tested inputs.
+- Latest Control Main snapshot (re-read after R6 candidate creation; dependency bytes reverified unchanged): `d71088073170292984a047dfffd92d4d6e3166f2`. Current Main Reader and fixed-read Helper blobs remain `930a86e8007362894c5c6a2935a9fa42c8263012` and `44658aa767e66643b2c4472bceb1dd4c87ee3fee`, byte-identical to the R5 tested inputs.
 - R6 branch: `codex/6846-legacy-live-proof-overlay-20261214-r6`.
 - Manifest fingerprint (same four allow-file SHA256 values): `14869d01a4ebcdf9f550f7b84d5606060ccc10efb9575c8c659b5ee5f3dda821`.
 - Rollback: exact installed SHA `af660c82...`.
