@@ -43,6 +43,7 @@ DEV_HOST_EXECUTION_FAILED는 단독 원인이 아니다. 기존 결과의 stage=
 
 ### 실제 지원 범위와 한도
 - 현재 operation은 **proposal-only**다. 최대 승인 파일 64개, instruction 16KiB, prompt 48KiB, output 256KiB, SDK maxTokensPerTurn 2048, maxIterations 1, tools/modelTools disabled. API timeout 180초, Host timeout 195초; Host input 512KiB, output 1MiB. 이 값은 서로 다른 단위이며 토큰/JSON byte를 임의 환산하지 않는다.
+- Ollama 응답 시작 제한은 SDK의 `AgentConfig.apiTimeoutMs`만으로 설정되지 않는다. 실제 gateway는 별도 `ProviderConfig.timeoutMs`를 Ollama transport에 전달하며, 미설정 시 공급자 기본 300초가 Host 195초보다 길 수 있다. 개발 SDK는 두 필드를 동일한 canonical API timeout(180초)으로 결합해 Host 종료보다 먼저 공급자 timeout을 반환하도록 한다. timeout은 응답 시작 제한이며 전체 스트림 생성의 상한은 기존 Host가 유지한다.
 - Ollama 로컬 `qwen3:8b`와 pinned SDK 0.2.2 경로만 사용한다. 유료 API/fallback, 무단 모델 변경 또는 새 Runner는 추가하지 않는다.
 - Branch `codex/…`와 `fix/…`의 안전한 중첩 경로를 허용한다. main/master, 잘못된 ref, 예약 이름, traversal, 절대경로, Git 메타데이터·승인 외 경로는 계속 거부한다.
 - V2 partial edit은 각 파일의 pinned before SHA와 exact original text 매칭을 사용한다. 각 oldText는 정확히 한 번만 존재해야 하고 중복·겹침·누락·해시 불일치·승인 외 경로는 거부한다. 합성된 전체 after content와 hash는 기존 저장/전달 계약으로 반환한다. 기존 V1 full-file replacement도 계속 허용한다.
