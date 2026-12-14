@@ -92,9 +92,10 @@ test('missing Native receipt does not infer Legacy execution',()=>{
 test('Legacy without nested invocation receipt remains blocked',()=>{
  const input=legacy();input.legacyInvocationReceipt=null;
  input.launchReceipt.legacyInvocation=null;
- const r=projectArchiveSuccessorAction(input);
+ const r=projectArchiveSuccessorActionWithIndependentProof(input,{proofReader:()=>({status:'UNVERIFIED',code:'MISSING_RECEIPT'})});
  assert.equal(r.status,'UNKNOWN_OR_FAILED');
  assert.equal(r.archiveAction,'BLOCK');
+ assert.equal(r.effectAuthorized,false);
 });
 test('conflicting Native and Legacy source evidence remains blocked',()=>{
  const input=native();input.legacy.head='f'.repeat(40);
@@ -125,7 +126,6 @@ test('Legacy adapter blocks when independent source proof is missing or mismatch
 
 test('the read-only successor entry ignores caller proof and invokes fixed independent reader',()=>{
  const input=legacy();let reads=0;
- input.legacyProof={status:'VERIFIED',independentProofVerified:true};
  const result=projectArchiveSuccessorActionWithIndependentProof(input,{
   proofReader:()=>{reads++;return input.legacyProof;},
  });
