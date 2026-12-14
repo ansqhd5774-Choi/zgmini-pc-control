@@ -15,7 +15,7 @@
 
 R3 preserves the separate #2258 producer change already installed in `controller/core-publication-failure-readonly.mjs`. The directly imported runtime reader `controller/core-runtime-source-readonly.mjs` remains unchanged and byte-identical to current Main.
 
-- Current Main provenance snapshot: `66615cd828bee79a8f93f82778f21b9e3a20ec93`.
+- Current Main provenance snapshot: `6c1725f07b2acbb2acd9ebc3bb80c1c5e1a4ae1c`.
 - Selective branch: `codex/6846-legacy-live-proof-overlay-20261214-r3`.
 - Four-file manifest fingerprint: `14869d01a4ebcdf9f550f7b84d5606060ccc10efb9575c8c659b5ee5f3dda821`.
 - Rollback SHA: `6904ff88b0afb9e17076556b604f0d18c112a067`.
