@@ -20,7 +20,7 @@
   "controllerOnlyInstall": true,
   "selectiveSource": {
     "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
-    "branch": "codex/cline-ollama-install-core-status-postcheck-20261214",
+    "branch": "codex/cline-ollama-overlay-target-b480-20261214",
     "mainSha": "e2ef93462cb6030adb9494814b8c3cba6e9ea89b",
     "customPaths": []
   },
