@@ -111,8 +111,9 @@ export function readLocalOllamaModels({request=http.request}={}){
      try{
       const models=JSON.parse(Buffer.concat(chunks).toString('utf8')).models;
       if(!Array.isArray(models))return unavailable();
-      const names=models.map(m=>m?.name).filter(n=>typeof n==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$/.test(n));
-      finish({status:'REACHABLE',modelCount:models.length,names:names.slice(0,32),namesComplete:names.length===models.length&&names.length<=32});
+      const names=models.map(m=>m?.name??m?.model);
+      const namesValid=names.every(n=>typeof n==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$/.test(n));
+      finish({status:'REACHABLE',modelCount:models.length,targetModelInstalled:namesValid?names.some(n=>n==='qwen3:8b'):null});
      }catch{unavailable();}
     });
    });
