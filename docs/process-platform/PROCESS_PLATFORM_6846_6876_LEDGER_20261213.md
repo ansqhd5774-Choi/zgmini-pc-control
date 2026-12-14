@@ -367,3 +367,23 @@
 - PR independent review submissions remain 0. PR remains OPEN/READY FOR REVIEW/UNMERGED. Owner TEMP result is unchanged and remains valid for its exact immutable blobs; rerun only if those source/test/packet bytes change.
 - #7184 remains BLOCKED because installed PC operation policy did not report the Main-registered Grade A operation. Do not replay its requestId. After #7202 is independently reviewed and merged, deploy via existing Controller B update procedure, verify installed operation registry, then submit a fresh read-only receipt request.
 - #6876 stays 8/14 (57.14%). No live receipt was observed; no production install, Task/config mutation, DB/D1/provider action, or Archive retirement was performed.
+
+
+## Final exact-head verification after overlap-safe Main sync — 2026-12-14 KST
+
+- Latest sync commit `ff11ad07a23f040f4301b3cbd369de4bc9387415`; current Main `12e24aa5180b91d617c19d93216678fa257164ef`; feature branch compare **43 ahead / 0 behind**; status AHEAD; PR mergeable=true.
+- Exact current HEAD `ff11ad0...` PR-event CI is **9/9 completed SUCCESS**:
+  - `49261445908` Development lifecycle advisory
+  - `49261445817` Public Source CI Windows Migration Tests
+  - `49261446026` Public Migration Job Inventory Audit
+  - `49261445954` Public Event Negative Contract CI
+  - `49261445870` Intake focused regression
+  - `49261445968` CNN Sidecar B Public Source CI
+  - `49261445863` D05 Readonly Source Tests
+  - `49261445883` PC Process Inventory Public Hosted Source CI
+  - `49261445871` Agent Handoff PR Evidence CI
+- PR #7202 is OPEN / READY FOR REVIEW / UNMERGED. Independent review submissions remain 0. Exact-head CI plus Owner PC TEMP result do not replace independent review.
+- Owner PC TEMP packet remains **14/14 Blob, 13/13 syntax, 76 PASS / 0 FAIL / 1 permitted EPERM symlink SKIP, 77/77 completed**, mandatory Windows junction race PASS, process exit 0, and all production/Task/DB/provider/operational effect counters 0.
+- PR verification/comment receipt: [#7202 final CI comment](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7202#issuecomment-7694927928).
+- #7184 remains a durable `BLOCKED / REGISTERED_A_OPERATION_REQUIRED` request due to the installed PC's missing/not-current Grade A operation registration. It must not be replayed. After independent review and merge of #7202, use the approved existing Controller B deployment route, verify the installed operation registry, then issue a new requestId for the live read-only receipt proof.
+- #6876 remains **8/14 (57.14%)**. No live receipt observation, production installation, Task/config mutation, DB/D1/provider operation or Archive retirement has been performed.
