@@ -80,21 +80,38 @@ test('validated proposal never implies applied or tested',()=>{
  assert.equal(describeDevelopmentResultStages({status:'RESULT_INVALID'}).proposal,'UNVERIFIED');
 });
 
-test('SDK binds Ollama provider response timeout to the canonical API timeout',async()=>{
- const input=fixture('original text',[{oldText:'original',newText:'updated'}]);
- let captured;
+test('SDK 0.2.2 binds Ollama response timeout through its provider gateway',async()=>{
+ const input=fixture('const value = 1;',[{oldText:'value = 1',newText:'value = 2'}]);
+ const captured={};
+ const model={kind:'prebuilt-ollama-model'};
  class FakeAgent {
-  constructor(config){captured=config;}
+  constructor(config){captured.agent=config;}
   async run(){return {status:'invalid-fixture-result'};}
  }
- const result=await runClineSdkDevelopment(input,{loadAgent:async()=>FakeAgent,now:()=>0});
- assert.equal(result.code,'SDK_RESULT_MISMATCH');
- assert.equal(captured.providerId,'ollama');
- assert.equal(captured.modelId,'qwen3:8b');
- assert.equal(captured.apiTimeoutMs,caps.apiTimeoutMs);
- assert.deepEqual(captured.providerConfig,{
-  providerId:'ollama',
-  modelId:'qwen3:8b',
-  timeoutMs:caps.apiTimeoutMs
+ const result=await runClineSdkDevelopment(input,{
+  loadSdk:async()=>({
+   Agent:FakeAgent,
+   createGateway:config=>{
+    captured.gateway=config;
+    return {createAgentModel:selection=>{
+     captured.selection=selection;
+     return model;
+    }};
+   }
+  }),
+  now:()=>0
  });
+ assert.equal(result.code,'SDK_RESULT_MISMATCH');
+ assert.equal(captured.gateway.providerConfigs.length,1);
+ assert.equal(captured.gateway.providerConfigs[0].providerId,'ollama');
+ assert.equal(captured.gateway.providerConfigs[0].modelId,'qwen3:8b');
+ assert.equal(captured.gateway.providerConfigs[0].baseUrl,'http://127.0.0.1:11434');
+ assert.equal(captured.gateway.providerConfigs[0].timeoutMs,caps.apiTimeoutMs);
+ assert.equal(captured.selection.providerId,'ollama');
+ assert.equal(captured.selection.modelId,'qwen3:8b');
+ assert.equal(captured.agent.model,model);
+ assert.equal(captured.agent.apiTimeoutMs,caps.apiTimeoutMs);
+ assert.equal(Object.hasOwn(captured.agent,'providerConfig'),false);
+ assert.equal(captured.agent.maxIterations,caps.maxIterations);
+ assert.deepEqual(captured.agent.tools,[]);
 });
