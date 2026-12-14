@@ -115,7 +115,7 @@ function sameCoreRecord(record,request,native){
  return record?.lane==='core'&&record.coreCycleId===request.coreCycleId&&
   record.coreCheckoutSourceSha===request.expectedNativeSourceSha&&
   run?.schema==='ZGMINI_CORE_RELEASE_EXECUTION_V1'&&
-  run.nativeOriginVerified===true&&run.coreRelease?.source===request.expectedNativeSourceSha&&
+  run.nativeOriginVerified===true&&run.source===request.expectedNativeSourceSha&&
   run.runId===native.completed.nativeRunId&&
   lineage?.status==='VERIFIED'&&lineage.coreCycleId===request.coreCycleId&&
   lineage.collection?.coreCycleId===request.coreCycleId&&
