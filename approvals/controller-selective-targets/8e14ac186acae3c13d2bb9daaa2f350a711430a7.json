@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "108df08e7c4e5e0ef0fe22aea09fd0aa30fd7efc",
+  "targetSha": "8e14ac186acae3c13d2bb9daaa2f350a711430a7",
+  "sourceMainSha": "30616854ba024a0362d567cb423cb5f3df14015e",
+  "targetBranch": "codex/2292-cycle-binding-evidence-108df-preimage-20261214",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/core-source-context.mjs",
+      "sha256": "c32a5ea08905f6f5829cb93e9c09ff7cfcef357ac0aec8fba6758dd3fd054b15"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7339"
+}
