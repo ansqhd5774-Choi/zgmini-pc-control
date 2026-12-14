@@ -17,6 +17,31 @@ const DEPENDENCIES=Object.freeze(['lib/company-security-identity.mjs','lib/compa
 const SHA40=/^[a-f0-9]{40}$/,SHA64=/^[a-f0-9]{64}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const base={providerCalls:0,d1Writes:0,sqliteWrites:0,operationalWrites:0};
+const SAFE_STATUS=/^[A-Z0-9_]{1,80}$/;
+const SHA64=/^[a-f0-9]{64}$/;
+const safeStatus=value=>typeof value==='string'&&SAFE_STATUS.test(value)?value:null;
+export function readCompanyPublicationLedgers(dataRoot,{fileSystem=fs}={}){
+ const specs={
+  ionqSubmissions:{file:'ionq-submissions-publication-ledger.json',schema:'ZGMINI_COMPANY_SUBMISSIONS_PUBLICATION_LEDGER_V1',key:'public:company:ionq:submissions:v1',maxBytes:131072},
+  companyDirectory:{file:'company-directory-publication-ledger.json',schema:'ZGMINI_COMPANY_DIRECTORY_PUBLICATION_LEDGER_V1',key:'public:company:directory:v1',maxBytes:4*1024*1024}
+ };
+ const out={};
+ for(const [slot,spec] of Object.entries(specs)){
+  const read=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer',spec.file),{fileSystem,verifiedRoot:dataRoot,minBytes:2,maxBytes:spec.maxBytes});
+  if(!read.ok){out[slot]={state:read.reason==='NOT_FOUND'?'NOT_FOUND':'UNAVAILABLE'};continue;}
+  try{
+   const value=JSON.parse(read.bytes.toString('utf8'));
+   if(!value||Array.isArray(value)||value.schema!==spec.schema||value.key!==spec.key){out[slot]={state:'INVALID'};continue;}
+   const body=typeof value.body==='string'&&Buffer.byteLength(value.body)<=2_000_000?value.body:null;
+   const storedAt=Number.isSafeInteger(value.storedAt)&&value.storedAt>0?value.storedAt:null;
+   out[slot]={state:'READY',key:spec.key,status:safeStatus(value.status),
+    sourceSha256:SHA64.test(value.sourceSha256??'')?value.sourceSha256:null,
+    ledgerSha256:createHash('sha256').update(read.bytes).digest('hex'),
+    bodySha256:body===null?null:createHash('sha256').update(body,'utf8').digest('hex'),storedAt};
+  }catch{out[slot]={state:'INVALID'};}
+ }
+ return out;
+}
 const unknown=code=>({...base,status:'STATE_UNKNOWN',code,results:[]});
 const digest=b=>createHash('sha256').update(b).digest('hex');
 export async function inspectSecDirectoryD1Readback(dataRoot,{fileSystem=fs,preflightOnly=false}={}){
@@ -80,9 +105,10 @@ export async function inspectSecDirectoryD1Readback(dataRoot,{fileSystem=fs,pref
   for(const [relative,expected] of pinnedFiles){
    if(digest(read(path.join(root,relative),root,2*1024*1024,'SEC_PARSER_CHANGED'))!==expected)return unknown('SEC_PARSER_CHANGED');
   }
+  const localLedgers=readCompanyPublicationLedgers(dataRoot,{fileSystem});
   const result=await inspectSecDirectoryRows({
    query:async(sql,params)=>(await remote.query(config.core,sql,params)).results,
-   parseIonq:parsers[0],parseDirectory:parsers[1]
+   parseIonq:parsers[0],parseDirectory:parsers[1],localLedgers
   });
   return {...result,sourceSha:selected.sourceSha,clientSourceSha:config.source};
  }catch(e){
