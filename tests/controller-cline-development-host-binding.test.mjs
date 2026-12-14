@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {EventEmitter} from 'node:events';
+import {PassThrough} from 'node:stream';
 
 import {
  runDevelopmentHost,
+ executeBoundHost,
  filterEnvironment
 } from '../controller/cline-development-host.mjs';
 
@@ -121,4 +124,43 @@ test('06 credential environment excluded',()=>{
  ]){
   assert.equal(Object.hasOwn(env,key),false);
  }
+});
+
+test('07 bounded stderr stage marker survives Host timeout without exposing raw stderr',async()=>{
+ const child=new EventEmitter();
+ child.stdout=new PassThrough();
+ child.stderr=new PassThrough();
+ child.stdin=new PassThrough();
+ child.pid=12345;
+ let killCount=0,cleanupCount=0;
+ const scheduled=[];
+ child.kill=()=>{
+  killCount++;
+  child.emit('close',null,'SIGTERM');
+  return true;
+ };
+ const timers={
+  setTimeout(fn,ms){const item={fn,ms};scheduled.push(item);return item;},
+  clearTimeout(){}
+ };
+ const resultPromise=executeBoundHost({request:{id:'synthetic'}},{
+  spawn(){return child;},
+  createTemp(){return 'C:\\TEMP\\synthetic-cline-host-stage';},
+  cleanupTemp(){cleanupCount++;},
+  env:{},
+  timers
+ });
+ child.stderr.write('PRIVATE_TOKEN=never-return-this\\n');
+ child.stderr.write('ZGMINI_CLINE_STAGE_V1 {"stage":"SDK_AGENT_RUN_STARTED"}\\n');
+ assert.equal(scheduled.length,1);
+ scheduled[0].fn();
+ const result=await resultPromise;
+ assert.equal(result.status,'FAILED');
+ assert.equal(result.code,'TIMEOUT');
+ assert.equal(result.signal,'SIGTERM');
+ assert.equal(result.terminationVerified,true);
+ assert.equal(result.lastStage,'SDK_AGENT_RUN_STARTED');
+ assert.equal(killCount,1);
+ assert.equal(cleanupCount,1);
+ assert.equal(JSON.stringify(result).includes('PRIVATE_TOKEN'),false);
 });
