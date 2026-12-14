@@ -1,0 +1,91 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "96ba9aea76da0b13a572244df4a2a011e6ba04e4",
+  "targetSha": "97cf5872b1149c5077f0c5e1d76a61c2bacde021",
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "baf0dd5cc8da2aa3d20aec8b955e3c03ee2a5b888567b106e218a41f08a16dfb"
+    },
+    {
+      "path": "controller/core-publication-failure-readonly.mjs",
+      "sha256": "eea1ef85bff22b3178405d8ef2b331fa3b6755aff9db1e0140571481bfd2e23e"
+    },
+    {
+      "path": "controller/d05-lineage-readonly.mjs",
+      "sha256": "10f6b9cba2abbb03172adec733253cf201890e3917634c5124dde47fd0fdb800"
+    },
+    {
+      "path": "controller/engine.mjs",
+      "sha256": "8ec862f3cd6f5ce508b6d147f6690cceee676631a227d7db4b3cff32c8c8245c"
+    },
+    {
+      "path": "controller/entry.mjs",
+      "sha256": "10afcc69ad2f57783eb5f80dc2c3dc5b81a1105c91ec754ec7a0cffab7a85ab5"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "e2c64b81c3e88f38c8d6ca370cc6f5afd52811ba9df41a97d57bf2f0af29e329"
+    },
+    {
+      "path": "controller/pc-source-origin-readonly.mjs",
+      "sha256": "1a4e7f6c1e89f5f38dc4e96f6370141323d2dd34e98ec47e20efa0383ab7036f"
+    },
+    {
+      "path": "controller/process-inventory-readonly.mjs",
+      "sha256": "a5e58c921242a57862fde1be7a94cf02884529ea22c788f291314ee7c731ab13"
+    },
+    {
+      "path": "controller/source-inventory-runtime-readonly.mjs",
+      "sha256": "e39ac68615fcf4c2971b05348f2d2f97fb53ac88550fcfc686366b25c3ae562c"
+    },
+    {
+      "path": "controller/supervisor.mjs",
+      "sha256": "52cfded30f933b689245101125b550d631725d7c4256b2e9b5b2f8b3d472b454"
+    },
+    {
+      "path": "controller/us-breadth-r17-preflight.mjs",
+      "sha256": "d994121cbf9dd225337e183ea8622c58b85bc80ecded949b1986d5bb9329b3b9"
+    },
+    {
+      "path": "controller/us-breadth-r17-runtime-readonly.mjs",
+      "sha256": "16b51ec255d3bd1eed5d7060995cf6b0272e3fa283b6050c707b8182c13aaae4"
+    },
+    {
+      "path": "controller/us-breadth-r2-private-readonly.mjs",
+      "sha256": "a935dda5e4d1a46404c2d2d016f2a9c62474d8bb9df8771d78036eef400bb10e"
+    },
+    {
+      "path": "controller/writer-install-preimage-readonly.mjs",
+      "sha256": "e91a9693472f3bf42a9466f09adc4869870b49ad8d11726d2580217a1440c657"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/7508-align-main-batch2-20261215",
+    "mainSha": "ebbde2785a05000f53febb4d21299f26a12ea3ee",
+    "customPaths": []
+  },
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7520"
+  },
+  "checks": {
+    "targetSha": "97cf5872b1149c5077f0c5e1d76a61c2bacde021",
+    "status": "PASS",
+    "manifestSha256": "9904e2460a7b16cee1d32b04e083d7278e8ba25256f4ff00266a0a67fc8508de"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "96ba9aea76da0b13a572244df4a2a011e6ba04e4"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "1db2394d146a29ffb52d7e3e89af5fdda0bdd581"
+}
