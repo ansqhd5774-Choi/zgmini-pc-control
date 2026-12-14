@@ -126,6 +126,34 @@ function fakeAgent(input, mutate=x=>x){
   },now:()=>0}};
 }
 
+async function prepared(){
+ const f=fixture();
+
+ const bound=bindApprovedDevelopmentInput(
+  f.raw,f.scope,f.originals
+ );
+
+ assert.equal(bound.status,'INPUT_BOUND');
+
+ const agent=fakeAgent(bound.input);
+
+ const result=await evaluateDevelopmentInput(
+  bound.input,agent.dependencies
+ );
+
+ assert.equal(result.status,'ADAPTER_PROPOSAL_VALID');
+
+ return {input:bound.input,result};
+}
+
+async function isolated(fn){
+ const root=fs.mkdtempSync(
+  path.join(os.tmpdir(),'zgmini-proposal-test-')
+ );
+ try{await fn(root);}
+ finally{fs.rmSync(root,{recursive:true,force:true});}
+}
+
 test('validated proposal is stored with verified hash',async()=>{
  await isolated(async root=>{
   const p=await prepared();
