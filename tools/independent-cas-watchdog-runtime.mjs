@@ -1056,7 +1056,11 @@ export async function pollIndependentController({installed,run=execFileSync,plat
       if(!hostPin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'controller',root:control}).bytes))throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
      });
      if(!recheck.ok)return recheck.result;
-     const engine=await import(pathToFileURL(path.join(control,'controller/engine.mjs')).href);
+     const controllerSourceSha=host.controllerSourceSha;
+      if(!/^[a-f0-9]{40}$/.test(controllerSourceSha??''))return {status:'BLOCKED',code:'CONTROLLER_SOURCE_IDENTITY_UNVERIFIED'};
+      const engineUrl=pathToFileURL(path.join(control,'controller/engine.mjs'));
+      engineUrl.searchParams.set('controllerSourceSha',controllerSourceSha);
+      const engine=await import(engineUrl.href);
      if(engine.independentExecutionVersion!==1)return {status:'BLOCKED',code:'INDEPENDENT_ENGINE_ADAPTER_NOT_INSTALLED'};
      const {executeJob}=engine;
      const owner=JSON.parse(fs.readFileSync(path.join(home,'receiver/owner.json')));
