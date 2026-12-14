@@ -4,6 +4,8 @@ import path from 'node:path';
 // Only call with a fixed, caller-owned file path under an already verified root.
 // This module does not discover paths, interpret secrets or validate domain JSON.
 const failure=reason=>({ok:false,reason});
+const hasStableWindowsFileId=stats=>Number.isSafeInteger(stats?.dev)&&
+ Number.isSafeInteger(stats?.ino)&&stats.ino>0;
 const inside=(root,file)=>{
  const rel=path.relative(root,file);
  return rel!==''&&rel!=='..'&&!rel.startsWith('..'+path.sep)&&!path.isAbsolute(rel);
@@ -21,6 +23,11 @@ export function readFixedReadonlyBytes(file,{
  try{initial=fileSystem.lstatSync(file);}
  catch(error){return failure(error?.code==='ENOENT'?'MISSING':'UNREADABLE');}
  if(!initial.isFile()||initial.isSymbolicLink())return failure('UNSAFE_FILE');
+ // Windows does not expose O_NOFOLLOW through Node's supported open flags.
+ // Require a usable volume/file identity before path resolution and compare it
+ // with the opened handle so a reparse-point swap between realpath and open fails closed.
+ if(process.platform==='win32'&&!hasStableWindowsFileId(initial))
+  return failure('FILE_ID_UNAVAILABLE');
  if(initial.size<minBytes||initial.size>maxBytes||!Number.isSafeInteger(initial.size))
   return failure('SIZE_INVALID');
  try{
@@ -34,11 +41,13 @@ export function readFixedReadonlyBytes(file,{
    fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0);
   fd=fileSystem.openSync(file,flags);
   const opened=fileSystem.fstatSync(fd);
+  if(process.platform==='win32'&&!hasStableWindowsFileId(opened))
+   return failure('FILE_ID_UNAVAILABLE');
   if(!opened.isFile()||opened.size<minBytes||opened.size>maxBytes)
    return failure('SIZE_INVALID');
   if(opened.size!==initial.size||
-   (initial.ino&&opened.ino&&initial.ino!==opened.ino)||
-   (initial.dev&&opened.dev&&initial.dev!==opened.dev))
+   (initial.ino!==undefined&&opened.ino!==undefined&&initial.ino!==opened.ino)||
+   (initial.dev!==undefined&&opened.dev!==undefined&&initial.dev!==opened.dev))
    return failure('CHANGED_DURING_READ');
   const bytes=Buffer.alloc(opened.size);
   let total=0;
@@ -49,9 +58,11 @@ export function readFixedReadonlyBytes(file,{
   }
   if(total!==bytes.length)return failure('SHORT_READ');
   const after=fileSystem.fstatSync(fd);
+  if(process.platform==='win32'&&!hasStableWindowsFileId(after))
+   return failure('FILE_ID_UNAVAILABLE');
   if(!after.isFile()||after.size!==opened.size||
-   (opened.ino&&after.ino&&opened.ino!==after.ino)||
-   (opened.dev&&after.dev&&opened.dev!==after.dev)||
+   (opened.ino!==undefined&&after.ino!==undefined&&opened.ino!==after.ino)||
+   (opened.dev!==undefined&&after.dev!==undefined&&opened.dev!==after.dev)||
    (Number.isFinite(opened.mtimeMs)&&Number.isFinite(after.mtimeMs)&&
      opened.mtimeMs!==after.mtimeMs))
    return failure('CHANGED_DURING_READ');
