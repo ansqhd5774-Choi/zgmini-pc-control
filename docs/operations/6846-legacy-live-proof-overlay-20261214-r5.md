@@ -10,7 +10,7 @@
 - Installed preimage: `16a51a0bbe81a6c196eb17c76cd12a32cf73faec`.
 - Target: `4bfcc41a02a4b683aa826ea6174860a293c33e23`, direct one-parent child of the actual installed preimage.
 - Exact compare: 1 ahead / 0 behind; exactly four files: config registry, Controller dispatcher, Legacy fixed-path Reader, hardened fixed-read helper.
-- No wholesale Main replacement. Source Main snapshot: `c2e249ba1b4cf55ae10cba6e91027b7530571567`.
+- No wholesale Main replacement. Source Main snapshot: `a42eb34537ba5edcc6f58194ff82f74f08c47530`.
 - Registry/Dispatcher/Reader/Helper blobs: `7d90002ef107239a8765ef2da1aa95d3f24ca430`, `349dfa76488bfea638b0338994cb2f8b220f2341`, `930a86e8007362894c5c6a2935a9fa42c8263012`, `44658aa767e66643b2c4472bceb1dd4c87ee3fee`.
 - Manifest fingerprint remains `14869d01a4ebcdf9f550f7b84d5606060ccc10efb9575c8c659b5ee5f3dda821`; rollback SHA `16a51a0bbe81a6c196eb17c76cd12a32cf73faec`.
 
@@ -25,3 +25,6 @@
 - PR #7310 remains OPEN/DRAFT. Do not submit R5 B until exact R5 Owner-PC stdout/JSON is independently verified and independent review/approval gates are satisfied.
 - After R5 B, verify target=actual, protected state unchanged, workflow enabled, result JSON/TXT and a new `core-status` postcheck. Only then issue a new unique A/light live receipt read.
 - Do not replay #7184. Archive retirement and Task/VBS/XML/schedule, DB/D1/provider and production-data effects remain out of scope.
+## Latest Main delta after R5 branch creation
+- Main advanced to `a42eb34537ba5edcc6f58194ff82f74f08c47530` with approval records and read-only PC result JSON/TXT only. R5 controller registry/dispatcher/reader/helper and test dependencies are unchanged.
+- R5 remains a four-file overlay directly based on installed SHA `16a51a0...`; no unrelated Main-only changes are copied.
