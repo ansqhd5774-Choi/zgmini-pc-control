@@ -103,3 +103,54 @@
 ## 이번 PR 범위
 
 이번 변경은 현행 동작을 변경하지 않는다. 향후 임의로 6-seat 조건을 약화시키는 회귀를 방지하기 위해 Supervisor의 6자식 소유권·전역 tree stop과 updater의 여섯 좌석 Drain 조건을 테스트로 고정하고, 목표 구조 및 단계별 완료조건을 문서화한다.
+
+
+
+## S0 — 현행 경로·소유권·쓰기 지점 원장
+
+기준 Main: `2d56d02c4071ab6d5197961699b2d23736396304`
+
+| 구성요소 | 확인된 현재 경로/계약 | 격리 판정 |
+|---|---|---|
+| GitHub Runner/seat 식별 | `controller/entry.mjs`가 `RUNNER_NAME=zgmini-pc-0N`에서 seat 1~6을 추출한다. 각 runner 설치 디렉터리는 `runners/01..06`로 분리된다. | **좌석별 설치 디렉터리만 분리** |
+| Controller 실행 root | `entry.mjs`는 자신의 `controller/` 상위 디렉터리를 단일 root로 계산한다. 모든 seat child에 같은 `ZGMINI_CONTROL_ROOT`가 전달된다. | **공유 root** |
+| Supervisor owner | `controller/supervisor.mjs`가 `leases/supervisor` 하나를 `exclusive()`로 확보하고 하나의 nonce를 여섯 child에 전달한다. 하나의 `children` Map이 PID를 보유한다. | **여섯 seat 공동 소유권** |
+| Supervisor 종료 | 단일 Supervisor의 `shutdown()`이 live child 전부에 `taskkill /PID /T /F`를 적용한다. | **전역 process-tree 경계** |
+| 요청별 lease | `controller/engine.mjs`는 `request-{requestId}` lease를 확보하고, 일반 작업은 `seat-{seat}` lease도 확보한다. 일부 고정 light-read 작업은 seat lease를 생략할 수 있으며 heavy 작업은 공유 `heavy` lease를 추가로 확보한다. | **요청/좌석 동시성만 분리** |
+| Lease 구현 | `controller/common.mjs`의 `exclusive(root,id)`가 공용 `<root>/leases/<id>` 디렉터리를 원자적으로 생성하고 `owner.json`에 PID/nonce를 기록한다. | **한 파일시스템의 공유 lease namespace** |
+| Controller/Policy source | `tools/install.mjs`가 하나의 `controller/` tree와 `config/operations.json`을 설치하고, 하나의 `host.json`에 `controllerSourceSha`, 모든 `controllerFiles` digest, `dataRoot`를 기록한다. | **공용 source manifest** |
+| Controller 업데이트 | `tools/update.mjs`가 `controller/`, `config/`, `host.json`을 backup한 후 같은 경로에 rename 전환한다. 그 전에 여섯 Runner 전체를 Drain하고 공유 Supervisor tree를 종료한다. | **전역 파일 교체** |
+| 데이터 경로 | 설치된 `host.json`의 `dataRoot`는 `E:/ZGmini/data`이며, Core/Writer/Task/SQLite 관련 보호 상태와 operational reads는 이 공용 루트를 기준으로 한다. | **공유 business/runtime data** |
+| Watchdog/Standby | Watchdog 프로세스와 `pc-watchdog` home은 별도지만 `tools/runner-watchdog.mjs`의 `verifyController()`는 공용 `pc-control/host.json`과 그 아래 모든 Controller 파일 digest를 확인하고, Standby를 같은 `pc-control/controller/standby.mjs`에서 실행한다. | **감시자 프로세스는 별도, 실행 source는 공유** |
+
+### 현재 존재하는 분리와 아직 없는 분리
+
+**이미 분리된 것**
+- GitHub runner service 설치 폴더와 seat 번호.
+- 각 작업의 `seat-1`~`seat-6` lease (단, 일부 light-read 작업은 별도 seat lease 없이 실행).
+- 각 요청의 `request-{requestId}` claim/ledger.
+
+**아직 분리되지 않은 것**
+- 각 seat가 실행 중 고정해서 참조하는 Controller release directory.
+- seat별 `host.json` / Controller source manifest.
+- seat별 Supervisor owner/nonce 및 독립 process tree.
+- seat별 immutable `controller/`·`config/`와 active-version pointer.
+- shared `dataRoot`, global heavy lease, shared Task/Writer/DB 계약의 N/N-1 compatibility boundary.
+
+따라서 `seat-N` lease가 존재한다는 사실은 좌석별 Controller 업데이트가 안전하다는 증거가 아니다. 그 lease는 동일한 source root에서의 작업 직렬화를 제공할 뿐, 한 seat가 사용하는 실행 파일·설정·Supervisor 수명주기를 다른 seat와 분리하지 않는다.
+
+### S0 기준 소스 증거
+
+아래 SHA는 기준 Main에서 읽은 파일 blob SHA다. 이들은 source identity를 기록할 뿐, 현재 실PC 설치본 SHA를 대신하지 않는다.
+
+| 파일 | 기준 blob SHA |
+|---|---|
+| `controller/entry.mjs` | `4cc6aa365030bce2f4537d91d65722020c9474fb` |
+| `controller/engine.mjs` | `9f3d360ae5ba7dc0af90fc581de079db6408db02` |
+| `controller/common.mjs` | `a95aaae25fd1ce1c32e2f0d9d7f80d63d5b2271e` |
+| `controller/supervisor.mjs` | `346f327371a4ea1cc281de9e61ad00c456eae474` |
+| `tools/install.mjs` | `9ad1f050f11d47f87e1f0ea82d8075286feb5671` |
+| `tools/update.mjs` | `b7477cfa93e0ab1e63242a7aeca033d52cfc0fcd` |
+| `tools/runner-watchdog.mjs` | `b91a2a92551d3185d326842ce689ca1a3ffb581b` |
+
+S0 완료 증거: 위 경로와 lease/source/process-tree 범위를 확인했다. 다음 구현 단계는 shared dataRoot와 Core/Writer/Task write/read path의 실제 owner, file lock, compatibility constraints를 파일별로 추가 추적하는 것이다. 실PC 변경은 수행하지 않았다.
