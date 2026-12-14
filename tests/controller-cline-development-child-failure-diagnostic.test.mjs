@@ -13,6 +13,8 @@ test('preserves allowlisted SDK setup and invocation failures',()=>{
     'SDK_IMPORT_FAILED',
     'SDK_HOST_TELEMETRY_NOT_DISABLED',
     'SDK_LOAD_FAILED',
+    'SDK_GATEWAY_MISSING',
+    'SDK_MODEL_BINDING_MISSING',
     'SDK_AGENT_CONSTRUCTION_FAILED',
     'SDK_RUN_FAILED',
     'SDK_EVALUATION_FAILED',
