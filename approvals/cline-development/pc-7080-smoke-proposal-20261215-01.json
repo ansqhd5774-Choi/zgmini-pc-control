@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_CLINE_APPROVAL_V1",
+  "status": "APPROVED",
+  "scope": "PROPOSAL_ONLY",
+  "request": {
+    "schema": "ZGMINI_CLINE_DEVELOPMENT_REQUEST_V1",
+    "requestId": "pc-7080-smoke-proposal-20261215-01",
+    "issueNumber": 7526,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+    "targetBranch": "codex/2258-reference-cycle-20261213",
+    "operation": "development-patch",
+    "allowedFiles": [
+      "tests/earnings-r5-reference-cycle-2258.test.mjs"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Return one JSON object only. Do not return Markdown, prose, code fences, or any instruction text inside newText.\n\nUse schema ZGMINI_CLINE_PATCH_V2, the exact requestId and sourceSha below, exactly one change, exactly one edit.\n\nFile path: tests/earnings-r5-reference-cycle-2258.test.mjs\n\nReplace the exact oldText below with the exact newText below. Preserve every other source byte.\n\noldText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\n\nnewText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\ntest('only literal true approval is accepted before dependencies run', async () => {\n  for (const approved of [1, 'true', {}, []]) {\n    const f = fixture();\n    const out = await runReferenceCycle2258({ ...f.opts, approved });\n    assert.equal(out.status, 'REFERENCE_CYCLE_NOT_APPROVED');\n    assert.equal(f.calls(), 0);\n    assert.equal(f.executors(), 0);\n  }\n});\n\nrequestId: pc-7080-smoke-proposal-20261215-01\n\nsourceSha: 2b65ad82bbbca82aea490c7844f91ab747e3c186\n\nThe edit adds one compact node:test case proving only literal true is accepted, and invalid approval values are rejected before refresh or executor dependencies are called.\n\nReturn the source-derived beforeSha256 for the original file. Do not run tools, commands, or tests; do not apply the patch, commit, or publish. Proposal-only."
+  },
+  "spec": {
+    "requestId": "pc-7080-smoke-proposal-20261215-01",
+    "issueNumber": 7526,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+    "targetBranch": "codex/2258-reference-cycle-20261213",
+    "operation": "development-patch",
+    "testProfile": "unit-focused",
+    "instruction": "Return one JSON object only. Do not return Markdown, prose, code fences, or any instruction text inside newText.\n\nUse schema ZGMINI_CLINE_PATCH_V2, the exact requestId and sourceSha below, exactly one change, exactly one edit.\n\nFile path: tests/earnings-r5-reference-cycle-2258.test.mjs\n\nReplace the exact oldText below with the exact newText below. Preserve every other source byte.\n\noldText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\n\nnewText:\ntest('reference storage is separate and invalid base rejected',()=>{assert.equal(referenceCacheDirectory2258('fixture'),path.join('fixture','earnings-reference-2258'));assert.throws(()=>referenceCacheDirectory2258(''),/REFERENCE_BASE_INVALID/)});\ntest('only literal true approval is accepted before dependencies run', async () => {\n  for (const approved of [1, 'true', {}, []]) {\n    const f = fixture();\n    const out = await runReferenceCycle2258({ ...f.opts, approved });\n    assert.equal(out.status, 'REFERENCE_CYCLE_NOT_APPROVED');\n    assert.equal(f.calls(), 0);\n    assert.equal(f.executors(), 0);\n  }\n});\n\nrequestId: pc-7080-smoke-proposal-20261215-01\n\nsourceSha: 2b65ad82bbbca82aea490c7844f91ab747e3c186\n\nThe edit adds one compact node:test case proving only literal true is accepted, and invalid approval values are rejected before refresh or executor dependencies are called.\n\nReturn the source-derived beforeSha256 for the original file. Do not run tools, commands, or tests; do not apply the patch, commit, or publish. Proposal-only.",
+    "approvedAllowedFiles": [
+      "tests/earnings-r5-reference-cycle-2258.test.mjs"
+    ]
+  }
+}
