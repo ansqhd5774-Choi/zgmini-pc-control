@@ -87,8 +87,11 @@ function projectFailure(item){
  return out;
 }
 function validCoreIdentity(native,request){
- const selected=native?.selected,completed=native?.completed;
- return native?.mode==='NATIVE'&&selected?.status==='VERIFIED'&&
+ const selected=native?.selected,completed=native?.completed,active=native?.active;
+ const activeMatches=active?.verified===true?
+  active.sourceSha===selected?.sourceSha&&active.manifestSha256===selected?.manifestSha256:
+  active?.status==='IDLE'&&active.verified===false&&native?.selectedDiffersFromActive===false;
+ return native?.mode==='NATIVE'&&selected?.status==='VERIFIED'&&activeMatches&&
   selected.sourceSha===request.expectedNativeSourceSha&&
   SHA40.test(selected.sourceSha??'')&&SHA64.test(selected.manifestSha256??'')&&
   completed?.status==='VERIFIED'&&completed.lineageVerified===true&&
