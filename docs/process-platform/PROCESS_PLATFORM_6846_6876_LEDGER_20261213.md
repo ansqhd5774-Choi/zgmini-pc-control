@@ -318,3 +318,13 @@
 - GitHub PR state is OPEN / DRAFT / UNMERGED and currently reports `mergeable=false`. Independent review list is empty (0). Do not mark ready or merge while the branch is behind and mergeability is false.
 - Next work: synchronize the 8 non-overlapping Main commits into the existing PR branch without force-push/reset/rebase; verify exact branch HEAD and run required CI; then obtain independent review. Preserve Owner PC result above—do not rerun the same immutable packet unless relevant source/input bytes change.
 - Live installed Controller receipt observation remains a separate read-only operation. TEMP evidence does not prove deployment or live receipt. #6876 stays 8/14 (57.14%); no production install, Task/config change, DB/D1/provider or Archive retirement is authorized by this record.
+
+
+## #7202 Main synchronization and new exact-head CI — 2026-12-14 KST
+
+- The PR branch was 8 commits behind Main. Git compare established those Main-only changes were 13 approval/result artifact files with no path overlap against the four #7202 feature paths. The branch was updated by a two-parent merge commit, not force-push/reset/rebase.
+- Sync merge commit: `c106667ba5644fb57f51763b6034fdada3077d04`; parents: Main `8d61dee5591f0fa58edc81f4a68acaa92c5f51bd` and previous PR HEAD `0597d87fc6479d9435e7268c72733fed200ab829`.
+- Post-sync compare: **40 ahead / 0 behind**, status AHEAD; GitHub PR mergeable=true. The four changed paths remain the workflow, fixed-read helper, helper tests and TEMP packet.
+- New PR event CI on exact head `c106667...`: 9 runs created. At last readback 2 completed SUCCESS and 7 IN_PROGRESS. Run IDs: `49259983436`, `49259983407`, `49259983487`, `49259983485`, `49259983492`, `49259983354`, `49259983449`, `49259983378`, `49259983515`. Completed runs `49259983378` and `49259983515` are SUCCESS. Sidecar B Public Source CI `49259983449` remains IN_PROGRESS at this checkpoint.
+- Owner PC TEMP evidence remains 14/14 Blob, 13/13 syntax, 76 PASS / 0 FAIL / 1 permitted SKIP, 77/77 completed, junction race PASS. Source blobs tested remain unchanged by sync.
+- Independent reviews remain 0; PR stays OPEN/DRAFT/UNMERGED until exact-head CI completes and independent review is recorded. Live installed Controller receipt remains a separate read-only proof. #6876 completion remains 8/14 (57.14%); no installation/Task/DB/D1/provider/Archive effect.
