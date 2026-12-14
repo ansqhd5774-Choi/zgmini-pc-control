@@ -328,3 +328,20 @@
 - New PR event CI on exact head `c106667...`: 9 runs created. At last readback 2 completed SUCCESS and 7 IN_PROGRESS. Run IDs: `49259983436`, `49259983407`, `49259983487`, `49259983485`, `49259983492`, `49259983354`, `49259983449`, `49259983378`, `49259983515`. Completed runs `49259983378` and `49259983515` are SUCCESS. Sidecar B Public Source CI `49259983449` remains IN_PROGRESS at this checkpoint.
 - Owner PC TEMP evidence remains 14/14 Blob, 13/13 syntax, 76 PASS / 0 FAIL / 1 permitted SKIP, 77/77 completed, junction race PASS. Source blobs tested remain unchanged by sync.
 - Independent reviews remain 0; PR stays OPEN/DRAFT/UNMERGED until exact-head CI completes and independent review is recorded. Live installed Controller receipt remains a separate read-only proof. #6876 completion remains 8/14 (57.14%); no installation/Task/DB/D1/provider/Archive effect.
+
+
+## #7184 live Legacy receipt admission result — 2026-12-14 KST
+
+- Existing issue [#7184](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7184) uses requestId `pc-6846-legacy-receipt-live-a-20261214-01` and operation `legacy-core-invocation-proof-readonly`. It was already submitted; no duplicate request was created.
+- Independent Watchdog returned `BLOCKED / REGISTERED_A_OPERATION_REQUIRED` (comment [7691211119](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7184#issuecomment-7691211119)). This is an admission failure before executing the read operation; no live production receipt was read.
+- Source diagnosis: installed independent executor loads `E:/ZGmini/automation/pc-control/config/operations.json` and checks `policy.operations[request.operation]?.grade === 'A'` before invoking Controller `executeJob`. Current Main's `config/operations.json` registers `legacy-core-invocation-proof-readonly` as Grade A / 60 seconds / light, and `controller/operations.mjs` routes it to the fixed Legacy receipt reader. The installed PC policy does not currently expose that Grade A registration (or is not the expected revision). Main source registration is not proof of PC deployment.
+- Same requestId must not be replayed; its durable result is BLOCKED. After the approved installation path updates the PC, a new requestId is required for another live read.
+- This result is recorded in [#7184 comment](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7184#issuecomment-7694823488) and [#6876 comment](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876#issuecomment-7694824290).
+
+## #7202 latest branch/CI status — 2026-12-14 KST
+
+- Latest observed PR head: `9f9aeb630b1bc5d0c323d6700b56115d17b649f1`; PR OPEN / READY FOR REVIEW / UNMERGED; mergeable=true; Main compare 42 ahead / 0 behind.
+- Exact-head CI snapshot: 9 workflow runs; 8 completed SUCCESS and Agent Handoff PR Evidence CI `49260743725` was still IN_PROGRESS at the last readback. Independent review submissions: 0.
+- Owner PC TEMP proof remains valid for the exact immutable blobs it ran: 14/14 blobs, 13/13 syntax, Helper 9 PASS / 0 FAIL / 1 permitted EPERM symlink SKIP, junction race PASS, Reader 11/11, Hybrid 43/43, Adapter 9/9, A-operation 4/4; 76 PASS / 0 FAIL / 1 SKIP, 77/77 completed, all operational counters 0. It does not establish deployed Controller or live receipt behavior.
+- Do not merge while the latest exact-head CI or independent review remains incomplete. Do not install the PR branch directly. After independent review and merge, use the existing approved Controller B deployment route to update the installed PC, verify the installed A-operation registry/implementation, then create a fresh requestId for live receipt readback.
+- #6876 stays at **8/14 (57.14%)**. No production installation, Task/config mutation, DB/D1/provider action or Archive retirement occurred in this step.
