@@ -575,7 +575,12 @@ test('fixed operating audit correlates two live READY standbys, six children and
  changed(wd,'STATUS.json',{secondStandbyRole:'STARTING'});
  changed(wd,'STATUS.json',{secondStandbyPid:12580});
  changed(wd,'STATUS.json',{secondStandbyPid:watchdogPid});
- changed(wd,'STATUS.json',{at:'2026-11-27T19:40:00.000Z'});
+ changed(wd,'STATUS.json',{at:new Date(clock-125000).toISOString()});
+ const wdKey=path.join(wd,'STATUS.json'),priorWd=docs.get(wdKey);
+ docs.set(wdKey,JSON.stringify({...JSON.parse(priorWd),at:new Date(clock-75000).toISOString()}));
+ const withinGrace=audit();
+ assert.equal(withinGrace.status,'PASS');assert.equal(withinGrace.watchdogReady,true);
+ docs.set(wdKey,priorWd);
  changed(wd,'receiver/owner.json',{pid:99999});
  changed(ctrl,'SUPERVISOR_STATUS.json',{sourceSha:'b'.repeat(40)});
  changed(ctrl,'SUPERVISOR_STATUS.json',{children:children.slice(0,5)});

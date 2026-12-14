@@ -155,7 +155,7 @@ export function inspectControllerOperatingAuditReadonly({
  const supOwner=safeRead(path.join(controlRoot,'leases','supervisor','owner.json'),4096);
  const host=safeRead(path.join(controlRoot,'host.json'),32768);
  const controllerFileEvidence=inspectPinnedControllerFileEvidence({filesystem,controlRoot,host});
- const wdHealthy=wd?.state==='HEALTHY'&&fresh(wd?.at,60000)&&
+ const wdHealthy=wd?.state==='HEALTHY'&&fresh(wd?.at,120000)&&
   pid(wd?.pid)!==null&&wd.pid===wdOwner?.pid&&alive(wd.pid);
  const first=pid(wd?.standbyPid),second=pid(wd?.secondStandbyPid);
  const pairReady=wdHealthy&&wd.standbyRole==='READY'&&
