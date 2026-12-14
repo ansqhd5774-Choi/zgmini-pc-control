@@ -11012,7 +11012,16 @@
     "controllerShaMismatches": 0,
     "controllerTreeTruncated": false,
     "controllerTreeEntries": 8558,
-    "controllerShaVerified": 292
+    "controllerShaVerified": 292,
+    "uniqueMjs": 983,
+    "uniqueNonMjs": 16,
+    "denominatorVerified": true,
+    "denominatorControllerMjs": 1309,
+    "denominatorProductMjs": 2176,
+    "denominatorNonMjsExcluded": 10,
+    "comparableCompletionPct": "28.21",
+    "remainingMjs": 2502,
+    "priorMixedExtensionRatio": "WITHDRAWN"
   },
   "earlyBatches": [
     {
@@ -11070,5 +11079,40 @@
     "pathsVerified": 292,
     "shaRecovered": 203,
     "preexistingShaMatched": 89
+  },
+  "denominatorBasis": {
+    "definition": "Pinned .mjs file paths in the Controller and Product source repositories only. The progress numerator is limited to reviewed .mjs paths; non-MJS reviewed paths are reported separately.",
+    "controller": {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "treeSha": "4d396279526a9597b614b8ef0211ef4289df976b",
+      "mjs": 1309,
+      "treeEntries": 8558,
+      "blobEntries": 8431,
+      "truncated": false
+    },
+    "product": {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "commit": "584c3aec41edb91ca0b3a51c467fcddc9efa9022",
+      "treeSha": "ddf902ad35713fd876843f0aacd2e61fb542e91d",
+      "mjs": 2176,
+      "treeEntries": 3057,
+      "blobEntries": 2895,
+      "truncated": false
+    },
+    "excluded": {
+      "controllerJs": 4,
+      "productJs": 1,
+      "sourceMirrorMjs": 5,
+      "sourceMirrorTreeSha": "5b2db84694367711c766781a5e72f371909b9e57"
+    },
+    "totalMjs": 3485,
+    "verified": true
+  },
+  "recordExtensionCounts": {
+    "tsx": 1,
+    "mjs": 983,
+    "cmd": 12,
+    "ts": 3
   }
 }
