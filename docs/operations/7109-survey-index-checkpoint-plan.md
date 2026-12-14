@@ -65,7 +65,7 @@
 - 계획 원장 최종화 HEAD `a72b5e8f6a8a1aee47694f642c15de803c82f04d`: run `49237163211`, job `151474697098`, success. Source regression 904 tests / 899 pass / 5 skipped / 0 fail. 변경분은 문서 및 완료 원장 정리다.
 - #6869 브랜치 squash merge commit `59e876f16dbbadf4772a753c3e46962371f5d45a`에서 파일 원격 readback 확인. Combined status는 별도 항목을 반환하지 않았으므로 병합 commit의 독립 CI 완료 여부를 PASS로 주장하지 않는다.
 
-기능 개발·검증 및 #6869 브랜치 통합: **완료**. #6869 후속 조사 Batch175도 완료했으며, 다음은 Batch177이다. Batch175는 B174까지의 원장·색인·체크포인트를 계승하고 신규 자산 9개만 조사했다.
+기능 개발·검증 및 #6869 브랜치 통합: **완료**. #6869 후속 조사 Batch175도 완료했으며, 다음은 Batch178이다. Batch175는 B174까지의 원장·색인·체크포인트를 계승하고 신규 자산 9개만 조사했다.
 
 
 ## #6869 Batch175 downstream survey reference
@@ -90,3 +90,16 @@
 - Batch176 review focuses on published-domain intraday chart overlays, fund-flow shadow percentile, BLS bounded retry, current-vintage consumption backcast, stored-only B1-R3 breadth, public-feed scheduler boundaries and development-only composite archive lineage.
 - Notable review boundary: public-feed-refresh uses temporary global fetch replacement only in explicitly dedicated CNN single-feed path; keep isolation. No confirmed runtime defect declared.
 - Next parent-project step: **Batch177**, exclude all seven Batch176 paths and preserve the previous source/ledger pins.
+
+
+## #6869 Batch177 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch177 ledger: `docs/operations/shared-skill-new-paths-batch177-6869.md`, create commit `50c8254168b6129ae04eca7cad368fcd47774312`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: 102 fetched records (2 B75 baseline indexes, 85 B76–164 manifest ledgers, 4 special zero-batch records B81/B83/B89/B98, 12 B165–176 delta ledgers), plus B75 exact-index checks. All eight selected paths had zero exact mentions. A possible candidate `growth-r2-bfs-forward-proof.mjs` was excluded because Batch174 had mentioned it.
+- Eight complete Product source bodies reviewed; Content API Blob SHAs recorded in the Batch177 register. No runtime execution or tests.
+- Accounting: **655/3,485 = 18.79%**, Controller 292 / Product 363; remaining 2,830.
+- Survey topics: GROWTH R2 external provider collection and stored-only domain, SEC fund-flow prospective ledger, SEC release-vintage PIT/raw backtests and collection, ICI shadow collection, index-flow R3 shadow evaluation.
+- Boundaries: no production formula or weight change; no score publication; raw N-PORT normalization is not official Table 3.2; temporary global fetch interception remains limited to isolated local collection scripts.
+- Next: **Batch178**, exclude all eight Batch177 paths and preserve all prior pins.
