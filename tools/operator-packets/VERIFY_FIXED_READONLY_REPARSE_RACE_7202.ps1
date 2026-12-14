@@ -7,15 +7,15 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $Repo = 'ansqhd5774-Choi/zgmini-pc-control'
-$Pin = 'f1040c933bde3c45c6cb06271a4fc56bbec104c6'
+$Pin = 'c025587a212ffda29b0dd6cd915011f6eb73075b'
 $Node = 'E:\ZGmini\runtime\node.exe'
 $Git = 'C:\Program Files\Git\cmd\git.exe'
 $GH = 'C:\Program Files\GitHub CLI\gh.exe'
 $Temp = Join-Path $env:TEMP ('ZGMINI-7202-REPARSE-RACE-' + [guid]::NewGuid().ToString('N'))
 
 $Specs = @(
-    @{ Path = 'controller/fixed-readonly-bytes.mjs'; Blob = 'eaa2d74ade625d6840cb3bfe65e055876875d04d'; Syntax = $true },
-    @{ Path = 'tests/fixed-readonly-bytes.test.mjs'; Blob = '5e3580373b30fbe34551115da035d2ee5831730f'; Syntax = $true },
+    @{ Path = 'controller/fixed-readonly-bytes.mjs'; Blob = '44658aa767e66643b2c4472bceb1dd4c87ee3fee'; Syntax = $true },
+    @{ Path = 'tests/fixed-readonly-bytes.test.mjs'; Blob = 'a88dccf74a711cc9ae2f3ad54cc2cee81191b2f1'; Syntax = $true },
     @{ Path = 'controller/legacy-core-invocation-readonly.mjs'; Blob = '930a86e8007362894c5c6a2935a9fa42c8263012'; Syntax = $true },
     @{ Path = 'tests/legacy-core-invocation-readonly.test.mjs'; Blob = 'd47044d4dffeb9fa64d99b72c0258a5919daaaaf'; Syntax = $true },
     @{ Path = 'tests/legacy-core-invocation-hybrid-bridge.test.mjs'; Blob = '77c137de8e0bd96ef3a9b1ddd002f7a24d8982be'; Syntax = $true },
