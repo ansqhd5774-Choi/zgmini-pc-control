@@ -26,3 +26,11 @@ The reader's direct dependency `controller/core-runtime-source-readonly.mjs` is 
 3. Exact-head Windows CI and Owner PC TEMP packet pass independently.
 4. B request succeeds with actual SHA = target, protected state unchanged, workflow enabled and `core-status` postcheck PASS.
 5. New A request returns `LEGACY_CORE_INVOCATION_PROOF_VERIFIED` or a bounded UNKNOWN reason; no inference from fixtures.
+
+
+## Exact Owner PC TEMP verifier
+- Packet: `tools/operator-packets/VERIFY_6846_LEGACY_RECEIPT_OVERLAY_20261214.ps1`
+- It pins 14 immutable Git blobs from target `ce65fac80c9a5b30389bdba6d526b2a3fc695e78` and the already reviewed supporting test blobs.
+- Requires 13 Node syntax checks, exact Grade A/light/60s registry and fixed dispatch checks, helper 10 (one narrowly permitted Windows symlink EPERM skip), Reader 11, Hybrid 43, Adapter 9, A-operation projection 4; total 77 completed.
+- It uses only a unique TEMP directory, verifies local Git blob hashes, runs tests, and deletes TEMP. It does not read the live receipt, start a Task, access production DB/provider, or change operating files.
+- Owner PC execution is still required; packet preparation is not a PASS result.
