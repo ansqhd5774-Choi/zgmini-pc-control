@@ -228,3 +228,11 @@
 - Generic `pc-independent-research` is contractually limited to trusted Node stored-data research exports and denies OS child-process execution; therefore it is not a valid route for running the exact PowerShell TEMP packet. No unsupported `pc-job` operation, arbitrary process runner, new workflow or bypass was invented.
 - Owner-PC execution and independent code review remain outstanding. #7140/PR #7150 remains open/unmerged; #2296 producer 25-case and #6876 integrated 70-case Owner-PC packets remain separate outstanding items. No installation, Task/VBS/XML/config, DB/D1/provider, scheduler, Legacy restore or Archive retirement effect occurred.
 - Comments/links recorded in #7140 (`7689148302`), #6876 (`7689148870`) and #6846 (`7689149384`).
+
+## #7150 TEMP packet final pin commit — 2026-12-14 KST
+
+- PR #7150 latest HEAD after verifier pin and PR description update: `404f6618fff5172eaa6ed1b0c493927c6d805984`, open/unmerged.
+- The verifier script itself is pinned to immutable code HEAD `f66e06e5b56af9dc3aae67924166d8b776f3dca5`, where hosted Windows CI passed 63/63 (11 Reader, 43 Hybrid, 9 Adapter) and prior Sidecar B suite 100/100.
+- Latest verifier Git Blob: `31e9f2ea4c71bee981c4e01590367807ca02fe19`. Its ten input blobs were re-fetched from the pinned code commit and matched 10/10. Exact checks: 10 Git blobs, 10 Node syntax, 11+43+9 TAP; TEMP-only, 0 operational writes.
+- Actual owner PC run still unreceived. `pc-independent-research` cannot be used to launch arbitrary PowerShell/OS child processes; this limitation was confirmed from the existing execution contract, so no invalid job was submitted. The exact Owner PC invocation command is provided in the active task response for execution on the user's Windows PC.
+- No code/install/Task/VBS/config/DB/D1/provider/scheduler/Archive effect performed. Producer PR #2296 Windows 25/70 packets remain separate outstanding checks.
