@@ -12,7 +12,7 @@
 
 ## Index/checkpoint and prior-path reconciliation
 
-- Product B75 baseline index blob: `48222c9b519b559721101a99e4bd7ea01f05a78c` (the source file's verified prior pin is `48222c9b519b559721101a99e4bd7ea01f05a78c`).
+- Product B75 baseline index blob: `48222b8b519b559721101a99e4bd7ea01f05a78c` (the source file's verified prior pin is `48222c9b519b559721101a99e4bd7ea01f05a78c`).
 - Consolidated B75–B164 index: `docs/operations/survey-asset-index-b75-b164.json`, blob `88bf0d514330f701bf518785629468a825225d48`; Product baseline contains 124 paths and the Product delta contains 94 indexed entries.
 - Checkpoint: `docs/operations/survey-index-checkpoint-b76-b164.json`, blob `2f3302d0303237eea28570b38c8d8693787b2f4a`; COMPLETE with 85 completed ledgers and an indexBlobSha matching the consolidated index.
 - Batch205 ledger was re-fetched from the control branch; blob `aae79feb6b41c73be6dacbe21cccdcf67c466e05`, confirming the next Batch206 marker.
