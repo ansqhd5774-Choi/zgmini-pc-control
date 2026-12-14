@@ -35,4 +35,4 @@ The reader's direct dependency `controller/core-runtime-source-readonly.mjs` is 
 - It uses only a unique TEMP directory, verifies local Git blob hashes, runs tests, and deletes TEMP. It does not read the live receipt, start a Task, access production DB/provider, or change operating files.
 - Owner PC execution is still required; packet preparation is not a PASS result.
 
-Packet Blob SHA-1 (Git): `PENDING_BLOB`.
+Packet Blob SHA-1 (Git): `9f2e9091062b83ad64b5072691f70229ee894717`.
