@@ -1,30 +1,31 @@
-# #6869 공통 스킬 라이브러리 — B75~B256 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B257 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
 - 기계 판독 인벤토리: [`docs/operations/.shared-skill-canonical-inventory-work.json`](./.shared-skill-canonical-inventory-work.json)
-- 인벤토리 Blob SHA: `b89822ca85dbeb6507ff855f075350e37c755518`
+- 인벤토리 Blob SHA: `7bdad1bb582c84bdce919856fec3cf759268a7d9`
 - 스키마: `ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1`
 
 ## 정정 결과
 
 | 구분 | 고유 경로 수 |
 |---|---:|
-| 전체 고유 경로 | **1,015** |
-| 그중 MJS 경로 | **999** |
+| 전체 고유 경로 | **1,023** |
+| 그중 MJS 경로 | **1,007** |
 | 비-MJS 경로 (`.cmd` 12, `.ts` 3, `.tsx` 1) | **16** |
 
 | 저장소 | 고유 경로 수 |
 |---|---:|
 | Controller (`zgmini-pc-control`) | **292** |
-| Product (`zgmini`) | **723** |
-| 합계 | **1,015** |
+| Product (`zgmini`) | **731** |
+| 합계 | **1,023** |
 
-원장 레코드 1,015개는 저장소와 상대 경로를 키로 삼아 전역 중복 제거한 결과다. B75~B164 구간의 고유 경로 510개와 B165~B254 구간에서 추가된 고유 경로 489개, Batch255·256 신규 각 8개를 합산했다.
+원장 레코드 1,023개는 저장소와 상대 경로를 키로 삼아 전역 중복 제거한 결과다. B75~B164 구간의 고유 경로 510개와 B165~B254 구간에서 추가된 고유 경로 489개, Batch255~257 신규 각 8개를 합산했다.
 
-- B165~B256 배치: 92개, 연속 번호 전체 반영.
+- B165~B257 배치: 93개, 연속 번호 전체 반영.
 - Batch255 신규 Product 경로 8개, 중복 0개. 고정 Product tree SHA 8/8 일치. [Batch255 상세 원장](./shared-skill-new-paths-batch255-6869.md).
 - Batch256 신규 Product MJS 경로 8개, 중복 0개. 이중 회수 및 pinned tree SHA 8/8 일치. [Batch256 상세 원장](./shared-skill-new-paths-batch256-6869.md).
+- Batch257 신규 Product MJS 경로 8개, 중복 0개. 이중 회수 및 pinned tree SHA 8/8 일치. [Batch257 상세 원장](./shared-skill-new-paths-batch257-6869.md).
 - 동일 저장소·동일 경로의 중복 기록: **83개 경로**.
 - 중복 추가 발생분: **98건**.
 - 중복은 최초 등장 배치를 보존하고 후속 배치는 `occurrences`에 귀속했다. 중복 경로를 신규 자산으로 재합산하지 않았다.
@@ -36,8 +37,8 @@ Controller 고정 트리: commit `484f239bbe4ebdb8a9a42bf437098486dedf6b57`, tre
 
 | 검증 항목 | 결과 |
 |---|---:|
-| Product 경로 Blob SHA 확인 | **723/723** |
-| Product 고정 recursive tree SHA 일치 | **723/723** |
+| Product 경로 Blob SHA 확인 | **731/731** |
+| Product 고정 recursive tree SHA 일치 | **731/731** |
 | Product tree truncated | **false** |
 | Controller Blob SHA 및 고정 tree SHA 일치 | **292/292** |
 | Controller 기준 tree | **8,558 entries, truncated=false** |
@@ -46,7 +47,7 @@ Controller 고정 트리: commit `484f239bbe4ebdb8a9a42bf437098486dedf6b57`, tre
 
 Controller는 최초 조사 댓글에 고정된 커밋 `484f239bbe4ebdb8a9a42bf437098486dedf6b57` 및 tree SHA `4d396279526a9597b614b8ef0211ef4289df976b`를 다시 조회했다. 재귀 tree 8,558개 항목(`truncated=false`)에서 Controller 292개 경로가 모두 확인됐다. 기존 SHA가 있던 89개는 tree SHA와 모두 일치했고, B75 Controller 경로 204개 중 누락됐던 203개의 SHA를 동일 tree에서 복구했다. 전체 Controller 경로의 SHA mismatch는 0이다.
 
-Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive tree(3,057 entries, `truncated=false`)와 대조했다. 인벤토리의 Product 723개는 모두 Blob SHA와 pinned tree SHA가 일치한다.
+Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive tree(3,057 entries, `truncated=false`)와 대조했다. 인벤토리의 Product 731개는 모두 Blob SHA와 pinned tree SHA가 일치한다.
 
 ## 분모와 진행률 — 고정 트리에서 독립 재검증
 
@@ -54,10 +55,10 @@ Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive
 - Product 고정 트리: 2,176개 `.mjs`.
 - 합계 분모: **3,485개 `.mjs`**, 두 tree 모두 `truncated=false`.
 - 분모에서 제외: Controller `.js` 4개, Product `.js` 1개, 별도 source mirror `.mjs` 5개. 따라서 더 넓은 JavaScript 계열 합계 3,495개와 조사 분모 3,485개는 범위가 다르다.
-- 정합한 분자는 1,015개 전체 경로가 아니라 동일 확장자 `.mjs`만 계산한 **999개**다.
-- MJS 범위 조사율: **999/3,485 = 28.67%**. 미조사 MJS 경로: **2,486개**.
+- 정합한 분자는 1,023개 전체 경로가 아니라 동일 확장자 `.mjs`만 계산한 **1,007개**다.
+- MJS 범위 조사율: **1,007/3,485 = 28.90%**. 미조사 MJS 경로: **2,478개**.
 - 기존 1,263/3,485(36.24%)는 중복 집계라 철회한다. Batch254 당시 999/3,485를 사용했던 수치도 그때의 분자가 비-MJS 16개를 포함해 부적격이었다. 현재 999/3,485는 Batch255·256을 포함해 다시 검증한 MJS 전용 분자 999개에 대한 별도의 최신 계산이다.
-- 1,015개 전체는 조사·검토 원장에 기록된 고유 경로 수이지, 재사용 승인된 공통 스킬 수나 운영 배포 완료 수가 아니다.
+- 1,023개 전체는 조사·검토 원장에 기록된 고유 경로 수이지, 재사용 승인된 공통 스킬 수나 운영 배포 완료 수가 아니다.
 
 ## Batch255 신규 조사 요약
 
@@ -72,9 +73,15 @@ Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive
 - 순수 차트·툴팁·시계열 projection은 재사용 후보. Iran news sync는 로컬 SQLite 쓰기, score-arrow publisher는 D1 mutation/readback, Alpaca PIT validator는 로컬 report write를 포함하므로 기존 도메인/권한 경계에 유지한다.
 - Fixed Product commit에서 각 모듈 두 차례 회수, Blob SHA/pinned tree 일치 8/8. Supporting tests inspected as corroboration; none executed. [Batch256 상세 원장](./shared-skill-new-paths-batch256-6869.md).
 
+## Batch257 신규 조사 요약
+
+- 신규 Product MJS 8개: verified-series calendar display projection, America/New_York tooltip date normalization, strict real-date validation, exact BEA/Census trade-release display de-duplication, 1/2/3 importance multi-select, editorial event-importance mapping, company fiscal-period/SEC URL formatting, and public-feed GET cache.
+- 순수 함수/상태전이 후보 4개, 표시·시장-calendar 도메인 후보 3개, load callback 의존 캐시 1개. Caller의 출처/신선도 책임은 이전하지 않는다.
+- 각 source를 두 번 회수해 pinned Blob SHA 일치 8/8. Supporting test/call-site evidence was inspected; tests not run. [Batch257 상세 원장](./shared-skill-new-paths-batch257-6869.md).
+
 ## 후속 작업
 
-1. MJS 잔여 2,486개에서 실제 호출·공통성·부작용·검증 증거를 조사한다.
+1. MJS 잔여 2,478개에서 실제 호출·공통성·부작용·검증 증거를 조사한다.
 2. 비-MJS 16개는 MJS 분모와 분리해 필요성 및 재사용 가능성을 평가한다.
 3. 재사용 후보의 범용성·권한·입출력 계약·검증 수준을 경로 인벤토리와 분리해 평가한다.
 4. 이후 신규 배치는 이 canonical inventory를 기준으로 저장소+경로 exact-match 중복 검사를 통과한 경우에만 누적한다.
