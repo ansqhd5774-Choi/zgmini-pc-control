@@ -80,7 +80,9 @@ function digestUnknownCode(value){
  return createHash('sha256').update(value,'utf8').digest('hex');
 }
 function projectFailure(item){
- const id=typeof item?.id==='string'&&FAILURE_IDS.has(item.id)?item.id:'UNCLASSIFIED_STAGE';
+ const rawId=typeof item?.id==='string'?item.id:null;
+ const id=rawId&&rawId.length<=96&&/^[a-z][a-z0-9:-]{1,95}$/.test(rawId)?
+  rawId:FAILURE_IDS.has(rawId)?rawId:'UNCLASSIFIED_STAGE';
  const raw=typeof item?.reason==='string'?item.reason:
   typeof item?.code==='string'?item.code:null;
  const code=raw&&FAILURE_CODES.has(raw)?raw:'UNCLASSIFIED_FAILURE';
@@ -88,6 +90,8 @@ function projectFailure(item){
  if(code==='UNCLASSIFIED_FAILURE'){
   const hash=digestUnknownCode(raw);
   if(hash)out.failureTokenSha256=hash;
+  else if(typeof raw==='string'&&raw.length<=2048)
+   out.failureReasonSha256=createHash('sha256').update(raw,'utf8').digest('hex');
  }
  return out;
 }

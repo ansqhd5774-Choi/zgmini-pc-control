@@ -154,12 +154,13 @@ test('unknown failure tokens are hashed and never returned verbatim',()=>{
  const f=fixture();
  try{
   const p=path.join(f.writerRoot,'local-writer-last-run.json');
-  const w=writerRecord();w.failures=[{id:'unrecognized-publication-stage',reason:'PRIVATE_FAILURE_TOKEN'}];
+  const w=writerRecord();w.failures=[{id:'publication-early-writer:earnings-r5',reason:'private response body with token SECRET_PRIVATE_VALUE'}];
   fs.writeFileSync(p,JSON.stringify(w));
   const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
-  assert.equal(result.writer.failures[0].id,'UNCLASSIFIED_STAGE');
+  assert.equal(result.writer.failures[0].id,'publication-early-writer:earnings-r5');
   assert.equal(result.writer.failures[0].code,'UNCLASSIFIED_FAILURE');
-  assert.match(result.writer.failures[0].failureTokenSha256,/^[a-f0-9]{64}$/);
-  assert.equal(JSON.stringify(result).includes('PRIVATE_FAILURE_TOKEN'),false);
+  assert.match(result.writer.failures[0].failureReasonSha256,/^[a-f0-9]{64}$/);
+  assert.equal(JSON.stringify(result).includes('private response body'),false);
+  assert.equal(JSON.stringify(result).includes('SECRET_PRIVATE_VALUE'),false);
  }finally{f.cleanup();}
 });
