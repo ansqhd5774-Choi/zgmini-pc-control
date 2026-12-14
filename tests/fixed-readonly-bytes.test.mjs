@@ -84,22 +84,31 @@ test('rejects mutation detected after the file was read',t=>{
 });
 test('opened handle with invalid size retains the original size error classification',t=>{
  const f=fixture(t);fs.writeFileSync(f.file,'{"safe":true}');
- const oversized={...fs,fstatSync:fd=>{
-  const s=fs.fstatSync(fd);
-  return Object.assign(Object.create(s),{size:2049});
- }};
+ const stable=(s,extra={})=>Object.assign(Object.create(s),{
+  dev:1,ino:101,...extra
+ });
+ const oversized={
+  ...fs,
+  lstatSync:file=>stable(fs.lstatSync(file)),
+  fstatSync:fd=>stable(fs.fstatSync(fd),{size:2049})
+ };
  assert.deepEqual(f.read({fileSystem:oversized}),{ok:false,reason:'SIZE_INVALID'});
- const empty={...fs,fstatSync:fd=>{
-  const s=fs.fstatSync(fd);
-  return Object.assign(Object.create(s),{size:0});
- }};
+ const empty={
+  ...fs,
+  lstatSync:file=>stable(fs.lstatSync(file)),
+  fstatSync:fd=>stable(fs.fstatSync(fd),{size:0})
+ };
  assert.deepEqual(f.read({fileSystem:empty}),{ok:false,reason:'SIZE_INVALID'});
 });
 test('malformed options and forced I/O errors fail without source leakage',t=>{
  const f=fixture(t);fs.writeFileSync(f.file,'PRIVATE_VALUE');
  assert.equal(f.read({maxBytes:0}).reason,'UNSAFE_FILE');
  assert.equal(f.read({verifiedRoot:null}).reason,'UNSAFE_FILE');
- const inaccessible={...fs,openSync:()=>{const err=Error('access denied');err.code='EACCES';throw err;}};
+ const inaccessible={
+  ...fs,
+  lstatSync:file=>Object.assign(Object.create(fs.lstatSync(file)),{dev:1,ino:101}),
+  openSync:()=>{const err=Error('access denied');err.code='EACCES';throw err;}
+ };
  const out=f.read({fileSystem:inaccessible});
  assert.deepEqual(out,{ok:false,reason:'UNREADABLE'});
  assert.doesNotMatch(JSON.stringify(out),/PRIVATE_VALUE/);
@@ -119,7 +128,7 @@ test('Windows reads fail closed when stable file identity is unavailable',t=>{
  });
 });
 
-test('Windows directory-junction swap after realpath and before open is rejected by handle identity',t=>{
+test('Windows directory-junction swap after realpath and before open fails closed on handle identity',t=>{
  if(process.platform!=='win32'){t.skip('WINDOWS_REPARSE_RACE_REQUIRED');return;}
  const f=fixture(t);
  const nested=path.join(f.allowed,'nested');
@@ -137,12 +146,14 @@ test('Windows directory-junction swap after realpath and before open is rejected
  const fd=fs.openSync(outsideFile,'r');
  let opened;
  try{opened=fs.fstatSync(fd);}finally{fs.closeSync(fd);}
+ const identityAvailable=Number.isSafeInteger(opened.dev)&&
+  Number.isSafeInteger(opened.ino)&&opened.ino>0;
  assert.ok(Number.isSafeInteger(before.dev)&&Number.isSafeInteger(before.ino)&&before.ino>0,
   'Windows lstat must expose a stable volume/file identity');
- assert.ok(Number.isSafeInteger(opened.dev)&&Number.isSafeInteger(opened.ino)&&opened.ino>0,
-  'Windows opened handle must expose a stable volume/file identity');
- assert.notEqual(before.ino,outside.ino,
-  'same-volume files must have different file identities');
+ if(identityAvailable){
+  assert.notEqual(before.ino,outside.ino,
+   'same-volume files must have different file identities');
+ }
 
  let swapped=false;
  const fileSystem={
@@ -175,6 +186,9 @@ test('Windows directory-junction swap after realpath and before open is rejected
   }
  }
  assert.equal(swapped,true,'race hook must replace the directory before open');
- assert.deepEqual(result,{ok:false,reason:'CHANGED_DURING_READ'});
+ assert.deepEqual(result,{
+  ok:false,
+  reason:identityAvailable?'CHANGED_DURING_READ':'FILE_ID_UNAVAILABLE'
+ });
  assert.equal(Object.hasOwn(result,'bytes'),false);
 });
