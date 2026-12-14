@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {TextDecoder} from 'node:util';
 import {inspectPcSource} from './pc-source-readonly.mjs';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
-import {isSafePreimagePath,PREIMAGE_SOURCE_ROOT,validateInsertions,validateNativeAfterIntent,validateApprovedPreimageScope} from './preimage-manifest-contract.mjs';
+import {WRITER_INSERTION_CONTRACT_VERSION,isSafePreimagePath,PREIMAGE_SOURCE_ROOT,validateInsertions,validateNativeAfterIntent,validateApprovedPreimageScope} from './preimage-manifest-contract.mjs';
 export {validateInsertions,validateNativeAfterIntent};
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -332,7 +332,7 @@ export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
     return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_CANDIDATE_SOURCE_MISMATCH'};
    const preview=deriveNativeAfterPreview({dataRoot:data,candidateRoot:source,
     candidateSourceSha,files:nativeTargets,fileSystem,remoteCandidate:candidateSourceSha!==result.sourceHead});
-   result.scopedPreimage.nativeAfterStatus={status:preview.status,code:preview.code,
+   result.scopedPreimage.nativeAfterStatus={status:preview.status,code:preview.code,insertionContractVersion:WRITER_INSERTION_CONTRACT_VERSION,
     nativeSourceSha:preview.nativeSourceSha??null,nativeManifestSha256:preview.nativeManifestSha256??null,candidateSourceSha:preview.candidateSourceSha??null};
    if(preview.status!=='PASS')return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_PREVIEW_UNVERIFIED'};
    for(const item of preview.nativeAfter){
