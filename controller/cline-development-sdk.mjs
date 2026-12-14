@@ -11,6 +11,12 @@ import {prepareClineDevelopment,decodeClineSdkDevelopment,CLINE_DEVELOPMENT_PROV
 const ROOT='E:\\ZGmini\\runtime\\cline-cli\\node_modules\\cline';
 const reject=code=>({status:'ADAPTER_REJECTED',code});
 
+const RUN_TIMEOUT_MS=Math.min(
+  CLINE_DEVELOPMENT_CAPABILITIES.apiTimeoutMs,
+  CLINE_DEVELOPMENT_CAPABILITIES.hostTimeoutMs-25_000
+);
+const ABORT_SETTLE_GRACE_MS=10_000;
+
 async function loadInstalledSdk() {
   const root=fs.realpathSync(ROOT);
   const require=createRequire(path.join(root,'package.json'));
@@ -31,7 +37,12 @@ async function loadInstalledSdk() {
 }
 
 // Dependency injection is for unit tests, never a request-supplied setting.
-export async function runClineSdkDevelopment(input,{loadSdk=loadInstalledSdk,now=Date.now}={}) {
+export async function runClineSdkDevelopment(input,{
+  loadSdk=loadInstalledSdk,
+  now=Date.now,
+  runTimeoutMs=RUN_TIMEOUT_MS,
+  abortSettleGraceMs=ABORT_SETTLE_GRACE_MS
+}={}) {
   const ready=prepareClineDevelopment(input);
   if (ready.status!=='ADAPTER_READY') return ready;
   // Snapshot before awaiting: the caller cannot mutate the approved prompt mid-run.
@@ -58,8 +69,37 @@ export async function runClineSdkDevelopment(input,{loadSdk=loadInstalledSdk,now
       tools:[],modelTools:[],extensions:[],toolPolicies:{'*':{enabled:false,autoApprove:false}},
       maxIterations:CLINE_DEVELOPMENT_CAPABILITIES.maxIterations,maxTokensPerTurn:CLINE_DEVELOPMENT_CAPABILITIES.maxTokensPerTurn,temperature:0.1,apiTimeoutMs:CLINE_DEVELOPMENT_CAPABILITIES.apiTimeoutMs});
   } catch {return reject('SDK_AGENT_CONSTRUCTION_FAILED');}
+  if(typeof agent.abort!=='function') return reject('SDK_ABORT_UNAVAILABLE');
+  if(!Number.isSafeInteger(runTimeoutMs)||runTimeoutMs<=0||
+     !Number.isSafeInteger(abortSettleGraceMs)||abortSettleGraceMs<0) {
+    return reject('SDK_DEADLINE_CONFIG_INVALID');
+  }
+
   const start=now();
-  let result;
-  try {result=await agent.run(prepared.prompt);} catch {return reject('SDK_RUN_FAILED');}
-  return decodeClineSdkDevelopment(snapshot,result,now()-start);
+  const runPromise=Promise.resolve().then(()=>agent.run(prepared.prompt));
+  let timeoutHandle;
+  const outcome=await Promise.race([
+    runPromise.then(
+      value=>({kind:'completed',value}),
+      ()=>({kind:'failed'})
+    ),
+    new Promise(resolve=>{
+      timeoutHandle=setTimeout(()=>{
+        try {agent.abort(new Error('ZGMINI_CLINE_SDK_RUN_TIMEOUT'));}
+        catch { /* Host hard deadline remains the final stop. */ }
+        resolve({kind:'timeout'});
+      },runTimeoutMs);
+    })
+  ]);
+  clearTimeout(timeoutHandle);
+
+  if(outcome.kind==='timeout') {
+    const settled=await Promise.race([
+      runPromise.then(()=>true,()=>true),
+      new Promise(resolve=>setTimeout(()=>resolve(false),abortSettleGraceMs))
+    ]);
+    return reject(settled?'SDK_RUN_TIMEOUT':'SDK_ABORT_UNCONFIRMED');
+  }
+  if(outcome.kind==='failed') return reject('SDK_RUN_FAILED');
+  return decodeClineSdkDevelopment(snapshot,outcome.value,now()-start);
 }
