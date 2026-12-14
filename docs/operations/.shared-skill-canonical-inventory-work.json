@@ -11000,7 +11000,7 @@
     "uniqueProduct": 707,
     "uniqueTotal": 999,
     "denominator": 3485,
-    "completionPct": "28.67",
+    "completionPct": "28.21",
     "duplicates": 83,
     "duplicateOccurrences": 98,
     "productPinnedMissing": 0,
@@ -11021,7 +11021,14 @@
     "denominatorNonMjsExcluded": 10,
     "comparableCompletionPct": "28.21",
     "remainingMjs": 2502,
-    "priorMixedExtensionRatio": "WITHDRAWN"
+    "priorMixedExtensionRatio": "WITHDRAWN",
+    "completionNumerator": "uniqueMjs",
+    "totalUniquePaths": 999,
+    "nonMjsExtensionCounts": {
+      "cmd": 12,
+      "ts": 3,
+      "tsx": 1
+    }
   },
   "earlyBatches": [
     {
