@@ -118,7 +118,7 @@ function coreRecordBindingEvidence(record,request,native){
   checkoutSourceMatches:record?.coreCheckoutSourceSha===request.expectedNativeSourceSha,
   releaseSchemaMatches:run?.schema==='ZGMINI_CORE_RELEASE_EXECUTION_V1',
   nativeOriginVerified:run?.nativeOriginVerified===true,
-  releaseSourceMatches:run?.source===request.expectedNativeSourceSha,
+  releaseSourceMatches:run?.coreRelease?.source===request.expectedNativeSourceSha,
   nativeRunIdMatches:run?.runId===native.completed.nativeRunId,
   lineageVerified:lineage?.status==='VERIFIED',
   lineageCycleIdMatches:lineage?.coreCycleId===request.coreCycleId,
