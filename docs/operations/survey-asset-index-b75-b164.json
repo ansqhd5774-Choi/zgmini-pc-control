@@ -415,11 +415,55 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 34,
+    "verifiedAssetVersions": 36,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 148
+    "unreconciledReportedDelta": 146
   },
   "entries": [
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "agent-handoff/resource-recheck-readback.mjs",
+      "blobSha": "1f1bbcffa007217fa4a481788fa5743442002cbd",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 103,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch103-6869.md",
+      "evidenceSha": "758e351d154d4605faca27a7c70876a1a1b617ce",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 103,
+          "path": "docs/operations/shared-skill-new-paths-batch103-6869.md",
+          "blobSha": "758e351d154d4605faca27a7c70876a1a1b617ce",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "agent-handoff/resource-wait-ledger.mjs",
+      "blobSha": "2ad8b9547b91da6e7106d439af0540e6436e13f2",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 103,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch103-6869.md",
+      "evidenceSha": "758e351d154d4605faca27a7c70876a1a1b617ce",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 103,
+          "path": "docs/operations/shared-skill-new-paths-batch103-6869.md",
+          "blobSha": "758e351d154d4605faca27a7c70876a1a1b617ce",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
     {
       "repository": "ansqhd5774-Choi/zgmini-pc-control",
       "path": "controller/memory-admission.mjs",
@@ -1170,10 +1214,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 34,
+    "verifiedAssetVersions": 36,
     "unknownAssetVersions": 0,
-    "uniqueVerifiedControllerPaths": 237,
+    "uniqueVerifiedControllerPaths": 239,
     "uniqueVerifiedProductPaths": 124,
-    "uniqueVerifiedPaths": 361
+    "uniqueVerifiedPaths": 363
   }
 }
