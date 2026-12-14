@@ -195,3 +195,16 @@
 - Main boundaries: Rate Sentiment is research-only, not FedWatch and not production-approved; sector R1 inputs are current-universe-only/not PIT; sector R3 252-date alignment does not prove source historical availability; BEA manufacturing profits preview lacks official release date and is non-PIT; SEC catalog is research-only and requires independent workbook/content verification.
 - Static-only: no source execution/tests, DB/provider requests, official downloads, publication, PC operation or configuration changes.
 - Next: **Batch185**, preserve B75–184 source/ledger pins and exclude all previously mentioned paths.
+
+
+## #6869 Batch185 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch185 ledger: `docs/operations/shared-skill-new-paths-batch185-6869.md`, commit `37412d70a92abb88134298bd006273fc1d3203f7`, readback blob `5f5ba82482c36fbfa1aa53e5bccdae9406ef8756`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: **111 fetched records** (2 B75 baseline indexes, all 85 B76–164 checkpoint manifest ledgers, 4 B81/B83/B89/B98 special records, and 20 B165–184 delta ledgers). Eight final source paths had zero exact-path mentions; all are absent from B75–B164 Product indexes. Prior E1-R5 CFO/guidance/forward assets and prior earnings-risk source references were excluded.
+- Eight full-source reviews: Earnings E1-R1 score builder, E1-R2 frozen calibration and scorer, E1-R4 scorer, SEC E1-R2 provider, SEC E1-R3 stored collector/reader provider, SEC E1-R4 stored collector/reader provider, and BEA manufacturing profit stored sidecar worker.
+- Accounting: **719/3,485 = 20.63%**, Controller 292 / Product 427; remaining 2,766.
+- Main boundaries: E1-R2/R4 use frozen PIT calibration but a current S&P universe; E1-R4 removes margin coverage as a stop while retaining margin as a weighted factor; SEC providers follow redirects and do not locally enforce response size/time limits; collection STORED status is not score/publication status; BEA sidecar authenticates stored envelope but declares CURRENT_VINTAGE_NOT_PIT and has no official release date.
+- Static-only: no source execution/tests, DB/provider requests, public route checks, publication, PC operation or configuration changes.
+- Next: **Batch186**, preserve B75–185 source/ledger pins and exclude all previously mentioned paths.
