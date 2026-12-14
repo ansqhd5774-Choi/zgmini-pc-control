@@ -68,3 +68,13 @@ CMD에서는 `E:\ZGmini\automation\pc-monitor\pc-work-monitor.cmd`를 실행한�
 보고 파일의 수정 시각 및 생산자 `at`의 유효 범위를 확인한다. 같은 `at`의 반복 읽기는 카운트하지 않으며 컴포넌트별 메모리에서 관측 이력을 유지한다. 정상·다른 상태, 누락 또는 유효 범위 이탈 시 기존 이력은 초기화될 수 있다. 모니터를 재시작하면 이력이 초기화된다. 관측 사이에 발생했다가 사라진 보고까지 복원하거나 실제 연속 실행 실패를 단정하지 않는다. 다른 오류와 과거/event-only 기록은 기존 분류를 유지한다.
 
 운영 검증: 2026-12-11 KST 설치 전 SHA256 `F636ED1F95C941F7303A3DB1FDD8DC544493D38918F5328CA81BD584864332DD`, 설치 후 `6BA1ACF319369E5B541C8657608A5F3B42DFDCD46228896BC363EAD9FFBAAFF9`. 사용자 Windows 구문 및 13개 R1 시뮬레이션 통과, 02:07:10 콘솔 장애 0건, 설치 잠금 없음. 실제 재발 시 분류 동작은 미관측. 소스 동기화는 해당 운영 파일 바이트를 보존하고 회귀 테스트를 추가한다. 운영 재설치는 하지 않는다.
+
+## 공급자 기능 판정과 통신 요청 이력 분리
+
+기본 공급자 화면의 API/HTTP 정상·장애·부분·미확인 수와 상세 원인은 같은 functional-provider 증거를 사용한다. data-alert-state.json의 미해제 route 기록을 별도 장애 목록으로 합치지 않는다. 같은 route의 후속 성공이 없으면 보존되는 원장이므로, 현재 기능 전체 장애나 복구 실패를 뜻하지 않는다. 개별 요청 실패를 정상으로 바꾸거나 원장을 삭제하지 않는다.
+
+통신 이력 조사는 기존 실행에 `-TransportDetails`를 추가한다. 예: `powershell.exe -NoProfile -File E:\ZGmini\automation\pc-monitor\pc-work-monitor.ps1 -TransportDetails`. 해당 보기에는 호스트·HTTP/transport 코드·미해제 경로 수·마지막 실제 관측 시각을 출력하며 기능 장애와 별도라고 명시한다. 기본 화면은 이 원장을 추가로 읽지 않는다. 실제 functional FAILED/PARTIAL/UNKNOWN 상세와 기능 증거 조회 실패는 계속 표시한다.
+
+원인 확인: 운영 원장 8개 route가 SEC/Fed/CNN 3개 호스트로 묶여 기능 장애 0과 함께 붉은 장애 3개로 중복 출력됐다. SEC 4개는 SalesRevenueNet CY2025/2026 Q2/Q3 frame의 404, CNN은 /index/fearandgreed/graphdata TIMEOUT에 해당하는 fingerprint를 확인했다. Fed 3개는 코드 404와 관측 시각만 확인했으며 정확한 원문 경로·실제 기능 영향은 미확정이다. 기능 정상 집계는 이 개별 endpoint의 복구 증거가 아니다.
+
+변경 검증: Windows PowerShell 모니터 회귀 126개 PASS. 정상 집계에 미해제 route를 장애로 추가하지 않음, 명시적 상세에서 코드·시각 보존, 실제 기능 실패 상세 유지, functional 조회 실패를 정상으로 표시하지 않음을 확인했다. 운영 원장·기능 판정 producer·Core·공급자 요청은 변경하지 않는다. 새 예약·설치 승인 Gate·provider 재호출은 필요 없다.

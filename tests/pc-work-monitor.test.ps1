@@ -395,4 +395,38 @@ Assert-Monitor ($null -ne $script:ZgFunctionalDetailsObserved) 'provider monitor
 Assert-Monitor ($script:ZgFunctionalDetailsObserved.Data.Http.unknown -eq 1 -and $script:ZgFunctionalDetailsObserved.Data.Http.total -eq 22) 'detail renderer receives exact public snapshot'
 Remove-Variable ZgFunctionalDetailsObserved,ZgFunctionalTestPublic -Scope Script -ErrorAction SilentlyContinue
 
+$script:ZgTransportCalls=0
+function Get-ZgTransportAlerts {
+    $script:ZgTransportCalls++
+    return [pscustomobject]@{Status='OBSERVED';Active=@(
+        [pscustomobject]@{HostName='data.sec.gov';Code='404';Last=[DateTimeOffset]::Parse('2026-12-14T01:51:38Z')},
+        [pscustomobject]@{HostName='data.sec.gov';Code='404';Last=[DateTimeOffset]::Parse('2026-12-14T01:51:37Z')},
+        [pscustomobject]@{HostName='production.dataviz.cnn.io';Code='TIMEOUT';Last=[DateTimeOffset]::Parse('2026-12-14T14:51:49Z')}
+    );Recovered=@()}
+}
+$script:ZgFunctionalTestPublic=[pscustomobject]@{Status='OK';Data=[pscustomobject]@{
+    Api=[pscustomobject]@{normal=14;failed=0;partial=0;unknown=0;total=14}
+    Http=[pscustomobject]@{normal=22;failed=0;partial=0;unknown=0;total=22}
+}}
+$TransportDetails=$false
+$output=Show-ZgProviderHealth 6>&1 | Out-String
+Assert-Monitor ($output -match 'API 14/14 \| HTTP 22/22') 'functional totals preserved with unresolved route receipts'
+Assert-Monitor ($script:ZgTransportCalls -eq 0) 'default functional view does not read a separate transport verdict'
+Assert-Monitor ($output -notmatch 'data\.sec\.gov|TIMEOUT|- 장애') 'unresolved route history is not labeled current provider failure'
+$TransportDetails=$true
+$output=Show-ZgProviderHealth 6>&1 | Out-String
+Assert-Monitor ($script:ZgTransportCalls -eq 1) 'explicit transport details reads existing receipts'
+Assert-Monitor ($output -match '기능 장애 집계와 별도' -and $output -match '미해제 경로 2개' -and $output -match '마지막 관측') 'transport history retains identity counts and observation time'
+Assert-Monitor ($output -match 'HTTP 404' -and $output -match 'TIMEOUT' -and $output -notmatch '- 장애') 'transport codes remain visible without a second provider-failure label'
+$TransportDetails=$false
+$script:ZgFunctionalTestPublic.Data.Api.failed=1
+$script:ZgFunctionalTestPublic.Data.Api.normal=13
+$output=Show-ZgProviderHealth 6>&1 | Out-String
+Assert-Monitor ($output -match '장애 1 \| 부분 0 \| 미확인 0') 'actual functional failure is not suppressed'
+Assert-Monitor ($script:ZgFunctionalDetailsObserved.Data.Api.failed -eq 1) 'actual functional failure still reaches detailed renderer'
+$script:ZgFunctionalTestPublic=[pscustomobject]@{Status='MONITOR_QUERY_FAILED';Data=$null}
+$output=Show-ZgProviderHealth 6>&1 | Out-String
+Assert-Monitor ($output -match '집계 조회 미확인' -and $output -notmatch 'API 14/14') 'unavailable functional evidence is not fabricated healthy'
+Remove-Variable ZgTransportCalls,ZgFunctionalDetailsObserved,ZgFunctionalTestPublic -Scope Script -ErrorAction SilentlyContinue
+
 Write-Output "PASS: $checks monitoring assertions"
