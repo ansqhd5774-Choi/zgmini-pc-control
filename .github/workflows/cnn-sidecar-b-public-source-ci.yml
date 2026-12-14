@@ -111,3 +111,4 @@ jobs:
           node --test --test-concurrency=1
           tests/legacy-core-invocation-readonly.test.mjs
           tests/legacy-core-invocation-hybrid-bridge.test.mjs
+          tests/legacy-core-invocation-operation.test.mjs
