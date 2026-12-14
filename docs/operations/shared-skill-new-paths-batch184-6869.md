@@ -1,0 +1,60 @@
+# #6869 Shared skill survey — Batch184
+
+## Scope and fixed evidence
+
+- Control repository: ansqhd5774-Choi/zgmini-pc-control.
+- Control branch: codex/shared-skill-library-20261212.
+- Product source repository: ansqhd5774-Choi/zgmini.
+- Fixed Product source commit: 584c3aec41edb91ca0b3a51c467fcddc9efa9022.
+- Previous completed batch: Batch183. Final ledger blob 66a404160b7cc7056cf31a5780363f7ae86fb309; cumulative 703/3,485 (20.17%), Controller 292 / Product 411.
+- Static source review only. No source execution, tests, provider requests, DB access, score calculation, publication, installation, PC operation or schedule/configuration changes. Static observations are not reproduced incidents or implementation approval.
+- The #7109 index/checkpoint capability is reused via merged stacked PR #7129; checkpoint is 85/85 COMPLETE and its indexBlobSha matches the consolidated B76–164 index. No duplicate indexing implementation or new global gate was introduced.
+
+## Prior-path reconciliation
+
+- Re-read B75 Product baseline, consolidated B76–164 index and checkpoint:
+  - B75 Product baseline blob: 48222b8b519b559721101a99e4bd7ea01f05a78c.
+  - B76–164 consolidated index blob: 88bf0d514330f701bf518785629468a825225d48.
+  - Checkpoint blob: 2f3302d0303237eea28570b38c8d8693787b2f4a; manifest 85/85 complete; nextSequence=85; nextLedger=null; status=COMPLETE.
+- Exact-path reconciliation covered **110 prior records**:
+  - 2 B75 baseline index records;
+  - all 85 B76–164 checkpoint manifest ledgers;
+  - 4 separately maintained B81/B83/B89/B98 evidence/receipt records;
+  - all 19 delta ledgers B165–183.
+- The 85 checkpoint records were fetched and scanned in bounded groups. Four special records and all 19 recent ledgers were fetched and scanned. All eight final candidates had zero exact-path mentions.
+- The final eight paths are absent from the B75 Product baseline and B76–164 consolidated Product index. Product source bodies were fetched at fixed commit 584c3aec41edb91ca0b3a51c467fcddc9efa9022; no default-branch substitution.
+- Final set: 8 unique Product source paths; prior exact-path matches 0; changed-blob re-reviews 0; partial reviews 0; unreviewed 0.
+- Contents API returned full source bodies and Blob SHAs for every final path. No independent local Git object hash recomputation was performed.
+
+## Full-source review register
+
+| # | Path | Source blob SHA | Verified behavior / reusable technology | Static boundary / improvement candidate |
+|---|---|---|---|---|
+| 1 | lib/market-score/rate-sentiment-r1-research.mjs | 100af2f1737bf0f1cb9938221309fbb8ef4291f2 | Research-only rate sentiment composite: policy easing proxy 50%, 2Y RSI 20%, 10Y RSI 20%, stability 10%; uses Wilder RSI, five-session spread change, 20-session volatility and 756 prior reference observations. It rejects conflicting duplicate dates, returns stale/not-ready states, makes no provider calls or public mutation and explicitly says not FedWatch-equivalent, not production approved and CURRENT_VINTAGE_ONLY/lookAheadSafe=false. | Input is date-intersection based, so rows absent from any of the three yield series are dropped; this can make an index of aligned rows look session-contiguous despite market-calendar gaps. Date validator is parseable-shape, not canonical UTC round-trip. The exported seven-day threshold is enforced via calendar lag, while weekday lag is diagnostic only. |
+| 2 | lib/market-score/sector-fear-greed-r1-inputs.mjs | b4a35842664fd5b7aab4e195469ed34eaa25596b | Parses current S&P 500 universe CSV into GICS sectors, requires unique tickers and 490–520 members by default, verifies all 11 sectors present, normalizes stored price rows and rejects conflicting duplicate date/ticker values. Calculates sector MA50/MA200 breadth, 52-week high-low net and volume breadth with explicit per-indicator coverage ratios. No provider calls, publication or DB schema changes; explicitly current-universe research only and no PIT sector history verification. | Input date check relies on Date.parse without canonical round-trip. Current-universe membership is applied retroactively across all supplied stored rows, so the warning against production backtest is substantive. Price history windows use row counts, not calendar/session continuity. |
+| 3 | lib/market-score/sector-fear-greed-r1-shadow.mjs | 2f0e67a4f36a0545e720d25812b8fdd752cebe86 | Defines 11 GICS/sector ETF mappings and six-component shadow model: trend 20%, breadth 20%, demand 15%, relative strength 15%, volatility 15%, options 15%; each component is normalized against 756 observations. Five non-options components may be ready while options remain blocked. It does not renormalize missing options weight, and keeps SHADOW_ONLY/noPublish/dbSchemaChanged=false. | Date checks are syntax/parseable-date only; component normalizers use Map last-write-wins for duplicate dates and numeric coercion. A READY final score requires options score, consistent with license caution. The R1 weights are an experimental method, not active production authority. |
+| 4 | lib/market-score/sector-fear-greed-r3-public.mjs | 43db2c44812f7be64975b610bca2f3b5bef47954 | Public projection accepts only allowlisted source status, approved R1 reference count and 252-history readiness; requires exactly 252 raw points per sector, rejects duplicate dates and enforces identical date alignment across all 11 sectors. Converts validated fiveRaw values using the completed legacy five-axis mapping and exposes current sectors/history with source version metadata. | Source status allowlist includes an expected validated status and rolling-source status; caller must ensure the input's provenance is trusted. Date validation is parseable but not canonical round-trip. Source generatedAt is passed through as a string without verifying timestamp format or relation to the observations. |
+| 5 | lib/market-score/sector-fear-greed-r3-rolling.mjs | 1142db953d512f04812712493bac0bd9921aaa4a | Builds local rolling 252 sector source with PIT GICS membership CSV intervals, rejects overlapping membership entries, reconciles duplicate ticker/date stock rows and only permits a narrowly tagged official split revision. Computes five raw axes (trend, breadth, demand, relative strength, volatility) and requires 252 aligned dates for each of 11 sector ETFs. Declares providerCalls/networkCalls/publicMutation/d1Mutation/dbSchemaChanged/productionFormulaChanged=false. | PIT membership reconstruction reverses events for target dates; any missing/unrecorded constituent event can alter historic sector assignment. Input date validation is parseable-date based, and some intermediate price/history merging is by date keys. A successful 252 window does not by itself prove that every input was historically available at that time. |
+| 6 | lib/market-score/sp500-pit-universe-r1.mjs | 118ec6f6d25dafb90651c03b023ebbc4e0a0662f | Parses S&P Global archive release dates and membership change rows/prose; normalizes historical ticker aliases; extracts additions/deletions with release/effective-date metadata; reconciles current membership with latest official events and reconstructs prior membership by reversing future events. Records anomalies and source URLs. | HTML parsing uses regex and bounded textual patterns, so source-layout changes or unrecognized announcement phrasing may omit events. Two-digit year interpretation is always 20xx. Event conflicts on the same effective date are sorted deterministically, but semantic conflict resolution is not independently established. A PIT reconstruction is only as complete as the official change archive obtained by its caller. |
+| 7 | lib/market-score/earnings-bea-manufacturing-profit-source-r1.mjs | 4fcd41887151f8aefe16cb9d47ab5949bca8ed8d | Pure read-only BEA manufacturing profits preview from previously captured FRED CSV. Requires exact series header, bounded CSV size, valid quarter starts, contiguous quarterly observations and at least five rows. Requires 64-hex sourceVersion and positive integer sourceStoredAt, rejects observations future-dated relative to capture checkpoint and nonpositive year-ago base; emits YoY rate and full source/observation metadata. No Census request, DB/PC storage, scheduler, market scoring or publication. | The source's official release date is deliberately null, so capture time is not equivalent to publication/availability time. It labels history CURRENT_VINTAGE_NOT_PIT. CSV parser assumes simple two-column unquoted CSV, which is consistent with this source but not a generic CSV parser. |
+| 8 | lib/market-score/sec-fund-flow-vintage-catalog-r1.mjs | 758b1f042ec499d1eb4040816dbb11cfc8c2e52e | Maintains SEC registered-fund statistics vintage catalog with periodEnd, availableAt, filingsThrough and supporting SEC workbook URL. Validator enforces ascending periods/availability, availability not before filings cutoff, HTTPS SEC host and XLSX path. Lookup selects latest available vintage at a requested date. Contract marks PIT_RESEARCH_SOURCE_CATALOG_ONLY, providerCalls=0, publicationAllowed=false and historicalRevisionAware=true. | Dates are syntax-validated, not round-trip validated. Catalog completeness and URL accuracy depend on curator-maintained entries; validator cannot prove missing vintages are absent or source files remain accessible. It provides availability metadata but not workbook content/hash verification. |
+
+## Cross-file conclusions and reuse boundaries
+
+1. **Research-only rate/sector scores must remain separate from production.** Rate sentiment explicitly denies FedWatch equivalence and production approval. Sector Fear & Greed R1/R3 paths carry SHADOW_ONLY or source-validation boundaries; public projection readiness is not active methodology approval.
+2. **Current universe and PIT membership are different datasets.** R1 sector inputs reuse current constituent sectors across stored history and explicitly disallow PIT backtesting. R3 rolling source instead uses historical GICS intervals, but PIT accuracy depends on complete official event evidence.
+3. **252-row alignment is a structural gate, not proof of historical availability.** R3 public projection validates per-sector count/date alignment. It does not independently prove every source row was available as of the historical observation.
+4. **Captured data, source release time and source-vintage availability must remain separate.** BEA manufacturing preview has a source capture checkpoint but no official release date and declares non-PIT. SEC vintage catalog explicitly records availableAt and filingsThrough, but catalog correctness still requires external source/hash verification.
+5. **Preserve missing-factor and license constraints.** R1 sector options weight is not renormalized when blocked; this avoids silently altering the method, but keeps the entire score PARTIAL until allowed options evidence exists.
+6. **Official change-history parsers need coverage audits.** Regex-based HTML parsing is inherently sensitive to source wording/layout; reconciliation anomalies and archive completeness should be measured before considering historical membership complete.
+7. No active runtime incident was reproduced. No tests, DB/provider requests, official archive downloads or public UI/API checks were run in this static survey.
+
+## Accounting and resume
+
+- Prior cumulative completed count reused: **703 / 3,485 = 20.17%**, Controller 292 / Product 411.
+- New full-source reviews: **8** Product paths; exact-path matches across B75 baseline, B76–164 consolidated index/checkpoint and all 110 prior ledger/evidence records: 0; changed-blob re-reviews 0; partial reviews 0; unreviewed 0.
+- New cumulative completed count: **711 / 3,485 = 20.40%**.
+- New totals: Controller **292** / Product **419**; remaining **2,774**.
+- Denominator remains inherited historical survey population, not a fresh current repository file count.
+- Batch184 is static evidence only. No source/test/DB/provider/publication/operating changes.
+- Next: **Batch185**. Preserve B75–184 source and ledger pins; exclude all prior-mentioned paths and select only new Product source candidates.
