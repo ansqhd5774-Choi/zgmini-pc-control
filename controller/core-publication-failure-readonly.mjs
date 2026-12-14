@@ -95,19 +95,29 @@ function projectFailure(item){
  }
  return out;
 }
-function validCoreIdentity(native,request){
+function coreNativeIdentityEvidence(native,request){
  const selected=native?.selected,completed=native?.completed,active=native?.active;
- const activeMatches=active?.verified===true?
+ const activeVerified=active?.verified===true;
+ const activeMatches=activeVerified?
   active.sourceSha===selected?.sourceSha&&active.manifestSha256===selected?.manifestSha256:
   active?.status==='IDLE'&&active.verified===false&&native?.selectedDiffersFromActive===false;
- return native?.mode==='NATIVE'&&selected?.status==='VERIFIED'&&activeMatches&&
-  selected.sourceSha===request.expectedNativeSourceSha&&
-  SHA40.test(selected.sourceSha??'')&&SHA64.test(selected.manifestSha256??'')&&
-  completed?.status==='VERIFIED'&&completed.lineageVerified===true&&
-  completed.sourceSha===selected.sourceSha&&
-  completed.manifestSha256===selected.manifestSha256&&
-  completed.coreCycleId===request.coreCycleId&&
-  UUID.test(completed.nativeRunId??'');
+ return {
+  nativeModeMatches:native?.mode==='NATIVE',
+  selectedStatusVerified:selected?.status==='VERIFIED',
+  activeIdentityMatches:activeMatches,
+  selectedSourceMatchesExpected:selected?.sourceSha===request.expectedNativeSourceSha,
+  selectedSourceShaValid:SHA40.test(selected?.sourceSha??''),
+  selectedManifestShaValid:SHA64.test(selected?.manifestSha256??''),
+  completedStatusVerified:completed?.status==='VERIFIED',
+  completedLineageVerified:completed?.lineageVerified===true,
+  completedSourceMatchesSelected:completed?.sourceSha===selected?.sourceSha,
+  completedManifestMatchesSelected:completed?.manifestSha256===selected?.manifestSha256,
+  completedCycleMatchesRequest:completed?.coreCycleId===request.coreCycleId,
+  completedNativeRunIdValid:UUID.test(completed?.nativeRunId??''),
+ };
+}
+function validCoreIdentity(native,request){
+ return Object.values(coreNativeIdentityEvidence(native,request)).every(Boolean);
 }
 function coreRecordBindingEvidence(record,request,native){
  const run=record?.coreReleaseExecution;
@@ -141,7 +151,9 @@ export function inspectCorePublicationFailureReadonly(dataRoot,{
  let native;
  try{native=nativeCore??readNative();}catch{return unknown('CORE_PUBLICATION_NATIVE_IDENTITY_UNAVAILABLE');}
  if(!validCoreIdentity(native,request))
-  return unknown('CORE_PUBLICATION_NATIVE_IDENTITY_MISMATCH');
+  return unknown('CORE_PUBLICATION_NATIVE_IDENTITY_MISMATCH',{
+   native:coreNativeIdentityEvidence(native,request),
+  });
  const cycle=readFixedJson(dataRoot,FILES.cycle,fileSystem);
  const completed=readFixedJson(dataRoot,FILES.completed,fileSystem);
  const writer=readFixedJson(dataRoot,FILES.writer,fileSystem);
