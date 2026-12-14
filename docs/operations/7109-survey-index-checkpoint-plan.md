@@ -169,3 +169,16 @@
 - Main boundaries: commodities and Dollar FX R2.1–R2.4 remain SHADOW_ONLY; R2.3/R2.4 expanding PIT percentile calculation still depends on upstream R54 source-vintage correctness; Credit R2 explicitly CURRENT_VINTAGE_ONLY/lookAheadSafe=false; SEC protected transport must be selected explicitly rather than assuming the native HTTPS helper participates in shared quota.
 - Static-only: no source execution/tests, DB/provider/publication or operating changes.
 - Next: **Batch183**, preserve B75–182 source/ledger pins and exclude all previously mentioned paths.
+
+
+## #6869 Batch183 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch183 ledger: `docs/operations/shared-skill-new-paths-batch183-6869.md`, final update commit `9f474559588163d6cbaca77099e7bc9fc0e9810e`, readback blob `66a404160b7cc7056cf31a5780363f7ae86fb309`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: 109 fetched records (2 B75 baseline indexes, all 85 B76–164 checkpoint manifest ledgers, 4 B81/B83/B89/B98 special evidence/receipt records and 18 B165–182 delta ledgers). An initial R10/B1 candidate set was rejected after full scan revealed prior mentions in B168/B174; it receives no credit. Final eight paths had zero exact-path mentions and were absent from B75–B164 Product indexes.
+- Eight complete Product source bodies reviewed: B1-R2 final-method contract, B1-R2 candidate runtime, Employment R4 runtime trigger, legacy inflation public projection, Equibles B1-R1 provider, Rate R2, Rate R3 and rate sentiment freshness helper.
+- Accounting: **703/3,485 = 20.17%**, Controller 292 / Product 411; remaining 2,782.
+- Main boundaries: B1 R2 equal weights approved only within a candidate method, while runtime remains productionWired=false; Employment R4 records collection/backfill but score/public score remain unchanged; Equibles PRO entitlement does not replace explicit public-display-rights attestation; inflation and Rate R2/R3 histories are CURRENT_VINTAGE_ONLY and not PIT-safe.
+- Static-only: no source execution/tests, DB/provider requests, public reads, publication or operating changes.
+- Next: **Batch184**, preserve B75–183 source/ledger pins and exclude all prior-mentioned paths.
