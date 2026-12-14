@@ -52,24 +52,91 @@ $extensionRoot=Join-Path $env:USERPROFILE '.vscode\extensions'
 if(Test-Path -LiteralPath $extensionRoot -PathType Container){
  $extensions=@(Get-ChildItem -LiteralPath $extensionRoot -Directory | Where-Object {$_.Name -match '^(saoudrizwan\.claude-dev|cline\.cline)-[0-9]'})
 }
+$providerTimeoutStatus='READ_FAILED'
+$providerTimeoutMs=$null
+try {
+ if([string]::IsNullOrWhiteSpace($env:USERPROFILE) -or $env:USERPROFILE -notmatch '^[A-Za-z]:\\'){
+  $providerTimeoutStatus='READ_FAILED'
+ } else {
+  $directories=@(
+   (Join-Path $env:USERPROFILE '.cline'),
+   (Join-Path $env:USERPROFILE '.cline\\data'),
+   (Join-Path $env:USERPROFILE '.cline\\data\\settings')
+  )
+  $safePath=$true
+  foreach($directory in $directories){
+   try{$attributes=[IO.File]::GetAttributes($directory)}
+   catch [IO.FileNotFoundException]{$providerTimeoutStatus='FILE_NOT_FOUND';$safePath=$false;break}
+   catch [IO.DirectoryNotFoundException]{$providerTimeoutStatus='FILE_NOT_FOUND';$safePath=$false;break}
+   if(($attributes -band [IO.FileAttributes]::Directory) -eq 0 -or
+      ($attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){
+    $providerTimeoutStatus='READ_FAILED';$safePath=$false;break
+   }
+  }
+  if($safePath){
+   $providerFile=Join-Path $env:USERPROFILE '.cline\\data\\settings\\providers.json'
+   try{$fileAttributes=[IO.File]::GetAttributes($providerFile)}
+   catch [IO.FileNotFoundException]{$providerTimeoutStatus='FILE_NOT_FOUND';$fileAttributes=$null}
+   catch [IO.DirectoryNotFoundException]{$providerTimeoutStatus='FILE_NOT_FOUND';$fileAttributes=$null}
+   if($null -ne $fileAttributes){
+    if(($fileAttributes -band [IO.FileAttributes]::Directory) -ne 0 -or
+       ($fileAttributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){
+     $providerTimeoutStatus='READ_FAILED'
+    } else {
+     $fileInfo=New-Object IO.FileInfo($providerFile)
+     if($fileInfo.Length -gt 65536){$providerTimeoutStatus='READ_FAILED'}
+     else {
+      $json=[IO.File]::ReadAllText($providerFile,[Text.Encoding]::UTF8)
+      $settings=ConvertFrom-Json -InputObject $json -ErrorAction Stop
+      $ollamaSettings=$settings.providers.ollama.settings
+      if($null -eq $ollamaSettings -or
+         -not ($ollamaSettings.PSObject.Properties.Name -contains 'timeout')){
+       $providerTimeoutStatus='VALUE_NOT_FOUND'
+      } else {
+       $value=$ollamaSettings.timeout
+       $number=0.0
+       $parsed=($value -is [ValueType] -and
+        -not ($value -is [bool]) -and
+        [double]::TryParse([Convert]::ToString($value,[Globalization.CultureInfo]::InvariantCulture),
+         [Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$number))
+       if(-not $parsed -or [double]::IsNaN($number) -or [double]::IsInfinity($number) -or
+          $number -lt 1 -or $number -gt 3600000 -or [math]::Floor($number) -ne $number){
+        $providerTimeoutStatus='INVALID'
+       } else {
+        $providerTimeoutStatus='VALID'
+        $providerTimeoutMs=[int64]$number
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}catch{$providerTimeoutStatus='READ_FAILED';$providerTimeoutMs=$null}
 $helpers=[ordered]@{}
 foreach($name in @('zg-issue.ps1','zg-pack.ps1','zg-report.ps1')){
  $p=Join-Path 'E:\ZGmini\VScode\tools' $name
  $helpers[$name]=[bool](Test-Path -LiteralPath $p -PathType Leaf)
 }
-[ordered]@{schema='ZGMINI_CLINE_CAPABILITY_V1';cliDiscovered=[bool]$c;launcherKind=$kind;launcherSha256=$launcherHash;extensionCount=$extensions.Count;helpers=$helpers;npmLauncherFound=$npmFound;profileScan=$profileScan} | ConvertTo-Json -Compress -Depth 3`;
+[ordered]@{schema='ZGMINI_CLINE_CAPABILITY_V1';cliDiscovered=[bool]$c;launcherKind=$kind;launcherSha256=$launcherHash;extensionCount=$extensions.Count;helpers=$helpers;npmLauncherFound=$npmFound;profileScan=$profileScan;providerTimeoutStatus=$providerTimeoutStatus;providerTimeoutMs=$providerTimeoutMs} | ConvertTo-Json -Compress -Depth 3`;
 
 const kinds=new Set(['NOT_FOUND','DISCOVERED','CMD_WRAPPER','POWERSHELL_WRAPPER','EXECUTABLE','OTHER_LAUNCHER']);
 const helperNames=['zg-issue.ps1','zg-pack.ps1','zg-report.ps1'];
+const providerTimeoutStates=new Set(['FILE_NOT_FOUND','VALUE_NOT_FOUND','VALID','INVALID','READ_FAILED']);
 export function sanitizeClineCapability(raw){
  if(raw?.schema!=='ZGMINI_CLINE_CAPABILITY_V1'||typeof raw.cliDiscovered!=='boolean'||!kinds.has(raw.launcherKind)||
     (raw.launcherSha256!==null&&!/^[a-f0-9]{64}$/.test(raw.launcherSha256??''))||
     !Number.isSafeInteger(raw.extensionCount)||raw.extensionCount<0||
     !raw.helpers||!helperNames.every(k=>typeof raw.helpers[k]==='boolean')||
+    !providerTimeoutStates.has(raw.providerTimeoutStatus)||
+    (raw.providerTimeoutStatus==='VALID'?
+      (!Number.isSafeInteger(raw.providerTimeoutMs)||raw.providerTimeoutMs<1||raw.providerTimeoutMs>3600000):
+      raw.providerTimeoutMs!==null)||
     raw.cliDiscovered===(raw.launcherKind==='NOT_FOUND'))return null;
  return {cli:{status:raw.cliDiscovered?'DISCOVERED':'NOT_FOUND',kind:raw.launcherKind,launcherSha256:raw.launcherSha256},
   npm:{status:typeof raw.npmLauncherFound==='boolean'&&['COMPLETE','PARTIAL'].includes(raw.profileScan)?(raw.npmLauncherFound?'FOUND':raw.profileScan==='COMPLETE'?'NOT_FOUND_IN_DEFAULT_PATHS':'UNKNOWN'):'UNKNOWN',scope:'DEFAULT_PROFILE_PATHS_AND_CURRENT_PREFIX'},
-  extensionCount:raw.extensionCount,helpers:Object.fromEntries(helperNames.map(k=>[k,raw.helpers[k]]))};
+  extensionCount:raw.extensionCount,helpers:Object.fromEntries(helperNames.map(k=>[k,raw.helpers[k]])),
+  providerTimeout:{status:raw.providerTimeoutStatus,timeoutMs:raw.providerTimeoutMs}};
 }
 export function readLocalOllamaVersion({request=http.request}={}){
  return new Promise(resolve=>{
