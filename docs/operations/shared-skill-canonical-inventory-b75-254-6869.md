@@ -1,28 +1,28 @@
-# #6869 공통 스킬 라이브러리 — B75~B258 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B259 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
 - 기계 판독 인벤토리: [`docs/operations/.shared-skill-canonical-inventory-work.json`](./.shared-skill-canonical-inventory-work.json)
-- 인벤토리 Blob SHA: `fcc43ee9ed0e095d97b8fdba854a9bb538f7a4a9`
+- 인벤토리 Blob SHA: `f056a776931ca50b9cfce6befebe578b391dc5bc`
 - 스키마: `ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1`
 
 ## 정정 결과
 
 | 구분 | 고유 경로 수 |
 |---|---:|
-| 전체 고유 경로 | **1,031** |
-| 그중 MJS 경로 | **1,015** |
+| 전체 고유 경로 | **1,039** |
+| 그중 MJS 경로 | **1,023** |
 | 비-MJS 경로 (`.cmd` 12, `.ts` 3, `.tsx` 1) | **16** |
 
 | 저장소 | 고유 경로 수 |
 |---|---:|
 | Controller (`zgmini-pc-control`) | **292** |
-| Product (`zgmini`) | **739** |
+| Product (`zgmini`) | **747** |
 | 합계 | **1,031** |
 
 원장 레코드 1,031개는 저장소와 상대 경로를 키로 삼아 전역 중복 제거한 결과다. B75~B164 구간의 고유 경로 510개와 B165~B254 구간에서 추가된 고유 경로 489개, Batch255~257 신규 각 8개를 합산했다.
 
-- B165~B258 배치: 94개, 연속 번호 전체 반영.
+- B165~B259 배치: 95개, 연속 번호 전체 반영.
 - Batch255 신규 Product 경로 8개, 중복 0개. 고정 Product tree SHA 8/8 일치. [Batch255 상세 원장](./shared-skill-new-paths-batch255-6869.md).
 - Batch256 신규 Product MJS 경로 8개, 중복 0개. 이중 회수 및 pinned tree SHA 8/8 일치. [Batch256 상세 원장](./shared-skill-new-paths-batch256-6869.md).
 - Batch257 신규 Product MJS 경로 8개, 중복 0개. 이중 회수 및 pinned tree SHA 8/8 일치. [Batch257 상세 원장](./shared-skill-new-paths-batch257-6869.md).
@@ -57,7 +57,7 @@ Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive
 - 합계 분모: **3,485개 `.mjs`**, 두 tree 모두 `truncated=false`.
 - 분모에서 제외: Controller `.js` 4개, Product `.js` 1개, 별도 source mirror `.mjs` 5개. 따라서 더 넓은 JavaScript 계열 합계 3,495개와 조사 분모 3,485개는 범위가 다르다.
 - 정합한 분자는 1,031개 전체 경로가 아니라 동일 확장자 `.mjs`만 계산한 **1,015개**다.
-- MJS 범위 조사율: **1,015/3,485 = 29.12%**. 미조사 MJS 경로: **2,470개**.
+- MJS 범위 조사율: **1,023/3,485 = 29.34%**. 미조사 MJS 경로: **2,462개**.
 - 기존 1,263/3,485(36.24%)는 중복 집계라 철회한다. Batch254 당시 999/3,485를 사용했던 수치도 그때의 분자가 비-MJS 16개를 포함해 부적격이었다. 이전 999/3,485 표기도 Batch255·256 시점의 임시 분자였으므로 현재 진행률로 사용하지 않는다. 현재 유효 분자는 Batch255~258까지 추가 검증된 MJS 1,015개다.
 - 1,031개 전체는 조사·검토 원장에 기록된 고유 경로 수이지, 재사용 승인된 공통 스킬 수나 운영 배포 완료 수가 아니다.
 
@@ -96,3 +96,13 @@ Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive
 ## 범위 제한
 
 이 정정은 조사 원장과 집계 기록만 변경한다. 운영 코드, Controller/Runner/Watchdog 설정, PC 상태, Workflow, 설치, 예약, 공급자 호출, DB/D1/API 및 프로덕션 발행은 변경하거나 실행하지 않았다.
+
+
+## Batch259 신규 조사 요약
+
+- 신규 Product MJS 8개: `animation-progress`, `chart-extrema`, `cnn-intraday-buckets-r1`, `cnn-observed-reader-integrity-r1`, `cnn-observed-sampling-r1`, `cnn-period-chart-r1`, `company-detail-route`, `composite-observed-history-r1`.
+- 정확한 저장소+경로 기준 기존 인벤토리와 중복 0. 각 source를 고정 Product commit에서 2회 회수해 Blob SHA 반복 일치 8/8 및 pinned tree SHA 일치 8/8.
+- 보조 테스트 8개를 전문 확인했으나 실행하지 않았다. 애니메이션 진행률·차트 geometry는 범용 유틸리티 후보. CNN 관측/샘플링/period projection, SEC 회사 라우팅, composite score archive는 기존 Product 데이터·권한 계약에 종속된 도메인 보조 기능이다.
+- 누적: **1,039 unique paths** (Controller292 / Product747); MJS **1,023**, non-MJS16; MJS-only coverage **1,023/3,485 = 29.34%**, remaining **2,462**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch259 상세 원장](./shared-skill-new-paths-batch259-6869.md).
+
