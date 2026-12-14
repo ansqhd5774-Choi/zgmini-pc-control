@@ -4,7 +4,7 @@
 - Installed preimage: `f7bbc855bf56d46f23e134365a9663b18959ff09` (confirmed by successful #7297 request `pc-update-2258a1b2-c3d4-4e5f-8a6b-14d61214a001`).
 - Exact target: `ce65fac80c9a5b30389bdba6d526b2a3fc695e78`, a single-parent child of the installed preimage.
 - Selective source branch: `codex/6846-legacy-live-proof-overlay-20261214`.
-- Source Main snapshot: `9e26dd15e148470675ef9b08c2d74bd79dd32470` (approved reader/helper/core-runtime blobs remain byte-identical).
+- Source Main snapshot used for the approval manifests: `a44e3a544378bc673e8b54ca9c0a5a1131ba310c` (approved reader/helper/core-runtime blobs were rechecked byte-identical at this snapshot and again at current Main `afc3f2b6ede23e56b91b7fc5e899998be9f249b2`).
 
 ## Exact four-file effect
 - `config/operations.json`: add only `legacy-core-invocation-proof-readonly` as Grade A / 60 seconds / light.
