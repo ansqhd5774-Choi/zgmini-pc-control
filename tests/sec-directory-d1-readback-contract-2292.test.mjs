@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {inspectSecDirectoryRows,SEC_IONQ_KEY,SEC_DIRECTORY_KEY} from '../controller/sec-directory-d1-readback-contract.mjs';
 const now=Date.parse('2026-12-13T10:00:00Z');
 const day='2026-12-12';
@@ -113,4 +114,34 @@ test('storedAt is required to be a valid integer timestamp',async()=>{
  });
  assert.deepEqual(r.results.map(x=>x.status),['INVALID_STORED_AT','INVALID_STORED_AT']);
  assert.equal(r.status,'STATE_UNKNOWN');
+});
+
+test('D1 readback returns body SHA and matches exact verified local ledger metadata',async()=>{
+ const storedAt=Date.parse('2026-12-12T12:00:00Z');
+ const bodies=Object.fromEntries(Object.entries(docs).map(([key,value])=>[key,JSON.stringify(value)]));
+ const sha=value=>createHash('sha256').update(value,'utf8').digest('hex');
+ const localLedgers={
+  ionqSubmissions:{state:'READY',key:SEC_IONQ_KEY,status:'VERIFIED',sourceSha256:'a'.repeat(64),ledgerSha256:'b'.repeat(64),bodySha256:sha(bodies[SEC_IONQ_KEY]),storedAt},
+  companyDirectory:{state:'READY',key:SEC_DIRECTORY_KEY,status:'VERIFIED',sourceSha256:'c'.repeat(64),ledgerSha256:'d'.repeat(64),bodySha256:sha(bodies[SEC_DIRECTORY_KEY]),storedAt}
+ };
+ const result=await inspectSecDirectoryRows({
+  query:async(_sql,[key])=>[{body:bodies[key],stored_at:storedAt}],
+  parseIonq,parseDirectory,localLedgers,now
+ });
+ assert.equal(result.status,'PASS');
+ assert.deepEqual(result.results.map(x=>x.ledgerParity),['MATCHED','MATCHED']);
+ assert.deepEqual(result.results.map(x=>x.storedAt),[storedAt,storedAt]);
+ assert.deepEqual(result.results.map(x=>x.bodySha256),[sha(bodies[SEC_IONQ_KEY]),sha(bodies[SEC_DIRECTORY_KEY])]);
+ assert.deepEqual(result.results.map(x=>x.ledgerSourceSha256),['a'.repeat(64),'c'.repeat(64)]);
+ assert.ok(!JSON.stringify(result).includes('SAMPLE'));
+});
+test('D1 readback does not promote missing or stale ledger to verified parity',async()=>{
+ const storedAt=Date.parse('2026-12-12T12:00:00Z');
+ const localLedgers={
+  ionqSubmissions:{state:'READY',key:SEC_IONQ_KEY,status:'VERIFIED',bodySha256:'f'.repeat(64),storedAt:storedAt-1},
+  companyDirectory:{state:'NOT_FOUND'}
+ };
+ const result=await inspectSecDirectoryRows({query,parseIonq,parseDirectory,localLedgers,now});
+ assert.deepEqual(result.results.map(x=>x.ledgerParity),['MISMATCHED','NOT_FOUND']);
+ assert.equal(result.providerCalls,0);assert.equal(result.d1Writes,0);
 });

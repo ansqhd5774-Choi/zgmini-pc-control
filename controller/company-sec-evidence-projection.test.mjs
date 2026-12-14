@@ -58,3 +58,21 @@ test('matching run and source remain saved evidence only',()=>{
  assert.equal(p.state,'RECORDED_NOT_FRESHNESS_VERIFIED');
  assert.equal(p.freshD1Verified,false);
 });
+
+test('SEC evidence includes safe cycle binding and bounded publication failures',()=>{
+ const cycle='6050772a-424a-4f35-90f9-055e18704687';
+ const native='695e145a-4fe7-4654-b8bb-aba0cc97200c';
+ const secret='raw-error-message-must-not-leak';
+ const result=project({...writer,coreCycleId:cycle,nativeRunId:native,
+  failures:[{id:'company-sec-retained',reason:'PUBLICATION_FAILED',message:secret}],
+  companySecRetained:{status:'BATCH_COMPLETE',results:[
+   {securityKey:'NYSE|IONQ',publication:{status:'VERIFIED',d1Writes:1,providerCalls:0}}
+  ]}});
+ assert.equal(result.coreCycleId,cycle);
+ assert.equal(result.nativeRunId,native);
+ assert.equal(result.failures[0].stage,'company-sec-retained');
+ assert.equal(result.failures[0].reason,'PUBLICATION_FAILED');
+ assert.equal(result.resultDetails[0].publicationStatus,'VERIFIED');
+ assert.equal(result.resultDetails[0].d1Writes,1);
+ assert.ok(!JSON.stringify(result).includes(secret));
+});

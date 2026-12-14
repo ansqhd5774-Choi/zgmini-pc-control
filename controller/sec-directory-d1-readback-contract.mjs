@@ -1,13 +1,15 @@
 // #2292: pure, bounded SEC/directory D1 readback verdict. No IO or credentials.
 // Only fixed public snapshot keys are accepted; caller must provide an approved
-// read-only query and the pinned, trusted public contract parsers.
+// read-only query, pinned parsers and optional fixed-path local ledger metadata.
 export const SEC_IONQ_KEY='public:company:ionq:submissions:v1';
 export const SEC_DIRECTORY_KEY='public:company:directory:v1';
+import {createHash} from 'node:crypto';
+const sha256=value=>createHash('sha256').update(value,'utf8').digest('hex');
 const QUERY='SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=?';
 const base=Object.freeze({providerCalls:0,d1Writes:0,operationalWrites:0});
 const validTime=(v,now)=>Number.isSafeInteger(v)&&v>0&&v<=now;
 const result=(status,code,rows)=>({...base,status,code,keysChecked:2,results:rows});
-export async function inspectSecDirectoryRows({query,parseIonq,parseDirectory,now=Date.now()}={}){
+export async function inspectSecDirectoryRows({query,parseIonq,parseDirectory,localLedgers={},now=Date.now()}={}){
  if(typeof query!=='function'||typeof parseIonq!=='function'||typeof parseDirectory!=='function'||!validTime(now,now))
   return result('STATE_UNKNOWN','SEC_READER_ARGUMENTS_INVALID',[]);
  const asOf=new Date(now).toISOString().slice(0,10),rows=[];
@@ -29,6 +31,17 @@ export async function inspectSecDirectoryRows({query,parseIonq,parseDirectory,no
       const count=slot==='ionqSubmissions'?body.filings?.length:body.entries?.length;
       if(Number.isSafeInteger(count)&&count>=0&&count<=10000&&(slot!=='ionqSubmissions'||count>=1&&count<=20)){
        item.status='VALID';item.storedAt=storedAt;item.asOf=body.asOf;item.entryCount=count;
+       item.bodySha256=sha256(raw.body);
+       const local=localLedgers?.[slot];
+       if(local?.state==='READY'&&local.key===key){
+        item.ledgerStatus=local.status??null;
+        item.ledgerSha256=local.ledgerSha256??null;
+        item.ledgerSourceSha256=local.sourceSha256??null;
+        item.ledgerBodySha256=local.bodySha256??null;
+        item.ledgerStoredAt=local.storedAt??null;
+        item.ledgerParity=local.status==='VERIFIED'&&local.bodySha256===item.bodySha256&&local.storedAt===storedAt?'MATCHED':
+         local.status==='VERIFIED'&&local.bodySha256&&local.storedAt?'MISMATCHED':'UNVERIFIABLE';
+       }else item.ledgerParity=local?.state==='NOT_FOUND'?'NOT_FOUND':'UNAVAILABLE';
       }
      }
     }
