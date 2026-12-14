@@ -168,8 +168,31 @@ try {
     if (!$OperationDispatchVerified) {
         throw "LEGACY_A_OPERATION_DISPATCH_INVALID: import=$ImportCount dispatch=$DispatchCount"
     }
+    $ObserverRegistrationMatches = @($Config.operations.PSObject.Properties | Where-Object {
+        $_.Name -ceq 'controller-operating-audit-readonly'
+    })
+    if ($ObserverRegistrationMatches.Count -ne 1) { throw 'CONTROLLER_HASH_OBSERVER_REGISTRATION_COUNT_INVALID' }
+    $ObserverRegistration = $ObserverRegistrationMatches[0].Value
+    $ObserverRegistrationVerified = (
+        $ObserverRegistration.grade -ceq 'A' -and
+        $ObserverRegistration.timeoutSeconds -eq 60 -and
+        $ObserverRegistration.resource -ceq 'light'
+    )
+    if (!$ObserverRegistrationVerified) { throw 'CONTROLLER_HASH_OBSERVER_REGISTRATION_INVALID' }
+
+    $ObserverDefinitionCount = [regex]::Matches($OperationsText, [regex]::Escape('export function inspectPinnedControllerFileEvidence(')).Count
+    $ObserverCallCount = [regex]::Matches($OperationsText, [regex]::Escape('const controllerFileEvidence=inspectPinnedControllerFileEvidence({filesystem,controlRoot,host});')).Count
+    $ObserverDispatch = "if(request.operation==='controller-operating-audit-readonly')return inspectControllerOperatingAuditReadonly();"
+    $ObserverDispatchCount = [regex]::Matches($OperationsText, [regex]::Escape($ObserverDispatch)).Count
+    $ObserverEvidenceCount = [regex]::Matches($OperationsText, [regex]::Escape('controllerFileEvidence,')).Count
+    $ObserverPreserved = ($ObserverDefinitionCount -eq 1 -and $ObserverCallCount -eq 1 -and $ObserverDispatchCount -eq 1 -and $ObserverEvidenceCount -eq 1)
+    if (!$ObserverPreserved) {
+        throw "CONTROLLER_HASH_OBSERVER_NOT_PRESERVED: definition=$ObserverDefinitionCount call=$ObserverCallCount dispatch=$ObserverDispatchCount evidence=$ObserverEvidenceCount"
+    }
+
     Write-Host 'REGISTRY_PASS operation=legacy-core-invocation-proof-readonly grade=A timeout=60 resource=light'
     Write-Host 'DISPATCH_PASS fixed-reader-import=1 fixed-dispatch=1'
+    Write-Host 'OBSERVER_PRESERVATION_PASS operation=controller-operating-audit-readonly grade=A timeout=60 resource=light definition=1 call=1 dispatch=1 evidence=1'
 
     Write-Host '=== 3. FIXED READ HELPER, WINDOWS JUNCTION RACE INCLUDED ==='
     $Helper = Invoke-NodeTap -Label 'HELPER_TAP_BEGIN' -RelativeTestPath '.\tests\fixed-readonly-bytes.test.mjs'
