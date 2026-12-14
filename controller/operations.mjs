@@ -1,4 +1,5 @@
 import {coreSourceContextForDataRoot,coreRecordSourceBinding,publicTechnicalCode} from './core-source-context.mjs';
+import {readLegacyCoreInvocationProof,projectLegacyCoreInvocationProof} from './legacy-core-invocation-readonly.mjs';
 import {nativeCoreForDataRoot,readNativeCoreSnapshotSync} from './core-native-readonly.mjs';
 import {inspectCorePublicationFailureReadonly} from './core-publication-failure-readonly.mjs';
 import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
@@ -656,7 +657,8 @@ export async function runOperation(request,context){
  if(request.operation==='sector-r3-dated-ledger-readonly')return inspectSectorR3DatedLedger(dataRoot);
  if(request.operation==='sector-r3-d1-api-readback-readonly')return inspectSectorR3D1ApiReadback(dataRoot);
  if(request.operation==='core-runtime-source-readonly')return inspectCoreRuntimeSource();
-  if(request.operation==='core-native-release-preimage-readonly'){
+  if(request.operation==='legacy-core-invocation-proof-readonly')return projectLegacyCoreInvocationProof(readLegacyCoreInvocationProof());
+ if(request.operation==='core-native-release-preimage-readonly'){
    const snapshot=readNativeCoreSnapshotSync();
    const evidence=snapshot?.selectedManifestPreimage;
    return evidence&&['PASS','STATE_UNKNOWN'].includes(evidence.status)?evidence:{
