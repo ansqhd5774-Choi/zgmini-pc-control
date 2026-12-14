@@ -415,9 +415,9 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 47,
+    "verifiedAssetVersions": 48,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 135
+    "unreconciledReportedDelta": 134
   },
   "entries": [
     {
@@ -680,6 +680,28 @@
           "batch": 105,
           "path": "docs/operations/shared-skill-new-paths-batch105-6869.md",
           "blobSha": "8c8ea35deb8844d46917a7cbdf0693f88be3fecd",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "tests/agent-handoff-queue-selector.test.mjs",
+      "blobSha": "5362d7e8145634626922c106283ab1cac1514cbf",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 108,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch108-6869.md",
+      "evidenceSha": "9cb1526be3b1186e55366a3bf6dca6e2f4158249",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 108,
+          "path": "docs/operations/shared-skill-new-paths-batch108-6869.md",
+          "blobSha": "9cb1526be3b1186e55366a3bf6dca6e2f4158249",
           "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
         }
       ]
@@ -1456,10 +1478,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 47,
+    "verifiedAssetVersions": 48,
     "unknownAssetVersions": 0,
-    "uniqueVerifiedControllerPaths": 250,
+    "uniqueVerifiedControllerPaths": 251,
     "uniqueVerifiedProductPaths": 124,
-    "uniqueVerifiedPaths": 374
+    "uniqueVerifiedPaths": 375
   }
 }
