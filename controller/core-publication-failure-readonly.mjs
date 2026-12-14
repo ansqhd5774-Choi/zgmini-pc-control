@@ -56,7 +56,12 @@ const safeEnum=(value,set)=>typeof value==='string'&&set.has(value)?value:null;
 
 function readFixedJson(dataRoot,name,fileSystem,maxBytes=8*1024*1024){
  const file=path.join(dataRoot,'pc-writer',name);
- const result=readFixedReadonlyBytes(file,{verifiedRoot:dataRoot,fileSystem,minBytes:2,maxBytes});
+ let verifiedRoot;
+ try{
+  const realpath=fileSystem.realpathSync.native??fileSystem.realpathSync;
+  verifiedRoot=realpath(dataRoot);
+ }catch{return {ok:false,reason:'UNSAFE_FILE'};}
+ const result=readFixedReadonlyBytes(file,{verifiedRoot,fileSystem,minBytes:2,maxBytes});
  if(!result.ok)return {ok:false,reason:result.reason};
  let value;
  try{value=JSON.parse(result.bytes.toString('utf8'));}
