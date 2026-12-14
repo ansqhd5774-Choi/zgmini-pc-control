@@ -417,3 +417,12 @@
 - After #7278 terminates, re-read the actual installed Controller SHA and build the next Legacy A operation as a selective overlay on that exact preimage. Preserve the existing installed operations; include Legacy reader, dispatch, A registration, and #7202 hardened fixed-read helper (after #7202 is independently reviewed/merged). Do not wholesale replace the PC Controller with Main.
 - #7184 remains durably BLOCKED and must not be replayed. Only after the selective B install + postcheck succeed should a fresh requestId be created for the live Legacy receipt A read.
 - #6876 remains **8/14 (57.14%)**. No new Legacy live receipt read, no second B update and no Archive retirement occurred in this step.
+
+
+## #7202 policy correction and latest Main sync — 2026-12-14 KST
+
+- Existing Main policy docs/operations/pr-approval-bottleneck-policy.md requires independent review only when an active repository rule or named pre-existing policy explicitly requires it for the exact PR. The risk classifier returns REVIEW_EFFECTS for controller/fixed-readonly-bytes.mjs, but defaults to ownerDecisionRequired=false, independentReviewRequired=false. Owner approval policy exempts code/PR work unless an actual conditional high-risk effect exists.
+- The earlier attempt to make independent reviewer availability a blocking prerequisite for #7202 was incorrect and is withdrawn. This PR remains subject to real effect assessment, existing repository rules and required exact-head CI; no synthetic self-review/approval is recorded.
+- Focused effect assessment: only fixed-read boundary hardening; no operation grade, allowed actor, mutation enablement, permission, Task, DB/provider, install or Archive authority changes. Windows handle identity is matched before bytes are read and checked again after read; same-size junction swap regression returns no bytes. Owner TEMP proof remains 14/14 blobs, 13/13 syntax, 76 PASS / 0 FAIL / 1 permitted symlink EPERM skip, junction race PASS, 77/77 complete, all operating-effect counters zero.
+- Latest Main ccbb170b744d6e14a7c4c423d5cd782587c2a967, sync merge df843aaae8db865c2672280e1264bb749226dd80; 48 ahead / 0 behind, mergeable=true. Nine exact-head CI checks were created and were running at this checkpoint. Merge only after required CI is successful.
+- PR effect assessment and correction recorded at [#7202 comment](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7202#issuecomment-7695735925).
