@@ -415,9 +415,9 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 70,
+    "verifiedAssetVersions": 71,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 112
+    "unreconciledReportedDelta": 111
   },
   "entries": [
     {
@@ -1164,6 +1164,28 @@
           "batch": 118,
           "path": "docs/operations/shared-skill-new-paths-batch118-6869.md",
           "blobSha": "8b955219212442b710ddf99f247a54e49c2e81be",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "tests/ci-native-policy-install.test.mjs",
+      "blobSha": "4155f1e3e693a1e200b66f18ae770b560aebe5de",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 123,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch123-6869.md",
+      "evidenceSha": "8b3d8c455631a492844c723bc197b201994893e0",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 123,
+          "path": "docs/operations/shared-skill-new-paths-batch123-6869.md",
+          "blobSha": "8b3d8c455631a492844c723bc197b201994893e0",
           "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
         }
       ]
@@ -1962,10 +1984,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 70,
+    "verifiedAssetVersions": 71,
     "unknownAssetVersions": 0,
-    "uniqueVerifiedControllerPaths": 273,
+    "uniqueVerifiedControllerPaths": 274,
     "uniqueVerifiedProductPaths": 124,
-    "uniqueVerifiedPaths": 397
+    "uniqueVerifiedPaths": 398
   }
 }
