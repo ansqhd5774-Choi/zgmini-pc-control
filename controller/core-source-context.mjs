@@ -130,13 +130,13 @@ export function projectTechnicalEvidence(value){
   // redacted; this lets the owner verify retired-task absence without exposing
   // actions, arguments, command lines, credentials, or arbitrary scheduler data.
   const pointerParts=pointer.split('/');
-  const inventoryGroup=pointerParts[1],inventoryIndex=pointerParts[2],inventoryField=pointerParts[3];
+  const inventoryGroup=pointerParts[2],inventoryIndex=pointerParts[3],inventoryField=pointerParts[4];
   const inventoryIndexValid=/^\\d+$/.test(inventoryIndex??'');
-  if(pointerParts.length===4&&inventoryGroup==='services'&&inventoryIndexValid&&inventoryField==='name')
+  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryGroup==='services'&&inventoryIndexValid&&inventoryField==='name')
    return typeof v==='string'&&/^[a-z0-9_.-]{1,120}$/i.test(v)?v:(missing.push(pointer),undefined);
-  if(pointerParts.length===4&&inventoryGroup==='tasks'&&inventoryIndexValid&&inventoryField==='name')
+  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryGroup==='tasks'&&inventoryIndexValid&&inventoryField==='name')
    return typeof v==='string'&&/^ZGMINI[-_ ][a-z0-9_. -]{1,120}$/i.test(v)?v:(missing.push(pointer),undefined);
-  if(pointerParts.length===4&&['services','tasks'].includes(inventoryGroup)&&inventoryIndexValid&&inventoryField==='state'){
+  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&['services','tasks'].includes(inventoryGroup)&&inventoryIndexValid&&inventoryField==='state'){
    const allowed=inventoryGroup==='services'
     ?['Running','Stopped','Start Pending','Stop Pending','Paused','Unknown']
     :['Ready','Running','Disabled','Queued','Unknown'];
