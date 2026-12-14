@@ -1,0 +1,51 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "d4f3e01044dd62abf2ebd0b0cfec33e2fa38e379",
+  "targetSha": "81367d00e3125a9cb263be7d1782149aefb51023",
+  "allowFiles": [
+    {
+      "path": "controller/cline-development-child.mjs",
+      "sha256": "35b2ab3ffe80eda79d1c89d1bcbeb96e6d7fbd47abd7fa64cef5817ce1961a4c"
+    },
+    {
+      "path": "controller/cline-development-sdk-integrity.mjs",
+      "sha256": "2506e79a24f9455c35b26e4b6535e0ab397082f396bf487c4df971b658acb971"
+    },
+    {
+      "path": "controller/cline-development-sdk.mjs",
+      "sha256": "1bc0f03c9b711574b0a779aafb128e4ef7628710bed493817356ac9424c6f1a3"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "cf8ac68607b6793dda0c467c2cdd7d27004a9ad6cf969839b69c957118c6944e"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/cline-sdk-gateway-runtime-d4f3-singlecommit-20261214",
+    "mainSha": "9e26dd15e148470675ef9b08c2d74bd79dd32470",
+    "customPaths": []
+  },
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7313"
+  },
+  "checks": {
+    "targetSha": "81367d00e3125a9cb263be7d1782149aefb51023",
+    "status": "PASS",
+    "manifestSha256": "a1be3fcdbb7b9cd15692176964abe0b17ad083bcefbe613e810b37334c85465f"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "d4f3e01044dd62abf2ebd0b0cfec33e2fa38e379"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186"
+}
