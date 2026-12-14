@@ -68,7 +68,7 @@ test('technical evidence projection preserves only bounded hashes, relative path
  const f=fixture(),value=projectCore2258ManifestPreimage({...f,completeManifestVerified:true});
  const projected=projectTechnicalEvidence(value);
  assert.equal(projected.returnContract.status,'COMPLETE');
- assert.equal(projected.value.files.length,3);
+ assert.equal(projected.value.files.length,CORE_2258_NATIVE_PREIMAGE_PATHS.length);
  assert.equal(JSON.stringify(projected).includes('E:/ZGmini'),false);
  assert.equal(projected.value.manifestInventoryVerified,true);
 });
