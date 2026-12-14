@@ -115,3 +115,27 @@ test('SDK 0.2.2 binds Ollama response timeout through its provider gateway',asyn
  assert.equal(captured.agent.maxIterations,caps.maxIterations);
  assert.deepEqual(captured.agent.tools,[]);
 });
+
+ 
+test('missing Gateway constructor maps to existing installed diagnostic allowlist',async()=>{
+ const input=fixture('const value = 1;',[{oldText:'value = 1',newText:'value = 2'}]);
+ class FakeAgent { async run(){return {status:'invalid-fixture-result'};} }
+ const result=await runClineSdkDevelopment(input,{
+  loadSdk:async()=>({Agent:FakeAgent}),
+  now:()=>0
+ });
+ assert.equal(result.code,'SDK_LOAD_FAILED');
+});
+ 
+test('missing Gateway model maps to existing installed diagnostic allowlist',async()=>{
+ const input=fixture('const value = 1;',[{oldText:'value = 1',newText:'value = 2'}]);
+ class FakeAgent { async run(){return {status:'invalid-fixture-result'};} }
+ const result=await runClineSdkDevelopment(input,{
+  loadSdk:async()=>({
+   Agent:FakeAgent,
+   createGateway:()=>({createAgentModel:()=>null})
+  }),
+  now:()=>0
+ });
+ assert.equal(result.code,'SDK_AGENT_CONSTRUCTION_FAILED');
+});

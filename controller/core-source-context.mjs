@@ -67,6 +67,38 @@ const identifierKey=key=>/^(?:requestId|chatId|jobId|runId|nativeRunId|coreCycle
 const pathKey=key=>/(?:path|file|module|manifestPath)$/i.test(key);
 const relative=value=>typeof value==='string'&&value.length<=240&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(value)&&!value.split('/').some(p=>p==='.'||p==='..');
 const privateField=key=>secretKey(key)||/^(?:config|rawConfig|environment|env|raw|command|commandLine|stdout|stderr|message|stack|error|args|headers|sourceRootAbsolute)$/i.test(key);
+const CORE_BINDING_FIELDS=Object.freeze([
+ 'laneCore','cycleIdMatches','checkoutSourceMatches','releaseSchemaMatches',
+ 'nativeOriginVerified','releaseSourceMatches','nativeRunIdMatches','lineageVerified',
+ 'lineageCycleIdMatches','collectionCycleIdMatches','writerCycleIdMatches','writerSourceMatches'
+]);
+function projectCoreBindingEvidence(value,pointer,missing){
+ if(!value||typeof value!=='object'||Array.isArray(value)){
+  missing.push(pointer);return undefined;
+ }
+ const out={};let valid=true;
+ for(const group of ['cycle','completed']){
+  const row=value[group];
+  if(!row||typeof row!=='object'||Array.isArray(row)){
+   missing.push(pointer+'/'+group);valid=false;continue;
+  }
+  const keys=Object.keys(row);
+  for(const key of keys)if(!CORE_BINDING_FIELDS.includes(key)){
+   missing.push(pointer+'/'+group+'/UNAPPROVED_FIELD');valid=false;
+  }
+  const projected={};
+  for(const key of CORE_BINDING_FIELDS){
+   if(typeof row[key]!=='boolean'){
+    missing.push(pointer+'/'+group+'/'+key);valid=false;
+   }else projected[key]=row[key];
+  }
+  out[group]=projected;
+ }
+ for(const key of Object.keys(value))if(!['cycle','completed'].includes(key)){
+  missing.push(pointer+'/UNAPPROVED_FIELD');valid=false;
+ }
+ return valid?out:undefined;
+}
 export function projectTechnicalEvidence(value){
  const missing=[],omitted=[];let nodes=0;
  const walk=(v,key,pointer,depth)=>{
@@ -77,6 +109,11 @@ export function projectTechnicalEvidence(value){
   if(v&&typeof v==='object'){
    const out={};for(const [k,x]of Object.entries(v)){
     if(['__proto__','constructor','prototype'].includes(k)||!relative(k)){omitted.push(pointer);continue;}
+    if(k==='bindingEvidence'){
+     const projected=projectCoreBindingEvidence(x,pointer+'/'+k,missing);
+     if(projected!==undefined)out[k]=projected;
+     continue;
+    }
     const y=walk(x,k,pointer+'/'+k,depth+1);if(y!==undefined)out[k]=y;
    }return out;
   }
