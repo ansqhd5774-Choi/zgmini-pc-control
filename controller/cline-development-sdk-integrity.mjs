@@ -11,7 +11,7 @@ export const SDK_HASHES = Object.freeze({
   'cline-development-request-contract.mjs': 'c04fd926e14b4e858f344f91716bfb5442196fb73ca71cd1ef1e9932e083ae11',
   'cline-development-patch-validator.mjs': '09306cb4098b2c7c22de75f010529a67b95ce63a165fe285455b51dadf02e8a6',
   'cline-development-adapter.mjs': '6d56643e42df03f46dde3bb524ad976bca94bf02506ff420628000b8abd0d827',
-  'cline-development-sdk.mjs': '3611c61f1dfab78e9a00ce7c05aba1806fb4e928c723861e6e25ebe74e347512'
+  'cline-development-sdk.mjs': '66031182ab401a495aa47227f6e4b2592e22351096203120b3e3abf49f594d7a'
 });
 
 // dir injection is for isolated tests only, never for an operation request.
