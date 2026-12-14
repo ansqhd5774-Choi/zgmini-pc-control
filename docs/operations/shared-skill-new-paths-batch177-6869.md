@@ -11,7 +11,7 @@
 
 ## Prior-path reconciliation
 
-- Fetched and examined **102 prior records**:
+- Fetched and examined **103 prior records**:
   - B75 Controller and Product baseline indexes: 2 JSON records.
   - B76–164 completed checkpoint manifest: 85 delta ledgers.
   - Separately maintained known-zero evidence/receipt records: B81, B83, B89, B98 (4 records).
