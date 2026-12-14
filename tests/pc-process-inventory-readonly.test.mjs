@@ -3970,7 +3970,7 @@ test('S6 PRE_DRAIN A inspects only fixed lease directory and three literal API G
   assert.deepEqual(args.slice(0,3),['api','-X','GET']);
   assert.equal(options.env.GH_TOKEN,'PRIVATE_GITHUB_TOKEN');
   if(args[3]==='repos/ansqhd5774-Choi/zgmini-pc-control/actions/runners?per_page=100'){
-   return{status:0,stdout:JSON.stringify({total_count:6,runners:[
+   return{status:0,stdout:JSON.stringify({total_count:7,runners:[
     {name:'zgmini-pc-01',status:'online',busy:false},
     {name:'zgmini-pc-02',status:'online',busy:false},
     {name:'zgmini-pc-03',status:'online',busy:false},
