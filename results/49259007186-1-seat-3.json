@@ -1,0 +1,72 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "89e90e7c2677ca5a9d36e4e3abb381a9fbc9836e",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "startedAt": "2026-12-14T09:54:07.584Z",
+  "finishedAt": "2026-12-14T09:54:07.585Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49259007186-1-seat-3",
+  "requestId": "pc-7080-model-presence-20261214-01",
+  "operation": "cline-communication-readonly",
+  "seat": 3,
+  "status": "PASS",
+  "code": "CLINE_CAPABILITY_OBSERVED",
+  "result": {
+    "status": "PASS",
+    "code": "CLINE_CAPABILITY_OBSERVED",
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "modelInferenceCalls": 0,
+    "clineMessageSent": false,
+    "cli": {
+      "status": "NOT_FOUND",
+      "kind": "NOT_FOUND",
+      "launcherSha256": null
+    },
+    "npm": {
+      "status": "NOT_FOUND_IN_DEFAULT_PATHS",
+      "scope": "DEFAULT_PROFILE_PATHS_AND_CURRENT_PREFIX"
+    },
+    "extensionCount": 1,
+    "helpers": {
+      "zg-issue.ps1": true,
+      "zg-pack.ps1": true,
+      "zg-report.ps1": true
+    },
+    "ollama": {
+      "status": "REACHABLE",
+      "majorVersion": 0,
+      "minorVersion": 40,
+      "patchVersion": 21
+    },
+    "ollamaModels": {
+      "status": "REACHABLE",
+      "modelCount": 5,
+      "targetModelInstalled": true
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "89e90e7c2677ca5a9d36e4e3abb381a9fbc9836e",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "7e07269944a57398848647844fbfbddbe3119c0028adba92422468186d768620",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
