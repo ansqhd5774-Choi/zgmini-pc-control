@@ -73,6 +73,60 @@ import {inspectBeaNipaCaptureReadonly} from './earnings-bea-nipa-capture-readonl
 import {runW05ServiceStoredReadonly} from './w05-wpsfd42-service-readonly.mjs';
 // Fixed Public A candidate: read-only, bounded, no dynamic paths or private output.
 // A source PR or Workflow success does NOT install or authorize this operation.
+const PINNED_CONTROLLER_EXECUTION_FILES=Object.freeze([
+ 'controller/common.mjs','controller/engine.mjs'
+]);
+
+// Return only fixed Controller execution-file hashes and their equality with
+// the already trusted host.json pins. This does not read or return file text.
+export function inspectPinnedControllerFileEvidence({
+ filesystem=fs,controlRoot='E:/ZGmini/automation/pc-control',host=null
+}={}){
+ const files={};
+ let complete=true;
+ for(const relativePath of PINNED_CONTROLLER_EXECUTION_FILES){
+  const pinnedSha256=host?.controllerFiles?.[relativePath];
+  if(typeof pinnedSha256!=='string'||!/^[a-f0-9]{64}$/.test(pinnedSha256)){
+   files[relativePath]={status:'PIN_UNAVAILABLE'};
+   complete=false;
+   continue;
+  }
+  const file=path.join(controlRoot,...relativePath.split('/'));
+  try{
+   const parent=filesystem.lstatSync(path.dirname(file));
+   const before=filesystem.lstatSync(file);
+   if(!parent.isDirectory()||parent.isSymbolicLink()||
+      !before.isFile()||before.isSymbolicLink()||before.nlink!==1||
+      !Number.isSafeInteger(before.size)||before.size<1||before.size>2_000_000){
+    files[relativePath]={status:'FILE_UNSAFE'};
+    complete=false;
+    continue;
+   }
+   const bytes=filesystem.readFileSync(file);
+   const length=Buffer.isBuffer(bytes)?bytes.length:
+    typeof bytes==='string'?Buffer.byteLength(bytes):null;
+   const after=filesystem.lstatSync(file);
+   const stable=after.isFile()&&!after.isSymbolicLink()&&after.nlink===1&&
+    after.size===before.size&&length===before.size&&
+    after.mtimeMs===before.mtimeMs&&after.ino===before.ino&&after.dev===before.dev;
+   if(!stable){
+    files[relativePath]={status:'READBACK_CHANGED'};
+    complete=false;
+    continue;
+   }
+   const actualSha256=digest(bytes);
+   const matchesPin=actualSha256===pinnedSha256;
+   files[relativePath]={status:matchesPin?'VERIFIED':'PIN_MISMATCH',
+    pinnedSha256,actualSha256,matchesPin};
+   if(!matchesPin)complete=false;
+  }catch{
+   files[relativePath]={status:'READ_UNAVAILABLE'};
+   complete=false;
+  }
+ }
+ return {status:complete?'VERIFIED':'UNVERIFIED',files};
+}
+
 export function inspectControllerOperatingAuditReadonly({
  filesystem=fs,now=Date.now,pidAlive=pid=>{
   try{process.kill(pid,0);return true;}catch{return null;}
@@ -100,6 +154,7 @@ export function inspectControllerOperatingAuditReadonly({
  const supervisor=safeRead(path.join(controlRoot,'SUPERVISOR_STATUS.json'),32768);
  const supOwner=safeRead(path.join(controlRoot,'leases','supervisor','owner.json'),4096);
  const host=safeRead(path.join(controlRoot,'host.json'),32768);
+ const controllerFileEvidence=inspectPinnedControllerFileEvidence({filesystem,controlRoot,host});
  const wdHealthy=wd?.state==='HEALTHY'&&fresh(wd?.at,60000)&&
   pid(wd?.pid)!==null&&wd.pid===wdOwner?.pid&&alive(wd.pid);
  const first=pid(wd?.standbyPid),second=pid(wd?.secondStandbyPid);
@@ -145,6 +200,7 @@ export function inspectControllerOperatingAuditReadonly({
   supervisorVerified:supervisorReady,
   localPostcheckLedgerVerified:original.postcheck,
   localRunnerSmokeLedgerVerified:original.smoke,
+  controllerFileEvidence,
   operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
 }
 const activeTasks=['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'];
