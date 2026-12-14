@@ -1,0 +1,47 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575",
+  "targetSha": "859d04efca9ff40afbf531bf6d820efb3cbf1e63",
+  "allowFiles": [
+    {
+      "path": "controller/cline-communication-readonly.mjs",
+      "sha256": "a24f7b663ec20b65298701f5f087b14482b8fe0153be444ed917c174329e3906"
+    },
+    {
+      "path": "controller/cline-development-sdk-integrity.mjs",
+      "sha256": "318243f528387539740bdc5c6bb9eb819afdc2c17d35f6a3aec92a0e213a083d"
+    },
+    {
+      "path": "controller/cline-development-sdk.mjs",
+      "sha256": "66031182ab401a495aa47227f6e4b2592e22351096203120b3e3abf49f594d7a"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/cline-ollama-installed-parent-overlay-20261214",
+    "mainSha": "5add533c4d7af5c98fb84976c20fb8e8c0b1e1b7",
+    "customPaths": []
+  },
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7242"
+  },
+  "checks": {
+    "targetSha": "859d04efca9ff40afbf531bf6d820efb3cbf1e63",
+    "status": "PASS",
+    "manifestSha256": "76964d89e7edcd4b42fdbe090d54a9997459f30c3e04cd5dd8449e8ca8e990de"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186"
+}
