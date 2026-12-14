@@ -23,7 +23,7 @@ function cycleRecord(){
   coreCycleStartedAt:start,coreCheckoutSourceSha:source,collectionStatus:'COMPLETE',
   collectionExit:0,publicationExit:1,
   coreReleaseExecution:{schema:'ZGMINI_CORE_RELEASE_EXECUTION_V1',nativeOriginVerified:true,
-   runId,coreRelease:{source}},
+   runId,source},
   coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,
    collection:{coreCycleId:cycleId},
    writer:{coreCycleId:cycleId,source,at:writerAt,status:'VERIFIED_WITH_GAPS'}},
