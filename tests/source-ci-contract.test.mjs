@@ -132,7 +132,7 @@ test('regression evidence serializes run identity as JSON numbers',async()=>{
 test('regression test contract digest has one authoritative file list',async()=>{
  const {REGRESSION_EVIDENCE_TEST_FILES,computeRegressionTestContractSha256}=await import('../ci-approval/source-ci-contract.mjs');
  assert.equal(REGRESSION_EVIDENCE_TEST_FILES.length,13);
- assert.equal(new Set(REGRESSION_EVIDENCE_TEST_FILES).size,12);
+ assert.equal(new Set(REGRESSION_EVIDENCE_TEST_FILES).size,13);
  const digest=computeRegressionTestContractSha256(path=>Buffer.from('fixture:'+path));
  assert.match(digest,/^[a-f0-9]{64}$/);
  assert.equal(computeRegressionTestContractSha256(path=>Buffer.from('fixture:'+path)),digest);
