@@ -6,7 +6,6 @@
   "targetBranch": "codex/2258-core-publication-observer-target-20261214",
   "customPaths": [
     "config/operations.json",
-    "controller/common.mjs",
     "controller/operations.mjs"
   ],
   "allowFiles": [
