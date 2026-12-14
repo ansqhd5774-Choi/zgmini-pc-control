@@ -1,0 +1,224 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "90fe703238c403a23bf67ea07b212d5cb8a26525",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "startedAt": "2026-12-14T14:13:30.273Z",
+  "finishedAt": "2026-12-14T14:13:35.429Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49306127876-1-seat-2",
+  "requestId": "pc-observer-2258-52b7c1a8-4e39-42d0-a1c6-20261214-03",
+  "operation": "core-native-release-preimage-readonly",
+  "seat": 2,
+  "status": "PASS",
+  "code": "NATIVE_CORE_MANIFEST_PREIMAGE_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "NATIVE_CORE_MANIFEST_PREIMAGE_VERIFIED",
+    "sourceSha": "993ec5723db37d51be8ad40b7688401fda2c707f",
+    "requestId": "166d1085-c7ff-4090-84d5-f3facc614db4",
+    "manifestSha256": "bc16f1dafcc7e3266359f7baf0448cd99e3089b2063049deea8f8badc858140c",
+    "closureSha256": "ebfb0f428c8e4964378fec8cfea030e67fec010869234b0c2c7a8c1dca3e084c",
+    "taskDefinitionSha256": "721de2326f827d2d09cfb16b5053e73e46f84ec19e21a3cbfad061e0799e7c39",
+    "manifestFileCount": 3402,
+    "manifestInventoryVerified": true,
+    "files": [
+      {
+        "path": "lib/market-score/earnings-e1-r5-cfo-survey-r1.mjs",
+        "state": "PRESENT",
+        "sha256": "fa0911d363504ae8e544eb44af4a903c9bac389d4f0f8bc228dea2f023234717",
+        "size": 6910
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5-fiscal-inputs.mjs",
+        "state": "PRESENT",
+        "sha256": "e1a127ff72621bef8f7be6e72b08dd6b15a2c2cc1eb75589fa5c70e0369ceddf",
+        "size": 12682
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5-fiscal-reuse-2258.mjs",
+        "state": "PRESENT",
+        "sha256": "0d5aa453cb94313f09659bd4217fcf183c6bdd3c8f6c6b8b6d96563696d4fe54",
+        "size": 13687
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5-forward-r2.mjs",
+        "state": "PRESENT",
+        "sha256": "9d5b5ccd76c92a4d1bc8c6c24c874ea21e1fe018f60ab3c805cc1bc5a23cc506",
+        "size": 6252
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5-guidance-native-2258.mjs",
+        "state": "PRESENT",
+        "sha256": "84ae37f128b9fedf7b38f572b4f02e41e92e835f832c6b342bbedbc0695fd81f",
+        "size": 24809
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5-input-contract.mjs",
+        "state": "PRESENT",
+        "sha256": "5137d401d98709aa1bb47d3f8d01a14f9fcf33bfa3f72a3a9173d44a0cd983cf",
+        "size": 7721
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5-observation-series.mjs",
+        "state": "PRESENT",
+        "sha256": "60d10796564d47a64a302613d773bedb954defc18eec829acb5253087959b0a5",
+        "size": 3426
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5-production-domain.mjs",
+        "state": "PRESENT",
+        "sha256": "a40f846f4336515ff20dc934958f8b828fde5262eda894ad973441c820d662ff",
+        "size": 957
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5-raw.mjs",
+        "state": "PRESENT",
+        "sha256": "d066aa14044b37b5b63331734b9563cb383490bcac5b1bdac8bf0d306079c796",
+        "size": 5562
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5-reference-history.mjs",
+        "state": "PRESENT",
+        "sha256": "8f2bb71205cd4a9d099a5b291989eaf2d9645331fef70ece8822815e46900e11",
+        "size": 3884
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5-trend.mjs",
+        "state": "PRESENT",
+        "sha256": "56159c0a58055c2f539f835a8aaaa6a0e152fd4bc85704bde3d341ed4fabf7e4",
+        "size": 3915
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5-guidance-r2.mjs",
+        "state": "PRESENT",
+        "sha256": "29bbfb5d6a2e3cbe3998fb9b0e0344fa467bf4e93925fa64dfb5d7516e1108f6",
+        "size": 30428
+      },
+      {
+        "path": "lib/market-score/earnings-e1-r5.mjs",
+        "state": "PRESENT",
+        "sha256": "733c4892c2914191dec74793f383a74c6e3b90e027346c77bc493a39f42c59d0",
+        "size": 3944
+      },
+      {
+        "path": "scripts/pc-writer/core-release-native.mjs",
+        "state": "PRESENT",
+        "sha256": "a73c99aee49b9fa2ce098ecc98c24a1823bf8169b15201baf589ea0ce69a048b",
+        "size": 15525
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-guidance-reuse-2258.mjs",
+        "state": "PRESENT",
+        "sha256": "b783aa6052754e068b0e5c0dfad7b78dfc005026e89ee7afd3cfa89b9b8d7b31",
+        "size": 7339
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-production-cycle-r1.mjs",
+        "state": "PRESENT",
+        "sha256": "6cb5aa53f03c20e4ae3c6ae880cf2ba325e1398f7ddedc9c51eb52829f04fd50",
+        "size": 22154
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-production-forward.mjs",
+        "state": "PRESENT",
+        "sha256": "6afa7557cf15b45939dd17b6df28fc13901870e42b02a115fcbcb801bc1c1ed9",
+        "size": 6200
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-production-source-helpers.mjs",
+        "state": "PRESENT",
+        "sha256": "fd7ba9dca41d4ad14018fdbad396870f4f8ad02a0a9e0e8125a4a733a8b2cb6b",
+        "size": 19079
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-reference-cache-store.mjs",
+        "state": "PRESENT",
+        "sha256": "155d35918c7a8139f66e5cb934ee391ee211b23b5ef728d7d4db53151f80aafb",
+        "size": 5561
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-reference-cache.mjs",
+        "state": "PRESENT",
+        "sha256": "81c5123059c09a0c7e9427b87dfd9ece669eb45a98a2418011fdb3e274d88467",
+        "size": 1929
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-reference-corpus.mjs",
+        "state": "PRESENT",
+        "sha256": "813b0f3fe2c23060d042b1e0dd8bacece0753fb57ebcaaf3f494105b285d6cd8",
+        "size": 6490
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-reference-cycle-2258.mjs",
+        "state": "PRESENT",
+        "sha256": "12a31437aed135319bb1697ccb3055ce8db679c90a6082c5b85bc3c565160609",
+        "size": 1878
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-reference-executor-2258.mjs",
+        "state": "PRESENT",
+        "sha256": "fa543222b188d17acb49d3b0919807cb4ad77ea1767442b3e0ccd40d0285bb89",
+        "size": 3226
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-reference-forward-2258.mjs",
+        "state": "PRESENT",
+        "sha256": "7ac143d19d15da471bafa749dbb6c6e5bb7f6853636d5b0af57b1ee5285b2ae8",
+        "size": 6209
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-reference-identity-2258.mjs",
+        "state": "PRESENT",
+        "sha256": "3203dbd8f2ed5c3e190a13fa9a232680edb445150751fc41b58f1c7a93aa9845",
+        "size": 1612
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-reference-native-supervisor-2258.mjs",
+        "state": "PRESENT",
+        "sha256": "8aac1e8db46e53cd7c3344be33abae9961775865be145d5b3f7974467e8db340",
+        "size": 9395
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-reference-refresh-2258.mjs",
+        "state": "PRESENT",
+        "sha256": "163d4c1aeee98fcf89fccc13bfcf1ecc986d5123ae59adce83e2890c1d6266a1",
+        "size": 6945
+      },
+      {
+        "path": "scripts/pc-writer/earnings-r5-reference-research-2258.mjs",
+        "state": "PRESENT",
+        "sha256": "5782bf82e6ed84d246f22b29b55b03c70a9b609cbbd9b418a9ca8a27e49203c1",
+        "size": 8819
+      }
+    ],
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "90fe703238c403a23bf67ea07b212d5cb8a26525",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "e2ee620efd3b172b1e9386ac47852dca383218d68ced022b31485ba5f1ce67a7",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
