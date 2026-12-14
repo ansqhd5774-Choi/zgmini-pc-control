@@ -1,0 +1,61 @@
+# #6869 Shared skill survey — Batch186
+
+## Scope and fixed evidence
+
+- Control repository: ansqhd5774-Choi/zgmini-pc-control.
+- Control branch: codex/shared-skill-library-20261212.
+- Product source repository: ansqhd5774-Choi/zgmini.
+- Fixed Product source commit: 584c3aec41edb91ca0b3a51c467fcddc9efa9022.
+- Previous completed batch: Batch185. Ledger blob 5f5ba82482c36fbfa1aa53e5bccdae9406ef8756; cumulative 719/3,485 (20.63%), Controller 292 / Product 427.
+- Static source review only. No source execution, tests, provider requests, database access, score calculation, publication, installation, PC operation or schedule/configuration changes. Static observations are not reproduced incidents or implementation approval.
+- The #7109 index/checkpoint implementation is reused through merged stacked PR #7129; checkpoint is 85/85 COMPLETE and indexBlobSha matches the consolidated B76–164 index. No duplicate indexing implementation or new global gate was introduced.
+
+## Prior-path reconciliation
+
+- Re-read B75 Product baseline, consolidated B76–164 index and checkpoint:
+  - B75 Product baseline blob: 48222b8b519b559721101a99e4bd7ea01f05a78c.
+  - B76–164 consolidated index blob: 88bf0d514330f701bf518785629468a825225d48.
+  - Checkpoint blob: 2f3302d0303237eea28570b38c8d8693787b2f4a; manifest 85/85 complete; nextSequence=85; nextLedger=null; status=COMPLETE.
+- Exact-path reconciliation covered **112 prior records**:
+  - 2 B75 baseline index records;
+  - all 85 B76–164 checkpoint manifest ledgers;
+  - 4 separately maintained B81/B83/B89/B98 evidence/receipt records;
+  - all 21 delta ledgers B165–185.
+- All 85 checkpoint records were fetched and scanned in bounded groups. Four special records and all 21 recent ledgers were fetched and scanned. Every final candidate had zero exact-path mentions.
+- Final eight paths are absent from the B75 Product baseline and B76–164 consolidated Product index. Full source bodies were fetched at fixed Product commit 584c3aec41edb91ca0b3a51c467fcddc9efa9022; no default-branch substitution.
+- Candidate exclusions: Growth R2 contract/score were already referenced in B168/B170; other Growth R2 assets were referenced in B171/B174/B177; Fund-flow R3 index shadow was referenced in B176. Those files receive no Batch186 credit.
+- Final selection: 8 unique Product source paths; prior exact-path matches 0; changed-blob re-reviews 0; partial reviews 0; unreviewed 0.
+- Contents API returned full source bodies and Blob SHAs for all final paths. No independent local Git object hash recomputation was performed.
+
+## Full-source review register
+
+| # | Path | Source blob SHA | Verified behavior / reusable technology | Static boundary / improvement candidate |
+|---|---|---|---|---|
+| 1 | lib/market-score/inflation-r3-shadow.mjs | 72458e84c4a1fd24c3f323695d38ddf4b0923f40 | Pure R3.1 shadow score: target stability 40%, underlying momentum 30%, expectations 15%, labor-cost persistence 15%. Uses direct distance from the 2% target and direct short-run disinflation comparison. Missing any required factor returns PARTIAL/null; no automatic weight redistribution. Explicit SHADOW_ONLY and productionFormulaChanged=false. | The score accepts feature values and axes supplied by callers without local observation-date, source-vintage, rights or freshness checks. The method contract depends on upstream R2 stored labor-cost axis and caller validation. Do not treat READY as production approval or PIT verification. |
+| 2 | lib/market-score/inflation30-inputs-v1.mjs | 60720adee332a194aa71656c0381f66790570076 | Pure private normalization for 30-factor inflation calculation. Requires exact source-series identity, sourceStoredAt not in the future, unique observations, per-row availability cutoff and complete-period rules. Monthly/quarterly/high-frequency data receive different cadence and coverage checks; target wedges require 60 exact paired months; reference windows use 60 monthly or 20 quarterly periods, with at least 12 usable pressure points. Missing values stay missing; no auto-reweight. No provider/DB/UI/write effects. | Some source observations with an unexpected duplicate period return an empty series rather than a diagnostic distinguishing duplicate conflict from absence. High-frequency windows use period-level gap and boundary heuristics, not a named exchange calendar. The sourceStoredAt timestamp is an ingest checkpoint, not necessarily official publication time. |
+| 3 | lib/market-score/inflation30-inputs-v2.mjs | 67b52b743cb9b67474b03afbd0a35989c5e1e4fe | Extends V1 with native weekly gasoline and daily natural-gas/US-dollar observations. Uses actual sourceStoredAt, optional availableAt, exact 52-week weekly comparison, backward daily comparison bounded to 7 days and five-year references with at least 12 distinct months. Snapshot selection chooses latest stored vintage at/before cutoff and rejects conflicting equal-time snapshots. History re-evaluates saved snapshots by evaluation date; backcast is explicitly CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT. | Date-only availableAt uses an end-of-day boundary. If sourceStoredAt precedes the declared availability day, the helper returns the release-day end rather than explicitly rejecting the contradiction; a later evaluation clock may then treat the row as available despite the stored snapshot predating the release day. Add a fail-closed invariant requiring sourceStoredAt >= declared release-day start before admitting such an observation. |
+| 4 | lib/market-score/inflation30-v1.mjs | 51254badf5116d418bbb2a85d25d2ea4acf4ceca | Pure fixed 30-indicator weighted calculation, robust median/MAD normalization, target scoring and factor-specific direction. Requires 12 reference points for pressure factors; any unavailable required indicator yields PARTIAL/null, not automatic renormalization. Separate V2 chart-only partial-backcast resolver validates exact indicator set/weights and permits only a defined missing-factor subset with at least 90% weight coverage. | Caller must validate data vintage, source rights and freshness before READY. The current-vintage reference and display backcast are not historical PIT proof. The backcast resolver accepts only V2 methodology while the calculation core exports V1 method name; keep the version contract explicit when wiring. |
+| 5 | lib/market-score/fund-flows-r2-shadow.mjs | df755045c4e2bbf637ec3b1d05a1177b2c3524a4 | Combines SEC long-run baseline 50%, ICI four-week equity-vs-bond preference 35%, and latest-week preference 15%. ICI factor scores are shrunk toward neutral until 12 weeks accumulate. Exposes component weights, raw scores, coverage dates, confidence ratio and relative flow context. Missing required top-level inputs returns PARTIAL; explicit SHADOW_ONLY/productionFormulaChanged=false. | sum() filters non-finite values and returns the sum of the remaining values. A four-week window with a missing equity/bond value can therefore be silently treated as a smaller-period sum rather than a missing observation; row count is used for confidence. Duplicate dates are sorted but not rejected/deduplicated. Validate unique weeks and require all four observations/fields for a four-week score. |
+| 6 | lib/market-score/sec-fund-flow-r1-provider.mjs | 150477dce3eed01778e88d492118f64b104486e1 | Resolves SEC registered-fund flow JSON and quarterly XLSX links from official SEC pages; validates HTTPS SEC host, table identity, four named series and aligned month sets; rejects duplicate monthly points; derives release date from dated JSON URL. Uses SEC request identity and 12-second AbortSignal timeout; returns request count and current-vintage raw metadata without exposing raw payload. | Both paths use redirect=follow and no explicit response-body byte cap for HTML/JSON. The XLSX path checks 20 MB after content-length and arrayBuffer; the initial JSON path parses body without a cap. The returned spreadsheet sourceReleaseDate is null, and current-vintage status must not be presented as PIT. |
+| 7 | lib/market-score/sec-fund-flow-xlsx-r1.mjs | 50ad75f51f59e8d0c1bf6c6095a6e3b22f3402de | Implements bounded ZIP/XLSX parsing, caps individual ZIP entry sizes, supports stored/deflate entries, parses workbook relationships/shared strings/sheets, selects Table 3.2 using sheet/title/percent-scale evidence, rejects ambiguous equal-ranked sheets and validates four required flow series. Current-table parser validates explicit Excel month serials, contiguous month headers and fraction units before converting to percent. | Research parser can accept the first occurrence of a matching flow series and skip later duplicate category rows rather than fail on conflict. Current XLSX sheet selection requires exactly one Tab.3.2. ZIP directory parsing relies on Buffer reads and later range checks; add explicit central-directory bounds/entry-count limits before every read. |
+| 8 | lib/market-score/ici-combined-flow-provider-r1.mjs | 2ad47726c9919e0e332936f4577838601d710df9 | Fetches ICI combined flows page with a 12-second abort timeout and 2 MB response cap. Parses weekly equity/domestic/world/hybrid/bond/taxable/municipal/commodity/total series; requires Equity, Domestic, Bond and Total. Exposes source page, weekly frequency and current-release status; declares no API key, storage writes or public mutation. | Duplicate dates are not rejected; duplicate series names overwrite previous rows. Optional missing categories are set to null. Parser-only return says providerRequests=0 while fetch wrapper correctly changes the count to 1. Preserve the distinction between parser output and actual transport telemetry. |
+
+## Cross-file conclusions and reuse boundaries
+
+1. Shadow formula and approved production formula remain separate. Inflation R3.1 and Fund Flows R2 explicitly remain SHADOW_ONLY; no production formula change or operational promotion is inferred.
+2. Inflation30 V1/V2 are calculation and normalization layers, not providers. Their source snapshots must be validated upstream for provenance, publication availability, rights and freshness. V2's date-only availability path needs a contradictory sourceStoredAt/release-day guard before PIT claims.
+3. Current-vintage backcast is not PIT. Inflation30 V2 explicitly names its backcast CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT. Historical display coverage must not be described as point-in-time backtest quality.
+4. Fund-flow short-window completeness needs strict validation. The four-week shadow component currently sums available finite values; one missing weekly field can shrink the sum without triggering a missing-data status. Require complete unique week rows before calculating the short-window component.
+5. SEC and ICI provider controls should be shared. SEC JSON and ICI requests expose bounded timeout, but SEC JSON/HTML body-size enforcement is absent and SEC redirects are followed. ICI applies a 2 MB cap but parser row uniqueness needs strengthening. Shared transport and parser contracts can close these gaps.
+6. XLSX parsing should preserve duplicate evidence. The research Table 3.2 parser chooses the first matching series row. Conflicting duplicates should become explicit invalid/ambiguous input rather than silent selection.
+7. No active runtime incident was reproduced. No tests, database/provider requests, official source downloads or public UI/API checks were run in this static survey.
+
+## Accounting and resume
+
+- Prior cumulative completed count reused: **719 / 3,485 = 20.63%**, Controller 292 / Product 427.
+- New full-source reviews: **8** Product paths; exact-path matches across B75 baseline, B76–164 consolidated index/checkpoint, four special evidence records and all 21 B165–185 delta ledgers: 0; changed-blob re-reviews 0; partial reviews 0; unreviewed 0.
+- New cumulative completed count: **727 / 3,485 = 20.86%**.
+- New totals: Controller **292** / Product **435**; remaining **2,758**.
+- Denominator remains the inherited historical survey population, not a fresh current repository file count.
+- Batch186 is static evidence only. No source/test/DB/provider/publication/operating changes.
+- Next: **Batch187**. Preserve B75–186 source and ledger pins; exclude all prior-mentioned paths and select only new Product source candidates.
