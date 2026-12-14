@@ -333,12 +333,40 @@ export function classifyDevelopmentChildFailure(child){
  return 'DEV_CHILD_RESULT_NOT_AUTHORIZED';
 }
 
+const CLINE_HOST_STAGES = new Set([
+  'CHILD_INPUT_READ_STARTED',
+  'CHILD_INPUT_READ_COMPLETED',
+  'SDK_PIN_LOAD_STARTED',
+  'SDK_PIN_LOAD_COMPLETED',
+  'SDK_PIN_LOAD_FAILED',
+  'SDK_INPUT_PREPARE_STARTED',
+  'SDK_INPUT_PREPARE_COMPLETED',
+  'SDK_RUN_ENTERED',
+  'SDK_RUN_RETURNED',
+  'SDK_INPUT_VALIDATION_STARTED',
+  'SDK_INPUT_VALIDATION_COMPLETED',
+  'SDK_PACKAGE_LOAD_STARTED',
+  'SDK_PACKAGE_LOAD_COMPLETED',
+  'SDK_PACKAGE_LOAD_FAILED',
+  'SDK_GATEWAY_CREATE_STARTED',
+  'SDK_GATEWAY_CREATE_COMPLETED',
+  'SDK_GATEWAY_CREATE_FAILED',
+  'SDK_MODEL_BINDING_COMPLETED',
+  'SDK_MODEL_BINDING_FAILED',
+  'SDK_AGENT_CONSTRUCTION_COMPLETED',
+  'SDK_AGENT_CONSTRUCTION_FAILED',
+  'SDK_AGENT_RUN_STARTED',
+  'SDK_AGENT_RUN_COMPLETED',
+  'SDK_AGENT_RUN_FAILED',
+  'SDK_RESULT_DECODED'
+]);
 export function developmentHostFailureEvidence(host){
  const code=publicTechnicalCode(host?.code);
  return {stage:'DEVELOPMENT_HOST',cause:{code:code??'UNVERIFIED',
   status:['FAILED','BLOCKED','REJECTED','STATE_UNKNOWN','COMPLETED'].includes(host?.status)?host.status:'UNKNOWN',
   exitCode:Number.isInteger(host?.exitCode)&&host.exitCode>=-2147483648&&host.exitCode<=2147483647?host.exitCode:null,
   ...(typeof host?.signal==='string'&&/^SIG[A-Z0-9]{1,16}$/.test(host.signal)?{signal:{code:host.signal}}:{}),
+  ...(CLINE_HOST_STAGES.has(host?.lastStage)?{lastStage:host.lastStage}:{}),
   terminationVerified:host?.terminationVerified===true,cleanupFailed:host?.cleanupFailed===true},
   diagnosticComplete:code!==null};
 }
