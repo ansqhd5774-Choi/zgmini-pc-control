@@ -5,13 +5,13 @@ import {EventEmitter} from 'node:events';
 import {inspectClineCommunicationReadonly,sanitizeClineCapability,readLocalOllamaVersion,readLocalOllamaModels} from '../controller/cline-communication-readonly.mjs';
 import {runOperation} from '../controller/operations.mjs';
 import {publicPcReportProjection} from '../controller/common.mjs';
-const fixture={schema:'ZGMINI_CLINE_CAPABILITY_V1',cliDiscovered:true,launcherKind:'CMD_WRAPPER',launcherSha256:'a'.repeat(64),extensionCount:1,npmLauncherFound:true,profileScan:'COMPLETE',helpers:{'zg-issue.ps1':true,'zg-pack.ps1':true,'zg-report.ps1':true}};
+const fixture={schema:'ZGMINI_CLINE_CAPABILITY_V1',cliDiscovered:true,launcherKind:'CMD_WRAPPER',launcherSha256:'a'.repeat(64),extensionCount:1,npmLauncherFound:true,profileScan:'COMPLETE',helpers:{'zg-issue.ps1':true,'zg-pack.ps1':true,'zg-report.ps1':true},providerTimeoutStatus:'VALID',providerTimeoutMs:30000};
 const observed={status:'PASS',stdout:JSON.stringify(fixture)};
 test('fixed A operation is registered and returns evidence without claiming Cline executed',async()=>{
  const policy=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
  assert.deepEqual(policy.operations['cline-communication-readonly'],{grade:'A',timeoutSeconds:60,resource:'light'});
  const r=await runOperation({operation:'cline-communication-readonly'},{clineCommunicationOptions:{run:async script=>{
-  assert.match(script,/Get-Command -Name cline/);assert.doesNotMatch(script,/Invoke-Expression|Start-Process|cline --json/);return observed;
+  assert.match(script,/Get-Command -Name cline/);assert.match(script,/\.cline\\\\data\\\\settings\\\\providers\.json/);assert.match(script,/ReparsePoint/);assert.doesNotMatch(script,/Invoke-Expression|Start-Process|cline --json/);return observed;
  },ollama:async()=>({status:'REACHABLE',majorVersion:0,minorVersion:9,patchVersion:1}),models:async()=>({status:'REACHABLE',modelCount:1,targetModelInstalled:true})}});
  assert.equal(r.status,'PASS');assert.equal(r.cli.kind,'CMD_WRAPPER');assert.equal(r.clineMessageSent,false);
  assert.equal(r.npm.status,'FOUND');assert.equal(r.ollamaModels.modelCount,1);
@@ -53,4 +53,27 @@ test('target-model presence is UNKNOWN when any model entry has no valid identif
   const req=new EventEmitter();req.destroy=()=>{};req.end=()=>{const res=new EventEmitter();res.statusCode=200;res.resume=()=>{};cb(res);res.emit('data',Buffer.from(JSON.stringify({models:[{name:'qwen3:8b'},{}]})));res.emit('end');};return req;
  }});
  assert.deepEqual(r,{status:'REACHABLE',modelCount:2,targetModelInstalled:null});
+});
+
+test('provider timeout sanitizer exposes only a bounded numeric value',()=>{
+ const result=sanitizeClineCapability({...fixture,
+  providerTimeoutStatus:'VALID',providerTimeoutMs:180000});
+ assert.deepEqual(result.providerTimeout,{status:'VALID',timeoutMs:180000});
+ assert.equal(JSON.stringify(result).includes('baseUrl'),false);
+ assert.equal(JSON.stringify(result).includes('apiKey'),false);
+});
+test('provider timeout distinguishes missing, unavailable, and invalid without a value',()=>{
+ for(const status of ['FILE_NOT_FOUND','VALUE_NOT_FOUND','INVALID','READ_FAILED']){
+  const result=sanitizeClineCapability({...fixture,providerTimeoutStatus:status,providerTimeoutMs:null});
+  assert.deepEqual(result.providerTimeout,{status,timeoutMs:null});
+ }
+});
+test('provider timeout rejects strings, booleans, fractions, and out-of-range values',()=>{
+ for(const value of ['30000',true,1.5,0,3600001,Number.MAX_SAFE_INTEGER]){
+  assert.equal(sanitizeClineCapability({...fixture,providerTimeoutStatus:'VALID',providerTimeoutMs:value}),null);
+ }
+});
+test('provider timeout requires a recognized status and null for non-valid states',()=>{
+ assert.equal(sanitizeClineCapability({...fixture,providerTimeoutStatus:'UNKNOWN',providerTimeoutMs:null}),null);
+ assert.equal(sanitizeClineCapability({...fixture,providerTimeoutStatus:'READ_FAILED',providerTimeoutMs:30000}),null);
 });
