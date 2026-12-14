@@ -157,8 +157,12 @@ test('Windows directory-junction swap after realpath and before open fails close
  t.diagnostic('WINDOWS_HANDLE_IDENTITY='+(identityAvailable?'AVAILABLE_BIGINT':'UNAVAILABLE_FAIL_CLOSED'));
 
  let swapped=false;
+ let lstatCalls=0;
  const fileSystem={
-  lstatSync:fs.lstatSync.bind(fs),
+  lstatSync(target,options){
+   lstatCalls++;
+   return fs.lstatSync(target,options);
+  },
   realpathSync:{native:fs.realpathSync.native.bind(fs)},
   openSync(target,flags){
    if(!swapped&&path.resolve(target).toLowerCase()===path.resolve(file).toLowerCase()){
@@ -186,6 +190,7 @@ test('Windows directory-junction swap after realpath and before open fails close
    fs.renameSync(parked,nested);
   }
  }
+ assert.equal(lstatCalls,1,'file type, size and identity must come from one lstat snapshot');
  assert.equal(swapped,true,'race hook must replace the directory before open');
  assert.deepEqual(result,{
   ok:false,
