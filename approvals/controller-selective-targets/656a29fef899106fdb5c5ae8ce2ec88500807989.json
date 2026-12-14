@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575",
+  "targetSha": "656a29fef899106fdb5c5ae8ce2ec88500807989",
+  "sourceMainSha": "c392cb066212ed9975d0880dd5f90104b0070150",
+  "targetBranch": "codex/cline-ollama-target-presence-overlay-20261214",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/cline-communication-readonly.mjs",
+      "sha256": "bc1687ec891c445f63882050dad091b7f92ab43b570553d24f1001aa5fdab6f2"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7222"
+}
