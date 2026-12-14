@@ -40,7 +40,7 @@
   },
   "postOperation": "core-status",
   "postSourceBranch": "main",
-  "postSourceSha": "2b65ad82bbbca82aea8f58a25a75cce0d6e673f1",
+  "postSourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
   "controllerOnlyInstall": true,
   "selectiveSource": {
     "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
