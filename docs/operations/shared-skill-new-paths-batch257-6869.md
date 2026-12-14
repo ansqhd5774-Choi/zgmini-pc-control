@@ -82,7 +82,7 @@ No selected path is an approved operational operation yet. Any future promotion 
 - Canonical unique paths: **1,023** (Controller **292** / Product **731**).
 - MJS: **1,007**; non-MJS: **16** (CMD12 / TS3 / TSX1).
 - MJS denominator: **3,485** (Controller 1,309 + Product 2,176), independently verified from complete pinned trees.
-- Comparable MJS survey coverage: **1,007/3,485 = 28.89%**; remaining **2,478 MJS**.
+- Comparable MJS survey coverage: **1,007/3,485 = 28.90%**; remaining **2,478 MJS**.
 - Duplicate reconciliation stays at 83 repeated paths / 98 additional occurrences; Batch257 adds none.
 
 ## Boundaries
