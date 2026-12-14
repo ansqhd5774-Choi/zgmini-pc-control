@@ -244,6 +244,51 @@ export function readLegacyCoreInvocationProof({
  }
 }
 
+
+/**
+ * Safe A-operation projection. Never return the raw receipt, WMI command line,
+ * process IDs, private config values, or local filesystem paths to the job
+ * result. The detailed object remains in-memory for Hybrid policy only.
+ */
+export function projectLegacyCoreInvocationProof(observation){
+ const code=typeof observation?.code==='string'&&/^[A-Z0-9_]{1,96}$/.test(observation.code)
+  ?observation.code:'LEGACY_RECEIPT_OBSERVATION_UNAVAILABLE';
+ const effects={operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
+ if(observation?.status!=='VERIFIED'||observation?.independentProofVerified!==true)
+  return Object.freeze({
+   status:'STATE_UNKNOWN',code,
+   evidenceScope:'LIVE_FIXED_LEGACY_CORE_RECEIPT_AND_APPROVED_SOURCE',
+   independentProofVerified:false,...effects,
+  });
+ const hashes=observation.coreProofFileSha256;
+ if(!SHA40.test(observation.sourceSha??'')||!UUID.test(observation.coreCycleId??'')||
+  !SHA64.test(observation.receiptSha256??'')||
+  !SHA64.test(observation.completionSha256??'')||
+  !SHA64.test(observation.configSha256??'')||
+  !SHA64.test(observation.coreEntrypointSha256??'')||
+  !hashes||!['core-cycle-id.mjs','core-origin-runtime.mjs','core-origin-wmi.mjs']
+   .every(name=>SHA64.test(hashes[name]??'')))
+  return Object.freeze({status:'STATE_UNKNOWN',code:'LEGACY_RECEIPT_PROJECTION_INVALID',
+   evidenceScope:'LIVE_FIXED_LEGACY_CORE_RECEIPT_AND_APPROVED_SOURCE',
+   independentProofVerified:false,...effects});
+ return Object.freeze({
+  status:'PASS',code:'LEGACY_CORE_INVOCATION_PROOF_VERIFIED',
+  evidenceScope:'LIVE_FIXED_LEGACY_CORE_RECEIPT_AND_APPROVED_SOURCE',
+  independentProofVerified:true,sourceSha:observation.sourceSha,
+  coreCycleId:observation.coreCycleId,
+  receiptSha256:observation.receiptSha256,
+  completionSha256:observation.completionSha256,
+  configSha256:observation.configSha256,
+  coreEntrypointSha256:observation.coreEntrypointSha256,
+  coreProofFileSha256:Object.freeze({
+   'core-cycle-id.mjs':hashes['core-cycle-id.mjs'],
+   'core-origin-runtime.mjs':hashes['core-origin-runtime.mjs'],
+   'core-origin-wmi.mjs':hashes['core-origin-wmi.mjs'],
+  }),
+  ...effects,
+ });
+}
+
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  console.log(JSON.stringify(readLegacyCoreInvocationProof()));
 }
