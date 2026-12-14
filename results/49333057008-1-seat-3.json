@@ -1,0 +1,47 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "7f97f88c58c8441120dba995a379d0789a597582",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "1db2394d146a29ffb52d7e3e89af5fdda0bdd581",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "startedAt": "2026-12-14T16:19:01.740Z",
+  "finishedAt": "2026-12-14T16:19:15.430Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49333057008-1-seat-3",
+  "requestId": "pc-1883-core-binding-runner-compare-20261215-01",
+  "operation": "core-publication-failure-readonly",
+  "seat": 3,
+  "status": "STATE_UNKNOWN",
+  "code": "CORE_PUBLICATION_NATIVE_IDENTITY_MISMATCH",
+  "result": {
+    "status": "STATE_UNKNOWN",
+    "code": "CORE_PUBLICATION_NATIVE_IDENTITY_MISMATCH",
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "7f97f88c58c8441120dba995a379d0789a597582",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "66ccecd3330e65cc1a5eaeaba4b5ebdf57ff981cd28c61aa1e0d5ac1a6f11e08",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}

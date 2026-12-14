@@ -3969,6 +3969,17 @@ test('S6 PRE_DRAIN A inspects only fixed lease directory and three literal API G
   assert.equal(exe,'C:/Program Files/GitHub CLI/gh.exe');
   assert.deepEqual(args.slice(0,3),['api','-X','GET']);
   assert.equal(options.env.GH_TOKEN,'PRIVATE_GITHUB_TOKEN');
+  if(args[3]==='repos/ansqhd5774-Choi/zgmini-pc-control/actions/runners?per_page=100'){
+   return{status:0,stdout:JSON.stringify({total_count:7,runners:[
+    {name:'zgmini-pc-01',status:'online',busy:false},
+    {name:'zgmini-pc-02',status:'online',busy:false},
+    {name:'zgmini-pc-03',status:'online',busy:false},
+    {name:'zgmini-pc-04',status:'offline',busy:false},
+    {name:'zgmini-pc-05',status:'online',busy:true},
+    {name:'zgmini-pc-06',status:'online',busy:false},
+    {name:'other-runner',status:'online',busy:false}
+   ]})};
+  }
   const state=new URL('https://github.invalid/'+args[3]).searchParams.get('status');
   const counts={in_progress:0,queued:5,waiting:0};
   assert.ok(Object.hasOwn(counts,state));
@@ -3982,11 +3993,20 @@ test('S6 PRE_DRAIN A inspects only fixed lease directory and three literal API G
  assert.equal(value.pendingWorkCount,5);
  assert.deepEqual(value.workflowCounts,{in_progress:0,queued:5,waiting:0});
  assert.equal(value.inputClearAtObservation,false);
- assert.equal(invocations.length,3);
+ assert.equal(invocations.length,4);
+ assert.equal(value.runnerInventoryVerified,true);
+ assert.equal(value.runnerCount,6);
+ assert.equal(value.runnersOnline,false);
+ assert.equal(value.runnersIdle,false);
+ assert.equal(value.fullDrainClearAtObservation,false);
+ assert.deepEqual(value.runnerStates.map(x=>x.name),[
+  'zgmini-pc-01','zgmini-pc-02','zgmini-pc-03','zgmini-pc-04','zgmini-pc-05','zgmini-pc-06'
+ ]);
  assert.deepEqual(invocations.map(x=>x.args[3]),[
   'repos/ansqhd5774-Choi/zgmini-pc-control/actions/workflows/pc-job.yml/runs?status=in_progress&per_page=1',
   'repos/ansqhd5774-Choi/zgmini-pc-control/actions/workflows/pc-job.yml/runs?status=queued&per_page=1',
-  'repos/ansqhd5774-Choi/zgmini-pc-control/actions/workflows/pc-job.yml/runs?status=waiting&per_page=1'
+  'repos/ansqhd5774-Choi/zgmini-pc-control/actions/workflows/pc-job.yml/runs?status=waiting&per_page=1',
+  'repos/ansqhd5774-Choi/zgmini-pc-control/actions/runners?per_page=100'
  ]);
  assert.doesNotMatch(JSON.stringify(value),/PRIVATE_GITHUB_TOKEN|runner-06|w06-work/);
  const missing=inspectS6PreDrainInputsReadonly({
