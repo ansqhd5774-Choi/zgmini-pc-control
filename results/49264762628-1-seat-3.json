@@ -1,0 +1,98 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "3c3fcd5e61c835f5d1959dc1630f8d0de6c5ef84",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "2b65ad82bbbca82aea490c7844f91ab747e3c186",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "startedAt": "2026-12-14T10:25:46.100Z",
+  "finishedAt": "2026-12-14T10:25:54.919Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49264762628-1-seat-3",
+  "requestId": "pc-2258-core-publication-observer-20261214-01",
+  "operation": "core-publication-failure-readonly",
+  "seat": 3,
+  "status": "BLOCKED",
+  "code": "CORE_PUBLICATION_FAILURE_STAGE_OBSERVED",
+  "result": {
+    "status": "PARTIAL",
+    "code": "CORE_PUBLICATION_FAILURE_STAGE_OBSERVED",
+    "sourceSha": "993ec5723db37d51be8ad40b7688401fda2c707f",
+    "manifestSha256": "bc16f1dafcc7e3266359f7baf0448cd99e3089b2063049deea8f8badc858140c",
+    "coreCycleId": "b2bc3288-dfd3-4a9f-bc41-7ea13992713c",
+    "nativeRunId": "2dad4eec-b9dd-4f8f-b7bc-3262ce2ae2bd",
+    "cycle": {
+      "status": "PUBLICATION_NOT_VERIFIED",
+      "collectionExit": 0,
+      "publicationExit": 1,
+      "at": "2026-12-14T10:07:34.537Z",
+      "startedAt": "2026-12-14T09:50:08.538Z"
+    },
+    "progressive": {
+      "enabled": true,
+      "earlyExit": 1,
+      "finalSkipped": false,
+      "reason": "CHECKPOINT_UNAVAILABLE_OR_EARLY_NOT_VERIFIED",
+      "stageTiming": null
+    },
+    "writer": {
+      "status": "VERIFIED_WITH_GAPS",
+      "mode": "PUBLISH",
+      "at": "2026-12-14T10:01:42.946Z",
+      "failureCount": 1,
+      "failures": [
+        {
+          "id": "UNCLASSIFIED_STAGE",
+          "code": "UNCLASSIFIED_FAILURE"
+        }
+      ],
+      "failuresTruncated": false,
+      "receipt": {
+        "bytes": 16828,
+        "sha256": "7a8bc8ed8a7b48f40f3b9cbedfa1bfe115757808759c92911ca550c8fc7246a4"
+      }
+    },
+    "receipts": {
+      "cycle": {
+        "bytes": 4552,
+        "sha256": "05303e2b80c628b4c326986e9e5e1a464085c4c5e15f004d514e013cff7952e8",
+        "modifiedAt": "2026-12-14T10:07:34.567Z"
+      },
+      "completed": {
+        "bytes": 4064,
+        "sha256": "0e177d9088cb0b37ab452fdc67c85dc25248b2649f8c83ea51e89c90f9df0240",
+        "modifiedAt": "2026-12-14T10:07:34.564Z"
+      }
+    },
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "sqliteOpened": false,
+    "primaryFailure": {
+      "id": "UNCLASSIFIED_STAGE",
+      "code": "UNCLASSIFIED_FAILURE"
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 5,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "3c3fcd5e61c835f5d1959dc1630f8d0de6c5ef84",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "05002a223ac02078d57ad19719905f7c9a970c25b65cf91d9ecf4536da22efcd",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
