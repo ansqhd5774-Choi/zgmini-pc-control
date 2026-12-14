@@ -13,7 +13,7 @@
 - [x] 90%: 실제 격리 경로 Contents API create/update/readback 및 stale SHA 409 거부 확인.
 - [x] 100%: crash-window 회귀 CI, 재사용 계약 문서, 자산 정합성, 85개 lineage 증거 및 최신 HEAD CI를 확정.
 
-현재 독립 개발 진행률: **100% (구현·기능 검증 완료)**. #6869 원 프로젝트의 조사 누적률과 별도 관리한다. PR 병합과 #6869 통합은 별도 검토 단계이며 이 진행률에 포함하지 않는다.
+현재 독립 개발 진행률: **100% (구현·기능 검증 및 #6869 브랜치 통합 완료)**. #6869 원 프로젝트의 조사 누적률과 별도 관리한다.
 
 ## 2026-12-14 원격 자산 정합성 및 계보
 
@@ -47,14 +47,22 @@
 - regression artifact: `regression-evidence-49236530061-1`, artifact ID `16726643822`, SHA-256 `da1647a00391bdbfafae53633296d1793bd5e9653120a31c6316e512df21bd7a`. Artifact 내부 summary의 commit 및 run ID가 해당 HEAD/run과 일치하며 contract SHA-256은 `33404b9132218c1b7a90e827775b8e2bf2439abbc360982449eec380224830c3`.
 - 이후 문서만 변경한 경우에도 코드·테스트 파일의 불변 digest는 위 증거로 추적한다. 최신 문서 커밋이 새 HEAD가 되면 해당 HEAD의 PR regression 결과를 다시 확인한다.
 
-## PR 계보와 병합 범위
+## PR 계보와 병합 결과
 
-- 정식 구현 PR: [#7129](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7129), 동일 head, base `codex/shared-skill-library-20261212`, changed files 11, mergeable=true 확인 시점 기준. #6869 고정 HEAD와의 차이는 #7109 전용 11개 파일로 제한된다.
-- 중복·잘못된 base PR #7109는 동일 head를 `main`에 직접 비교해 378 ahead / 264 behind, 변경 파일 178개로 #6869 상위 조사 자료까지 함께 표시했다. GitHub가 #7129와 같은 base/head 조합의 PR이 이미 존재한다고 응답해 #7109 base 변경을 거부했다. 이를 정식 구현 PR과 분리해 정리해야 한다. 이 상태를 코드 실패나 테스트 실패로 오인하지 않는다.
-- #7129는 #6869와 분리된 stacked PR이다. #6869 branch에 통합하기 전까지 #7129를 main에 직접 병합하지 않는다.
+- 정식 구현 PR [#7129](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7129)는 base `codex/shared-skill-library-20261212`, 작업 HEAD `a72b5e8f6a8a1aee47694f642c15de803c82f04d`, 11개 변경 파일로 확정했고, 2026-12-14 squash 병합에 성공했다.
+- 통합 commit: `59e876f16dbbadf4772a753c3e46962371f5d45a`. PR 상태 CLOSED / MERGED.
+- 중복·잘못된 base PR #7109는 같은 head를 `main`에 직접 비교해 상위 #6869 변경까지 노출한 별도 초안이었다. 정식 경로 #7129로 안내하는 설명을 남기고 CLOSED 처리했다. 브랜치 또는 파일은 삭제하지 않았다.
+- 병합 후 #6869 branch에서 계획 원장, 통합 색인, 체크포인트, 공통 CI contract 및 테스트 import를 원격 재조회해 반영 확인했다. 대상 브랜치에서 index blob `88bf0d514330f701bf518785629468a825225d48`, checkpoint blob `2f3302d0303237eea28570b38c8d8693787b2f4a`, regression contract blob `6a363f4720f38ff158bbb10ff8a36a72258eb84b`, regression test file blob `de331de66503145eb67dbadce8f1c52bc6543b92`를 확인했다.
+- #7129는 squash 방식으로 #6869 브랜치에만 통합했다. main에는 병합하지 않았다.
 
 ## 불변 계약 및 잔여 경계
 
 기존 #6869 조사 원장과 B75 색인을 수정·재생성하지 않는다. repository+path+blob SHA로 자산 버전을 식별하고 source commit 및 evidence path/blob SHA 연결을 유지한다. 확인 불가 값은 UNKNOWN으로 둔다. GPT 내부 호출 누락 자동 탐지·자동 재개를 보장하지 않는다. #7057/#7080 Cline 운영 계약과 중복 구현하지 않는다. 운영 Controller·Runner·Workflow·예약 변경 및 신규 전역 Gate를 추가하지 않는다.
 
-기능 개발·검증 잔여: **없음**. 후속은 정식 PR 계보 정리, 리뷰, #6869 branch 병합 순서 관리다.
+## 통합 후 검증 기록
+
+- 기능 코드 고정 HEAD `5b65b738097699128c1dd8e49270c5557e84298f`: run `49236530061`, source regression 909 tests / 904 pass / 5 skipped / 0 fail.
+- 계획 원장 최종화 HEAD `a72b5e8f6a8a1aee47694f642c15de803c82f04d`: run `49237163211`, job `151474697098`, success. Source regression 904 tests / 899 pass / 5 skipped / 0 fail. 변경분은 문서 및 완료 원장 정리다.
+- #6869 브랜치 squash merge commit `59e876f16dbbadf4772a753c3e46962371f5d45a`에서 파일 원격 readback 확인. Combined status는 별도 항목을 반환하지 않았으므로 병합 commit의 독립 CI 완료 여부를 PASS로 주장하지 않는다.
+
+기능 개발·검증 및 #6869 브랜치 통합: **완료**. 다음 프로젝트 작업은 상위 issue #6869의 마지막 확인 지시대로 Batch175이며, B174까지의 원장·색인·체크포인트를 재사용하고 이미 조사한 자산은 재조사하지 않는다.
