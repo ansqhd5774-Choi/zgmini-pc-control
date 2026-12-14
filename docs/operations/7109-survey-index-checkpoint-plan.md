@@ -65,7 +65,7 @@
 - 계획 원장 최종화 HEAD `a72b5e8f6a8a1aee47694f642c15de803c82f04d`: run `49237163211`, job `151474697098`, success. Source regression 904 tests / 899 pass / 5 skipped / 0 fail. 변경분은 문서 및 완료 원장 정리다.
 - #6869 브랜치 squash merge commit `59e876f16dbbadf4772a753c3e46962371f5d45a`에서 파일 원격 readback 확인. Combined status는 별도 항목을 반환하지 않았으므로 병합 commit의 독립 CI 완료 여부를 PASS로 주장하지 않는다.
 
-기능 개발·검증 및 #6869 브랜치 통합: **완료**. #6869 후속 조사 Batch175도 완료했으며, 다음은 Batch178이다. Batch175는 B174까지의 원장·색인·체크포인트를 계승하고 신규 자산 9개만 조사했다.
+기능 개발·검증 및 #6869 브랜치 통합: **완료**. #6869 후속 조사 Batch175도 완료했으며, 다음은 Batch179이다. Batch175는 B174까지의 원장·색인·체크포인트를 계승하고 신규 자산 9개만 조사했다.
 
 
 ## #6869 Batch175 downstream survey reference
@@ -103,3 +103,17 @@
 - Survey topics: GROWTH R2 external provider collection and stored-only domain, SEC fund-flow prospective ledger, SEC release-vintage PIT/raw backtests and collection, ICI shadow collection, index-flow R3 shadow evaluation.
 - Boundaries: no production formula or weight change; no score publication; raw N-PORT normalization is not official Table 3.2; temporary global fetch interception remains limited to isolated local collection scripts.
 - Next: **Batch178**, exclude all eight Batch177 paths and preserve all prior pins.
+
+
+## #6869 Batch178 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch178 ledger: `docs/operations/shared-skill-new-paths-batch178-6869.md`, create commit `b8f70ebd2b6611bd14d438a782701ec60760b965`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: 104 fetched records (2 B75 baseline indexes, 85 B76–164 manifest ledgers, 4 B81/B83/B89/B98 special records, 13 B165–177 ledgers). Selected paths had 0 exact mentions. Candidate `earnings-risk-four-raw-source-r1.mjs` excluded because Batch174 already mentions it.
+- Eight complete Product source bodies reviewed; Contents API Blob SHAs recorded in Batch178 ledger.
+- Accounting: **663/3,485 = 19.03%**, Controller 292 / Product 371; remaining 2,822.
+- Survey scope: R10 raw/UI sidecar integration and publication lane; Inflation30 stored PC-side domain; Consumption R5 stored reader; B1 R3/R4 stored worker-domain adapters.
+- Key boundaries: sidecar publication is multi-key/non-atomic and requires readback after unknown outcomes; current READY score is distinct from optional historical reconstruction; current-vintage is not PIT; R3/R4 public contracts remain version-specific.
+- No source/test/DB/provider/publication/operating changes.
+- Next: **Batch179**, preserve B75–178 evidence and exclude all eight Batch178 paths.
