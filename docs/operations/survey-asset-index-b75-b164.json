@@ -415,9 +415,9 @@
     "reportedCumulative": 510,
     "reportedDelta": 182,
     "status": "IN_PROGRESS",
-    "verifiedAssetVersions": 12,
+    "verifiedAssetVersions": 14,
     "unknownAssetVersions": 0,
-    "unreconciledReportedDelta": 170
+    "unreconciledReportedDelta": 168
   },
   "entries": [
     {
@@ -482,6 +482,50 @@
           "batch": 79,
           "path": "docs/operations/shared-skill-new-paths-batch79-6869.md",
           "blobSha": "9580d1752b32a11e3b7a447df6170a1b9a034284",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "tests/independent-cas-watchdog-adapter.test.mjs",
+      "blobSha": "6bef160e2fc802d60c397f14b7994ac566199bc3",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 84,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch84-6869.md",
+      "evidenceSha": "38ed869d61fcff5e974029b35d9ab99ce47b3d29",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 84,
+          "path": "docs/operations/shared-skill-new-paths-batch84-6869.md",
+          "blobSha": "38ed869d61fcff5e974029b35d9ab99ce47b3d29",
+          "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "path": "tests/independent-cas-writer.test.mjs",
+      "blobSha": "7e3016950721d91a87262fbe08de9e9493ffdb83",
+      "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+      "batch": 84,
+      "evidencePath": "docs/operations/shared-skill-new-paths-batch84-6869.md",
+      "evidenceSha": "38ed869d61fcff5e974029b35d9ab99ce47b3d29",
+      "status": "VERIFIED",
+      "reason": null,
+      "sourceCommits": [
+        "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      ],
+      "evidenceOccurrences": [
+        {
+          "batch": 84,
+          "path": "docs/operations/shared-skill-new-paths-batch84-6869.md",
+          "blobSha": "38ed869d61fcff5e974029b35d9ab99ce47b3d29",
           "sourceCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
         }
       ]
@@ -686,10 +730,10 @@
   ],
   "totals": {
     "baselinePaths": 328,
-    "verifiedAssetVersions": 12,
+    "verifiedAssetVersions": 14,
     "unknownAssetVersions": 0,
-    "uniqueVerifiedControllerPaths": 216,
+    "uniqueVerifiedControllerPaths": 218,
     "uniqueVerifiedProductPaths": 124,
-    "uniqueVerifiedPaths": 340
+    "uniqueVerifiedPaths": 342
   }
 }
