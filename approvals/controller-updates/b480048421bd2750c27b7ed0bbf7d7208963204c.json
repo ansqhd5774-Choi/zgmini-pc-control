@@ -20,14 +20,14 @@
   "controllerOnlyInstall": true,
   "selectiveSource": {
     "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
-    "branch": "codex/cline-ollama-install-core-status-postcheck-20261214",
+    "branch": "codex/cline-ollama-overlay-target-b480-20261214",
     "mainSha": "e2ef93462cb6030adb9494814b8c3cba6e9ea89b",
     "customPaths": []
   },
   "approval": {
     "grade": "B",
     "scope": "PC_CONTROL_CONTROLLER_UPDATE",
-    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7228"
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7240"
   },
   "checks": {
     "targetSha": "b480048421bd2750c27b7ed0bbf7d7208963204c",
