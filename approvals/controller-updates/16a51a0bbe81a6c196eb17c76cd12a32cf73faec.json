@@ -1,0 +1,39 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "90fe703238c403a23bf67ea07b212d5cb8a26525",
+  "targetSha": "16a51a0bbe81a6c196eb17c76cd12a32cf73faec",
+  "allowFiles": [
+    {
+      "path": "controller/cline-development-result-contract.mjs",
+      "sha256": "393d79dfef797a097cfd03f19b871a5ea02176cfaa31f9e6a66f2aeb38170659"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/7372-cline-syntax-runtime-90fe-singlecommit-20261214",
+    "mainSha": "a296206e0e3f2740533273068b909855165b85de",
+    "customPaths": []
+  },
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/a296206e0e3f2740533273068b909855165b85de"
+  },
+  "checks": {
+    "targetSha": "16a51a0bbe81a6c196eb17c76cd12a32cf73faec",
+    "status": "PASS",
+    "manifestSha256": "754bc928002819c9e52ae35032cf11a7b6051e2cf28addd6800974839714f65e"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "90fe703238c403a23bf67ea07b212d5cb8a26525"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "a296206e0e3f2740533273068b909855165b85de"
+}
