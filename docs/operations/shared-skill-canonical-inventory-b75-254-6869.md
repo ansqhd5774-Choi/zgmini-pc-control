@@ -20,7 +20,7 @@
 | Product (`zgmini`) | **715** |
 | 합계 | **1,007** |
 
-원장 레코드 999개는 저장소와 상대 경로를 키로 삼아 전역 중복 제거한 결과다. B75~B164 구간의 고유 경로 510개와 B165~B254 구간에서 추가된 고유 경로 489개, Batch255 신규 8개를 합산했다.
+원장 레코드 1,007개는 저장소와 상대 경로를 키로 삼아 전역 중복 제거한 결과다. B75~B164 구간의 고유 경로 510개와 B165~B254 구간에서 추가된 고유 경로 489개, Batch255 신규 8개를 합산했다.
 
 - B165~B255 배치: 91개, 연속 번호 전체 반영.
 - Batch255 신규 Product 경로 8개, 중복 0개. 고정 Product tree SHA 8/8 일치. [Batch255 상세 원장](./shared-skill-new-paths-batch255-6869.md).
@@ -35,8 +35,8 @@ Controller 고정 트리: commit `484f239bbe4ebdb8a9a42bf437098486dedf6b57`, tre
 
 | 검증 항목 | 결과 |
 |---|---:|
-| Product 경로 Blob SHA 확인 | **707/707** |
-| Product 고정 recursive tree SHA 일치 | **707/707** |
+| Product 경로 Blob SHA 확인 | **715/715** |
+| Product 고정 recursive tree SHA 일치 | **715/715** |
 | Product tree truncated | **false** |
 | Controller Blob SHA 및 고정 tree SHA 일치 | **292/292** |
 | Controller 기준 tree | **8,558 entries, truncated=false** |
@@ -53,10 +53,10 @@ Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive
 - Product 고정 트리: 2,176개 `.mjs`.
 - 합계 분모: **3,485개 `.mjs`**, 두 tree 모두 `truncated=false`.
 - 분모에서 제외: Controller `.js` 4개, Product `.js` 1개, 별도 source mirror `.mjs` 5개. 따라서 더 넓은 JavaScript 계열 합계 3,495개와 조사 분모 3,485개는 범위가 다르다.
-- 정합한 분자는 999개 전체 경로가 아니라 동일 확장자 `.mjs`만 계산한 **991개**다.
+- 정합한 분자는 1,007개 전체 경로가 아니라 동일 확장자 `.mjs`만 계산한 **991개**다.
 - MJS 범위 조사율: **991/3,485 = 28.44%**. 미조사 MJS 경로: **2,494개**.
 - 기존 1,263/3,485(36.24%)와 999/3,485(28.67%)는 중복 또는 확장자 혼합 집계이므로 진행률로 사용하지 않는다.
-- 999개 전체는 조사·검토 원장에 기록된 고유 경로 수이지, 재사용 승인된 공통 스킬 수나 운영 배포 완료 수가 아니다.
+- 1,007개 전체는 조사·검토 원장에 기록된 고유 경로 수이지, 재사용 승인된 공통 스킬 수나 운영 배포 완료 수가 아니다.
 
 ## Batch255 신규 조사 요약
 
