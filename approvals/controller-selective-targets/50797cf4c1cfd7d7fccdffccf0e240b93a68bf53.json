@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "d4f3e01044dd62abf2ebd0b0cfec33e2fa38e379",
+  "targetSha": "50797cf4c1cfd7d7fccdffccf0e240b93a68bf53",
+  "sourceMainSha": "770e50a82d528fdd55bb2975aef6f12a208a6cf3",
+  "targetBranch": "codex/2258-safe-binding-predicate-target-20261214",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/core-publication-failure-readonly.mjs",
+      "sha256": "eb9686d4ddcc10dd7978b672288e724533559a6c64619d259d3b0c4855d40ee3"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7325"
+}
