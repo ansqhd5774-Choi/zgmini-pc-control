@@ -221,3 +221,16 @@
 - Main boundaries: Inflation R3.1 and Fund Flows R2 remain SHADOW_ONLY; Inflation30 backcast explicitly CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT; V2 date-only availability needs sourceStoredAt/release-day consistency guard; Fund Flows R2 sums finite short-window values and should fail closed on missing weekly fields; SEC JSON lacks local body cap while SEC redirects are followed; ICI parser lacks duplicate-row/date rejection.
 - Static-only: no source execution/tests, DB/provider requests, official downloads, publication, PC operation or configuration changes.
 - Next: **Batch187**, preserve B75–186 source/ledger pins and exclude all previously mentioned paths.
+
+
+## #6869 Batch187 downstream survey reference
+
+- Branch: `codex/shared-skill-library-20261212`.
+- Batch187 ledger: `docs/operations/shared-skill-new-paths-batch187-6869.md`, commit `f6c262f2035af4a9af311e2928dbaaa7d66f955b`, readback blob `2e5d01a926be7d9abeae96fcee1ddc9f63b03e4f`.
+- Product source pin: `584c3aec41edb91ca0b3a51c467fcddc9efa9022`.
+- Prior-path reconciliation: **113 fetched records** (2 B75 baseline indexes, 85 B76–164 checkpoint manifest ledgers, 4 B81/B83/B89/B98 special evidence records, and 22 B165–186 delta ledgers). Excluded indexed helper paths (score-transform, series-math, diagnostic input registry); final eight paths had zero exact-path mentions and were absent from B75–B164 Product indexes.
+- Eight full-source reviews: full diagnostic orchestrator; company security identity; retained SEC filing source; stored company registry candidate; bounded SEC submissions refresh; shared company fiscal calendar; official macro FRED/BLS/BEA adapters; stagflation input display contract.
+- Accounting: **735/3,485 = 21.09%**, Controller 292 / Product 443; remaining 2,750.
+- Main boundaries: full diagnostics is CURRENT_VINTAGE_ONLY/lookAheadSafe=false; registry candidate does not verify listing or publication rights; SEC refresh requires shared guard and compare-and-replace readback; official macro adapters leave release/availableAt null until proven; stagflation input status/availability depends on upstream evidence validation.
+- Static-only: no source execution/tests, DB/provider requests, SEC file reads, publication, PC operation or configuration changes.
+- Next: **Batch188**, preserve B75–187 source/ledger pins and exclude all previously mentioned paths.
