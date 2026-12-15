@@ -1471,3 +1471,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1615/3,485 = 46.34%, 잔여 1870. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch333 상세 원장](./shared-skill-new-paths-batch333-6869.md).
 - DC private cycle, confirmed and residual provisional D1 adapters, deployment gate, retired storage entrypoints, derived public builder and publication orchestration. Residual callable R8 writer requires retirement-boundary review; licensing, readback and lock limitations recorded. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch334
+
+- 전체 1639, MJS 1623, 비-MJS 16, Controller 292, Product 1347.
+- MJS 1623/3,485 = 46.57%, 잔여 1862. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch334 상세 원장](./shared-skill-new-paths-batch334-6869.md).
+- Task mirror, manifest inventory, private research staging, manual retrieval, saved-input parity and checkpoint validation. Reusable validation candidates; scheduler, provider, rights and filesystem boundaries retained. Selective static review; tests executed 0.
