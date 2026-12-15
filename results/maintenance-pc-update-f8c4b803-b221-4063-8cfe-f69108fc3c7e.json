@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-f8c4b803-b221-4063-8cfe-f69108fc3c7e",
+  "targetControllerSha": "5fab9e4e5e6a5abf353701b2361f4f133ecddb0a",
+  "status": "SUCCEEDED",
+  "code": "APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED",
+  "lastPass": "PASS",
+  "firstFail": "NONE",
+  "actualControllerSha": "5fab9e4e5e6a5abf353701b2361f4f133ecddb0a",
+  "recoverySha": null,
+  "protectedStateUnchanged": true,
+  "workflowEnabled": true,
+  "supervisorIdleWait": {
+    "retryCount": 0,
+    "elapsedMs": 3887,
+    "observedBusy": false
+  }
+}
