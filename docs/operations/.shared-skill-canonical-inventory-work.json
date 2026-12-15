@@ -134,7 +134,8 @@
     281,
     282,
     283,
-    284
+    284,
+    285
   ],
   "records": [
     {
@@ -13663,14 +13664,102 @@
       ],
       "pinnedTreeSha": "100af2f1737bf0f1cb9938221309fbb8ef4291f2",
       "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/sec-earnings-e1-r2-provider.mjs",
+      "firstBatch": "B285",
+      "sourceBlobSha": "4cc200174d109e3cc2cafdbcf697e54a16eb9916",
+      "occurrences": [
+        "B285"
+      ],
+      "pinnedTreeSha": "4cc200174d109e3cc2cafdbcf697e54a16eb9916",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/sec-earnings-e1-r3-provider.mjs",
+      "firstBatch": "B285",
+      "sourceBlobSha": "ab2ab6050e5ea77bc13339f33e10e6dd36a40424",
+      "occurrences": [
+        "B285"
+      ],
+      "pinnedTreeSha": "ab2ab6050e5ea77bc13339f33e10e6dd36a40424",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/sec-earnings-e1-r4-provider.mjs",
+      "firstBatch": "B285",
+      "sourceBlobSha": "fa7557b5c4227ca785a3fdfdc495d1ec1d6b7988",
+      "occurrences": [
+        "B285"
+      ],
+      "pinnedTreeSha": "fa7557b5c4227ca785a3fdfdc495d1ec1d6b7988",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/sec-fund-flow-r1-provider.mjs",
+      "firstBatch": "B285",
+      "sourceBlobSha": "150477dce3eed01778e88d492118f64b104486e1",
+      "occurrences": [
+        "B285"
+      ],
+      "pinnedTreeSha": "150477dce3eed01778e88d492118f64b104486e1",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/sec-fund-flow-vintage-catalog-r1.mjs",
+      "firstBatch": "B285",
+      "sourceBlobSha": "758b1f042ec499d1eb4040816dbb11cfc8c2e52e",
+      "occurrences": [
+        "B285"
+      ],
+      "pinnedTreeSha": "758b1f042ec499d1eb4040816dbb11cfc8c2e52e",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/sec-fund-flow-xlsx-r1.mjs",
+      "firstBatch": "B285",
+      "sourceBlobSha": "50ad75f51f59e8d0c1bf6c6095a6e3b22f3402de",
+      "occurrences": [
+        "B285"
+      ],
+      "pinnedTreeSha": "50ad75f51f59e8d0c1bf6c6095a6e3b22f3402de",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/sector-fear-greed-r1-inputs.mjs",
+      "firstBatch": "B285",
+      "sourceBlobSha": "b4a35842664fd5b7aab4e195469ed34eaa25596b",
+      "occurrences": [
+        "B285"
+      ],
+      "pinnedTreeSha": "b4a35842664fd5b7aab4e195469ed34eaa25596b",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/sector-fear-greed-r1-shadow.mjs",
+      "firstBatch": "B285",
+      "sourceBlobSha": "2f0e67a4f36a0545e720d25812b8fdd752cebe86",
+      "occurrences": [
+        "B285"
+      ],
+      "pinnedTreeSha": "2f0e67a4f36a0545e720d25812b8fdd752cebe86",
+      "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
   "summary": {
     "uniqueController": 292,
-    "uniqueProduct": 947,
-    "uniqueTotal": 1239,
+    "uniqueProduct": 955,
+    "uniqueTotal": 1247,
     "denominator": 3485,
-    "completionPct": "35.09",
+    "completionPct": "35.32",
     "duplicates": 83,
     "duplicateOccurrences": 98,
     "productPinnedMissing": 0,
@@ -13683,17 +13772,17 @@
     "controllerTreeTruncated": false,
     "controllerTreeEntries": 8558,
     "controllerShaVerified": 292,
-    "uniqueMjs": 1223,
+    "uniqueMjs": 1231,
     "uniqueNonMjs": 16,
     "denominatorVerified": true,
     "denominatorControllerMjs": 1309,
     "denominatorProductMjs": 2176,
     "denominatorNonMjsExcluded": 10,
-    "comparableCompletionPct": "35.09",
-    "remainingMjs": 2262,
+    "comparableCompletionPct": "35.32",
+    "remainingMjs": 2254,
     "priorMixedExtensionRatio": "WITHDRAWN",
     "completionNumerator": "uniqueMjs",
-    "totalUniquePaths": 1239,
+    "totalUniquePaths": 1247,
     "nonMjsExtensionCounts": {
       "cmd": 12,
       "ts": 3,
@@ -13718,7 +13807,9 @@
     "newBatch283Unique": 8,
     "newBatch283Duplicates": 0,
     "newBatch284Unique": 8,
-    "newBatch284Duplicates": 0
+    "newBatch284Duplicates": 0,
+    "newBatch285Unique": 8,
+    "newBatch285Duplicates": 0
   },
   "earlyBatches": [
     {
@@ -13808,9 +13899,9 @@
   },
   "recordExtensionCounts": {
     "tsx": 1,
-    "mjs": 1223,
+    "mjs": 1231,
     "cmd": 12,
     "ts": 3
   },
-  "lastReconciledBatch": 284
+  "lastReconciledBatch": 285
 }
