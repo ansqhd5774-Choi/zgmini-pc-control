@@ -2115,3 +2115,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2351/3,485 = 67.46%, 잔여 1134. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch425 상세 원장](./shared-skill-new-paths-batch425-6869.md).
 - Read-only facade, request admission, static routing, ownership and checkpoint boundaries, runtime isolation and authenticated validation references. Security effectiveness not certified. Tests executed 0.
+
+## 최신 집계 — Batch426
+
+- 전체 2375, MJS 2359, 비-MJS 16, Controller 292, Product 2083.
+- MJS 2359/3,485 = 67.69%, 잔여 1126. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- [Batch426 상세 원장](./shared-skill-new-paths-batch426-6869.md).
+- History preservation, evaluation dates, workbook and semantic checks, timeout cleanup, stored snapshot completeness and bounded collection/calculation. Legacy contracts not restored. Tests executed 0.
