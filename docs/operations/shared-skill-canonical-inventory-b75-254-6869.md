@@ -1681,3 +1681,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1855/3,485 = 53.23%, 잔여 1630. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch363 상세 원장](./shared-skill-new-paths-batch363-6869.md).
 - Calendar-aligned state breadth, stored-route freshness, exact monthly readback, versioned ETF aggregation and scoped fear-greed education/guide parity. Tests executed 0.
+
+## 최신 집계 — Batch364
+
+- 전체 1879, MJS 1863, 비-MJS 16, Controller 292, Product 1587.
+- MJS 1863/3,485 = 53.46%, 잔여 1622. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch364 상세 원장](./shared-skill-new-paths-batch364-6869.md).
+- Market-specific source disclosure, shared UI scope, deterministic synthetic fixtures, mocked provider probe guards and absolute-time DST countdown. Tests executed 0.
