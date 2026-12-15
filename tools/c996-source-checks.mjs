@@ -92,7 +92,7 @@ const MATCH=Object.freeze({
  writer:/^(?:direct-writer-b\/|writer-b\/|tests\/direct-writer-b|inflation-census-api-b\/|\.github\/workflows\/(?:pc-writer-b-source-once|pc-qfr-r2-public-append-once)\.yml$)/,
  employment:/^(?:tests\/(?:employment-r6-|core-status-employment-r6-)|employment-r6\/|controller\/employment-r6-)/,
  breadth:/^(?:tests\/us-breadth-r17-|us-breadth-r17\/|controller\/us-breadth-r17-)/,
- r47:/^(?:tests\/(?:r47-|shared-resource-issue-admission)|controller\/theme-r47-|r47-)/,
+ r47:/^(?:tests\/(?:r47-|shared-resource-issue-admission)|shared-resource\/|controller\/theme-r47-|r47-)/,
  recovery:/^(?:tests\/(?:controller-intake-recovery|controller-1979-backlog-recovery|completed-recovery-claim|rollback-stalled-claim|interrupted-rollback|maintenance-backlog-request|maintenance-installed-recovery-request|r47-task-chain|inflation-a401-|inflation-a407-)|controller\/|tools\/maintenance-)/,
  retirement:/^(?:tests\/marketparquet-task-retire|marketparquet-|docs\/MARKETPARQUET_REMOVAL)/,
  aiSoftware:/^(?:tests\/ai-software-v2-register-once\.test\.mjs|tools\/ai-software-v2-register-once\.mjs|\.github\/workflows\/pc-ai-software-v2-register-once\.yml)$/,
