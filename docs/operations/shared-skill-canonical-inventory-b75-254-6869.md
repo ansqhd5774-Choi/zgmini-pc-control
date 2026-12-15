@@ -1282,3 +1282,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - [Batch306 상세 원장](./shared-skill-new-paths-batch306-6869.md).
 - BEA archived manufacturing profit publisher, BEA unit archive tests, Census QFR publisher tests, BLS append-only store, R4 companion manual publisher and two related test assets, R4 risk raw sidecar publisher.
 - Four test assets (44 named tests), three related test paths inspected via source excerpts; executed 0. BLS default invocation is a provider and SQLite write path; service dry-run still fetches and emits receipt. D1 publishers require separate authority. No operational execution or global skill promotion. Long files reviewed selectively; not full security audit.
+
+## 최신 집계 — Batch307
+
+- 전체 1423, MJS 1407, 비-MJS 16, Controller 292, Product 1131.
+- MJS 1407/3,485 = 40.37%, 잔여 2078. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch307 상세 원장](./shared-skill-new-paths-batch307-6869.md).
+- Retired Alpaca collector, read-only breadth R8, composite sensitivity, dollar external/R23/R24 diagnostics, market readiness/shadow R1. LocalDatabase opens writable SQLite/WAL; diagnostic wrappers can write reports. Eight test paths mapped, tests executed 0. No operational execution or global skill promotion.
