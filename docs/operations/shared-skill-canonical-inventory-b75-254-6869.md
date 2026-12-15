@@ -1373,3 +1373,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1503/3,485 = 43.13%, 잔여 1982. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch319 상세 원장](./shared-skill-new-paths-batch319-6869.md).
 - Growth saved trends, inflation baseline/integrity readers, BLS/Census collectors and two test assets. WAL sidecar guard, bounded reads and last-good preservation. Four additional test paths mapped; executed 0. Selective static review; no operational execution or global skill promotion.
+
+## 최신 집계 — Batch320
+
+- 전체 1527, MJS 1511, 비-MJS 16, Controller 292, Product 1235.
+- MJS 1511/3,485 = 43.36%, 잔여 1974. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch320 상세 원장](./shared-skill-new-paths-batch320-6869.md).
+- Inflation Core release bridge, EIA/Fed collectors, manual official acquisition/planning and four paired test assets. Attempt-before-effect, bounded streaming, source evidence and historical conflict preservation. Manual provenance unverified; tests executed 0. Selective static review; no operational execution or global skill promotion.
