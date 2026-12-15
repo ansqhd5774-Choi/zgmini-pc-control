@@ -1814,3 +1814,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2007/3,485 = 57.59%, 잔여 1478. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch382 상세 원장](./shared-skill-new-paths-batch382-6869.md).
 - Complete coverage, archive lineage, bounded pilots, safe derived display, method and issuer identity isolation. Tests executed 0.
+
+## 최신 집계 — Batch383
+
+- 전체 2031, MJS 2015, 비-MJS 16, Controller 292, Product 1739.
+- MJS 2015/3,485 = 57.82%, 잔여 1470. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch383 상세 원장](./shared-skill-new-paths-batch383-6869.md).
+- Provider identity, safe taxonomy projection, localization, pinned input preservation, exact readback and stored-history precedence. Tests executed 0.
