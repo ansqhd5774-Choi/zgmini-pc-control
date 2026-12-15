@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B268 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B269 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -101,6 +101,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,095/3,485 = 31.42%**, 잔여 **2,390**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch268 상세 원장](./shared-skill-new-paths-batch268-6869.md).
+
+## 최신 집계 — Batch269
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,119** |
+| MJS | **1,103** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **827** |
+
+- Batches B75~B269 반영. Batch269 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원 테스트 7개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,103/3,485 = 31.65%**, 잔여 **2,382**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch269 상세 원장](./shared-skill-new-paths-batch269-6869.md).
 
 ## 정정 결과
 
@@ -305,5 +321,17 @@ Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/wor
 - 재사용 후보는 score/weight parity, conflict-aware date projection, source/retrieval/as-of clock separation, current-vintage/backcast separation, fail-closed adapter composition. 단, 각 도메인의 지표 ID·가중치·신선도·권리·방법론 계약을 일반화해 섞지 않는다.
 - 누적: **1,111 unique paths** (Controller292 / Product819); MJS **1,095**, non-MJS16; MJS-only coverage **1,095/3,485 = 31.42%**, remaining **2,390**. Duplicate register 83 paths / 98 extra occurrences.
 - [Batch268 상세 원장](./shared-skill-new-paths-batch268-6869.md).
+
+Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch269 신규 조사 요약
+
+- 신규 Product MJS 8개: economic null-preserving one-year chart, ETF market Fear & Greed G-F/R2 calculators, fear/greed color helper, FOMC countdown/schedule, Inflation causal 7/19 research catalogs.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 지원 테스트 7개 정적 검토, 실행 0. Economic chart, ETF G-F, fear/greed color, FOMC countdown/schedule, causal catalog contracts의 직접/근접 테스트 확인. ETF standalone R2 direct suite는 이번 범위에서 찾지 못했다.
+- 재사용 후보는 null-preserving date projection, explicit timezone/absolute-time conversion, allowlisted UI state mapping이다. ETF score formulas and weights, FOMC static schedule, inflation causal catalog research-only boundaries remain domain-bound. 승인/배포 없음.
+- 누적: **1,119 unique paths** (Controller292 / Product827); MJS **1,103**, non-MJS16; MJS-only coverage **1,103/3,485 = 31.65%**, remaining **2,382**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch269 상세 원장](./shared-skill-new-paths-batch269-6869.md).
 
 Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/workflow/schedule/configuration changes.
