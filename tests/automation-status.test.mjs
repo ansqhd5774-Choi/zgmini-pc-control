@@ -518,7 +518,8 @@ test('fixed operating audit correlates two live READY standbys, six children and
   standbyRole:'READY',standbyPid:12580,secondStandbyRole:'READY',
   secondStandbyPid:16268,standbyReadyCount:2,supervisorPid,
   heartbeatAt:'2026-11-27T19:47:42.562Z'});
- put(wd,'receiver/owner.json',{pid:watchdogPid,nonce:'SENSITIVE_WD_NONCE'});
+ put(wd,'receiver/owner.json',{pid:watchdogPid,nonce:'SENSITIVE_WD_NONCE',
+  at:new Date(clock-30000).toISOString()});
  put(ctrl,'SUPERVISOR_STATUS.json',{at:'2026-11-27T19:47:42.562Z',pid:supervisorPid,
   mode:'LISTENING',sourceSha:sha,children});
  put(ctrl,'leases/supervisor/owner.json',{pid:supervisorPid,nonce:'SENSITIVE_OWNER_NONCE'});
@@ -545,6 +546,10 @@ test('fixed operating audit correlates two live READY standbys, six children and
  const good=audit();
  assert.equal(good.status,'PASS');
  assert.equal(good.standbyPairReady,true);
+ assert.equal(good.watchdogLeaseCreatedAt,new Date(clock-30000).toISOString());
+ assert.equal(good.watchdogStatusAt,new Date(clock).toISOString());
+ assert.equal(good.watchdogLeasePidMatchesStatus,true);
+ assert.equal(good.watchdogLeaseOwnerAlive,true);
  assert.equal(good.supervisorVerified,true);
  assert.equal(good.localPostcheckLedgerVerified,true);
  assert.equal(good.localRunnerSmokeLedgerVerified,true);
