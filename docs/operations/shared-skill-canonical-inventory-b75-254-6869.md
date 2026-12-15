@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B275 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B276 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -213,6 +213,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,151/3,485 = 33.03%**, 잔여 **2,334**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch275 상세 원장](./shared-skill-new-paths-batch275-6869.md).
+
+## 최신 집계 — Batch276
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,175** |
+| MJS | **1,159** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **883** |
+
+- Batches B75~B276 반영. Batch276 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원/인접 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,159/3,485 = 33.26%**, 잔여 **2,326**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch276 상세 원장](./shared-skill-new-paths-batch276-6869.md).
 
 ## 정정 결과
 
@@ -508,3 +524,16 @@ Static-only; tests not executed; no news/AI/translation/provider/network/AIS/PC/
 - [Batch275 상세 원장](./shared-skill-new-paths-batch275-6869.md).
 
 Static-only; tests not executed; no news/AIS/provider/network/PC/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch276 신규 조사 요약
+
+- 신규 Product MJS 8개: IONQ TTM display candidate; safe percentage-change helper; provisional 19-point 14-day backcast; published diplomacy-stage classifier; Iran progress R1.3 calculator; R4 reality crosscheck/shadow; R5 reality-gated feasibility candidate.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 지원/인접 테스트 8개 정적 검토, 실행 0. Percent-change와 19-point backcast는 직접 테스트, R3 published-event는 classifier workflow 근접 근거, R13은 AIS integration 근접 근거. IONQ TTM direct test 미확보; R4/R5는 crosscheck/observed-anchor/seven-day trial 테스트의 간접 근거.
+- 재사용 후보는 fiscal quarter grouping/annual parity, denominator-safe percentage change, measured-vs-estimated history typing, claim verification status, fail-closed contradiction check, bounded sensitivity configuration이다. 도메인 SEC·전쟁 진행률 방법론은 분리 유지.
+- 안전 경계: R1.3은 확률이 아닌 진척 지수; 단일 출처는 미검증 주장; 19점 backcast는 추정치; R4/R5는 승인되지 않은 shadow/research이며 운영 승격하지 않는다.
+- 누적: **1,175 unique paths** (Controller292 / Product883); MJS **1,159**, non-MJS16; MJS-only coverage **1,159/3,485 = 33.26%**, remaining **2,326**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch276 상세 원장](./shared-skill-new-paths-batch276-6869.md).
+
+Static-only; tests not executed; no score/news/AIS/provider/network/PC/DB/D1/API/production/workflow/schedule/configuration changes.
