@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "bf85f35fa76b058d800231666ef71f74defa2289",
+  "targetSha": "501284a28dd1411c94721bc2c00fcf5e68463934",
+  "sourceMainSha": "845a2acbabccbd41df01dea17c569040ab4af15e",
+  "targetBranch": "codex/6846-legacy-reader-overlay-bf85-20261216",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/legacy-core-invocation-readonly.mjs",
+      "sha256": "2f174935928779409b0278b341ebcda0e93d4822"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/501284a28dd1411c94721bc2c00fcf5e68463934"
+}
