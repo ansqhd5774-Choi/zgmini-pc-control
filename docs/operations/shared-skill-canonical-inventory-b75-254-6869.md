@@ -1046,3 +1046,29 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Dual-DB behavior includes explicit scheduled-writer exception; do not describe all transformed modules as read-only. Candidate transforms are application/build-context-specific, not generic skill implementations.
 - Tests/config integrations identified; tests executed 0. No build, test, CI, Wrangler, network, DB/D1, PC, score, public API, publication, workflow, schedule or production/config action.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch297
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,343** |
+| MJS | **1,327** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,051** |
+
+- Batches B75~B297 반영. Batch297 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. Candidate shell tests, API operations static checker, R52 deployment-contract checker, compiled writer-linkage validator, local scheduled D1/Workerd harness, local Git protected-source identity check, optional CI baseline resolver and CI timing benchmark 정적 검토. Related test/config/docs paths 6개 확인, 실행 0.
+- MJS 분모 3,485; 진행률 **1,327/3,485 = 38.08%**, 잔여 **2,158**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch297 상세 원장](./shared-skill-new-paths-batch297-6869.md).
+
+## Batch297 신규 조사 요약
+
+- 신규 Product MJS 8개: candidate shell test harness, API operation registry checker, R52 build output/deployment contract checker, compiled writer module linkage checker, local scheduled writer integration harness, protected source checkout identity check, optional Actions artifact baseline resolver, Actions CI queue/execution benchmark telemetry.
+- 일반화 후보: static compiled module graph/callable resolution, allowlisted GitHub Actions GET client, bounded percentile summaries, branch/protected-path drift guard. Candidate-specific routes/D1 IDs/writer lane/cron/API registry remain domain-scoped.
+- R52 deployment contract checker depends on generated dist and fixed Cloudflare candidate config. Scheduled harness creates temporary local D1, runs local Workerd scheduled path and writes work outputs; neither was run. This local ALREADY_RUNNING fixture would not prove provider execution/publication.
+- Production source identity checker reads current Git checkout HEAD/diff only; it does not prove remote Cloudflare deployed commit. API ops checker verifies registry references/paths only, not live provider quotas or DB writes.
+- CI helpers use bounded read-only Actions GET in CI and can download a named artifact/write CI report when invoked. They were not invoked; descriptive benchmark is not release gate (autoBudgetGate=false).
+- Tests/scripts/workflows were statically inspected only; tests and execution scripts ran 0 times. No build/CI/Actions API download, Wrangler, network/provider, DB/D1, PC, score, publication, workflow, schedule or production/config operation.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
