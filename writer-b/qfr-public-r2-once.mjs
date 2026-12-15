@@ -6,7 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {awaitNaturalCoreIdle,MAX_CORE_IDLE_WAIT_MS} from './core-idle-window.mjs';
 import {coreReadyForMaintenance,coreMaintenanceWindowBlockCode,
- assertInstantCoreIdle} from './windows-guards.mjs';
+ assertInstantCoreIdle,decodeTaskXmlBytes} from './windows-guards.mjs';
 
 const CONTROL='ansqhd5774-Choi/zgmini-pc-control';
 const PRODUCT='ansqhd5774-Choi/zgmini';
