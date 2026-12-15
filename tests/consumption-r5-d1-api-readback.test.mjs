@@ -55,10 +55,10 @@ test('canonical Writer UUID passes real config gate; malformed UUID fails closed
  // Deliberately deny the checkout lookup after the real file/config checks.
  // No Git, credential, network or database access is possible.
  const fileSystem={...fs,realpathSync:Object.assign(p=>{
-  if(p===file)return fs.realpathSync(p);
+  if(p===file||p===root)return fs.realpathSync(p);
   throw Error('fixture checkout denied');
  },{native:p=>{
-  if(p===file)return fs.realpathSync.native(p);
+  if(p===file||p===root)return fs.realpathSync.native(p);
   throw Error('fixture checkout denied');
  }})};
  let apiCalls=0;
