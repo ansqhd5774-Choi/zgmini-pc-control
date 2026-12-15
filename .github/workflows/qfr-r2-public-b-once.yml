@@ -1,0 +1,72 @@
+name: ZGMINI Public QFR R2 SQLite Append Once
+run-name: 'QFR R2 SQLite append issue #${{ github.event.issue.number }}'
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: qfr-r2-public-sqlite-one-at-a-time
+  cancel-in-progress: false
+jobs:
+  qfr-r2-public-sqlite-once:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.repository.owner.login == 'ansqhd5774-Choi' &&
+      github.event.repository.private == false &&
+      github.event_name == 'issues' &&
+      github.event.action == 'opened' &&
+      github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/qfr-r2-public-b-once.yml@refs/heads/main' &&
+      github.run_attempt == 1 &&
+      github.actor == 'ansqhd5774-Choi' &&
+      github.actor_id == 327938088 &&
+      github.event.sender.login == 'ansqhd5774-Choi' &&
+      github.event.sender.id == 327938088 &&
+      github.event.issue.user.login == 'ansqhd5774-Choi' &&
+      github.event.issue.user.id == 327938088 &&
+      github.event.issue.pull_request == null &&
+      github.event.issue.state == 'open' &&
+      github.event.issue.title == 'qfr-r2-public-sqlite-append-once' &&
+      contains(github.event.issue.labels.*.name, 'pc-writer-b-install')
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - name: Pin exact public control Main event source
+        id: control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Validate fixed Owner request and emit pinned product Main SHA
+        id: request
+        run: '"E:\\ZGmini\\runtime\\node.exe" "%GITHUB_WORKSPACE%\\control\\qfr-r2-public-b\\execute.mjs" --validate-request'
+      - name: Checkout exact QFR R1-R3 source Main
+        id: source
+        if: steps.request.outcome == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ansqhd5774-Choi/zgmini
+          ref: ${{ steps.request.outputs.sourceSha }}
+          path: qfr-candidate
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Run exact QFR R2 SQLite append and R3 stored readback once
+        id: execute
+        if: steps.request.outcome == 'success' && steps.source.outcome == 'success'
+        env:
+          QFR_NODE: E:\\ZGmini\\runtime\\node.exe
+        run: '"E:\\ZGmini\\runtime\\node.exe" "%GITHUB_WORKSPACE%\\control\\qfr-r2-public-b\\execute.mjs"'
+      - name: Report sanitized result to originating Issue
+        if: always() && steps.control.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: '"E:\\ZGmini\\runtime\\node.exe" "%GITHUB_WORKSPACE%\\control\\qfr-r2-public-b\\report.mjs"'
