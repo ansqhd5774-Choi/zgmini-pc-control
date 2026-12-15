@@ -1303,3 +1303,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1423/3,485 = 40.83%, 잔여 2062. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch309 상세 원장](./shared-skill-new-paths-batch309-6869.md).
 - PIT identity audit, projection/refresh gate, release lineage review, R10 storage, R6/R7 backfills and monthly store-only orchestration. Research gate is not promotion authority; backfills can invoke provider and write local state, monthly module executes on import. Nine related test paths mapped, tests executed 0. Long backfills selectively reviewed. No operational execution or global skill promotion.
+
+## 최신 집계 — Batch310
+
+- 전체 1447, MJS 1431, 비-MJS 16, Controller 292, Product 1155.
+- MJS 1431/3,485 = 41.06%, 잔여 2054. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch310 상세 원장](./shared-skill-new-paths-batch310-6869.md).
+- One-year and SEC raw backfills, breadth PIT, dollar R21–R24 and SEC fund-flow backtests. Provider/local writes in backfills; writable DB/report effects in backtests. Research PASS does not imply promotion gate pass. SEC current-vintage not look-ahead safe. Eleven test paths mapped; tests executed 0. Selective static review; no operational execution or global skill promotion.
