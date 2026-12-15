@@ -944,3 +944,29 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Consumption R5 has a duplicated-looking R6.5 official-gap handling block; it is recorded for targeted follow-up and is not asserted as a runtime defect. Current-vintage/shadow contracts do not prove PIT safety or Production approval.
 - Four related test paths identified by search; test bodies not exhaustively fetched and tests executed 0. No lint/build/runtime/benchmark/provider/API/DB/D1/PC/score/publication/workflow/schedule action or production/config change.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch293
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,311** |
+| MJS | **1,295** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,019** |
+
+- Batches B75~B293 반영. Batch293 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. Dollar R2.2/R2.3/R2.4, BEA manufacturing profit source, E1 R1/R2/R4 and calibration 정적 검토; 관련 테스트 7개 정적 확인, 실행 0.
+- MJS 분모 3,485; 진행률 **1,295/3,485 = 37.16%**, 잔여 **2,190**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch293 상세 원장](./shared-skill-new-paths-batch293-6869.md).
+
+## Batch293 신규 조사 요약
+
+- 신규 Product MJS 8개: Dollar FX R2.2/R2.3/R2.4 shadow, BEA 제조업 이익 source projection, Earnings E1-R1, frozen E1-R2 calibration, E1-R2, E1-R4.
+- 공통 후보 패턴: monotonic source checkpoint, strict CSV/header/date validation, contiguous series, duplicate entity rejection, minimum universe/history gates, explicit PARTIAL/null, fixed weights/no silent reweight, holdout isolation, research-vs-production separation.
+- Dollar FX models remain separate SHADOW_ONLY alternatives. Their expanding percentile / holdout declarations do not independently prove baseline PIT integrity or statistical validity.
+- BEA projection is captured-CSV-only and its officialReleaseDate is null; do not claim release-time PIT. E1-R1 uses Equibles/tracking-fund linked universe, while E1-R2/R4 use SEC CIK-based current S&P issuer universe; methodologies are not interchangeable. E1-R2/R4 remain current-only and lookAheadSafeHistorical=false. E1-R4 removes only the margin coverage gate, not the 25% margin weight.
+- Seven related test files were statically inspected, tests executed 0. No provider/network, lint/build/runtime, benchmark, DB/D1, PC, score, publication, workflow, schedule or production/config action.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
