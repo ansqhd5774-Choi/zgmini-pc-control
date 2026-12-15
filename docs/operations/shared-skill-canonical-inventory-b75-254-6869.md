@@ -1926,3 +1926,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2135/3,485 = 61.26%, 잔여 1350. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch398 상세 원장](./shared-skill-new-paths-batch398-6869.md).
 - Runtime corroboration, bounded diagnostics, exact calendar inputs, local-only backfill and verified launcher discovery. Tests executed 0.
+
+## 최신 집계 — Batch399
+
+- 전체 2159, MJS 2143, 비-MJS 16, Controller 292, Product 1867.
+- MJS 2143/3,485 = 61.49%, 잔여 1342. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch399 상세 원장](./shared-skill-new-paths-batch399-6869.md).
+- PIT snapshot audit, native fetch binding, strict observations, bounded candidate traversal, period normalization and safe diagnostics. Tests executed 0.
