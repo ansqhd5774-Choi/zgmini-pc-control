@@ -1478,3 +1478,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1623/3,485 = 46.57%, 잔여 1862. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch334 상세 원장](./shared-skill-new-paths-batch334-6869.md).
 - Task mirror, manifest inventory, private research staging, manual retrieval, saved-input parity and checkpoint validation. Reusable validation candidates; scheduler, provider, rights and filesystem boundaries retained. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch335
+
+- 전체 1647, MJS 1631, 비-MJS 16, Controller 292, Product 1355.
+- MJS 1631/3,485 = 46.80%, 잔여 1854. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch335 상세 원장](./shared-skill-new-paths-batch335-6869.md).
+- Nine-theme historical coverage, adaptive scoring and maturity weighting, stored-price audit, resumable collection, fixed-window scorer and source staging. Streaming bounds, formula eligibility and checkpoint consistency candidates; retirement, quota, calendar and installation boundaries retained. Selective static review; tests executed 0.
