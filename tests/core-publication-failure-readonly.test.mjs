@@ -149,24 +149,41 @@ test('cycle binding mismatch exposes only per-field booleans and no receipt valu
   assert.equal(JSON.stringify(result).includes(runId),false);
  }finally{f.cleanup();}
 });
-test('missing, corrupt and oversized fixed receipts fail closed',()=>{
+test('missing, corrupt and oversized completed-Core receipts fail closed',()=>{
  const f=fixture();
  try{
-  fs.unlinkSync(path.join(f.writerRoot,'local-writer-last-run.json'));
+  fs.unlinkSync(path.join(f.writerRoot,'local-core-completed-last-run.json'));
   assert.equal(inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native}).status,'STATE_UNKNOWN');
  }finally{f.cleanup();}
  const g=fixture();
  try{
-  fs.writeFileSync(path.join(g.writerRoot,'local-writer-last-run.json'),'{bad');
+  fs.writeFileSync(path.join(g.writerRoot,'local-cycle-last-run.json'),'{bad');
   assert.equal(inspectCorePublicationFailureReadonly(g.root,{request,nativeCore:native}).code,
    'CORE_PUBLICATION_INVALID_JSON');
  }finally{g.cleanup();}
  const h=fixture();
  try{
-  fs.writeFileSync(path.join(h.writerRoot,'local-writer-last-run.json'),' '.repeat(8*1024*1024+1));
+  fs.writeFileSync(path.join(h.writerRoot,'local-core-completed-last-run.json'),' '.repeat(8*1024*1024+1));
   assert.equal(inspectCorePublicationFailureReadonly(h.root,{request,nativeCore:native}).code,
    'CORE_PUBLICATION_SIZE_INVALID');
  }finally{h.cleanup();}
+});
+
+test('missing, corrupt and oversized latest Writer files fall back only to a bound Core child outcome',()=>{
+ for(const write of [
+  (root)=>fs.unlinkSync(path.join(root,'local-writer-last-run.json')),
+  (root)=>fs.writeFileSync(path.join(root,'local-writer-last-run.json'),'{bad'),
+  (root)=>fs.writeFileSync(path.join(root,'local-writer-last-run.json'),' '.repeat(8*1024*1024+1)),
+ ]){
+  const f=fixture();
+  try{
+   write(f.writerRoot);
+   const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
+   assert.equal(result.status,'PARTIAL');
+   assert.equal(result.writer.receipt.source,'COMPLETED_CORE_CHILD_OUTCOME');
+   assert.equal(result.writer.failures[0].code,'D1_READBACK_FAILED');
+  }finally{f.cleanup();}
+ }
 });
 
 test('rejects symlinked fixed receipt and malformed progressive receipt',()=>{
