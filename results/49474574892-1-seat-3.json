@@ -1,0 +1,73 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "0fd30f4ce306120af51bb6f4d3b33b1785dc63d7",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-15T05:53:01.789Z",
+  "finishedAt": "2026-12-15T05:53:02.042Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49474574892-1-seat-3",
+  "requestId": "pc-2258-controller-operating-audit-20261215-01",
+  "operation": "controller-operating-audit-readonly",
+  "seat": 3,
+  "status": "PASS",
+  "code": "OPERATING_AUDIT_READONLY_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "OPERATING_AUDIT_READONLY_VERIFIED",
+    "watchdogReady": true,
+    "standbyPairReady": true,
+    "watchdogLeaseCreatedAt": "2026-12-13T14:55:10.632Z",
+    "watchdogStatusAt": "2026-12-15T05:53:00.922Z",
+    "watchdogLeasePidMatchesStatus": true,
+    "watchdogLeaseOwnerAlive": true,
+    "supervisorVerified": true,
+    "localPostcheckLedgerVerified": true,
+    "localRunnerSmokeLedgerVerified": true,
+    "controllerFileEvidence": {
+      "status": "VERIFIED",
+      "files": {
+        "controller/common.mjs": {
+          "status": "VERIFIED",
+          "pinnedSha256": "ecc47cc287aefcda31e265801cb461305ccb44195a751a24b9b3e071ad59eb22",
+          "actualSha256": "ecc47cc287aefcda31e265801cb461305ccb44195a751a24b9b3e071ad59eb22",
+          "matchesPin": true
+        },
+        "controller/engine.mjs": {
+          "status": "VERIFIED",
+          "pinnedSha256": "8ec862f3cd6f5ce508b6d147f6690cceee676631a227d7db4b3cff32c8c8245c",
+          "actualSha256": "8ec862f3cd6f5ce508b6d147f6690cceee676631a227d7db4b3cff32c8c8245c",
+          "matchesPin": true
+        }
+      }
+    },
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 1,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "e476e3c59c5373dd1ee5aa6bfa2c7c7f81f4af9c55a7419e71eb8e29c834e9ae",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
