@@ -5,7 +5,7 @@
   "allowFiles": [
     {
       "path": "controller/legacy-core-invocation-readonly.mjs",
-      "sha256": "db51fb236c5e68e4b1b5124479fb7f49f95b421d8afb52c5eb96f5553d4a9821"
+      "sha256": "0b84010016f344c88b3c1adeace478365869b8ce56077a96a6ff02a4b719e0c8"
     }
   ],
   "purpose": "pc-controller-maintenance",
@@ -24,7 +24,7 @@
   "checks": {
     "targetSha": "501284a28dd1411c94721bc2c00fcf5e68463934",
     "status": "PASS",
-    "manifestSha256": "367d0cace4bd97836c7c507a99a7cc78ce5f43d5955c044410c012c391acc881"
+    "manifestSha256": "5365f95f184120f01c7718e88ec92b629dd2a8cb299a1abec15f186025c695f5"
   },
   "backup": {
     "strategy": "VERSIONED_SNAPSHOT",
