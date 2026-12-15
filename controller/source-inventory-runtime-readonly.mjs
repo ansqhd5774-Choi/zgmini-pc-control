@@ -20,6 +20,25 @@ const TABLES=Object.freeze({
  feeds:'public_feed_snapshots_v1',
 });
 const BATCH_KEYS=Object.freeze(['macro','credit','supply','fundFlows','bisDsr','bisTc','rates']);
+// Classify/count metadata once. Never scan and sort every stored body for
+// each family: those bodies can occupy most of the operational database.
+function batchMetadata(db){
+ const families=[...BATCH_KEYS,'__taws'];
+ const patterns=[...BATCH_KEYS.map(key=>key+':%'),'release-calendar:treasury:taws:%'];
+ const conditions=families.map(()=> 'WHEN batch_key LIKE ? THEN ?').join(' ');
+ const rows=db.prepare(`WITH classified AS (
+  SELECT batch_key,stored_at,CASE ${conditions} ELSE NULL END AS family
+  FROM market_input_batches_v1
+ ), ranked AS (
+  SELECT family,batch_key,stored_at,COUNT(*) OVER (PARTITION BY family) AS n,
+   ROW_NUMBER() OVER (PARTITION BY family ORDER BY stored_at DESC,batch_key ASC) AS position
+  FROM classified
+ ) SELECT family,batch_key,stored_at,n FROM ranked WHERE position=1`)
+  .all(...families.flatMap((family,i)=>[patterns[i],family]));
+ let count=0,latest=null;
+ for(const row of rows){count+=row.n;if(row.stored_at!==null&&(latest===null||row.stored_at>latest))latest=row.stored_at;}
+ return {rows:new Map(rows.map(row=>[row.family,row])),count,latest};
+}
 const CENSUS_2027_DIAGNOSTIC_KEY='release-calendar:census:diagnostic:2027';
 // The collector writes this fixed family; marketOperationalStore appends the
 // UTC collection day to the SQLite primary key (key:YYYY-MM-DD).
@@ -269,19 +288,20 @@ function inspectDb(file,root,{filesystem=fs,openDatabase=openSqliteReadonly}={})
    eventVerified:false};}
   if(has('batch')){
    queryStage='BATCH';
-   const all=row('SELECT COUNT(*) AS n,MAX(stored_at) AS latest FROM market_input_batches_v1');
+   const metadata=batchMetadata(db);
    const known={};
    for(const key of BATCH_KEYS){
-    const x=db.prepare('SELECT COUNT(*) AS n,MAX(stored_at) AS latest FROM market_input_batches_v1 WHERE batch_key LIKE ?').get(key+':%');
-    const saved=db.prepare('SELECT body FROM market_input_batches_v1 WHERE batch_key LIKE ? ORDER BY stored_at DESC LIMIT 1').get(key+':%');
-    known[key]={storedBatches:integer(x.n),latestStoredAt:integer(x.latest),
+    const x=metadata.rows.get(key);
+    const saved=x?db.prepare('SELECT body FROM market_input_batches_v1 WHERE batch_key=? LIMIT 1').get(x.batch_key):null;
+    known[key]={storedBatches:integer(x?.n??0),latestStoredAt:integer(x?.stored_at??null),
      latestBodyKeys:saved?savedBatchKeyCounts(saved.body):{status:'NOT_STORED'}};
    }
-   out.batch={storedBatches:integer(all.n),latestStoredAt:integer(all.latest),knownFamilies:known,
+   out.batch={storedBatches:integer(metadata.count),latestStoredAt:integer(metadata.latest),knownFamilies:known,
     distinctSeriesInsideBodies:'NOT_INSPECTED'};
    queryStage='TREASURY_TAWS_FIXED_INPUT';
-   const taws=db.prepare('SELECT batch_key,body,stored_at FROM market_input_batches_v1 WHERE batch_key LIKE ? ORDER BY stored_at DESC LIMIT 1')
-    .get(TREASURY_TAWS_INPUT_PREFIX+'%');
+   const tawsMetadata=metadata.rows.get('__taws');
+   const taws=tawsMetadata?db.prepare('SELECT batch_key,body,stored_at FROM market_input_batches_v1 WHERE batch_key=? LIMIT 1')
+    .get(tawsMetadata.batch_key):null;
    out.treasuryTawsInput=taws?
     treasuryTawsInputSummary(taws.body,taws.stored_at,taws.batch_key):{status:'NOT_STORED'};
   }

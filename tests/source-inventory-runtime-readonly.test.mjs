@@ -333,3 +333,47 @@ test('rejects unapproved roots and does not create SQLite files',t=>{
  assert.equal(inspectSourceInventory(data).status,'STATE_UNKNOWN');
  assert.deepEqual(fs.readdirSync(storage),[]);
 });
+
+test('batch metadata is scanned once and only winning bodies are fetched by key',t=>{
+ const {data,storage}=fixture(t),core=database(storage);
+ core.db.exec('CREATE TABLE market_input_batches_v1(batch_key TEXT PRIMARY KEY,body TEXT,stored_at INTEGER)');
+ const put=core.db.prepare('INSERT INTO market_input_batches_v1 VALUES(?,?,?)');
+ put.run('macro:2026-12-15',JSON.stringify({series:{NEW_DAY:[]}}),10);
+ put.run('macro:2026-12-14',JSON.stringify({series:{LATEST_RETRIEVAL:[],SECOND:[]}}),30);
+ put.run('MACRO:2026-12-13',JSON.stringify({series:{OLD_UPPERCASE:[]}}),2);
+ put.run('other:2026-12-16','PRIVATE_UNUSED_BODY',40);
+ core.db.close();
+ const history=database(storage,'history');history.db.exec('CREATE TABLE irrelevant(x)');history.db.close();
+ const before=hash(core.name),queries=[];
+ const openDatabase=file=>{
+  const db=new DatabaseSync(file,{readOnly:true});
+  return {exec:sql=>db.exec(sql),close:()=>db.close(),prepare:sql=>{queries.push(sql);return db.prepare(sql);}};
+ };
+ const r=inspectSourceInventory(data,{openDatabase});
+ assert.equal(r.status,'PASS',JSON.stringify(r));
+ assert.equal(r.core.batch.storedBatches,4);
+ assert.equal(r.core.batch.latestStoredAt,40);
+ assert.equal(r.core.batch.knownFamilies.macro.storedBatches,3);
+ assert.equal(r.core.batch.knownFamilies.macro.latestStoredAt,30);
+ assert.equal(r.core.batch.knownFamilies.macro.latestBodyKeys.rootSeriesKeys,2);
+ assert.equal(r.core.batch.knownFamilies.credit.storedBatches,0);
+ assert.equal(r.core.batch.knownFamilies.credit.latestStoredAt,null);
+ assert.equal(queries.filter(sql=>sql.includes('WITH classified AS')).length,1);
+ assert.equal(queries.filter(sql=>/SELECT body FROM market_input_batches_v1 WHERE batch_key=\?/.test(sql)).length,1);
+ assert.equal(queries.some(sql=>/SELECT body .*LIKE.*ORDER BY/.test(sql)),false);
+ assert.equal(hash(core.name),before);
+ assert.doesNotMatch(JSON.stringify(r),/PRIVATE_UNUSED_BODY|LATEST_RETRIEVAL|NEW_DAY/);
+});
+
+test('empty batch table retains zero counts and absent latest bodies',t=>{
+ const {data,storage}=fixture(t),core=database(storage);
+ core.db.exec('CREATE TABLE market_input_batches_v1(batch_key TEXT PRIMARY KEY,body TEXT,stored_at INTEGER)');core.db.close();
+ const history=database(storage,'history');history.db.exec('CREATE TABLE irrelevant(x)');history.db.close();
+ const r=inspectSourceInventory(data);
+ assert.equal(r.status,'PASS');assert.equal(r.core.batch.storedBatches,0);
+ assert.equal(r.core.batch.latestStoredAt,null);
+ for(const family of Object.values(r.core.batch.knownFamilies)){
+  assert.equal(family.storedBatches,0);assert.equal(family.latestStoredAt,null);
+  assert.deepEqual(family.latestBodyKeys,{status:'NOT_STORED'});
+ }
+});
