@@ -2,7 +2,7 @@
 
 > 현재 정합 원장이다. 과거 댓글·운영 증거는 보존하며 현재 판정을 별도로 기록한다. #6846 본 이슈는 2026-12-12 CLOSED이나 후속 작업은 계속 OPEN이다.
 >
-> **18/35 = 51.4%.** 7개 트랙 × 5개 동일 관문. 기존 #6876 연구 하위 단계의 8/14(57.14%)는 별도 지표이며 전체 #6846 지수와 혼합하지 않는다.
+> **20/35 = 51.4%.** 7개 트랙 × 5개 동일 관문. 기존 #6876 연구 하위 단계의 8/14(57.14%)는 별도 지표이며 전체 #6846 지수와 혼합하지 않는다.
 
 ## 1. 산정 원칙
 
@@ -12,14 +12,14 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 
 | 트랙 | G1 | G2 | G3 | G4 | G5 | 점수 |
 |---|---|---|---|---|---|---:|
-| Legacy receipt | PASS | PASS | PASS | OPEN | OPEN | 3/5 |
+| Legacy receipt | PASS | PASS | PASS | PASS | OPEN | 4/5 |
 | Archive #6876 | PASS | OPEN | OPEN | OPEN | OPEN | 1/5 |
 | R38 zgmini#2269 | PASS | OPEN | OPEN | OPEN | OPEN | 1/5 |
-| Runner 06 | PASS | PASS | PASS | OPEN | OPEN | 3/5 |
+| Runner 06 | PASS | PASS | PASS | PASS | OPEN | 4/5 |
 | Provider 404 | PASS | PASS | PASS | PASS | OPEN | 4/5 |
 | Cline #6568 | PASS | PASS | PASS | PASS | PASS | 5/5 |
 | A-grade 71/1376 | PASS | OPEN | OPEN | OPEN | OPEN | 1/5 |
-| **합계** |  |  |  |  |  | **18/35** |
+| **합계** |  |  |  |  |  | **20/35** |
 
 ## 3. 트랙별 근거
 
@@ -27,9 +27,8 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 - Controller B #7521 target=actual 97cf5872b1149c5077f0c5e1d76a61c2bacde021, SUCCEEDED. [#7521](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7521)
 - Independent postcheck #7522: CORE_READONLY_DIAGNOSIS PASS; protected state unchanged, operational/provider/D1 writes 0, SQLite unopened. [#7522](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7522)
 - Live A #7524: STATE_UNKNOWN / LEGACY_RECEIPT_ENVELOPE_INVALID, returnContract COMPLETE, executionStatusUnchanged=true, effects 0. COMPLETE return contract는 proof PASS가 아니다. [#7524 result](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7524#issuecomment-7709879463)
-- PR #7628 branch codex/6846-envelope-diagnostic-current-main-20261216, HEAD 7a7e19d9b747e5ba223cf095e176d1af926976b5, 2 ahead / 0 behind, 변경 2파일. Exact-head CI Intake #49467903610, Development #49467903603, Sidecar Source #49467903584, Agent Handoff #49467903635 모두 SUCCESS.
-- Test logs: Legacy Reader/Hybrid 72 pass / 0 fail, fixed-read 10 pass / 0 fail, public-safe source 100 pass / 0 fail. Six envelope predicates의 sanitized code 및 fixture 존재.
-- PR #7628 OPEN/DRAFT, 독립 리뷰 0. 변경 Reader는 운영 설치되지 않았으며 새 A 판독도 없다. #7524/#7184 replay 금지.
+- PR #7630 MERGED as `7cd006a8229dafe39716cf2a2ad55ad3e1d62ff9`, exactly two paths. Reader/test Blob `2f174935928779409b0278b341ebcda0e93d4822` / `c2f594c50499a6a6aaa620d342b9fd2b937efe2d` are byte-identical to the previous CI-validated #7628 files. Reused exact Blob workflow results: Intake #49587155524, Development #49587155690, Sidecar Source #49587155510, Agent Handoff #49587155574 — all SUCCESS.
+- Six envelope predicates have sanitized codes and fixture tests, including one-read zero-effect assertions. Reader is on Main but not installed in Controller; #7524 remains STATE_UNKNOWN. Do not replay #7524/#7184.
 
 ### 3.2 Archive transition #6876 — 1/5
 - Issue OPEN. 과거 Native Core COMPLETE / Archive BLOCKED SOURCE_SHA_CHANGED, source/return contract mismatch 조사. [#6876](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876)
@@ -45,8 +44,8 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 
 ### 3.4 Runner 06 — 3/5
 - Source fix PR #6851 MERGED. [PR #6851](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6851)
-- Test-only PR #7437 HEAD 41c6a580a5021f43cc7706656523ca148c681794; Windows PowerShell 5.1 regression PASS: 130 monitoring assertions. Exact-head CI #49321451389, #49321451028, #49321451005, #49321451075 모두 SUCCESS.
-- #7437 OPEN/DRAFT, independent reviews 0, 마지막 조회 mergeable=false. Listener lifetime/cache expiry fixture 증거이지 현재 live connectivity 증거가 아니다.
+- Test-only PR #7631 MERGED as `2199290fe3880b2e3190d304a2f504f6ea52950f`; one test path (+33 lines). Exact-head Windows PowerShell 5.1 regression `PASS: 130 monitoring assertions`; CI Intake #49588212901, Development #49588212735, PC Work Monitor Windows #49588212904, Agent Handoff #49588212850 all SUCCESS.
+- This test evidence is not live Runner 06 connectivity proof. Current live connection remains UNKNOWN.
 - Fresh heartbeat/connection proof 없으므로 Runner 06 상태 UNKNOWN.
 
 ### 3.5 Provider/HTTP — 4/5
@@ -71,8 +70,8 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 | #6846 | CLOSED, 2026-12-12 | Parent tracking closure; child 완료 아님 |
 | #6876 | OPEN | Archive successor/transition 미완료 |
 | zgmini#2269 | OPEN | R38 미완료 |
-| PR #7628 | OPEN/DRAFT, CI 4/4, reviews 0 | Legacy diagnostic refinement 미승인·미설치 |
-| PR #7437 | OPEN/DRAFT, CI 4/4, reviews 0 | Runner test-only |
+| PR #7630 | MERGED, CI evidence on identical source/test Blob 4/4 | Legacy diagnostic Reader on Main, not installed |
+| PR #7631 | MERGED, exact-head CI 4/4 | Runner lifetime/cache test on Main; live Runner UNKNOWN |
 | #7524 | OPEN, STATE_UNKNOWN | 과거 live A 관측, replay 금지 |
 
 ## 5. Blocker map
@@ -86,5 +85,11 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 
 ## 6. 산식 / 갱신 규칙
 
-18 / (7 × 5) = 18 / 35 = 51.428...%, 표시 51.4%. 미완료 17/35 = 48.6%. 트랙 내 별도 점수표의 백분율을 합산하지 않는다. 연결된 primary issue, PR, exact-head CI, Owner-PC receipt 없이는 관문을 갱신하지 않는다.
+20 / (7 × 5) = 20 / 35 = 57.142...%, 표시 57.1%. 미완료 15/35 = 42.9%. 트랙 내 별도 점수표의 백분율을 합산하지 않는다. 연결된 primary issue, PR, exact-head CI, Owner-PC receipt 없이는 관문을 갱신하지 않는다.
 \n\n## 7. 2026-12-16 Main 정합성 갱신\n\n- 현재 Main 기준 SHA: c51a9548838b2d18489be70e9c34209b7ed8eddf.\n- #7628은 최신 Main에서 재구성한 2-file source PR이며 새 exact-head CI 결과 대기. 이전 #7530의 CI는 이전 HEAD에 한정된다.\n- 문서 최신화는 #7629로 제출한다. 이전 #7615 브랜치는 Main 26 commits behind여서 최신 병합 대상으로 사용하지 않는다.\n- 독립 PR 리뷰는 일반 source PR 병합의 필수 Gate가 아니다. G4는 Main 반영과 해당하는 운영 효과 승인/적용 여부를 반영한다.\n
+
+## 7. 2026-12-16 Main integration checkpoint
+
+- Legacy: #7630 merged; G4 Main integration complete. Controller install + new unique read-only A proof still open, so G5 remains OPEN.
+- Runner 06: #7631 merged; exact-head CI 4/4 and 130 Windows assertions PASS. G4 Main integration complete; G5 live connectivity remains UNKNOWN.
+- Superseded old PRs #7530/#7628/#7437/#7615 are closed. Use #7630/#7631 merge SHAs as current source evidence.
