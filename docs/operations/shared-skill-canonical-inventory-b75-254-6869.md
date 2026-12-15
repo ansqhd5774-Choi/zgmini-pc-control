@@ -645,3 +645,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - R43 weights/exceptions, R44 market-cap thresholds, S&P500/IEX attribution/provider, November vendor HTML, B1-R3/R4 score/calendar/storage contracts remain domain-scoped. No global executable skill promotion.
 - Eight related tests inspected statically; tests executed 0. No provider/network, score, publication, D1/DB, PC, production, workflow, schedule or configuration changes.
 - Source double-fetch and pinned Product tree SHA match 8/8; canonical exact-path duplicate 0.
+
+
+## 최신 집계 — Batch281
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,215** |
+| MJS | **1,199** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **923** |
+
+- Batches B75~B281 반영. Batch281 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 관련 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 진행률 **1,199/3,485 = 34.40%**, 잔여 **2,286**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch281 상세 원장](./shared-skill-new-paths-batch281-6869.md).
+
+## Batch281 신규 조사 요약
+
+- 신규 Product MJS 8개: B1-R5 stored reader/public projection, R2 candidate scoring, D1 lease, R2 method finalizer, public-domain projection, candidate runtime/content-addressed snapshot, BEA/SEC/CFTC provider client.
+- 공통 후보 패턴: bounded token lease, deterministic content-addressed snapshot, robust median scaling with partial state, identity-keyed aggregation, public allowlist projection with lineage, continuity-aware smoothing, bounded transport and secret-safe diagnostics.
+- BEA/SEC/CFTC contracts, breadth R2/R5 weights and thresholds, D1 schema, market-session calendar, provider endpoints and publish gates remain domain-scoped. No unrestricted runtime, database or network skill promotion.
+- 8 related tests statically inspected; none executed. No provider/network/runtime/storage invocation or production-side effects.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
