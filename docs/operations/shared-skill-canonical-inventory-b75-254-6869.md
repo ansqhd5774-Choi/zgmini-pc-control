@@ -1695,3 +1695,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1871/3,485 = 53.69%, 잔여 1614. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch365 상세 원장](./shared-skill-new-paths-batch365-6869.md).
 - Calendar timing and disclosure, functional evidence versus transport, consumed-anchor receipt checks, production UI test classification and prospective fund-flow research boundaries. Tests executed 0.
+
+## 최신 집계 — Batch366
+
+- 전체 1895, MJS 1879, 비-MJS 16, Controller 292, Product 1603.
+- MJS 1879/3,485 = 53.92%, 잔여 1606. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch366 상세 원장](./shared-skill-new-paths-batch366-6869.md).
+- Idle analytics deduplication/privacy, release-aware growth collection, stored factor lineage and five scoped test helpers. Tests executed 0.
