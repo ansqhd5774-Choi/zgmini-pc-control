@@ -19,7 +19,7 @@
   "approval": {
     "grade": "B",
     "scope": "PC_CONTROL_CONTROLLER_UPDATE",
-    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7652"
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/d795d49ebb2d968bdde9219bf8297ffe42e53eb7"
   },
   "checks": {
     "targetSha": "5fab9e4e5e6a5abf353701b2361f4f133ecddb0a",
