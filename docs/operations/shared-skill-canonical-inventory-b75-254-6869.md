@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B267 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B268 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -85,6 +85,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,087/3,485 = 31.19%**, 잔여 **2,398**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch267 상세 원장](./shared-skill-new-paths-batch267-6869.md).
+
+## 최신 집계 — Batch268
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,111** |
+| MJS | **1,095** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **819** |
+
+- Batches B75~B268 반영. Batch268 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,095/3,485 = 31.42%**, 잔여 **2,390**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch268 상세 원장](./shared-skill-new-paths-batch268-6869.md).
 
 ## 정정 결과
 
@@ -277,5 +293,17 @@ Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/wor
 - 재사용 후보는 error allowlist mapping, exact stored provenance/score/weight parity, conflict-aware date projection, retained-tail status separation이다. 점수 게이트는 각각의 승인된 방법론 스키마에 종속되므로 공통 계산 로직으로 추출하지 않는다.
 - 누적: **1,103 unique paths** (Controller292 / Product811); MJS **1,087**, non-MJS16; MJS-only coverage **1,087/3,485 = 31.19%**, remaining **2,398**. Duplicate register 83 paths / 98 extra occurrences.
 - [Batch267 상세 원장](./shared-skill-new-paths-batch267-6869.md).
+
+Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch268 신규 조사 요약
+
+- 신규 Product MJS 8개: Economic Earnings E1-R4/R5, Employment R54, Fund Flow R54, Growth G16 R2, Inflation/Inflation30, Liquidity D3, Rate R3 stored display validators 및 READY economic calendar adapter.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 지원 테스트 8개 정적 검토, 실행 0. 7개 개별 경제 영역 표시 검증 테스트와 4영역 READY calendar adapter 테스트 확인.
+- 재사용 후보는 score/weight parity, conflict-aware date projection, source/retrieval/as-of clock separation, current-vintage/backcast separation, fail-closed adapter composition. 단, 각 도메인의 지표 ID·가중치·신선도·권리·방법론 계약을 일반화해 섞지 않는다.
+- 누적: **1,111 unique paths** (Controller292 / Product819); MJS **1,095**, non-MJS16; MJS-only coverage **1,095/3,485 = 31.42%**, remaining **2,390**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch268 상세 원장](./shared-skill-new-paths-batch268-6869.md).
 
 Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/workflow/schedule/configuration changes.
