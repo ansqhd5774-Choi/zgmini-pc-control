@@ -1,10 +1,26 @@
-# #6869 공통 스킬 라이브러리 — B75~B262 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B263 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
 - 기계 판독 인벤토리: [`docs/operations/.shared-skill-canonical-inventory-work.json`](./.shared-skill-canonical-inventory-work.json)
 - 인벤토리 Blob SHA: `d706ec27d0a6cc9153e9b049b62f30fa79c0515b`
 - 스키마: `ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1`
+
+## 최신 집계 — Batch263
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,071** |
+| MJS | **1,055** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **779** |
+
+- Batches B75~B263 반영. Batch263에서 미조사 Product MJS 8개 추가, exact-path duplicate 0.
+- SHA double-fetch 8/8 및 pinned Product tree match 8/8. 지원 테스트 6개 정적 검토, 실행 0.
+- MJS 분모 3,485; 현재 범위 진행률 **1,055/3,485 = 30.27%**, 잔여 **2,430**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch263 상세 원장](./shared-skill-new-paths-batch263-6869.md).
 
 ## 정정 결과
 
@@ -139,3 +155,15 @@ Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive
 - 누적: **1,063 unique paths** (Controller292 / Product771); MJS **1,047**, non-MJS16; MJS-only coverage **1,047/3,485 = 30.04%**, remaining **2,438**. Duplicate register 83 paths / 98 extra occurrences.
 - [Batch262 상세 원장](./shared-skill-new-paths-batch262-6869.md).
 
+
+
+## Batch263 신규 조사 요약
+
+- 신규 Product MJS 8개: credit release calendar; BLS earnings indicator list and observation display; Inflation R2 trend display; liquidity release calendar; Asset R10 one-year read-only reconstruction, candidate and evaluation.
+- Canonical exact repository+path 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 보조 테스트 6개 정적 검토, 실행 0. Credit release calendar 및 BLS earnings 표시 helper의 직접 대응 테스트는 확인되지 않았다. Asset R10 one-year builder는 직접 실행 테스트가 확인되지 않았으며 인접 UI/archive 계약만 보조 근거로 기록했다.
+- 재사용 후보는 gap-preserving sparkline geometry와 엄격한 timestamp parsing/formatting의 좁은 순수 helper뿐이다. Credit/liquidity 일정, BLS payload/status, Inflation R2, Asset R10은 원천·방법론·권한 계약에 종속되므로 공통 스킬로 분리하지 않는다.
+- 누적: **1,071 unique paths** (Controller292 / Product779); MJS **1,055**, non-MJS16; MJS-only coverage **1,055/3,485 = 30.27%**, remaining **2,430**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch263 상세 원장](./shared-skill-new-paths-batch263-6869.md).
+
+Static-only; tests not executed; no PC/provider/DB/D1/API/production/workflow/schedule/configuration changes.
