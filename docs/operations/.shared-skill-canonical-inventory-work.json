@@ -1,6 +1,6 @@
 {
   "schema": "ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1",
-  "asOfBranchHead": "6658000245a992a46e3132a71d07098168ae48d6",
+  "asOfBranchHead": "ff7eaffb09ce8758a1a664c2faf7a349208b6848",
   "baseline": {
     "controllerCount": 204,
     "productCount": 124,
@@ -241,7 +241,8 @@
     388,
     389,
     390,
-    391
+    391,
+    392
   ],
   "records": [
     {
@@ -23186,14 +23187,102 @@
       ],
       "pinnedTreeSha": "08e1862768a41d2142d86d0b23f96df9c0f0341e",
       "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/market-score-employment-r6-pit-rollover.test.mjs",
+      "firstBatch": "B392",
+      "sourceBlobSha": "6bda054328b69238f56a38378e6b3f507cadda8e",
+      "occurrences": [
+        "B392"
+      ],
+      "pinnedTreeSha": "6bda054328b69238f56a38378e6b3f507cadda8e",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/market-score-employment-r6-release-calendar.test.mjs",
+      "firstBatch": "B392",
+      "sourceBlobSha": "a3ed3546837a0de833c7f246a1f0e301284f2fe0",
+      "occurrences": [
+        "B392"
+      ],
+      "pinnedTreeSha": "a3ed3546837a0de833c7f246a1f0e301284f2fe0",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/market-score-equibles-b1-r1-provider.test.mjs",
+      "firstBatch": "B392",
+      "sourceBlobSha": "95bb1fa66196c81856755db2420ae1bf7123b99f",
+      "occurrences": [
+        "B392"
+      ],
+      "pinnedTreeSha": "95bb1fa66196c81856755db2420ae1bf7123b99f",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/market-score-equibles-e1-r1-provider.test.mjs",
+      "firstBatch": "B392",
+      "sourceBlobSha": "34a6d3e2160775cb822c0ee429d26b860312411c",
+      "occurrences": [
+        "B392"
+      ],
+      "pinnedTreeSha": "34a6d3e2160775cb822c0ee429d26b860312411c",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/market-score-fund-flow-presentation.test.mjs",
+      "firstBatch": "B392",
+      "sourceBlobSha": "e561e34259b844fed38af58f30ee0acff033950e",
+      "occurrences": [
+        "B392"
+      ],
+      "pinnedTreeSha": "e561e34259b844fed38af58f30ee0acff033950e",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/market-score-liquidity-active-history.test.mjs",
+      "firstBatch": "B392",
+      "sourceBlobSha": "e2d74b55419409d5010488b5a5ac58b5c97fefaf",
+      "occurrences": [
+        "B392"
+      ],
+      "pinnedTreeSha": "e2d74b55419409d5010488b5a5ac58b5c97fefaf",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/market-score-liquidity-active-public-domain.test.mjs",
+      "firstBatch": "B392",
+      "sourceBlobSha": "a728eba7d537ff1f8409cf146ef91306f9720f5d",
+      "occurrences": [
+        "B392"
+      ],
+      "pinnedTreeSha": "a728eba7d537ff1f8409cf146ef91306f9720f5d",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/market-score-liquidity-history-diagnostic.test.mjs",
+      "firstBatch": "B392",
+      "sourceBlobSha": "8777ebaeaa2326a99aaff5579bc4f3d0d90d314e",
+      "occurrences": [
+        "B392"
+      ],
+      "pinnedTreeSha": "8777ebaeaa2326a99aaff5579bc4f3d0d90d314e",
+      "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
   "summary": {
     "uniqueController": 292,
-    "uniqueProduct": 1803,
-    "uniqueTotal": 2095,
+    "uniqueProduct": 1811,
+    "uniqueTotal": 2103,
     "denominator": 3485,
-    "completionPct": "59.66",
+    "completionPct": "59.89",
     "duplicates": 83,
     "duplicateOccurrences": 98,
     "productPinnedMissing": 0,
@@ -23206,17 +23295,17 @@
     "controllerTreeTruncated": false,
     "controllerTreeEntries": 8558,
     "controllerShaVerified": 292,
-    "uniqueMjs": 2079,
+    "uniqueMjs": 2087,
     "uniqueNonMjs": 16,
     "denominatorVerified": true,
     "denominatorControllerMjs": 1309,
     "denominatorProductMjs": 2176,
     "denominatorNonMjsExcluded": 10,
-    "comparableCompletionPct": "59.66",
-    "remainingMjs": 1406,
+    "comparableCompletionPct": "59.89",
+    "remainingMjs": 1398,
     "priorMixedExtensionRatio": "WITHDRAWN",
     "completionNumerator": "uniqueMjs",
-    "totalUniquePaths": 2095,
+    "totalUniquePaths": 2103,
     "nonMjsExtensionCounts": {
       "cmd": 12,
       "ts": 3,
@@ -23455,7 +23544,9 @@
     "newBatch390Unique": 8,
     "newBatch390Duplicates": 0,
     "newBatch391Unique": 8,
-    "newBatch391Duplicates": 0
+    "newBatch391Duplicates": 0,
+    "newBatch392Unique": 8,
+    "newBatch392Duplicates": 0
   },
   "earlyBatches": [
     {
@@ -23545,9 +23636,9 @@
   },
   "recordExtensionCounts": {
     "tsx": 1,
-    "mjs": 1959,
+    "mjs": 1967,
     "cmd": 12,
     "ts": 3
   },
-  "lastReconciledBatch": 391
+  "lastReconciledBatch": 392
 }
