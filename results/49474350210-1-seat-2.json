@@ -1,0 +1,371 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "0fd30f4ce306120af51bb6f4d3b33b1785dc63d7",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-15T05:51:23.749Z",
+  "finishedAt": "2026-12-15T05:51:28.539Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49474350210-1-seat-2",
+  "requestId": "pc-2258-s6-inventory-20261215-05",
+  "operation": "process-inventory-readonly",
+  "seat": 2,
+  "status": "PASS",
+  "code": "PROCESS_INVENTORY_COLLECTED",
+  "result": {
+    "status": "PASS",
+    "code": "PROCESS_INVENTORY_COLLECTED",
+    "snapshot": {
+      "totalProcessCount": 660,
+      "selectedProcessCount": 180,
+      "processCounts": [
+        {
+          "count": 15
+        },
+        {
+          "count": 50
+        },
+        {
+          "count": 1
+        },
+        {
+          "count": 18
+        },
+        {
+          "count": 18
+        },
+        {
+          "count": 65
+        },
+        {
+          "count": 7
+        },
+        {
+          "count": 1
+        },
+        {
+          "count": 5
+        }
+      ],
+      "processes": [
+        {
+          "pid": 11864,
+          "ppid": 44432
+        },
+        {
+          "pid": 14488,
+          "ppid": 46704
+        },
+        {
+          "pid": 15348,
+          "ppid": 2188
+        },
+        {
+          "pid": 23032,
+          "ppid": 2188
+        },
+        {
+          "pid": 24476,
+          "ppid": 2188
+        },
+        {
+          "pid": 30200,
+          "ppid": 4248
+        },
+        {
+          "pid": 34500,
+          "ppid": 46704
+        },
+        {
+          "pid": 35596,
+          "ppid": 27576
+        },
+        {
+          "pid": 36596,
+          "ppid": 46704
+        },
+        {
+          "pid": 41344,
+          "ppid": 27576
+        },
+        {
+          "pid": 43648,
+          "ppid": 46704
+        },
+        {
+          "pid": 50308,
+          "ppid": 42380
+        },
+        {
+          "pid": 55924,
+          "ppid": 46704
+        },
+        {
+          "pid": 56524,
+          "ppid": 26556
+        },
+        {
+          "pid": 57992,
+          "ppid": 46704
+        },
+        {
+          "pid": 5524,
+          "ppid": 5388
+        },
+        {
+          "pid": 6948,
+          "ppid": 22868
+        },
+        {
+          "pid": 7932,
+          "ppid": 7728
+        },
+        {
+          "pid": 7956,
+          "ppid": 7800
+        },
+        {
+          "pid": 8088,
+          "ppid": 7652
+        },
+        {
+          "pid": 8096,
+          "ppid": 7716
+        },
+        {
+          "pid": 8112,
+          "ppid": 7772
+        },
+        {
+          "pid": 8236,
+          "ppid": 7780
+        },
+        {
+          "pid": 8268,
+          "ppid": 7828
+        },
+        {
+          "pid": 9464,
+          "ppid": 8764
+        },
+        {
+          "pid": 9588,
+          "ppid": 36596
+        },
+        {
+          "pid": 12104,
+          "ppid": 2188
+        },
+        {
+          "pid": 13344,
+          "ppid": 8960
+        },
+        {
+          "pid": 13356,
+          "ppid": 13324
+        },
+        {
+          "pid": 14896,
+          "ppid": 44312
+        },
+        {
+          "pid": 19044,
+          "ppid": 14908
+        },
+        {
+          "pid": 20400,
+          "ppid": 35596
+        },
+        {
+          "pid": 22152,
+          "ppid": 27576
+        },
+        {
+          "pid": 23012,
+          "ppid": 34548
+        },
+        {
+          "pid": 23896,
+          "ppid": 23876
+        },
+        {
+          "pid": 25020,
+          "ppid": 24632
+        },
+        {
+          "pid": 30220,
+          "ppid": 30200
+        },
+        {
+          "pid": 30408,
+          "ppid": 35252
+        },
+        {
+          "pid": 31944,
+          "ppid": 22728
+        },
+        {
+          "pid": 32528,
+          "ppid": 52396
+        },
+        {
+          "pid": 32716,
+          "ppid": 32876
+        },
+        {
+          "pid": 33864,
+          "ppid": 33836
+        },
+        {
+          "pid": 34408,
+          "ppid": 34296
+        },
+        {
+          "pid": 34792,
+          "ppid": 19400
+        },
+        {
+          "pid": 35496,
+          "ppid": 35412
+        },
+        {
+          "pid": 38252,
+          "ppid": 38264
+        },
+        {
+          "pid": 38920,
+          "ppid": 34500
+        },
+        {
+          "pid": 39572,
+          "ppid": 27872
+        },
+        {
+          "pid": 40328,
+          "ppid": 47964
+        },
+        {
+          "pid": 41092,
+          "ppid": 26556
+        },
+        {
+          "pid": 45448,
+          "ppid": 54192
+        },
+        {
+          "pid": 45816,
+          "ppid": 58300
+        },
+        {
+          "pid": 47084,
+          "ppid": 10136
+        },
+        {
+          "pid": 48196,
+          "ppid": 24372
+        },
+        {
+          "pid": 48696,
+          "ppid": 34164
+        },
+        {
+          "pid": 50816,
+          "ppid": 43648
+        },
+        {
+          "pid": 50904,
+          "ppid": 48492
+        },
+        {
+          "pid": 51380,
+          "ppid": 41344
+        },
+        {
+          "pid": 52968,
+          "ppid": 57992
+        },
+        {
+          "pid": 53016,
+          "ppid": 50864
+        }
+      ],
+      "processListTruncated": true
+    },
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "nativeCore": {
+      "status": "PASS",
+      "code": "NATIVE_CORE_OBSERVED",
+      "mode": "NATIVE",
+      "legacySourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "selected": {
+        "status": "VERIFIED",
+        "sourceSha": "9a6552ce38157fdbf55ef7b893b33f05df23e9ec",
+        "manifestSha256": "a3a358864b2e065f8782ae8de117da189e64aaf16fde5a5cf7d52b8fa13717ec",
+        "taskDefinitionSha256": "721de2326f827d2d09cfb16b5053e73e46f84ec19e21a3cbfad061e0799e7c39",
+        "requestId": "0e39f8a4-0dc1-4704-b131-bea730a90441",
+        "activationId": "0e39f8a4-0dc1-4704-b131-bea730a90441"
+      },
+      "active": {
+        "status": "VERIFIED",
+        "verified": true,
+        "sourceSha": "9a6552ce38157fdbf55ef7b893b33f05df23e9ec",
+        "manifestSha256": "a3a358864b2e065f8782ae8de117da189e64aaf16fde5a5cf7d52b8fa13717ec",
+        "pid": 54436,
+        "createdAtMs": 1797313804514,
+        "nativeRunId": "29967cff-c297-452f-aaf2-1a44dfdd12f0",
+        "taskOriginVerified": true
+      },
+      "selectedDiffersFromActive": false,
+      "completed": {
+        "status": "VERIFIED",
+        "code": "NATIVE_CORE_COMPLETED_LINEAGE_VERIFIED",
+        "lineageVerified": true,
+        "sourceSha": "9a6552ce38157fdbf55ef7b893b33f05df23e9ec",
+        "manifestSha256": "a3a358864b2e065f8782ae8de117da189e64aaf16fde5a5cf7d52b8fa13717ec",
+        "coreCycleId": "2e50c6d9-f705-4281-be7f-8508beaffd85",
+        "nativeRunId": "50e974a6-dc14-4995-b300-fb3ab99309f2",
+        "pid": 42564,
+        "createdAtMs": 1797312005190,
+        "startedAt": "2026-12-15T05:20:06.712Z",
+        "finalReportAt": "2026-12-15T05:30:10.588Z",
+        "processExitAt": null,
+        "processExitTimeVerified": false,
+        "writerStatus": "VERIFIED_WITH_GAPS",
+        "collectionExit": 0,
+        "publicationExit": 1,
+        "allBusinessDataVerified": false
+      },
+      "policyEnabled": true,
+      "operationalWrites": 0,
+      "providerCalls": 0,
+      "d1Writes": 0,
+      "sqliteOpened": false
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 252,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "cea0ac55bbff01fb0b5cade54a0408fe5beb4d16b2d5b2deef7ab14b4efb05ca",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
