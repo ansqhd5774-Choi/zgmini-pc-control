@@ -5,9 +5,13 @@
 ## P0 — Legacy receipt 운영 적용·재판독
 - [x] PR #7630 Legacy diagnostic source/test Main 병합 완료. Reader/test Blob은 이전 exact-Blob CI 통과 파일과 동일.
 - [x] PR #7630 diff는 Reader + 테스트 2파일이며 Main base/head와 exact Blob 확인 완료.
-- [ ] 운영 갱신 전 실제 installed SHA와 shared Controller B queue 재조회. 다른 작업이 같은 Controller를 변경 중이면 중단하고 새 installed preimage에서 재파생.
-- [ ] 최소 selective target / manifest / rollback을 현행 정확 SHA로 만들고 별도 운영 승인.
-- [ ] B 결과의 target=actual, protected state unchanged, Workflow enabled, JSON/TXT 업로드 확인 및 fresh core-status PASS.
+- [x] 실제 installed SHA와 공유 B queue 재조회: #7618/#7619/#7620으로 `bf85f35fa76b058d800231666ef71f74defa2289` 확인.
+- [x] 직접 자식 selective target `501284a28dd1411c94721bc2c00fcf5e68463934` 생성; 정확 1파일 Reader 변경, 1 ahead / 0 behind.
+- [x] manifest 및 selective pin 생성·원격 재조회: manifest SHA-256 `35096d85242f10e45b7337faf52f39cf850088d5c4136509d45aa7fee3283e3d`, file-set fingerprint `6d55c9ff4711dc45f9f611ec6d123fedfaae6895b8b8a70da2c257042ff331aa`.
+- [x] 기존 B 경로로 #7634 단회 접수, requestId `pc-update-6846-legacy-reader-20261216-01`.
+- [ ] #7634 terminal result 대기. target=actual, protected state unchanged, Workflow enabled, JSON/TXT 업로드 확인. 재요청 금지.
+- [ ] #7634 성공 시 fresh `core-status PASS` 확인.
+- [ ] 이후 신규 고유 read-only A로 세부 envelope code 판독. #7524/#7184 replay 금지.
 - [ ] 수정된 A operation을 신규 고유 requestId로 1회 실행. #7524/#7184 재사용 금지.
 - [ ] sanitized envelope code로 outer status / exitCode / source / runId / invocation status / nested object 중 실패 조건 판별. 민감 원문은 반환하지 않는다.
 - [ ] producer/consumer 실제 schema와 대조하고 필요한 경우만 최소 수정.
@@ -88,3 +92,10 @@
 - Legacy #7630 MERGED; Controller install and live A proof remain open.
 - Runner test-only #7631 MERGED; live Runner 06 connection remains UNKNOWN.
 - Superseded PRs #7530/#7628/#7437/#7615 are CLOSED. Current progress 20/35 = 57.1%.
+
+
+## 2026-12-16 B request status
+- Latest successful installed baseline: #7618 `bf85f35fa76b058d800231666ef71f74defa2289`; #7619/#7620 postchecks PASS.
+- Exact one-file target `501284a28dd1411c94721bc2c00fcf5e68463934`; manifest and pin verified; #7634 request sent once.
+- Current #7634 status: OPEN; progress/result comments not yet visible. PENDING. No duplicate request.
+- Current overall score: 20/35 = 57.1%. Legacy G5 remains open.
