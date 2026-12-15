@@ -254,3 +254,81 @@ test('malformed Writer child outcomes remain incomplete and cannot leak untruste
   assert.equal(JSON.stringify(result).includes('PRIVATE_SECRET_TEXT'),false);
  }finally{f.cleanup();}
 });
+
+test('a later Korea lane does not invalidate the matching completed Core receipt',()=>{
+ const f=fixture();
+ try{
+  const korea={lane:'korea',at:'2026-12-15T05:40:00.000Z',status:'COMPLETE',
+   collectionExit:0,publicationExit:0,stdout:'KOREA_LANE_PRIVATE'};
+  fs.writeFileSync(path.join(f.writerRoot,'local-cycle-last-run.json'),JSON.stringify(korea));
+  const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
+  assert.equal(result.status,'PARTIAL');
+  assert.equal(result.code,'CORE_PUBLICATION_FAILURE_STAGE_OBSERVED');
+  assert.equal(result.latestLane,'korea');
+  assert.equal(result.coreCycleId,cycleId);
+  assert.equal(result.cycle.publicationExit,1);
+  assert.equal(result.writer.receipt.source,'LATEST_WRITER_RECEIPT');
+  assert.equal(result.operationalWrites,0);
+  assert.equal(JSON.stringify(result).includes('KOREA_LANE_PRIVATE'),false);
+ }finally{f.cleanup();}
+});
+
+test('a Korea lane with a non-Core latest Writer uses the completed Core child outcome',()=>{
+ const f=fixture();
+ try{
+  fs.writeFileSync(path.join(f.writerRoot,'local-cycle-last-run.json'),
+   JSON.stringify({lane:'korea',at:'2026-12-15T05:40:00.000Z',status:'COMPLETE'}));
+  fs.writeFileSync(path.join(f.writerRoot,'local-writer-last-run.json'),
+   JSON.stringify({lane:'korea',at:'2026-12-15T05:40:01.000Z',source:'b'.repeat(40),
+    mode:'PUBLISH',status:'VERIFIED',failures:[]}));
+  const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
+  assert.equal(result.status,'PARTIAL');
+  assert.equal(result.latestLane,'korea');
+  assert.equal(result.writer.status,'VERIFIED_WITH_GAPS');
+  assert.equal(result.writer.receipt.source,'COMPLETED_CORE_CHILD_OUTCOME');
+  assert.equal(result.writer.failures[0].code,'D1_READBACK_FAILED');
+ }finally{f.cleanup();}
+});
+
+test('a mismatched completed Core receipt still fails closed after a non-Core latest lane',()=>{
+ const f=fixture();
+ try{
+  fs.writeFileSync(path.join(f.writerRoot,'local-cycle-last-run.json'),
+   JSON.stringify({lane:'korea',at:'2026-12-15T05:40:00.000Z',status:'COMPLETE'}));
+  const done=cycleRecord();done.coreCycleId='6050772a-424a-4f35-90f9-055e18704688';
+  fs.writeFileSync(path.join(f.writerRoot,'local-core-completed-last-run.json'),JSON.stringify(done));
+  const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
+  assert.equal(result.code,'CORE_PUBLICATION_CYCLE_BINDING_MISMATCH');
+  assert.equal(result.bindingEvidence.completed.cycleIdMatches,false);
+ }finally{f.cleanup();}
+});
+
+test('missing or unsupported latest lane remains STATE_UNKNOWN',()=>{
+ for(const mutate of [record=>{delete record.lane;},record=>{record.lane='unknown';}]){
+  const f=fixture();
+  try{
+   const c=cycleRecord();mutate(c);
+   fs.writeFileSync(path.join(f.writerRoot,'local-cycle-last-run.json'),JSON.stringify(c));
+   const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
+   assert.equal(result.status,'STATE_UNKNOWN');
+   assert.equal(result.code,'CORE_PUBLICATION_LATEST_LANE_UNKNOWN');
+  }finally{f.cleanup();}
+ }
+});
+
+test('a non-Core latest lane without a bound completed Writer child outcome fails closed',()=>{
+ const f=fixture();
+ try{
+  fs.writeFileSync(path.join(f.writerRoot,'local-cycle-last-run.json'),
+   JSON.stringify({lane:'korea',at:'2026-12-15T05:40:00.000Z',status:'COMPLETE'}));
+  const done=cycleRecord();done.progressive.finalWriterOutcome.sourceMatches=false;
+  done.progressive.earlyWriterOutcome.sourceMatches=false;
+  fs.writeFileSync(path.join(f.writerRoot,'local-core-completed-last-run.json'),JSON.stringify(done));
+  fs.writeFileSync(path.join(f.writerRoot,'local-writer-last-run.json'),
+   JSON.stringify({lane:'korea',source:'b'.repeat(40),at:'2026-12-15T05:40:01.000Z',
+    status:'VERIFIED',mode:'PUBLISH'}));
+  const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
+  assert.equal(result.status,'STATE_UNKNOWN');
+  assert.equal(result.code,'WRITER_RECEIPT_NOT_CORE_BOUND');
+ }finally{f.cleanup();}
+});
