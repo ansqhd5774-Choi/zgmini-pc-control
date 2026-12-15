@@ -1884,3 +1884,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2087/3,485 = 59.89%, 잔여 1398. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch392 상세 원장](./shared-skill-new-paths-batch392-6869.md).
 - Revision identity, release windows, pagination/provenance/rights checks, history precedence and coverage diagnostics. Tests executed 0.
+
+## 최신 집계 — Batch393
+
+- 전체 2111, MJS 2095, 비-MJS 16, Controller 292, Product 1819.
+- MJS 2095/3,485 = 60.11%, 잔여 1390. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch393 상세 원장](./shared-skill-new-paths-batch393-6869.md).
+- Exact chart windows, factor alignment, issuer deduplication, official source/unit validation and isolated collection/calculation. Tests executed 0.
