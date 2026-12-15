@@ -1555,3 +1555,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1711/3,485 = 49.10%, 잔여 1774. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch345 상세 원장](./shared-skill-new-paths-batch345-6869.md).
 - Copy-only explanation, scoped guide/layout, independent BIS readiness, official BLS gaps, actual trend, prospective maturity and per-ticker history fixtures. Mock, static, PIT and publication boundaries retained. Tests executed 0.
+
+## 최신 집계 — Batch346
+
+- 전체 1735, MJS 1719, 비-MJS 16, Controller 292, Product 1443.
+- MJS 1719/3,485 = 49.33%, 잔여 1766. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch346 상세 원장](./shared-skill-new-paths-batch346-6869.md).
+- Breadth annual/gap/retirement/pin fixtures, observed-only chart retention and mocked CNN/community browser interactions. Retirement, PIT, display and security boundaries retained. Selective static review; tests executed 0.
