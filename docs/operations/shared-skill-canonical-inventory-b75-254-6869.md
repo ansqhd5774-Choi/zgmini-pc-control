@@ -1863,3 +1863,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2063/3,485 = 59.20%, 잔여 1422. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch389 상세 원장](./shared-skill-new-paths-batch389-6869.md).
 - Stored-only access, issuer identity, period evidence, transactional revisions, URL encoding and versioned regression checks. Tests executed 0.
+
+## 최신 집계 — Batch390
+
+- 전체 2087, MJS 2071, 비-MJS 16, Controller 292, Product 1795.
+- MJS 2071/3,485 = 59.43%, 잔여 1414. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch390 상세 원장](./shared-skill-new-paths-batch390-6869.md).
+- Context-bounded extraction, fiscal period identity, complete factors, vintage/forward evidence, bounded batching and success-specific cadence. Tests executed 0.
