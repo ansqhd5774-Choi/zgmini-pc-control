@@ -2094,3 +2094,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2327/3,485 = 66.77%, 잔여 1158. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch422 상세 원장](./shared-skill-new-paths-batch422-6869.md).
 - Responsive read-only checks, execution correlation, status mapping, date repair, task candidate validation, touch isolation and genuine observation rendering. Tests executed 0.
+
+## 최신 집계 — Batch423
+
+- 전체 2351, MJS 2335, 비-MJS 16, Controller 292, Product 2059.
+- MJS 2335/3,485 = 67.00%, 잔여 1150. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- [Batch423 상세 원장](./shared-skill-new-paths-batch423-6869.md).
+- Observation validation, atomic preparation, offline input, manifest checks, manual preflight, reader verification and minimal public projection. Tests executed 0.
