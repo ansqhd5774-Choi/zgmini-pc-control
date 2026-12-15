@@ -1274,3 +1274,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Changed-source CI lint runner invokes Git/Bash/ESLint and may create temporary reports; it was not run. R10 one-shot scripts can write specific D1 sidecar keys only behind explicit confirmation/approved-root/source validation; readonly PC audits still require access to protected local financial data. None were invoked.
 - Six related test/doc references inspected; tests executed 0. No PC/SQLite/files, CI/lint, D1, provider, credential, score, publication or production action.
 - Source double-fetch and pinned tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch306
+
+- 전체 1415, MJS 1399, 비-MJS 16, Controller 292, Product 1123.
+- MJS 1399/3,485 = 40.14%, 잔여 2086. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch306 상세 원장](./shared-skill-new-paths-batch306-6869.md).
+- BEA archived manufacturing profit publisher, BEA unit archive tests, Census QFR publisher tests, BLS append-only store, R4 companion manual publisher and two related test assets, R4 risk raw sidecar publisher.
+- Four test assets (44 named tests), three related test paths inspected via source excerpts; executed 0. BLS default invocation is a provider and SQLite write path; service dry-run still fetches and emits receipt. D1 publishers require separate authority. No operational execution or global skill promotion. Long files reviewed selectively; not full security audit.
