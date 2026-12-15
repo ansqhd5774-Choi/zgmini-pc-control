@@ -1,0 +1,64 @@
+name: ZGMINI Public QFR R2 SQLite Append Once
+run-name: 'QFR R2 SQLite append issue #${{ github.event.issue.number }}'
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: zgmini-writer-source-b-one-at-a-time
+  cancel-in-progress: false
+jobs:
+  qfr-r2-public-append:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event_name == 'issues' &&
+      github.event.action == 'opened' &&
+      github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-qfr-r2-public-append-once.yml@refs/heads/main' &&
+      github.run_attempt == 1 &&
+      github.actor == 'ansqhd5774-Choi' &&
+      github.actor_id == 327938088 &&
+      github.event.sender.login == 'ansqhd5774-Choi' &&
+      github.event.sender.id == 327938088 &&
+      github.event.issue.user.login == 'ansqhd5774-Choi' &&
+      github.event.issue.user.id == 327938088 &&
+      github.event.issue.pull_request == null &&
+      github.event.issue.title == 'qfr-r2-sqlite-append-public-once' &&
+      contains(github.event.issue.labels.*.name, 'pc-writer-b-install')
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - name: Checkout exact public Control workflow source
+        id: control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ansqhd5774-Choi/zgmini-pc-control
+          ref: ${{ github.sha }}
+          path: qfr-control
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout exact pinned QFR R1-R3 source commit
+        id: product
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ansqhd5774-Choi/zgmini
+          ref: de5bfda89812d1b75e9112c68e81d23dafa3d9d2
+          path: qfr-product
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Run exact public QFR SQLite R2 append and R3 readback once
+        id: qfr
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_ACTION: ${{ github.event.action }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: '"E:\ZGmini\runtime\node.exe" "%GITHUB_WORKSPACE%\qfr-control\writer-b\qfr-public-r2-once.mjs"'
