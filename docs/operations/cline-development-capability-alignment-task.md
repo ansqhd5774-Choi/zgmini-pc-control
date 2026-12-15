@@ -148,3 +148,15 @@ SDK transcript는 실제 사용 중인 SDK 0.2.2의 반환 계약을 필요한 �
 기존 성공을 취소하거나 비차단 고도화를 새 종결 조건으로 추가하지 않는다. 불확실한 성능 향상률·절대 재발 없음은 약속하지 않는다. 범위 밖 문제는 NON_BLOCKING/DEFERRED로 기록하고 본 작업을 계속한다.
 
 다음 실행: 이 브랜치의 현재 Main 대비 diff와 본 문서를 확인한 뒤, `cline-development-request-contract.mjs`와 기존 요청 생성 호출부부터 단일 기능 정의를 연결한다. 이슈·브랜치 등록만으로 코드 구현을 시작했다고 보고하지 않는다.
+
+
+## 2026-12-15 — 현재 구현 상태 및 최신 운영 잔여분
+
+본 작업지시문의 4-1~4-5 소스 구현과 Main CI는 완료됐다. 정본 진행·운영 원장은 [cline-development-execution-plan.md](cline-development-execution-plan.md)의 “2026-12-15 — #7080 최신 구현·운영 현황 및 잔여 작업” 절이다.
+
+- 기능 구현/호환 회귀: Main 반영 및 완료. Main 기준 capability·V2 부분편집/V1 호환·fix 브랜치·SDK transcript 검증·proposal-only 결과 단계는 유지.
+- 실제 Ollama 정상 제안 왕복/private readback: #7526 PASS. 사용자 승인 proposal 테스트 변경은 zgmini PR #2310으로 Main 반영, Main Node CI 6,989 PASS / 0 FAIL.
+- SDK 내부 170초 deadline + Agent.abort + 10초 settle grace 개선: Controller PR #7610 merge `44ed3826ebda21d4e0998ac1bf847d48f3ca422a`; exact merge commit 연관 9개 Workflow 성공, Cline suite 274 / 272 PASS / 0 FAIL / 2 SKIP.
+- 마지막 관측 Controller 설치 SHA `2be76cef5a08720a6cc38e674a5ecdc0df8ed97f`는 #7535 / Run `49471076235`에서 2026-12-15 05:27 UTC에 확인된 값이다. 당시 보호 상태 불변·workflow 정상·read-only PASS였지만 이 설치본의 SDK에는 새 abort 구현이 없다. 현재 preimage는 설치 직전 다시 읽어야 한다.
+- 운영 완료 잔여: 현재 설치 preimage 기반 3파일 최소 overlay → 정확한 B manifest/선택 source pin/PR CI → 단회 B 설치 → 독립 postcheck → 실PC SDK abort 실제 동작 검증. 이 절차 외에 정상 Ollama 왕복이나 업무 proposal을 반복하지 않는다.
+
