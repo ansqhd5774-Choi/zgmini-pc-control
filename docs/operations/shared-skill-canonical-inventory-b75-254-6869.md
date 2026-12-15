@@ -2080,3 +2080,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2311/3,485 = 66.31%, 잔여 1174. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch420 상세 원장](./shared-skill-new-paths-batch420-6869.md).
 - Source isolation, zero/missing distinction, calendar inspection, change-only persistence, atomic recovery and actual as-of dates. Tests executed 0.
+
+## 최신 집계 — Batch421
+
+- 전체 2335, MJS 2319, 비-MJS 16, Controller 292, Product 2043.
+- MJS 2319/3,485 = 66.54%, 잔여 1166. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- [Batch421 상세 원장](./shared-skill-new-paths-batch421-6869.md).
+- Idempotent date repair, stored initial display, exact official gap, partial evidence, UI/API parity, touch lifecycle and chart geometry. Tests executed 0.
