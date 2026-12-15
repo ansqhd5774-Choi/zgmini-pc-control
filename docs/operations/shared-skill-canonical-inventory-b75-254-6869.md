@@ -1534,3 +1534,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1687/3,485 = 48.41%, 잔여 1798. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch342 상세 원장](./shared-skill-new-paths-batch342-6869.md).
 - Filing history/missing reconciliation, stored issuer join, supplemental contracts and canonical merge, negative mutation and publication fault fixtures, shared TTM adapter. Provenance, dry-run and fixture-only boundaries retained. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch343
+
+- 전체 1711, MJS 1695, 비-MJS 16, Controller 292, Product 1419.
+- MJS 1695/3,485 = 48.64%, 잔여 1790. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch343 상세 원장](./shared-skill-new-paths-batch343-6869.md).
+- SEO edge/crawl checks, supply candidate comparison/sensitivity and stored audit, hydration and quota worker fixtures. Live effects, vintage, resource and fixture boundaries retained. Selective static review; tests executed 0.
