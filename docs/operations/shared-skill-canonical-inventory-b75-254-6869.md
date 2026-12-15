@@ -1898,3 +1898,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2103/3,485 = 60.34%, 잔여 1382. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch394 상세 원장](./shared-skill-new-paths-batch394-6869.md).
 - Shadow backtest isolation, seeded parity, boundary anchors, retired-source denial, version adapter and cancelable startup. Tests executed 0.
+
+## 최신 집계 — Batch395
+
+- 전체 2127, MJS 2111, 비-MJS 16, Controller 292, Product 1835.
+- MJS 2111/3,485 = 60.57%, 잔여 1374. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch395 상세 원장](./shared-skill-new-paths-batch395-6869.md).
+- Source-specific recovery, gap-aware display, bounded translation, precision-aware delta, scoped UI parity and evidence identity. Tests executed 0.
