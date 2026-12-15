@@ -1,6 +1,6 @@
 {
   "schema": "ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1",
-  "asOfBranchHead": "e442e96c8bb419bb5794dd21d46159f155a248ff",
+  "asOfBranchHead": "09b3e5f0a981daa024b5992c1bd22b5ad3758593",
   "baseline": {
     "controllerCount": 204,
     "productCount": 124,
@@ -222,7 +222,8 @@
     369,
     370,
     371,
-    372
+    372,
+    373
   ],
   "records": [
     {
@@ -21495,14 +21496,102 @@
       ],
       "pinnedTreeSha": "d3aaf573b8d2e3aa544af3328212e83890d29834",
       "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/iran-news-offtopic-exclusions-r1.test.mjs",
+      "firstBatch": "B373",
+      "sourceBlobSha": "c7314b3372ceb02666829c9973d2d615c9de876c",
+      "occurrences": [
+        "B373"
+      ],
+      "pinnedTreeSha": "c7314b3372ceb02666829c9973d2d615c9de876c",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/iran-news-public.test.mjs",
+      "firstBatch": "B373",
+      "sourceBlobSha": "1cfe116ea108e08d411f12385ede80d7c787f13e",
+      "occurrences": [
+        "B373"
+      ],
+      "pinnedTreeSha": "1cfe116ea108e08d411f12385ede80d7c787f13e",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/iran-news-r41-auto-interpret-r1.test.mjs",
+      "firstBatch": "B373",
+      "sourceBlobSha": "d5e54fc21a87da78e0d0dcf573793699edc5dd23",
+      "occurrences": [
+        "B373"
+      ],
+      "pinnedTreeSha": "d5e54fc21a87da78e0d0dcf573793699edc5dd23",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/iran-news-r41-source-rights-r1.test.mjs",
+      "firstBatch": "B373",
+      "sourceBlobSha": "d06bff73933e887ba3df443980829979d607ff0a",
+      "occurrences": [
+        "B373"
+      ],
+      "pinnedTreeSha": "d06bff73933e887ba3df443980829979d607ff0a",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/iran-news-r45-api-coverage.test.mjs",
+      "firstBatch": "B373",
+      "sourceBlobSha": "5c181a3e9430b07203feeea1768569f0ef9273b3",
+      "occurrences": [
+        "B373"
+      ],
+      "pinnedTreeSha": "5c181a3e9430b07203feeea1768569f0ef9273b3",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/iran-progress-view.test.mjs",
+      "firstBatch": "B373",
+      "sourceBlobSha": "e464431249e83894a8c96c62db2a688455dac047",
+      "occurrences": [
+        "B373"
+      ],
+      "pinnedTreeSha": "e464431249e83894a8c96c62db2a688455dac047",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/iran-provisional-19-backcast-14d.test.mjs",
+      "firstBatch": "B373",
+      "sourceBlobSha": "635cf07e0ceea31f9694da8653bd07bdadac6d3b",
+      "occurrences": [
+        "B373"
+      ],
+      "pinnedTreeSha": "635cf07e0ceea31f9694da8653bd07bdadac6d3b",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "tests/iran-published-chart-compact-design-r1.test.mjs",
+      "firstBatch": "B373",
+      "sourceBlobSha": "ef271aabae6f5c327c193382bde430a5a7d18b6f",
+      "occurrences": [
+        "B373"
+      ],
+      "pinnedTreeSha": "ef271aabae6f5c327c193382bde430a5a7d18b6f",
+      "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
   "summary": {
     "uniqueController": 292,
-    "uniqueProduct": 1651,
-    "uniqueTotal": 1943,
+    "uniqueProduct": 1659,
+    "uniqueTotal": 1951,
     "denominator": 3485,
-    "completionPct": "55.29",
+    "completionPct": "55.52",
     "duplicates": 83,
     "duplicateOccurrences": 98,
     "productPinnedMissing": 0,
@@ -21515,17 +21604,17 @@
     "controllerTreeTruncated": false,
     "controllerTreeEntries": 8558,
     "controllerShaVerified": 292,
-    "uniqueMjs": 1927,
+    "uniqueMjs": 1935,
     "uniqueNonMjs": 16,
     "denominatorVerified": true,
     "denominatorControllerMjs": 1309,
     "denominatorProductMjs": 2176,
     "denominatorNonMjsExcluded": 10,
-    "comparableCompletionPct": "55.29",
-    "remainingMjs": 1558,
+    "comparableCompletionPct": "55.52",
+    "remainingMjs": 1550,
     "priorMixedExtensionRatio": "WITHDRAWN",
     "completionNumerator": "uniqueMjs",
-    "totalUniquePaths": 1943,
+    "totalUniquePaths": 1951,
     "nonMjsExtensionCounts": {
       "cmd": 12,
       "ts": 3,
@@ -21726,7 +21815,9 @@
     "newBatch371Unique": 8,
     "newBatch371Duplicates": 0,
     "newBatch372Unique": 8,
-    "newBatch372Duplicates": 0
+    "newBatch372Duplicates": 0,
+    "newBatch373Unique": 8,
+    "newBatch373Duplicates": 0
   },
   "earlyBatches": [
     {
@@ -21816,9 +21907,9 @@
   },
   "recordExtensionCounts": {
     "tsx": 1,
-    "mjs": 1807,
+    "mjs": 1815,
     "cmd": 12,
     "ts": 3
   },
-  "lastReconciledBatch": 372
+  "lastReconciledBatch": 373
 }

@@ -1744,3 +1744,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1927/3,485 = 55.29%, 잔여 1558. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch372 상세 원장](./shared-skill-new-paths-batch372-6869.md).
 - Immutable publication history, evidence validation, uncertain-write reconciliation, cache preservation and archived migration boundaries. Tests executed 0.
+
+## 최신 집계 — Batch373
+
+- 전체 1951, MJS 1935, 비-MJS 16, Controller 292, Product 1659.
+- MJS 1935/3,485 = 55.52%, 잔여 1550. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch373 상세 원장](./shared-skill-new-paths-batch373-6869.md).
+- Narrow relevance filtering, evidence identity, source rights boundaries, actual coverage, freshness gates and estimate/publication separation. Tests executed 0.
