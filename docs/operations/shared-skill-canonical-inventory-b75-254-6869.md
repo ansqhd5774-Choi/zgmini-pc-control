@@ -1072,3 +1072,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - CI helpers use bounded read-only Actions GET in CI and can download a named artifact/write CI report when invoked. They were not invoked; descriptive benchmark is not release gate (autoBudgetGate=false).
 - Tests/scripts/workflows were statically inspected only; tests and execution scripts ran 0 times. No build/CI/Actions API download, Wrangler, network/provider, DB/D1, PC, score, publication, workflow, schedule or production/config operation.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch298
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,351** |
+| MJS | **1,335** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,059** |
+
+- Batches B75~B298 반영. Batch298 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. Consumption R4/R5 saved audits, earnings chart gate, IndexNow notifier, Iran Ollama candidate extractor, R5 daily SQLite shadow audit, durable candidate batch processor and continuous-news R2 collector 정적 검토. 관련 테스트 7개 정적 검토, 실행 0.
+- MJS 분모 3,485; 진행률 **1,335/3,485 = 38.31%**, 잔여 **2,150**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch298 상세 원장](./shared-skill-new-paths-batch298-6869.md).
+
+## Batch298 신규 조사 요약
+
+- 신규 Product MJS 8개: Consumption R4/R5 saved audit, earnings chart DOM gate, IndexNow notifier, Ollama candidate extractor, R5 local SQLite read-only shadow audit, durable bounded candidate batch and Iran continuous news R2 collection.
+- Generalizable candidates: evidence/claim separation, exact quote validation, durable bounded-batch cursor/retry, read-only SQLite contract, automation-blocked vs fail distinction, API trend vs visible DOM labels, explicit route-to-affected URL mapping.
+- IndexNow is an external POST after deploy/verification checks; candidate batch writes local SQLite and may call Ollama; continuous news fetches external feeds and mutates local SQLite. None invoked. Do not run as a read-only audit or promote wholesale without explicit operation authority.
+- R5 audit opens a designated PC SQLite DB read-only; no local data was read. Consumption audit scripts would read PC JSON/SQLite if invoked. No user PC path was accessed.
+- Seven related tests were statically inspected; tests executed 0. No local DB/file access, network/provider/Ollama/IndexNow call, D1, PC, score, publication, workflow, schedule or production operation.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
