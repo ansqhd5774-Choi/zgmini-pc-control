@@ -34,7 +34,7 @@ test('unbounded or message-like stage strings are withheld and mark evidence inc
  const projected=projectTechnicalEvidence({failures:[
   {stage:'../../private/path'},
   {stage:secret},
-  {stage:'UPPER_CASE_NOT_A_STAGE'},
+  {stage:'UPPER CASE NOT A STAGE'},
  ]});
  assert.deepEqual(projected.value.failures,[{},{},{}]);
  assert.equal(projected.returnContract.status,'INCOMPLETE');
