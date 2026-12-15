@@ -1506,3 +1506,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1655/3,485 = 47.49%, 잔여 1830. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch338 상세 원장](./shared-skill-new-paths-batch338-6869.md).
 - Space authentication, retired R8 runner/storage, confirmed and residual provisional D1 adapters, stored-price operational audit and versioned public builders. Residual R8 writer retirement coverage requires review, similar to Batch333; no production exposure established. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch339
+
+- 전체 1679, MJS 1663, 비-MJS 16, Controller 292, Product 1387.
+- MJS 1663/3,485 = 47.72%, 잔여 1822. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch339 상세 원장](./shared-skill-new-paths-batch339-6869.md).
+- Versioned publication wrappers, provider preview, local universe and score audits, variable basket and dated AUM/roster evidence. Wrapper override boundary and response resource limits require review; private approval is not publication authority. Selective static review; tests executed 0.
