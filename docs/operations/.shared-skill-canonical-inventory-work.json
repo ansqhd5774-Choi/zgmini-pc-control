@@ -1,6 +1,6 @@
 {
   "schema": "ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1",
-  "asOfBranchHead": "0439a46708a2cc8d5d810c7a4921c7edd4d5f1f1",
+  "asOfBranchHead": "868cc38aff6343dfb0d5af73bdc1be465d829b9d",
   "baseline": {
     "controllerCount": 204,
     "productCount": 124,
@@ -180,7 +180,8 @@
     327,
     328,
     329,
-    330
+    330,
+    331
   ],
   "records": [
     {
@@ -17757,14 +17758,102 @@
       ],
       "pinnedTreeSha": "6a155e70107f146c1781af65d7a73c9035c8e044",
       "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/theme-biotech-provisional-d1-r8.mjs",
+      "firstBatch": "B331",
+      "sourceBlobSha": "f35bfc91c775c727981783454e11e5137acae6eb",
+      "occurrences": [
+        "B331"
+      ],
+      "pinnedTreeSha": "f35bfc91c775c727981783454e11e5137acae6eb",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/theme-biotech-provisional-r8.mjs",
+      "firstBatch": "B331",
+      "sourceBlobSha": "fab52998b22c91f30bcb839a9e35904b3841d968",
+      "occurrences": [
+        "B331"
+      ],
+      "pinnedTreeSha": "fab52998b22c91f30bcb839a9e35904b3841d968",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/theme-biotech-provisional-r8.test.mjs",
+      "firstBatch": "B331",
+      "sourceBlobSha": "b979070cc4d3ff590a62d422481d81c2515dfef4",
+      "occurrences": [
+        "B331"
+      ],
+      "pinnedTreeSha": "b979070cc4d3ff590a62d422481d81c2515dfef4",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/theme-biotech-public-record-r7.mjs",
+      "firstBatch": "B331",
+      "sourceBlobSha": "980b43e3871f686213382f2a54172af5fc282c62",
+      "occurrences": [
+        "B331"
+      ],
+      "pinnedTreeSha": "980b43e3871f686213382f2a54172af5fc282c62",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/theme-biotech-r8-auth-bridge-apply.mjs",
+      "firstBatch": "B331",
+      "sourceBlobSha": "cb317642f112ef03ea2c9c2be0db3129a796c360",
+      "occurrences": [
+        "B331"
+      ],
+      "pinnedTreeSha": "cb317642f112ef03ea2c9c2be0db3129a796c360",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/theme-biotech-r8-auth-bridge-apply.test.mjs",
+      "firstBatch": "B331",
+      "sourceBlobSha": "957686e637ce2660f407f586d2716c15ecb1806e",
+      "occurrences": [
+        "B331"
+      ],
+      "pinnedTreeSha": "957686e637ce2660f407f586d2716c15ecb1806e",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/theme-biotech-r8-parquet-fix-apply.mjs",
+      "firstBatch": "B331",
+      "sourceBlobSha": "b97f72ac8e6d1be1e1d996809c54f43d78049ce6",
+      "occurrences": [
+        "B331"
+      ],
+      "pinnedTreeSha": "b97f72ac8e6d1be1e1d996809c54f43d78049ce6",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/theme-biotech-r8-parquet-fix-apply.test.mjs",
+      "firstBatch": "B331",
+      "sourceBlobSha": "da584247129abf92559b998ef62b8d7997fd1b3e",
+      "occurrences": [
+        "B331"
+      ],
+      "pinnedTreeSha": "da584247129abf92559b998ef62b8d7997fd1b3e",
+      "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
   "summary": {
     "uniqueController": 292,
-    "uniqueProduct": 1315,
-    "uniqueTotal": 1607,
+    "uniqueProduct": 1323,
+    "uniqueTotal": 1615,
     "denominator": 3485,
-    "completionPct": "45.65",
+    "completionPct": "45.88",
     "duplicates": 83,
     "duplicateOccurrences": 98,
     "productPinnedMissing": 0,
@@ -17777,17 +17866,17 @@
     "controllerTreeTruncated": false,
     "controllerTreeEntries": 8558,
     "controllerShaVerified": 292,
-    "uniqueMjs": 1591,
+    "uniqueMjs": 1599,
     "uniqueNonMjs": 16,
     "denominatorVerified": true,
     "denominatorControllerMjs": 1309,
     "denominatorProductMjs": 2176,
     "denominatorNonMjsExcluded": 10,
-    "comparableCompletionPct": "45.65",
-    "remainingMjs": 1894,
+    "comparableCompletionPct": "45.88",
+    "remainingMjs": 1886,
     "priorMixedExtensionRatio": "WITHDRAWN",
     "completionNumerator": "uniqueMjs",
-    "totalUniquePaths": 1607,
+    "totalUniquePaths": 1615,
     "nonMjsExtensionCounts": {
       "cmd": 12,
       "ts": 3,
@@ -17904,7 +17993,9 @@
     "newBatch329Unique": 8,
     "newBatch329Duplicates": 0,
     "newBatch330Unique": 8,
-    "newBatch330Duplicates": 0
+    "newBatch330Duplicates": 0,
+    "newBatch331Unique": 8,
+    "newBatch331Duplicates": 0
   },
   "earlyBatches": [
     {
@@ -17994,9 +18085,9 @@
   },
   "recordExtensionCounts": {
     "tsx": 1,
-    "mjs": 1471,
+    "mjs": 1479,
     "cmd": 12,
     "ts": 3
   },
-  "lastReconciledBatch": 330
+  "lastReconciledBatch": 331
 }
