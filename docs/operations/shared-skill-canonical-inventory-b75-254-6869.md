@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B276 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B277 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -229,6 +229,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,159/3,485 = 33.26%**, 잔여 **2,326**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch276 상세 원장](./shared-skill-new-paths-batch276-6869.md).
+
+## 최신 집계 — Batch277
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,183** |
+| MJS | **1,167** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **891** |
+
+- Batches B75~B277 반영. Batch277 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원/인접 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,167/3,485 = 33.49%**, 잔여 **2,318**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch277 상세 원장](./shared-skill-new-paths-batch277-6869.md).
 
 ## 정정 결과
 
@@ -537,3 +553,16 @@ Static-only; tests not executed; no news/AIS/provider/network/PC/DB/D1/API/produ
 - [Batch276 상세 원장](./shared-skill-new-paths-batch276-6869.md).
 
 Static-only; tests not executed; no score/news/AIS/provider/network/PC/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch277 신규 조사 요약
+
+- 신규 Product MJS 8개: R5 independent positive corroboration; Iran public view composer; Korea Rev7 display-day guard; SP500-only US breadth public contract; market calendar banner; Korean issuer display aliases; December 2026 HTML-only calendar merge; DeltaScreener public R44 grade contract.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8. Product tree에 섞여 나온 `*.test.mjs` 후보는 테스트 자산이므로 제품 라이브러리 후보에서 제외했다.
+- 지원/인접 테스트 8개 정적 검토, 실행 0. Iran view, Korea Rev7, banner, Dec2026 display/publication, Delta R44 application/snapshot 테스트 확인. R5 corroboration은 reviewed-revision 경로 간접 근거; US breadth validator와 Korean ticker alias helper는 전용 테스트를 이번 표본에서 찾지 못했다.
+- 재사용 후보: distinct-host same-event corroboration, strict compact-date parsing/cutoff, fail-closed public-schema validation, sanitized HTML display, issuer-identity guarded aliasing.
+- 경계: R5 corroboration은 특정 implementation claims에만 제한. US breadth는 SP500 free sample only. Earnings/Delta outputs keep raw vendor JSON/CSV/USD values and redistribution prohibited; Korean aliases display-only.
+- 누적: **1,183 unique paths** (Controller292 / Product891); MJS **1,167**, non-MJS16; MJS-only coverage **1,167/3,485 = 33.49%**, remaining **2,318**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch277 상세 원장](./shared-skill-new-paths-batch277-6869.md).
+
+Static-only; tests not executed; no news/market/provider/network/PC/DB/D1/API/production/workflow/schedule/configuration changes.
