@@ -1625,3 +1625,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1791/3,485 = 51.39%, 잔여 1694. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch355 상세 원장](./shared-skill-new-paths-batch355-6869.md).
 - Dollar final holdout/redundancy, distinct observation delta, NY-day attempt isolation and BEA stored projection, source provenance and display boundaries. Tests executed 0.
+
+## 최신 집계 — Batch356
+
+- 전체 1815, MJS 1799, 비-MJS 16, Controller 292, Product 1523.
+- MJS 1799/3,485 = 51.62%, 잔여 1686. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch356 상세 원장](./shared-skill-new-paths-batch356-6869.md).
+- CI import wrapper, atomic optional UI pair, cross-layer ID parity, exact observation provenance, metadata privacy, release expiry and stored QFR companion isolation. Tests executed 0.
