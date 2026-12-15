@@ -81,7 +81,10 @@ export function summarizeQfrLocalSnapshot(snapshot,chunk,{analyzeQfrZip}={}){
  const expectedSnapshot=hash(JSON.stringify({contract:CONTRACT,provider:PROVIDER,
   dataset:DATASET,chunkSha256:hashes[0]}));
  if(snapshot.snapshot_sha256!==expectedSnapshot||provenance.sourceRetrievedAt!==date||
-  provenance.sourceDataUpdatedOn!==parsed.dataUpdatedOn)
+  provenance.sourceDataUpdatedOn!==parsed.dataUpdatedOn||
+  chunk.first_observation_date!==parsed.history[0]?.period||
+  chunk.last_observation_date!==parsed.history.at(-1)?.period||
+  snapshot.latest_observation_date!==parsed.observedThrough)
   return {...base,code:'QFR_LOCAL_SNAPSHOT_IDENTITY_MISMATCH'};
  return {status:'VALID',snapshots:1,chunks:1,snapshotSha256:snapshot.snapshot_sha256,
   chunkSha256:hashes[0],sourceSha256:raw.sourceSha256,sourceDataUpdatedOn:parsed.dataUpdatedOn,
