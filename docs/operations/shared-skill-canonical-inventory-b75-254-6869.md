@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B270 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B271 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -133,6 +133,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,111/3,485 = 31.88%**, 잔여 **2,374**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch270 상세 원장](./shared-skill-new-paths-batch270-6869.md).
+
+## 최신 집계 — Batch271
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,135** |
+| MJS | **1,119** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **843** |
+
+- Batches B75~B271 반영. Batch271 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원 테스트 6개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,119/3,485 = 32.11%**, 잔여 **2,366**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch271 상세 원장](./shared-skill-new-paths-batch271-6869.md).
 
 ## 정정 결과
 
@@ -363,3 +379,16 @@ Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/wor
 - [Batch270 상세 원장](./shared-skill-new-paths-batch270-6869.md).
 
 Static-only; tests not executed; no PC/SEC/provider/network/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch271 신규 조사 요약
+
+- 신규 Product MJS 8개: IONQ financial history vintage audit/core calculator, SEC financial ratios, year-over-year history comparisons, SEC submissions public contract, supplemental public projection, supplemental publication coordinator and supplemental CompanyFacts source adapter.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 지원 테스트 6개 정적 검토, 실행 0. Financial ratios/history comparison, submissions intake/publication store, supplemental publication coordinator coverage 확인. Vintage audit helper는 직접 테스트 근거 미확보; financial history core는 이전 배치의 source/public history 테스트를 보조 근거로 사용.
+- 재사용 후보는 fiscal period/filing anchor matching, same-accession lineage, sign-aware ratio/comparison, intent-before-write plus exact readback. IONQ CIK/SEC taxonomy/fiscal anchor는 company-specific; 공통 회사 SEC 경계에서만 추출 검토.
+- Supplemental publication coordinator는 원격 DB write 가능 코드이나 이번 검토에서 호출하지 않았다. no-replay/unknown-outcome/CAS/readback 정책을 유지.
+- 누적: **1,135 unique paths** (Controller292 / Product843); MJS **1,119**, non-MJS16; MJS-only coverage **1,119/3,485 = 32.11%**, remaining **2,366**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch271 상세 원장](./shared-skill-new-paths-batch271-6869.md).
+
+Static-only; tests not executed; no SEC/provider/network/PC/DB/D1/API/production/workflow/schedule/configuration changes.
