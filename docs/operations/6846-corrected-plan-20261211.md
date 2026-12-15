@@ -1,6 +1,6 @@
 # #6846 정정 계획 R3-04 — 2026-12-16 KST
 
-> R3-03을 대체하는 최신 총괄 계획이다. 과거 계획·실행 기록·원자료는 보존한다. 상위 #6846은 2026-12-12 CLOSED이나 후속 #6876, zgmini#2269, PR #7630, PR #7437 등이 OPEN이므로 부모 종료를 전체 완료로 해석하지 않는다.
+> R3-03을 대체하는 최신 총괄 계획이다. 과거 계획·실행 기록·원자료는 보존한다. 상위 #6846은 2026-12-12 CLOSED이나 후속 #6876, zgmini#2269은 OPEN, PR #7630/#7631은 Main MERGED이므로 부모 종료를 전체 완료로 해석하지 않는다.
 >
 > **통합 진행률: 20/35 관문 = 57.1%.** 동일 가중치 7개 트랙 × 5개 관문(증거·원인 / 설계·소스 / 회귀 CI / Main 반영 및 필요한 운영 승인·적용 / 실제 운영·자연 실행 PASS). 상세 근거는 6846-progress-ledger-20261215.md, 실행 체크리스트는 6846-remaining-work-20261215.md 참조.
 
@@ -39,7 +39,7 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - Controller update #7521: target=actual 97cf5872b1149c5077f0c5e1d76a61c2bacde021, SUCCEEDED; 보호 상태 불변 및 결과 파일 업로드 확인.
 - Postcheck #7522: CORE_READONLY_DIAGNOSIS PASS; 운영/provider/D1 쓰기 0, SQLite 미개방.
 - 실제 read-only A #7524: STATE_UNKNOWN / LEGACY_RECEIPT_ENVELOPE_INVALID. 완료된 return contract는 영수증 PASS를 뜻하지 않는다. #7524 및 과거 #7184 재실행 금지.
-- PR #7630: Legacy envelope 진단 Reader + 테스트 2파일을 Main에 병합(merge commit 7cd006a8229dafe39716cf2a2ad55ad3e1d62ff9). 두 파일 Blob은 이전 #7628의 정확 CI 검증본과 동일하며, 이에 해당하는 workflow 4/4 SUCCESS. 운영 Controller에는 아직 미설치.
+- PR #7630: Legacy envelope 진단 Reader + 테스트 2파일을 Main에 병합(merge commit 7cd006a8229dafe39716cf2a2ad55ad3e1d62ff9). 두 파일 Blob은 이전 #7628에서 CI 검증된 동일 Blob과 동일하며, 이에 해당하는 workflow 4/4 SUCCESS. 운영 Controller에는 아직 미설치.
 - Archive: #6876 OPEN. R5-11 predicate 21/21은 구조 시험이며 운영 실행 결속 증거가 아니다. 실제 Owner-PC sidecar/receipt/Native lineage 미확정.
 - R38: zgmini#2269 OPEN. 12월 12일 패킷은 준비됐지만 실제 Owner-PC JSON 및 R20/R21/R22 파일·manifest·lock·R23 실행계보 미수신.
 - Runner: #6851 MERGED. #7631 테스트 전용 변경 Main 병합(2199290fe3880b2e3190d304a2f504f6ea52950f); exact-head Windows 130 assertions 및 CI 4/4 SUCCESS. 실제 Runner 06 연결은 UNKNOWN.
@@ -52,7 +52,7 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 1. **P0 — Legacy 운영 반영:** 진단 Reader #7630은 Main에 병합됐다. 실제 installed SHA와 공유 Controller B queue를 읽기 전용 재조회하고, 기존 운영 갱신 경로의 정확 preimage·manifest·backup/rollback을 검증한 뒤 필요한 최소 Controller 업데이트를 진행한다. 설치 후 신규 고유 read-only A 1회만 실행해 세부 envelope 코드를 판독한다. #7524/#7184는 재실행하지 않는다.
 2. **P1 — Archive #6876:** 기존 exact read-only Owner-PC inventory / receipt 출력을 회수한다. Native와 Legacy의 same-invocation/source/cycle/parent-child/exit/result lineage를 확인하고 중복 Archive 억제 여부를 결정한다. 증거 없으면 UNKNOWN 및 보류 유지.
 3. **P1 — R38 #2269:** 기존 read-only 패킷의 최신 Blob을 재확인한 후 Owner-PC에서 ZGMINI_PC_HOME=E:\ZGmini\data\pc-writer를 지정하여 R20/R21/R22 inventory, manifest, lock, receipt를 확인한다. 결과에 따라 Native 독립 실행/발행 권한을 설계한다.
-4. **P2 — Runner 06:** #7437 독립 리뷰 및 필요 시 승인 절차를 진행하고, 자연 발생 연결/heartbeat/Listener lifetime의 현행 증거를 확보한다. 실시간 PASS가 아니면 UNKNOWN 유지.
+4. **P2 — Runner 06:** 소스 및 lifetime/cache 회귀시험은 Main에 반영됐다. 자연 발생 연결/heartbeat/Listener lifetime의 현행 증거를 read-only로 확보한다. 실시간 PASS가 아니면 UNKNOWN 유지.
 5. **P2 — Provider:** 기존 실패 기록을 보존하고 SEC/Fed 4개 실패 route의 실제 요청 ID·호출 소유자·시각·오류 귀속을 확보한다. 무근거 재호출·실패 삭제 금지.
 6. **P2 — A급:** 71/1,376의 정의와 page/기간/현행성·중복·부분조회 상태를 확인하고 모듈별 PASS/FAILED/UNKNOWN/NOT_OBSERVED를 분리한다. 전 모듈 강제 실행 금지.
 7. **DONE 유지 — Cline:** #6568 지정 완료 범위는 재실행하지 않는다. #7033 비차단 cleanup 이슈가 재발하거나 실제 영향이 확인되는 경우에만 별도 처리한다.
@@ -72,12 +72,12 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 
 전체 완료는 35/35 관문이 독립 증거로 충족되고, 운영 변경 트랙은 보호 상태·사후검사·자연 실행이 검증된 경우에만 선언한다. 상위 #6846 CLOSED는 보존하며 신규 진행은 후속 PR·#6876·zgmini#2269 및 갱신 문서에 기록한다.
 
-관련 링크: [#6846 원장](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846#issuecomment-7738582873) · [PR #7630](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7630) · [#6876](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876) · [R38 #2269](https://github.com/ansqhd5774-Choi/zgmini/issues/2269) · [PR #7437](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7437)
-\n\n## 7. 2026-12-16 Main 정합성 및 PR 정책 정정\n\n- Main이 이전 문서 브랜치보다 26 commits, 이전 #7530 소스 브랜치보다 158 commits 전진했음을 확인했다. 오래된 기준선의 브랜치를 그대로 병합하지 않는다.\n- #7530은 stale-base 이력으로 보존하고, 현재 Main에서 같은 두 파일만 재적용한 [PR #7630](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7630)을 새 정본으로 사용한다. 정확 HEAD CI 확인 후 일반 소스 PR 병합 절차를 적용한다. PC 운영 설치는 별도 효과 계약이다.\n- [PR #7615](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7615)는 stale-base 문서 PR로 남기고, 현재 Main에서 재작성한 [PR #7629](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7629)가 최신 문서 제출이다.\n- 일반 소스 PR 병합 지침(PC_AUTOMATION_STANDARD.md, 2026-11-29)에 따라 independent PR review는 필수 Gate가 아니다. 운영 설치·권한·고위험 효과 승인은 기존 정책대로 분리한다.\n
+관련 링크: [#6846 원장](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846#issuecomment-7738582873) · [PR #7630](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7630) · [#6876](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876) · [R38 #2269](https://github.com/ansqhd5774-Choi/zgmini/issues/2269) · [PR #7631](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7631)
+\n\n## 7. 2026-12-16 Main 정합성 및 PR 정책 정정\n\n- Main이 이전 문서 브랜치보다 26 commits, 이전 #7530 소스 브랜치보다 158 commits 전진했음을 확인했다. 오래된 기준선의 브랜치를 그대로 병합하지 않는다.\n- #7530은 stale-base 이력으로 보존하고, 현재 Main에서 같은 두 파일만 재적용한 [PR #7630](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7630)을 새 정본으로 사용한다. 정확 HEAD CI 확인 후 일반 소스 PR 병합 절차를 적용한다. PC 운영 설치는 별도 효과 계약이다.\n- 이전 [PR #7615](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7615)는 stale-base로 닫혔고, 현재 Main 기반 문서 [PR #7629](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7629)가 Main에 병합됐다.\n- 일반 소스 PR 병합 지침(PC_AUTOMATION_STANDARD.md, 2026-11-29)에 따라 independent PR review는 필수 Gate가 아니다. 운영 설치·권한·고위험 효과 승인은 기존 정책대로 분리한다.\n
 
 ## 8. 2026-12-16 Main 병합 갱신
 
 - #7630 Legacy 진단 Reader 및 fixture 테스트가 Main에 병합됐다. exact source/test Blob은 이전 #7628 CI 검증본과 일치하고, 이전 동일 Blob의 Intake·Development·Sidecar Source·Agent Handoff 4/4 SUCCESS 결과를 근거로 사용한다. PC Controller에는 미설치이며 실제 receipt A는 미실행.
 - #7631 Runner lifetime/cache test-only 변경이 Main에 병합됐다. Exact-head CI Intake #49588212901, Development #49588212735, PC Work Monitor Windows #49588212904, Agent Handoff #49588212850 4/4 SUCCESS; Windows PowerShell 5.1 130 assertions PASS. 실제 Runner 06 연결은 UNKNOWN.
-- 이전 #7530/#7628/#7437 및 문서 #7615 PR은 stale/superseded로 종료. 최신 정본은 Main의 이 문서와 #7630/#7631 병합 커밋이다.
+- 이전 #7530/#7628/#7437 및 문서 #7615 PR은 stale/superseded로 종료됐다. 최신 정본은 Main의 이 문서와 #7630/#7631 병합 커밋이다.
 - Legacy 및 Runner의 Main 통합 관문 G4를 완료로 반영하여 전체 점수를 20/35 = 57.1%로 갱신. 양 트랙 G5 실제 운영 관측은 OPEN.
