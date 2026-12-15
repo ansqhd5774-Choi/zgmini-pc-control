@@ -51,7 +51,7 @@ test('workflow is exact public owner/main event and shares existing Writer B ser
   "github.event.issue.user.id == 327938088",
   "github.event.issue.title == 'qfr-r2-sqlite-append-public-once'",
   "github.run_attempt == 1",
-  "ref: refs/heads/main",
+  "github.ref == 'refs/heads/main',"
   'zgmini-writer-source-b-one-at-a-time',
   'cancel-in-progress: false',
   'queue: max',
@@ -84,7 +84,7 @@ test('R2 preflight and apply receipts are both source-pinned; stale or uncertain
  assert.match(source,/QFR_R2_PREFLIGHT_FAILED/);
  assert.match(source,/QFR_R2_COMMITTED_POSTCHECK_REQUIRED/);
  assert.match(source,/QFR_R3_STORED_READBACK_FAILED/);
- assert.match(source,/runAttempt/);
+ assert.match(source,/GITHUB_RUN_ATTEMPT/);
 });
 
 test('shared admission delegates only this exact dedicated workflow title',()=>{
