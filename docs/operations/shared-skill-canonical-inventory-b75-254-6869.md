@@ -1807,3 +1807,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1999/3,485 = 57.36%, 잔여 1486. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch381 상세 원장](./shared-skill-new-paths-batch381-6869.md).
 - Time-zone conversion, canonical census, coverage deduplication, complete cohorts, dated compatibility and digest validation. Tests executed 0.
+
+## 최신 집계 — Batch382
+
+- 전체 2023, MJS 2007, 비-MJS 16, Controller 292, Product 1731.
+- MJS 2007/3,485 = 57.59%, 잔여 1478. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch382 상세 원장](./shared-skill-new-paths-batch382-6869.md).
+- Complete coverage, archive lineage, bounded pilots, safe derived display, method and issuer identity isolation. Tests executed 0.
