@@ -16,7 +16,7 @@ jobs:
       github.actor == 'ansqhd5774-Choi' &&
       github.event.sender.login == 'ansqhd5774-Choi' &&
       github.event.issue.user.login == 'ansqhd5774-Choi' &&
-      (github.event.issue.title == 'pc-writer-source-install' || github.event.issue.title == 'pc-writer-task-create-once' || github.event.issue.title == 'pc-writer-task-recover-once' || github.event.issue.title == 'pc-writer-task-finalize-once' || github.event.issue.title == 'r181-protected-route-install' || github.event.issue.title == 'r181-source-shape-readonly' || github.event.issue.title == 'r181-saved-ledger-readonly' || github.event.issue.title == 'w03-r179-stored-handoff-readonly' || github.event.issue.title == 'w03-r179-guard-shape-readonly' || github.event.issue.title == 'w03-r179-readback-guard-install' || github.event.issue.title == 'w03-gmh-seven-history-manual-once' || github.event.issue.title == 'w03-gmh-seven-private-score-once' || github.event.issue.title == 'w03-gmh-seven-public-compat-readonly' || github.event.issue.title == 'w03-gmh-seven-d1-seed-readonly' || github.event.issue.title == 'w03-gmh-seven-collection-time-readonly' || github.event.issue.title == 'r181-primary-route-install' || github.event.issue.title == 'r181-existing-task-run-once' || github.event.issue.title == 'r47-existing-task-run-once' || github.event.issue.title == 'marketparquet-exact-task-retire-once' || github.event.issue.title == 'w03-r47-private-readback-once' || github.event.issue.title == 'w03-r48-private-readback-once' || github.event.issue.title == 'w03-r51-stored-date-readback-once' || github.event.issue.title == 'w01-census-m3-api-once') &&
+      (github.event.issue.title == 'qfr-r2-sqlite-append-once' || github.event.issue.title == 'pc-writer-source-install' || github.event.issue.title == 'pc-writer-task-create-once' || github.event.issue.title == 'pc-writer-task-recover-once' || github.event.issue.title == 'pc-writer-task-finalize-once' || github.event.issue.title == 'r181-protected-route-install' || github.event.issue.title == 'r181-source-shape-readonly' || github.event.issue.title == 'r181-saved-ledger-readonly' || github.event.issue.title == 'w03-r179-stored-handoff-readonly' || github.event.issue.title == 'w03-r179-guard-shape-readonly' || github.event.issue.title == 'w03-r179-readback-guard-install' || github.event.issue.title == 'w03-gmh-seven-history-manual-once' || github.event.issue.title == 'w03-gmh-seven-private-score-once' || github.event.issue.title == 'w03-gmh-seven-public-compat-readonly' || github.event.issue.title == 'w03-gmh-seven-d1-seed-readonly' || github.event.issue.title == 'w03-gmh-seven-collection-time-readonly' || github.event.issue.title == 'r181-primary-route-install' || github.event.issue.title == 'r181-existing-task-run-once' || github.event.issue.title == 'r47-existing-task-run-once' || github.event.issue.title == 'marketparquet-exact-task-retire-once' || github.event.issue.title == 'w03-r47-private-readback-once' || github.event.issue.title == 'w03-r48-private-readback-once' || github.event.issue.title == 'w03-r51-stored-date-readback-once' || github.event.issue.title == 'w01-census-m3-api-once') &&
       contains(github.event.issue.labels.*.name, 'pc-writer-b-install') &&
       github.run_attempt == 1
     concurrency:
@@ -55,6 +55,29 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: '"E:\ZGmini\runtime\node.exe" "%GITHUB_WORKSPACE%\writer-b-control\inflation-census-api-b\report.mjs"'
+      - name: Validate exact QFR R2 one-shot request and pinned source SHA
+        if: github.event.issue.title == 'qfr-r2-sqlite-append-once'
+        id: qfrr2request
+        run: '"E:\ZGmini\runtime\node.exe" "%GITHUB_WORKSPACE%\writer-b-control\writer-b\qfr-r2-sqlite-once.mjs" --validate-request'
+      - name: Checkout fixed exact QFR R1-R3 candidate source
+        if: github.event.issue.title == 'qfr-r2-sqlite-append-once' && steps.qfrr2request.outcome == 'success'
+        id: qfrr2source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ansqhd5774-Choi/zgmini
+          ref: ${{ steps.qfrr2request.outputs.sourceSha }}
+          path: qfr-r2-candidate
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Run exact QFR R2 source-pinned append and R3 stored readback once
+        if: github.event.issue.title == 'qfr-r2-sqlite-append-once' && steps.qfrr2source.outcome == 'success'
+        id: qfrr2run
+        run: '"E:\ZGmini\runtime\node.exe" "%GITHUB_WORKSPACE%\writer-b-control\writer-b\qfr-r2-sqlite-once.mjs"'
+      - name: Create-only sanitized QFR R2 result and originating Issue readback
+        if: always() && steps.control.outcome == 'success' && github.event.issue.title == 'qfr-r2-sqlite-append-once'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: '"E:\ZGmini\runtime\node.exe" "%GITHUB_WORKSPACE%\writer-b-control\writer-b\qfr-r2-sqlite-once-report.mjs"'
       - name: Approve exact manifest before candidate checkout
         if: github.event.issue.title == 'pc-writer-source-install'
         id: manifest
