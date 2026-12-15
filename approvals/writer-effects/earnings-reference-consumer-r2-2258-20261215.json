@@ -1,0 +1,41 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "741b36a62d6e869971e42803aea9d0ed2db2c244",
+  "preimageIssueNumber": 7591,
+  "preimageRequestId": "pc-2258-reference-consumer-r2-preimage-20261215-01",
+  "preimageManifestPath": "approvals/writer-preimage/earnings-reference-consumer-r2-2258-20261215.json",
+  "preimageManifestSha256": "9285dad68fa878459d166f9da0cfb2fbc2c459655e39646a1e482719f8daec7a",
+  "preimageExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "files": [
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": "bbaf2d0dedd9275e9b0b08f46c3854dac2cd1108c15e3894f9e95e5ec653aba4",
+      "candidateSha256": "90541125bfe1f1ab4055d97da32ef54bc953a6f4f79b2c769f03265c26d48cc7",
+      "insertions": [
+        {
+          "anchor": " attachStoredDomainScoreComparisons(body,storedHistory);",
+          "position": "after",
+          "text": " // Read-only reference cache: preserve scores and defer on missing/invalid cache.\n try{\n  const {readEarningsReferenceDisplay2258}=await import('./earnings-r5-reference-display-2258.mjs');\n  report.earningsReference=await readEarningsReferenceDisplay2258({base,body,storedHistory});\n }catch{\n  report.earningsReference={status:'REFERENCE_DISPLAY_UNAVAILABLE',productionWrites:0,publication:false};\n }\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/earnings-r5-reference-display-2258.mjs",
+      "change": "A",
+      "afterSha256": "cd8ebf42769f06fc5eac4598eb0bd71a69ffefaddb0d6d82e49d79e5d7fef39a"
+    },
+    {
+      "path": "lib/economic-earnings-stored-display-r4.mjs",
+      "change": "A",
+      "afterSha256": "f76475efc7fc881ffd91323056b5d86b6f97edfee82d78b82faad8bff3e2c1c2"
+    },
+    {
+      "path": "scripts/pc-writer/earnings-r5-reference-refresh-2258.mjs",
+      "change": "M",
+      "afterSha256": "d01e5918a8fcbfebde650165f4e42391f51250207bad60f538735beee5b643ca"
+    }
+  ]
+}
