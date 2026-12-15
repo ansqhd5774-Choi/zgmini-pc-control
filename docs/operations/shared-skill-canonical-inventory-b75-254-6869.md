@@ -1223,3 +1223,29 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Qatar adapter proves only a fixed historical mediator-contact assertion for 2026-10-06; it explicitly does not verify agreement, implementation or current state. R4 audit/event window counts stored verified events and explicitly cannot prove complete coverage or peace.
 - Eight related test/doc paths mapped; tests executed 0. No PC/local DB, public API, D1, model, score, watcher, schedule, publication or production operation.
 - Source double-fetch and pinned tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch304
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,399** |
+| MJS | **1,383** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,107** |
+
+- Batches B75~B304 반영. Batch304 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned tree SHA 8/8. R35 balanced diplomacy replay, reviewed Step6 signal validator, R3/R1 operational orchestrators, R13 main pipeline, R4 seven-day shadow trial, R2 isolated shadow DB runner and bounded source reader 정적 검토. 테스트 경로 다수 검색, 실행 0.
+- MJS 분모 3,485; 진행률 **1,383/3,485 = 39.69%**, 잔여 **2,102**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch304 상세 원장](./shared-skill-new-paths-batch304-6869.md).
+
+## Batch304 신규 조사 요약
+
+- 신규 Product MJS 8개: read-only R35 balanced replay, reviewed Step6 checkpoint validator, R3/R1 process orchestrators, R13 main collector/AI/score runner, R4 seven-day local shadow trial, R2 shadow-copy collector and bounded HTTP source reader.
+- 일반화 후보: immutable source-receipt replay, fixed rule/value allowlists, orchestrator sequence and child result aggregation, isolated DB backup, read-only DB + separate result ledger, bounded response reads/timeouts.
+- R35 replay is analysis-only for the input DB, but writes a separate JSON report and can expose event evidence; R4 seven-day trial writes a separate local ledger/lock even though SQLite input is read-only. Neither ran.
+- R3/R1 orchestrators and R13 main runner can collect external sources, mutate local checkpoints/decisions, use Ollama, and publish D1/score. They are not preview-safe merely because they have preview flags. None were invoked.
+- `boundedRead` is only a transport size/timeout helper and does not provide host allowlisting, rights, redirect or fact verification. `reviewed-flow` hash validates immutability, not correctness of human review.
+- Related test paths mapped; no dedicated R35 replay/orchestrator/R2 shadow/sources helper test found in targeted search. Tests executed 0.
+- No local DB, subprocess, network/provider, Ollama, D1, score, publication, workflow, schedule or production operation. Source double-fetch/tree SHA match 8/8; exact-path duplicate 0.
