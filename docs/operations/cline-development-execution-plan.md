@@ -214,3 +214,24 @@ The existing proposal-only SDK run now has an internal deadline of min(provider 
 - 최신 SDK timeout/abort Controller 운영 설치: 미완료.
 - 실PC SDK abort 실제 동작: 미완료.
 - #7080 최종 완료: 위 두 운영 항목 및 원장 갱신까지 완료한 뒤 판정.
+
+
+## 2026-12-16 KST — #7080 최종 완료 원장 (개발·운영 적용 DONE / 시운전 관찰)
+
+이 절이 위 과거 checkpoint의 미완료 계획을 대체한다. 과거 실행·실패·SHA 증거는 그대로 보존한다.
+
+- 완료 범위: 4-1~4-5 capability/request alignment, exact partial edits V2 + V1 compatibility, safe refs, SDK transcript validation, proposal-only/delivery recovery, bounded SDK abort and diagnostic propagation.
+- 실제 정상 모델 왕복 [#7526](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7526), Run 49363111167: actual Controller `97cf5872b1149c5077f0c5e1d76a61c2bacde021` (정정: #7505 설치 SHA가 이 요청의 actual SHA는 아님), qwen3:8b, 92615ms, 1 iteration, proposal stored/private readback. 사용자 승인 테스트 변경 zgmini PR #2310, Main CI 6989 pass / 0 fail. 이 증거는 최종 abort 설치본의 실제 모델 실행으로 소급하지 않는다.
+- #7372 syntax guard: PR #7374/#7377 merged, B #7381 SUCCEEDED; 최종 installed source에도 Node --check --input-type=module 유지.
+- #7428 read-only timeout diagnosis: PR #7431/#7435 merged, B #7439 SUCCEEDED; A #7441 PASS, providerTimeout VALUE_NOT_FOUND, Ollama reachable and target model installed. 설정 override 가설을 사실로 확정하지 않는다.
+- #7393 SDK deadline: PR #7610 merged `44ed3826ebda21d4e0998ac1bf847d48f3ca422a`; 274 Cline tests / 272 pass / 0 fail / 2 skip. PR #7395/#7605 closed superseded. Workflow 고정 blob 변경에 의한 이전 CI 실패는 수정 완료, 검사 완화 없음.
+- #7616 independent A PASS, preimage `2be76cef5a08720a6cc38e674a5ecdc0df8ed97f`. 기존 3파일 계획은 Child/Host stage 전달을 포함한 5파일로 정정. Target `bf85f35fa76b058d800231666ef71f74defa2289` direct single-parent overlay, source Main `8cee438bd61cd27368b4dad79f80586a354a4d2a`와 5개 blob 일치.
+- PIN/Manifest PR #7617 4 CI PASS, merged `ca5489680da079cf805ddd76711bf069db51d536`. Allowlist fingerprint `0ba43b014866c4a45085eb7f74fde3b06037a8d2245ea09d86ff7e9c2efccfc0`; raw manifest SHA256 `098f6f4e4d7482cd67862e5af08fa487205740785f15ca98c0b6169a4ee622c5`.
+- [B #7618](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7618#issuecomment-7740056484) SUCCEEDED, APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED, target=actual `bf85f35fa76b058d800231666ef71f74defa2289`, protectedStateUnchanged=true, workflowEnabled=true, report upload verified, recovery=null.
+- [정규 postcheck #7619](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7619), Run 49575614906 PASS at same SHA, protected before/after SHA equal, operationalWrites/providerCalls/d1Writes=0. [독립 postcheck #7620](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7620#issuecomment-7740090429) PASS, same actual SHA, technical return COMPLETE. Core publication gaps unrelated to Cline installation are not claimed fixed.
+
+### 운영 인계 및 시운전 기준
+- 기존 pc-job-request --prepare/--submit, requiredStages=proposal, exact source/manifest pins, private delivery recovery 사용. 제안은 검토 대상이며 apply/test/PR/deploy 자동 완료로 취급하지 않는다.
+- SDK 170s / settle grace 10s / provider 180s / Host 195s. 실제 deadline expiry on production SDK: UNVERIFIED (시운전 관찰). Deterministic mocked abort tests PASS, deployed source and postcheck PASS. No assertion of actual live abort or universal fault-free operation.
+- 기존 요청 계약에는 timeout injection이 없다. 인위적 장애, 모델 반복 호출, 운영 설정 변경, 새 감시 예약을 종결 조건으로 삼지 않는다. 사용자 요청에 따라 개발·운영 설치 종료, 실제 장애 발생 시 기존 결과 원장으로 별도 접수·원인 분석.
+- 정상 사용을 계속한다. 동일 설치/검증 재실행 불필요. 과거 terminal 실패는 보존하고 상태를 성공으로 바꾸지 않는다. 실제 신규 장애가 발견되면 해당 requestId/actual SHA/stage/code 및 기존 증거를 사용한다.
