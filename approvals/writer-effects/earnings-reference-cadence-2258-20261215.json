@@ -1,0 +1,23 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "2682644b0b0da0cf24405f2ddb90699fb29f407e",
+  "preimageIssueNumber": 7583,
+  "preimageRequestId": "pc-2258-reference-cadence-preimage-20261215-01",
+  "preimageManifestPath": "approvals/writer-preimage/earnings-reference-cadence-2258-20261215.json",
+  "preimageManifestSha256": "78a72485005b8a34c112aafb8728d1058a9dc573792485a98533d610355cdd07",
+  "preimageExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "files": [
+    {
+      "afterSha256": "43dadb3c9629bea1cdb9f56d694e5b6cdd7b12151f4b4b04bc4824d287d4729d",
+      "change": "M",
+      "path": "scripts/pc-writer/core-release-native.mjs"
+    },
+    {
+      "afterSha256": "8c1c35ef8b7f61563e40115b368d3ca2c9d3b71e69afd083440d7c179ca378ee",
+      "change": "M",
+      "path": "scripts/pc-writer/earnings-r5-reference-native-supervisor-2258.mjs"
+    }
+  ]
+}
