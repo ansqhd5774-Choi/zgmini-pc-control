@@ -97,7 +97,7 @@ function checkPathScope(){
  }
  const st=lstatRegular(DB_PATH,100);
  const real=fs.realpathSync.native(DB_PATH).toLowerCase();
- if(real!=='e:\\zgmini\\data\\pc-writer\\storage\\core.sqlite')
+ if(real!=='e:\zgmini\data\pc-writer\storage\core.sqlite')
   fail('QFR_PUBLIC_B_SQLITE_PATH_MISMATCH');
  return {sqliteBytes:st.size};
 }
@@ -108,7 +108,7 @@ function readTaskXml(){
  if(raw.error||raw.status!==0||!Buffer.isBuffer(raw.stdout))
   fail('QFR_PUBLIC_B_TASK_DEFINITION_UNVERIFIED');
  const xml=decodeTaskXmlBytes(raw.stdout);
- if(!/<Task\\b/i.test(xml)||!/<Actions(?:\\s[^>]*)?>/i.test(xml)||xml.length>131072)
+ if(!/<Task\b/i.test(xml)||!/<Actions(?:\s[^>]*)?>/i.test(xml)||xml.length>131072)
   fail('QFR_PUBLIC_B_TASK_DEFINITION_UNVERIFIED');
  return crypto.createHash('sha256').update(raw.stdout).digest('hex');
 }
@@ -149,7 +149,7 @@ function validateCandidate(root,request){
  const controlHead=run(fixedGit(),['-C',controlRoot,'rev-parse','HEAD'],{timeout:15000});
  if(controlHead!==process.env.GITHUB_SHA)fail('QFR_PUBLIC_B_CONTROL_SOURCE_SHA_MISMATCH');
  const controlOrigin=run(fixedGit(),['-C',controlRoot,'config','--get','remote.origin.url'],{timeout:15000});
- if(!/github\\.com[:/]ansqhd5774-Choi\\/zgmini-pc-control(?:\\.git)?$/i.test(controlOrigin))
+ if(!/github\.com[:/]ansqhd5774-Choi\/zgmini-pc-control(?:\.git)?$/i.test(controlOrigin))
   fail('QFR_PUBLIC_B_CONTROL_ORIGIN_MISMATCH');
  const candidate=path.resolve(root,'qfr-product');
  const expected=path.resolve(root,'qfr-product');
@@ -303,7 +303,7 @@ function formatReport(v,runUrl){
 
 function appendJournal(file,phase,details={}){
  const row={at:new Date().toISOString(),phase,...details};
- const bytes=Buffer.from(JSON.stringify(row)+'\\r\\n');
+ const bytes=Buffer.from(JSON.stringify(row)+'\n');
  const fd=fs.openSync(file,'a');
  try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
 }
