@@ -1,0 +1,37 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "610863d16fc2b47d400a60daba1c109814562256",
+  "targetSha": "32dc75ff3dfeaef585e540537cbc383fcf437f88",
+  "sourceMainSha": "c9cc2ee715443828536682935b855e6bda28d288",
+  "targetBranch": "codex/7080-sdk-abort-runtime-overlay-20261215",
+  "customPaths": [
+    "controller/cline-development-child.mjs",
+    "controller/cline-development-host.mjs",
+    "controller/cline-development-sdk-integrity.mjs",
+    "controller/cline-development-sdk.mjs",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/cline-development-child.mjs",
+      "sha256": "cdbe1c86e7e6eb6fe0975ff2c2c5a9e7e2dd0a4a543782fe6d9b5aaea1fa3c7f"
+    },
+    {
+      "path": "controller/cline-development-host.mjs",
+      "sha256": "9d500ab26d62bb6e0a93df4310be8a5e01add0c2d79fa093b575f82608036944"
+    },
+    {
+      "path": "controller/cline-development-sdk-integrity.mjs",
+      "sha256": "9054a3e3d73f5efc3972c5cfef3d027041a4efc99573134d76248f196c20ad3d"
+    },
+    {
+      "path": "controller/cline-development-sdk.mjs",
+      "sha256": "2739063f0de42ab5773037043f8f953a069b2ed693f4b93580ff1336611e0524"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "5c1d95c3ccaa4294ab928f638766ad7e7e8b5ed5dc6b05fd4be21b5a38d8d284"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/1"
+}
