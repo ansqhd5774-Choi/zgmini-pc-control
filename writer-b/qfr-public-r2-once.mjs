@@ -94,10 +94,15 @@ function checkPathScope(){
  return {sqliteBytes:st.size};
 }
 function readTaskXml(){
- const raw=run(fixedBinary('schtasks'),['/Query','/TN',TASK_NAME,'/XML']);
- if(!/<Task\b/i.test(raw)||!/<Actions(?:\s[^>]*)?>/i.test(raw)||raw.length>131072)
+ const raw=spawnSync(fixedBinary('schtasks'),['/Query','/TN',TASK_NAME,'/XML'],{
+  encoding:null,shell:false,windowsHide:true,timeout:30000,maxBuffer:256*1024,
+  stdio:['ignore','pipe','pipe']});
+ if(raw.error||raw.status!==0||!Buffer.isBuffer(raw.stdout))
   fail('QFR_PUBLIC_B_TASK_DEFINITION_UNVERIFIED');
- return crypto.createHash('sha256').update(raw,'utf8').digest('hex');
+ const xml=decodeTaskXmlBytes(raw.stdout);
+ if(!/<Task\\b/i.test(xml)||!/<Actions(?:\\s[^>]*)?>/i.test(xml)||xml.length>131072)
+  fail('QFR_PUBLIC_B_TASK_DEFINITION_UNVERIFIED');
+ return crypto.createHash('sha256').update(raw.stdout).digest('hex');
 }
 function taskProbe(controlRoot){
  const script=path.join(controlRoot,PROBE_RELATIVE);
@@ -284,7 +289,7 @@ function formatReport(v,runUrl){
 
 export async function runQfrPublicR2Once({eventPath=process.env.GITHUB_EVENT_PATH,
  workspace=process.env.GITHUB_WORKSPACE,env=process.env}={}){
- let request=null,output=null,result=null,runId=env.GITHUB_RUN_ID,applyStarted=false;
+ let request=null,output=null,result=null,runId=env.GITHUB_RUN_ID,applyStarted=false,idleSamples=0;
  try{
   if(!eventPath||!workspace||env.GITHUB_REPOSITORY!==CONTROL||
    env.GITHUB_EVENT_NAME!=='issues'||env.GITHUB_EVENT_ACTION!=='opened'||
@@ -303,7 +308,8 @@ export async function runQfrPublicR2Once({eventPath=process.env.GITHUB_EVENT_PAT
   if(!fs.existsSync(NODE))fail('QFR_PUBLIC_B_NODE_RUNTIME_MISSING');
   const taskXmlSha256=readTaskXml();
   assertNoLocks();
-  await awaitCoreQuiet(path.resolve(workspace,'qfr-control'));
+  const quiet=await awaitCoreQuiet(path.resolve(workspace,'qfr-control'));
+  idleSamples=quiet.samples;
   assertCoreQuietNow(path.resolve(workspace,'qfr-control'));
   const beforeTaskSha=readTaskXml();
   if(beforeTaskSha!==taskXmlSha256)fail('QFR_PUBLIC_B_TASK_DEFINITION_DRIFT');
@@ -344,7 +350,7 @@ export async function runQfrPublicR2Once({eventPath=process.env.GITHUB_EVENT_PAT
    const previewExec=executeNode(r3,[],childEnv);
    const preview=readScriptReceipt(scriptRoot,previewExec.stdout,'EARNINGS_CENSUS_QFR_R3_STORED_PREVIEW_READONLY');
    result={...summarize({request,preflight,apply:applyReceipt,preview,
-     taskXmlSha256,quietSamples:2,runId}),
+     taskXmlSha256,quietSamples:idleSamples,runId}),
      schema:'ZGMINI_QFR_PUBLIC_APPEND_RESULT_V1',issueNumber:request.issueNumber,
      requestId:request.requestId};
    writeResult(output,result);
