@@ -65,7 +65,8 @@ test('effect contract is limited to the exact QFR SQLite source and no D1/UI/sco
  const source=fs.readFileSync(new URL('./qfr-public-r2-once.mjs',import.meta.url),'utf8');
  for(const value of [
   "SOURCE_ZIP_SHA='b2cfcf3c75561c4df5aaf597aa5a3dd736734069fa08189bbf61d76c0ceb9a90'",
-  "E:/ZGmini/data/pc-writer/storage/core.sqlite",
+  "DATA_ROOT='E:/ZGmini/data/pc-writer'",
+  'core.sqlite',
   "E:/ZGmini/data/pc-writer/local-cycle.lock",
   "E:/ZGmini/data/pc-writer/writer-source-install.lock",
   '--confirm-census-qfr-sqlite-append',
