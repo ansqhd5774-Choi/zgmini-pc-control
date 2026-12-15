@@ -1989,3 +1989,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2207/3,485 = 63.33%, 잔여 1278. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch407 상세 원장](./shared-skill-new-paths-batch407-6869.md).
 - Research isolation, calendar normalization, stored history, scoped UI parity and one-time compatibility refresh. Tests executed 0.
+
+## 최신 집계 — Batch408
+
+- 전체 2231, MJS 2215, 비-MJS 16, Controller 292, Product 1939.
+- MJS 2215/3,485 = 63.56%, 잔여 1270. 신규 8개, 중복 0, source double-fetch SHA 8/8 and pinned tree SHA recorded.
+- [Batch408 상세 원장](./shared-skill-new-paths-batch408-6869.md).
+- Calendar completeness, identity-bound replay, private diagnostics, shadow isolation and rendered HTML checks. Tests executed 0.
