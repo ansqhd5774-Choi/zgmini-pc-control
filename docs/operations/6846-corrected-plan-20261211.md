@@ -1,6 +1,6 @@
 # #6846 정정 계획 R3-04 — 2026-12-16 KST
 
-> R3-03을 대체하는 최신 총괄 계획이다. 과거 계획·실행 기록·원자료는 보존한다. 상위 #6846은 2026-12-12 CLOSED이나 후속 #6876, zgmini#2269은 OPEN, PR #7630/#7631은 Main MERGED이므로 부모 종료를 전체 완료로 해석하지 않는다.
+> R3-03을 대체하는 최신 총괄 계획이다. 과거 계획·실행 기록·원자료는 보존한다. 상위 #6846은 2026-12-12 CLOSED이나 후속 #6876, zgmini#2269은 OPEN이다. PR #7630/#7631/#7640은 Main MERGED이며 Legacy B 요청 #7642는 처리 대기다. 부모 종료를 전체 완료로 해석하지 않는다.
 >
 > **통합 진행률: 20/35 관문 = 57.1%.** 동일 가중치 7개 트랙 × 5개 관문(증거·원인 / 설계·소스 / 회귀 CI / Main 반영 및 필요한 운영 승인·적용 / 실제 운영·자연 실행 PASS). 상세 근거는 6846-progress-ledger-20261215.md, 실행 체크리스트는 6846-remaining-work-20261215.md 참조.
 
@@ -23,7 +23,7 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 
 | 트랙 | 완료 관문 | 진행률 | 현재 판정 |
 |---|---:|---:|---|
-| Legacy 영수증 | 4/5 | 80% | #7630 진단 코드 Main 병합, 동일 Reader/test Blob CI 4/4 검증 / 운영 Reader 설치와 A 재판독 미완료 |
+| Legacy 영수증 | 4/5 | 80% | #7630 Reader Main 병합, #7640 승인 메타데이터 수정 Main 병합, #7641 현행 설치 SHA PASS / #7642 B 설치 및 신규 A proof 대기 |
 | Archive 전환 (#6876) | 1/5 | 20% | SOURCE_SHA_CHANGED 및 반환 계약 조사 / Owner-PC 계보·승인·자연 실행 미완료 |
 | R38 (#2269) | 1/5 | 20% | Source inventory 및 읽기 전용 패킷 준비 / 실제 설치·receipt 증거 미수신 |
 | Runner 06 | 4/5 | 80% | #6851 및 #7631 테스트 변경 Main 반영, Windows 130 assertion·CI 4/4 PASS / 실시간 연결 미완료 |
@@ -39,7 +39,7 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - Controller update #7521: target=actual 97cf5872b1149c5077f0c5e1d76a61c2bacde021, SUCCEEDED; 보호 상태 불변 및 결과 파일 업로드 확인.
 - Postcheck #7522: CORE_READONLY_DIAGNOSIS PASS; 운영/provider/D1 쓰기 0, SQLite 미개방.
 - 실제 read-only A #7524: STATE_UNKNOWN / LEGACY_RECEIPT_ENVELOPE_INVALID. 완료된 return contract는 영수증 PASS를 뜻하지 않는다. #7524 및 과거 #7184 재실행 금지.
-- PR #7630: Legacy envelope 진단 Reader + 테스트 2파일을 Main에 병합(merge commit 7cd006a8229dafe39716cf2a2ad55ad3e1d62ff9). 두 파일 Blob은 이전 #7628에서 CI 검증된 동일 Blob과 동일하며, 이에 해당하는 workflow 4/4 SUCCESS. 운영 Controller에는 아직 미설치.
+- PR #7630: Legacy envelope 진단 Reader + 테스트 2파일을 Main에 병합(merge commit 7cd006a8229dafe39716cf2a2ad55ad3e1d62ff9). 두 파일은 기존 exact-blob CI 4/4 검증본과 동일하다. 운영 Controller 반영은 별도 B 단계다.
 - Archive: #6876 OPEN. R5-11 predicate 21/21은 구조 시험이며 운영 실행 결속 증거가 아니다. 실제 Owner-PC sidecar/receipt/Native lineage 미확정.
 - R38: zgmini#2269 OPEN. 12월 12일 패킷은 준비됐지만 실제 Owner-PC JSON 및 R20/R21/R22 파일·manifest·lock·R23 실행계보 미수신.
 - Runner: #6851 MERGED. #7631 테스트 전용 변경 Main 병합(2199290fe3880b2e3190d304a2f504f6ea52950f); exact-head Windows 130 assertions 및 CI 4/4 SUCCESS. 실제 Runner 06 연결은 UNKNOWN.
@@ -83,10 +83,18 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - Legacy 및 Runner의 Main 통합 관문 G4를 완료로 반영하여 전체 점수를 20/35 = 57.1%로 갱신. 양 트랙 G5 실제 운영 관측은 OPEN.
 
 
-## 9. 2026-12-16 Legacy 운영 overlay 접수 상태
+## 9. 2026-12-16 Legacy Reader overlay 최신 정합성 및 B 상태
 
-- 최신 성공 설치 이력은 #7618, target=actual `bf85f35fa76b058d800231666ef71f74defa2289`; postchecks #7619 and independent A #7620 PASS. 이것을 현재 installed preimage로 사용한다. 이전 #7534/#7535의 `2be76...`는 superseded baseline이다.
-- Selective target branch `codex/6846-legacy-reader-overlay-bf85-20261216`; target `501284a28dd1411c94721bc2c00fcf5e68463934`, installed-preimage compare 1 ahead / 0 behind, exact changed path one: `controller/legacy-core-invocation-readonly.mjs`. Existing operation dispatch/config and fixed-read/core-identity helper blobs already match installed baseline.
-- Exact update manifest `approvals/controller-updates/501284a28dd1411c94721bc2c00fcf5e68463934.json`; raw SHA-256 `35096d85242f10e45b7337faf52f39cf850088d5c4136509d45aa7fee3283e3d`. Selective pin parity and one-file fingerprint readback verified.
-- Canonical request #7634 / requestId `pc-update-6846-legacy-reader-20261216-01` submitted once. Latest poll: issue OPEN, progress/result comments absent. Thus PENDING, not installed/succeeded. Do not replay or create duplicate.
-- Overall project remains 20/35 = 57.1%. Legacy G4 remains Main-integrated; G5 actual installed Reader and live A proof remain OPEN.
+### 소스·승인 메타데이터
+- Reader 진단 소스 PR #7630은 Main MERGED (merge commit `7cd006a8229dafe39716cf2a2ad55ad3e1d62ff9`). 6개 envelope predicate별 sanitized fail code 및 회귀시험이 포함된다.
+- 운영 target은 `501284a28dd1411c94721bc2c00fcf5e68463934`; installed preimage `bf85f35fa76b058d800231666ef71f74defa2289`의 직접 자식이며 변경 파일은 `controller/legacy-core-invocation-readonly.mjs` 1개다.
+- 첫 B 요청 #7634는 `UPDATE_FILE_SHA256_INVALID`로 실행 전 차단됐다. 원인은 manifest의 allowFiles.sha256에 Git blob SHA-1 40자리를 raw-file SHA-256 64자리 대신 사용한 것이다. 실제 raw Reader SHA-256은 `0b84010016f344c88b3c1adeace478365869b8ce56077a96a6ff02a4b719e0c8`이다. #7634는 terminal BLOCKED 이력으로 보존하며 replay하지 않는다.
+- PR #7640은 manifest/pin 두 파일의 해시와 selective-source provenance를 수정해 Main에 병합됐다 (merge commit `a8e2ef3adb93bbeef7c77d3cb9b2c8ca3e935040`). 수정 raw manifest SHA-256 `98eb7011701151a62e9a653dc0ecaa59d0644194a15c3b9e6d21990e86ccd116`, allow-file fingerprint `5365f95f184120f01c7718e88ec92b629dd2a8cb299a1abec15f186025c695f5`. Pin/manifest의 preimage, target, sourceMainSha, approvalRef, file SHA가 Main 재조회에서 모두 일치.
+- PR #7640 exact-head 승인 preflight, Intake, Development, Agent Handoff CI 4/4 SUCCESS. 승인 preflight는 6 tests PASS / 0 fail 및 import closure 98 modules PASS. 병합 후 Approval Event Intake 및 Independent CAS Source Tests도 SUCCESS.
+
+### 현행 설치 preimage와 요청
+- 새 read-only Controller A #7641은 `OPERATING_AUDIT_READONLY_VERIFIED` PASS, actualExecutionSha `bf85f35fa76b058d800231666ef71f74defa2289`를 확인했다. Watchdog/standby pair, supervisor, postcheck ledger, runner smoke ledger, controller file evidence VERIFIED; operational/provider/D1 writes 0, SQLite unopened. [#7641 result](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7641#issuecomment-7742908989)
+- 이전 B 이력 #7618 SUCCEEDED와 #7619/#7620 PASS는 동일 preimage의 이전 시점 증거다. #7641은 #7634 이후 현행 preimage를 재확인한 최신 관측이다.
+- 올바른 manifest SHA-256과 고유 requestId를 사용하는 새 B #7642를 단회 접수했다: `pc-update-68460000-0000-4000-8000-202612160002`, target `501284...`, label `pc-maintenance` + `pc-controller-update` + `pc-independent`. 이 시점에는 접수·실행 댓글이 아직 없어 **PENDING**으로 기록한다. 중복 접수 금지.
+- #7642 성공 이후 target=actual, protected state unchanged, workflow enabled, report JSON/TXT upload 및 fresh postcheck `CORE_READONLY_DIAGNOSIS PASS`를 확인해야 한다. 그 후에만 신규 고유 read-only A `legacy-core-invocation-proof-readonly` 1회 실행해 세부 envelope code를 판독한다. #7524/#7184 replay 금지.
+- 전체 진행률은 여전히 **20/35 = 57.1%**다. Legacy G4(Main source 및 승인 metadata 통합)는 완료됐으나 G5(운영 Reader 설치 후 신규 A proof)는 아직 미완료다.
