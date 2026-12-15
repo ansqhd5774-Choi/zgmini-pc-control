@@ -1793,3 +1793,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1983/3,485 = 56.90%, 잔여 1502. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch379 상세 원장](./shared-skill-new-paths-batch379-6869.md).
 - HTTPS guards, diff-base and path validation, refresh monotonicity, isolated launcher fixtures and sanitized failure evidence. Tests executed 0.
+
+## 최신 집계 — Batch380
+
+- 전체 2007, MJS 1991, 비-MJS 16, Controller 292, Product 1715.
+- MJS 1991/3,485 = 57.13%, 잔여 1494. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch380 상세 원장](./shared-skill-new-paths-batch380-6869.md).
+- Exact stored-row provenance, coverage-aware counts, observed-session windows, derived publication and quota-stop preservation. Tests executed 0.
