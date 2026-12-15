@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B265 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B266 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -53,6 +53,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,071/3,485 = 30.73%**, 잔여 **2,414**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch265 상세 원장](./shared-skill-new-paths-batch265-6869.md).
+
+## 최신 집계 — Batch266
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,095** |
+| MJS | **1,079** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **803** |
+
+- Batches B75~B266 반영. Batch266 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원 테스트 6개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,079/3,485 = 30.96%**, 잔여 **2,406**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch266 상세 원장](./shared-skill-new-paths-batch266-6869.md).
 
 ## 정정 결과
 
@@ -221,5 +237,17 @@ Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/wor
 - 재사용 후보는 증거 roster freshness aggregation, bounded HTTP parsing, as-of 선택, missing-component fail-closed 패턴이다. 공식 방법론·임계값·공급자 정책은 공통 스킬로 분리하지 않는다. 운영 승인/배포 없음.
 - 누적: **1,087 unique paths** (Controller292 / Product795); MJS **1,071**, non-MJS16; MJS-only coverage **1,071/3,485 = 30.73%**, remaining **2,414**. Duplicate register 83 paths / 98 extra occurrences.
 - [Batch265 상세 원장](./shared-skill-new-paths-batch265-6869.md).
+
+Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch266 신규 조사 요약
+
+- 신규 Product MJS 8개: Stagflation S2.1 input display, latest provisional calculator, provisional record validator, baseline stored-data calculator; Supply Shock R9; EarningsAPI calendar collector, private projection, own-site HTML display.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 지원 테스트 6개 정적 검토, 실행 0. S2.1, provisional, input/publication, D+30 calendar 계약은 직접/근접 테스트가 있다. Latest-record validator와 supply R9, EarningsAPI private projection에는 이번 범위에서 전용 직접 테스트 근거가 부족했다.
+- 재사용 패턴 후보는 schema allowlist validation, timestamp/observation validation, bounded window selection, duplicate detection, provisional/confirmed status separation이다. S2.1·Supply R9 계산방법론은 유지. EarningsAPI의 PC-private·rights·비공개·미확정 제약은 공통 권한으로 확대하지 않는다.
+- 누적: **1,095 unique paths** (Controller292 / Product803); MJS **1,079**, non-MJS16; MJS-only coverage **1,079/3,485 = 30.96%**, remaining **2,406**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch266 상세 원장](./shared-skill-new-paths-batch266-6869.md).
 
 Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/workflow/schedule/configuration changes.
