@@ -2157,3 +2157,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2399/3,485 = 68.84%, 잔여 1086. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch431 상세 원장](./shared-skill-new-paths-batch431-6869.md).
 - Operator admission, postcheck coverage, series normalization, stored snapshot reading, checkpoint and request/write accounting. Temporary Canary references only. Tests executed 0.
+
+## 최신 집계 — Batch432
+
+- 전체 2423, MJS 2407, 비-MJS 16, Controller 292, Product 2131.
+- MJS 2407/3,485 = 69.07%, 잔여 1078. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- [Batch432 상세 원장](./shared-skill-new-paths-batch432-6869.md).
+- Forward-only update, lease cleanup, date admission, time-series normalization, duplicate rejection, scheduler status separation and provider validation. Tests executed 0.
