@@ -5,7 +5,7 @@
   "allowFiles": [
     {
       "path": "controller/legacy-core-invocation-readonly.mjs",
-      "sha256": "2f174935928779409b0278b341ebcda0e93d4822"
+      "sha256": "db51fb236c5e68e4b1b5124479fb7f49f95b421d8afb52c5eb96f5553d4a9821"
     }
   ],
   "purpose": "pc-controller-maintenance",
@@ -19,12 +19,12 @@
   "approval": {
     "grade": "B",
     "scope": "PC_CONTROL_CONTROLLER_UPDATE",
-    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/501284a28dd1411c94721bc2c00fcf5e68463934"
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/845a2acbabccbd41df01dea17c569040ab4af15e"
   },
   "checks": {
     "targetSha": "501284a28dd1411c94721bc2c00fcf5e68463934",
     "status": "PASS",
-    "manifestSha256": "6d55c9ff4711dc45f9f611ec6d123fedfaae6895b8b8a70da2c257042ff331aa"
+    "manifestSha256": "367d0cace4bd97836c7c507a99a7cc78ce5f43d5955c044410c012c391acc881"
   },
   "backup": {
     "strategy": "VERSIONED_SNAPSHOT",
