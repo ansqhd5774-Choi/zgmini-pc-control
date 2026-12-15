@@ -1730,3 +1730,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1911/3,485 = 54.84%, 잔여 1574. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch370 상세 원장](./shared-skill-new-paths-batch370-6869.md).
 - Strict missing propagation, research/scoring separation, calendar anchors, scoped notices and filing candidate identity guards. Tests executed 0.
+
+## 최신 집계 — Batch371
+
+- 전체 1935, MJS 1919, 비-MJS 16, Controller 292, Product 1643.
+- MJS 1919/3,485 = 55.06%, 잔여 1566. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch371 상세 원장](./shared-skill-new-paths-batch371-6869.md).
+- Filing provenance, denominator guards, correction-aware feed ingestion, checkpoint integrity and immutable chart transforms. Tests executed 0.
