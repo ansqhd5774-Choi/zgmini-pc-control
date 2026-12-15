@@ -29,6 +29,16 @@ function cycleRecord(){
    writer:{coreCycleId:cycleId,source,at:writerAt,status:'VERIFIED_WITH_GAPS'}},
   progressive:{enabled:true,earlyExit:1,auxiliaryStatus:'COMPLETE',
    finalSkipped:false,reason:'AUXILIARY_INPUTS_CHANGED',
+   earlyWriterOutcome:{schema:'CORE_WRITER_CHILD_OUTCOME_V1',receiptState:'READY',
+    processExitCode:1,processSignal:null,processError:null,receiptStatus:'VERIFIED_WITH_GAPS',
+    receiptError:{reason:'LOCAL_PUBLICATION_FAILED'},coreCycleMatches:true,sourceMatches:true,
+    failureCount:1,failures:[{id:'market-publication',reason:'D1_READBACK_FAILED'}],
+    failuresTruncated:false,stdoutSha256:'c'.repeat(64)},
+   finalWriterOutcome:{schema:'CORE_WRITER_CHILD_OUTCOME_V1',receiptState:'READY',
+    processExitCode:1,processSignal:null,processError:null,receiptStatus:'VERIFIED_WITH_GAPS',
+    receiptError:null,coreCycleMatches:true,sourceMatches:true,failureCount:1,
+    failures:[{id:'market-publication',reason:'D1_READBACK_FAILED'}],
+    failuresTruncated:false,stdoutSha256:'d'.repeat(64)},
    stageTiming:{totalMs:60000,earlyPublicationMs:20000,auxiliaryMs:10000,
     checkpointMs:1000,finalPublicationMs:29000}},
   stdout:'MUST_NOT_ESCAPE',stderr:'SECRET_TOKEN_DO_NOT_ESCAPE'};
@@ -83,6 +93,12 @@ test('projects same-cycle publication stage and sanitized writer failure only',(
   assert.equal(result.cycle.collectionExit,0);
   assert.equal(result.cycle.publicationExit,1);
   assert.equal(result.progressive.reason,'AUXILIARY_INPUTS_CHANGED');
+  assert.equal(result.progressive.earlyWriterOutcome.bound,true);
+  assert.equal(result.progressive.earlyWriterOutcome.processExitCode,1);
+  assert.equal(result.progressive.earlyWriterOutcome.receiptStatus,'VERIFIED_WITH_GAPS');
+  assert.equal(result.progressive.earlyWriterOutcome.failures[0].code,'D1_READBACK_FAILED');
+  assert.equal(result.progressive.finalWriterOutcome.bound,true);
+  assert.equal(result.progressive.finalWriterOutcome.stdoutSha256,'d'.repeat(64));
   assert.equal(result.writer.failures[0].id,'market-publication');
   assert.equal(result.writer.failures[0].code,'D1_READBACK_FAILED');
   assert.equal(result.providerCalls,0);
@@ -203,4 +219,38 @@ test('accepts the exact #7488 nine-key request body under the scoped request con
  };
  assert.equal(Object.keys(exactRequest).length,9);
  assert.equal(validateRequest(exactRequest,policy),exactRequest);
+});
+
+
+test('unbound early Writer outcomes expose no failure detail',()=>{
+ const f=fixture();
+ try{
+  const p=path.join(f.writerRoot,'local-cycle-last-run.json');
+  const c=cycleRecord();
+  c.progressive.earlyWriterOutcome.sourceMatches=false;
+  fs.writeFileSync(p,JSON.stringify(c));
+  const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
+  assert.equal(result.progressive.earlyWriterOutcome.bound,false);
+  assert.deepEqual(result.progressive.earlyWriterOutcome.failures,[]);
+  assert.equal(result.progressive.earlyWriterOutcome.failureCount,null);
+  assert.equal(result.progressive.finalWriterOutcome.bound,true);
+ }finally{f.cleanup();}
+});
+
+test('malformed Writer child outcomes remain incomplete and cannot leak untrusted fields',()=>{
+ const f=fixture();
+ try{
+  const p=path.join(f.writerRoot,'local-cycle-last-run.json');
+  const c=cycleRecord();
+  c.progressive.earlyWriterOutcome={schema:'CORE_WRITER_CHILD_OUTCOME_V1',
+   receiptState:'READY',coreCycleMatches:true,sourceMatches:true,
+   failures:[{id:'market-publication',reason:'PRIVATE_SECRET_TEXT',message:'DO_NOT_RETURN'}],
+   message:'DO_NOT_RETURN'};
+  fs.writeFileSync(p,JSON.stringify(c));
+  const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
+  assert.equal(result.progressive.earlyWriterOutcome.bound,true);
+  assert.equal(result.progressive.earlyWriterOutcome.failures[0].code,'UNCLASSIFIED_FAILURE');
+  assert.equal(JSON.stringify(result).includes('DO_NOT_RETURN'),false);
+  assert.equal(JSON.stringify(result).includes('PRIVATE_SECRET_TEXT'),false);
+ }finally{f.cleanup();}
 });
