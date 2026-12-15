@@ -1122,3 +1122,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - `install.mjs` creates the retired `ZGMINI-PC-Iran-Progress-R13` scheduled task and must not be used to restore it. `install-reference-flow.mjs` mutates an existing launcher and likewise requires separate authorization. News-analysis publication writes a dedicated D1 key only in publish mode; no file or remote DB was accessed.
 - Five related test files and five docs statically inspected; tests executed 0. No feed/GDELT/Ollama/API/PC/SQLite/schtasks/D1/publication/workflow/schedule/production action.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch300
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,367** |
+| MJS | **1,351** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,075** |
+
+- Batches B75~B300 반영. Batch300 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. Independent Windows News Analysis task planner, R46 PC→R41 D1 metadata collector/publisher, R25 article audit, R26 private candidate cache, GOV.UK discovery, display-cache I/O/maintenance and R24 multisource candidate audit 정적 검토. 관련 테스트 6개 및 문서 4개 확인, 실행 0.
+- MJS 분모 3,485; 진행률 **1,351/3,485 = 38.77%**, 잔여 **2,134**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch300 상세 원장](./shared-skill-new-paths-batch300-6869.md).
+
+## Batch300 신규 조사 요약
+
+- 신규 Product MJS 8개: independent news-analysis Windows task planner, R46 news collect/publish, R25 article metadata/body auditor, R26 private candidate collection cache, GOV.UK first-publication discovery, atomic display-cache I/O, explicit display cache maintenance/apply/publish, R24 multi-source news candidate audit.
+- 일반화 후보: explicit inspect/apply task registration, no-overwrite schedule creation, publisher host allowlist, first-published vs updated distinction, bounded response/concurrency, rights-gated content pipeline, atomic cache replace/readback, staged D1 upsert and ambiguous outcome reconciliation.
+- Feed discovery and article metadata review do not establish licence or public display permission. R25/R26 candidates remain rightsVerified=false/displayEligible=false; separately reviewed rights receipt is mandatory before public display.
+- R46 performs existing R41 D1 metadata writes and public API readback only when qualified rows are present. Task planner `--apply` creates a new independent 10-minute Windows task. R26 `--collect` writes private PC cache. Display maintenance `--apply` mutates local cache and `--publish` writes D1. None executed.
+- Retired `ZGMINI-PC-Iran-Progress-R13` was not restored or modified. No PC task/cache/SQLite, provider/API, D1, score, public publication or production operation occurred.
+- Six related test files and four docs statically inspected; tests executed 0. Source double-fetch and pinned tree SHA match 8/8; exact-path duplicate 0.
