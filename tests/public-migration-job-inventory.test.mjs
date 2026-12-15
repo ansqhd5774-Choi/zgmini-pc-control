@@ -263,14 +263,14 @@ test('public Owner QFR one-shot B is an exact, isolated public-guard effect',()=
  assert.equal(job.fixedOwner,true);
  assert.equal(job.actorId,true);
  for(const pin of [
-  \"github.repository == 'ansqhd5774-Choi/zgmini-pc-control'\",
+  "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
   'github.event.repository.id == 1442936296','github.event.repository.owner.id == 327938088',
   'github.event.repository.private == false','github.actor_id == 327938088',
   'github.event.sender.id == 327938088','github.event.issue.user.id == 327938088',
-  \"github.event.action == 'opened'\",\"github.ref == 'refs/heads/main'\",
+  "github.event.action == 'opened'","github.ref == 'refs/heads/main'",
   'github.run_attempt == 1','github.event.issue.pull_request == null',
-  \"github.event.issue.title == 'qfr-r2-public-sqlite-append-once'\",
-  \"contains(github.event.issue.labels.*.name, 'pc-writer-b-install')\",
+  "github.event.issue.title == 'qfr-r2-public-sqlite-append-once'",
+  "contains(github.event.issue.labels.*.name, 'pc-writer-b-install')",
   'qfr-r2-public-sqlite-one-at-a-time','cancel-in-progress: false'
  ])assert.ok(workflow.includes(pin),pin);
  assert.doesNotMatch(workflow,/workflow_dispatch:|schedule:|pull_request:|pull_request_target:|^  push:/m);
