@@ -868,3 +868,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - 영향도 shadow는 actual test mode FULL을 유지하며 회귀 테스트 생략을 허가하지 않음. 교차브라우저 결과는 관찰치일 뿐 Production 검증 아님. 데이터 계약 검사는 synthetic 상태만 대상으로 함.
 - 대응 테스트 8개 정적 검토, 테스트 실행 0. CI/브라우저/actionlint/build/log extraction/network 미실행. Workflow, CI gate, Runner, DB/D1, PC, Production 변경 없음.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch290
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,287** |
+| MJS | **1,271** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **995** |
+
+- Batches B75~B290 반영. Batch290 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 직접 대응 테스트 6개 정적 검토, 테스트 파일 2개 미발견, 실행 0.
+- MJS 분모 3,485; 진행률 **1,271/3,485 = 36.47%**, 잔여 **2,214**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch290 상세 원장](./shared-skill-new-paths-batch290-6869.md).
+
+## Batch290 신규 조사 요약
+
+- 신규 Product MJS 8개 CI 거버넌스 도구: lint debt fail-closed gate, AST 기반 debt proof, lint report sidecar, lint shadow diagnostic compare, local performance lab, event-bound secret scan range, npm lockfile supply-chain review, GitHub CI failure issue triage.
+- 공통 후보 패턴: 기준선 불변성 증명과 좁은 예외 허용, 원본 lint 결과 권위 보존, shadow 비교의 보수적 fallback, 승인 SHA에 결속한 성능 정책, 이벤트/커밋 기반 스캔 범위 검증, 비밀값을 제외한 의존성 메타데이터 변경 보고, 안정적 incident identity와 제한된 재시도.
+- Lint shadow does not waive actual lint; performance lab is local fixture and not Production/Core Web Vitals; secret range helper does not run scanner; supply-chain review is advisory, not vulnerability audit; failure triage does not prove root cause.
+- 6 tests statically inspected; dedicated tests for supply-chain review and report formatter not found; tests executed 0. No CI/lint/browser/secret scanner/GitHub issue/API/supply-chain scan/DB/PC/workflow/schedule/production action.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
