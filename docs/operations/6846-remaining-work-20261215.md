@@ -101,3 +101,12 @@
 - Fresh read-only A #7641 confirms actual installed Controller SHA is still `bf85f35fa76b058d800231666ef71f74defa2289`.
 - New corrected B request #7642 / requestId `pc-update-68460000-0000-4000-8000-202612160002` is pending first progress/result comment. It is the only active Legacy B request for this target; do not create duplicates.
 - Overall score remains 20/35 = 57.1%. Legacy G5 remains open until B/postcheck/new A proof complete.
+
+## 2026-12-16 설치·접수 상태 정정
+
+- B #7642는 PASS 및 사후검증 완료. 실제 Controller는 `501284a28dd1411c94721bc2c00fcf5e68463934`이다. 이전 pending 기록은 이 항목으로 대체한다.
+- 기존 #7634는 실패 원장을 보존한 채 대체 완료로 종료했다. 접수 후 본문 변경으로 반복 표시되던 `REQUEST_CHANGED_AFTER_CLAIM`이 사라졌으며, Controller/CAS는 IDLE로 복귀했다. 잠금 삭제나 실패 요청 재실행은 하지 않았다.
+- 새 A #7651은 `PASS / CORE_READONLY_DIAGNOSIS`. Native 선택·실행 source `51ed897bda4ab48fcc2718736dc29436ec176bf1`, Task 계보와 완료 계보를 확인했다. 운영 쓰기·공급자 호출·D1 쓰기 0건이다.
+- A #7649는 결과 전달 COMPLETE이나 `STATE_UNKNOWN / LEGACY_RECEIPT_ENVELOPE_INVOCATION_MISSING`. 현재 envelope는 Native 실행 기록이고 `legacyInvocation`이 없다. 이를 Legacy 실행 증명 또는 Core 장애로 바꾸어 해석하지 않는다. 동일 Legacy 조회를 반복하지 않고, 현재 Native 상태 조회는 검증된 `core-status`를 사용한다. 과거 Legacy G5 증거는 별도로 미확정 유지한다.
+- #7643 원자료 목록 조회의 timeout은 별개다. 대형 SQLite batch 본문을 종류별로 반복 검색·정렬하던 처리를 메타데이터 1회 분류 후 최신 본문만 PK로 조회하도록 변경한다. fixture 회귀 26/26 PASS. 운영 저장자료 읽기 전용 재현 PASS(59.410초), 운영 쓰기·공급자 호출·D1 쓰기 0건. 아직 새 코드 운영 설치·원격 조회 완료를 의미하지 않는다.
+- 당시 GitHub inventory incomplete 경고는 현재 관측에서 재현되지 않았다. 목록 완전성 검사는 유지한다.
