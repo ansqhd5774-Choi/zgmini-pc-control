@@ -217,7 +217,7 @@ export function writeQfrR2CheckoutOutput(eventFile=process.env.GITHUB_EVENT_PATH
   {encoding:'utf8',flag:'a'});
  return {sourceSha:request.sourceSha,expectedSourceSha256:request.expectedSourceSha256};
 }
-if(process.argv[1]&&fileURLToPath(import.meta.url)===path.resolve(process.argv[1])){
+if(process.argv[1]&&fileURLToPath(import.meta.url).toLowerCase()===path.resolve(process.argv[1]).toLowerCase()){
  if(process.argv[2]==='--validate-request'){
   const value=writeQfrR2CheckoutOutput();
   console.log(JSON.stringify({status:'REQUEST_VERIFIED',sourceSha:value.sourceSha}));
