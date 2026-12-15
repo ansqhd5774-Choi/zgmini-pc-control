@@ -1576,3 +1576,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1735/3,485 = 49.78%, 잔여 1750. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch348 상세 원장](./shared-skill-new-paths-batch348-6869.md).
 - Observed timeline and paid lineage, research sensitivity, authenticated bounded trigger, incremental source claims, retained PCE calculation fixtures. Authority, historical trigger, schema effect and fixture boundaries retained. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch349
+
+- 전체 1759, MJS 1743, 비-MJS 16, Controller 292, Product 1467.
+- MJS 1743/3,485 = 50.01%, 잔여 1742. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch349 상세 원장](./shared-skill-new-paths-batch349-6869.md).
+- Isolated incremental collection, public projection, scoped official gaps, distinct backcast, calendar normalization, verified credit anchor and original TTL. Fixture, PIT, authorization and display boundaries retained. Tests executed 0. MJS survey crossed 50%; not overall implementation completion.
