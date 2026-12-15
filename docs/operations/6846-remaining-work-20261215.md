@@ -3,20 +3,20 @@
 > [계획서](6846-corrected-plan-20261211.md)와 [통합원장](6846-progress-ledger-20261215.md)의 57.1%(20/35) 기준. 완료 시 원본 Issue/PR 결과와 이 파일을 함께 갱신한다.
 
 ## P0 — Legacy receipt 운영 적용·재판독
-- [x] PR #7630 Legacy diagnostic source/test Main 병합 완료. Reader/test Blob은 이전 exact-Blob CI 통과 파일과 동일.
-- [x] PR #7630 diff는 Reader + 테스트 2파일이며 Main base/head와 exact Blob 확인 완료.
-- [x] 실제 installed SHA와 공유 B queue 재조회: #7618/#7619/#7620으로 `bf85f35fa76b058d800231666ef71f74defa2289` 확인.
-- [x] 직접 자식 selective target `501284a28dd1411c94721bc2c00fcf5e68463934` 생성; 정확 1파일 Reader 변경, 1 ahead / 0 behind.
-- [x] manifest 및 selective pin 생성·원격 재조회: manifest SHA-256 `35096d85242f10e45b7337faf52f39cf850088d5c4136509d45aa7fee3283e3d`, file-set fingerprint `6d55c9ff4711dc45f9f611ec6d123fedfaae6895b8b8a70da2c257042ff331aa`.
-- [x] 기존 B 경로로 #7634 단회 접수, requestId `pc-update-6846-legacy-reader-20261216-01`.
-- [ ] #7634 terminal result 대기. target=actual, protected state unchanged, Workflow enabled, JSON/TXT 업로드 확인. 재요청 금지.
-- [ ] #7634 성공 시 fresh `core-status PASS` 확인.
-- [ ] 이후 신규 고유 read-only A로 세부 envelope code 판독. #7524/#7184 replay 금지.
-- [ ] 수정된 A operation을 신규 고유 requestId로 1회 실행. #7524/#7184 재사용 금지.
-- [ ] sanitized envelope code로 outer status / exitCode / source / runId / invocation status / nested object 중 실패 조건 판별. 민감 원문은 반환하지 않는다.
-- [ ] producer/consumer 실제 schema와 대조하고 필요한 경우만 최소 수정.
-- **완료 기준:** A가 PASS / LEGACY_CORE_INVOCATION_PROOF_VERIFIED를 반환하거나, 실제 실패 원인을 증명하고 보수적 처리 방향을 확정. 동일 실행의 Core/Legacy/receipt binding 확인.
-- 근거: [PR #7630](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7630) · [#7524](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7524)
+- [x] PR #7630 Legacy diagnostic Reader/test Main 병합, exact Blob CI 4/4 검증.
+- [x] 실제 installed SHA 및 공용 B 대기열 재조회: #7641 fresh read-only A PASS, actualExecutionSha `bf85f35fa76b058d800231666ef71f74defa2289`.
+- [x] selective target `501284a28dd1411c94721bc2c00fcf5e68463934` direct child of installed preimage; exactly one changed Reader file.
+- [x] #7634 차단 원인 확정: allowFiles.sha256에 Git blob SHA-1 40자리 사용, 계약은 raw-file SHA-256 64자리. #7634 terminal BLOCKED / UPDATE_FILE_SHA256_INVALID, no install. Do not replay.
+- [x] PR #7640에서 approval metadata 2파일 수정 및 Main 병합. Correct raw file SHA-256 `0b84010016f344c88b3c1adeace478365869b8ce56077a96a6ff02a4b719e0c8`; file-set fingerprint `5365f95f184120f01c7718e88ec92b629dd2a8cb299a1abec15f186025c695f5`; raw manifest SHA-256 `98eb7011701151a62e9a653dc0ecaa59d0644194a15c3b9e6d21990e86ccd116`.
+- [x] Main readback confirms pin/manifest installedSha, targetSha, sourceMainSha, approvalRef and allowFiles hash all agree.
+- [x] PR #7640 exact-head Approval Preflight 6/6 and import closure 98 modules PASS; Intake, Development and Agent Handoff SUCCESS; post-merge Approval Event Intake and Independent CAS Source Tests SUCCESS.
+- [x] 신규 corrected B #7642 단회 접수: requestId `pc-update-68460000-0000-4000-8000-202612160002`; labels pc-maintenance / pc-controller-update / pc-independent.
+- [ ] #7642 terminal result 확인. Require target=actual, protected state unchanged, Workflow enabled, JSON/TXT upload verified. No duplicate request.
+- [ ] #7642 success 후 fresh `core-status PASS`.
+- [ ] 이후 신규 고유 read-only A `legacy-core-invocation-proof-readonly` 1회 실행해 sanitized envelope code 판독. #7524/#7184/#7634 replay 금지.
+- [ ] producer/consumer 실제 schema와 대조하고 필요한 경우에만 최소 수정.
+- **완료 기준:** A가 PASS / LEGACY_CORE_INVOCATION_PROOF_VERIFIED 반환하거나, 실제 실패 원인을 증명하고 보수적 해결 방향 확정. 동일 실행의 Core/Legacy/receipt binding 확인.
+- 근거: [PR #7630](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7630) · [PR #7640](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7640) · [#7641](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7641) · [#7642](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7642)
 
 ## P1 — Archive successor / sidecar 전환 (#6876)
 - [ ] 최신 #6876 연구 브랜치와 Windows packet Blob을 재조회해 exact SHA 고정.
@@ -94,8 +94,10 @@
 - Superseded PRs #7530/#7628/#7437/#7615 are CLOSED. Current progress 20/35 = 57.1%.
 
 
-## 2026-12-16 B request status
-- Latest successful installed baseline: #7618 `bf85f35fa76b058d800231666ef71f74defa2289`; #7619/#7620 postchecks PASS.
-- Exact one-file target `501284a28dd1411c94721bc2c00fcf5e68463934`; manifest and pin verified; #7634 request sent once.
-- Current #7634 status: OPEN; progress/result comments not yet visible. PENDING. No duplicate request.
-- Current overall score: 20/35 = 57.1%. Legacy G5 remains open.
+## 2026-12-16 B request status — corrected
+
+- #7634 terminal BLOCKED / UPDATE_FILE_SHA256_INVALID. Manifest file SHA used a 40-char Git blob ID instead of 64-char raw SHA-256. Preserve, do not replay.
+- #7640 corrected approval manifest + selective pin and merged Main. PR approval preflight, 98-module import closure, Intake/Development/Agent Handoff CI and post-merge CAS/source tests passed.
+- Fresh read-only A #7641 confirms actual installed Controller SHA is still `bf85f35fa76b058d800231666ef71f74defa2289`.
+- New corrected B request #7642 / requestId `pc-update-68460000-0000-4000-8000-202612160002` is pending first progress/result comment. It is the only active Legacy B request for this target; do not create duplicates.
+- Overall score remains 20/35 = 57.1%. Legacy G5 remains open until B/postcheck/new A proof complete.
