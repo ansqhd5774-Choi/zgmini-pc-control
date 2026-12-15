@@ -140,6 +140,47 @@ function coreRecordBindingEvidence(record,request,native){
 function sameCoreRecord(record,request,native){
  return Object.values(coreRecordBindingEvidence(record,request,native)).every(Boolean);
 }
+
+const WRITER_CHILD_STATES=new Set(['READY','UNAVAILABLE','OVERSIZED','INVALID']);
+function projectWriterChildError(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ if(typeof value.reason==='string'&&FAILURE_CODES.has(value.reason))return {code:value.reason};
+ if(SHA64.test(value.reasonSha256??''))return {code:'UNCLASSIFIED_FAILURE',tokenSha256:value.reasonSha256};
+ return {code:'UNCLASSIFIED_FAILURE'};
+}
+function projectWriterChildFailure(item){
+ if(item?.reason==='UNCLASSIFIED_FAILURE'&&SHA64.test(item.reasonSha256??'')){
+  const rawId=typeof item.id==='string'?item.id:'';
+  const id=rawId.length<=96&&/^[a-z][a-z0-9:-]{1,95}$/.test(rawId)?rawId:'UNCLASSIFIED_STAGE';
+  return {id,code:'UNCLASSIFIED_FAILURE',failureTokenSha256:item.reasonSha256};
+ }
+ return projectFailure(item);
+}
+function projectWriterChildOutcome(value){
+ if(!value||typeof value!=='object'||Array.isArray(value)||
+  value.schema!=='CORE_WRITER_CHILD_OUTCOME_V1')return null;
+ const receiptState=safeEnum(value.receiptState,WRITER_CHILD_STATES);
+ const coreCycleMatches=value.coreCycleMatches===true;
+ const sourceMatches=value.sourceMatches===true;
+ const bound=coreCycleMatches&&sourceMatches;
+ const failureCount=Number.isSafeInteger(value.failureCount)&&value.failureCount>=0&&value.failureCount<=10000?
+  value.failureCount:null;
+ const failures=bound&&receiptState==='READY'&&Array.isArray(value.failures)?
+  value.failures.slice(0,16).map(projectWriterChildFailure):[];
+ return {
+  receiptState:receiptState??'INVALID',
+  processExitCode:safeExit(value.processExitCode),
+  processSignal:typeof value.processSignal==='string'&&/^SIG[A-Z0-9]{1,12}$/.test(value.processSignal)?value.processSignal:null,
+  processError:projectWriterChildError(value.processError),
+  receiptStatus:safeEnum(value.receiptStatus,WRITER_STATUSES),
+  receiptError:projectWriterChildError(value.receiptError),
+  coreCycleMatches,sourceMatches,bound,
+  failureCount:bound?failureCount:null,
+  failures,
+  failuresTruncated:bound&&value.failuresTruncated===true,
+  stdoutSha256:SHA64.test(value.stdoutSha256??'')?value.stdoutSha256:null,
+ };
+}
 export function inspectCorePublicationFailureReadonly(dataRoot,{
  request,nativeCore=null,readNative=()=>nativeCoreForDataRoot(dataRoot),
  fileSystem=fs,
@@ -203,7 +244,9 @@ export function inspectCorePublicationFailureReadonly(dataRoot,{
     auxiliaryMs:Number.isSafeInteger(c.progressive.stageTiming.auxiliaryMs)&&c.progressive.stageTiming.auxiliaryMs>=0?c.progressive.stageTiming.auxiliaryMs:null,
     checkpointMs:Number.isSafeInteger(c.progressive.stageTiming.checkpointMs)&&c.progressive.stageTiming.checkpointMs>=0?c.progressive.stageTiming.checkpointMs:null,
     finalPublicationMs:Number.isSafeInteger(c.progressive.stageTiming.finalPublicationMs)&&c.progressive.stageTiming.finalPublicationMs>=0?c.progressive.stageTiming.finalPublicationMs:null,
-   }:null},
+   }:null,
+   earlyWriterOutcome:projectWriterChildOutcome(c.progressive.earlyWriterOutcome),
+   finalWriterOutcome:projectWriterChildOutcome(c.progressive.finalWriterOutcome)},
   writer:{status:w.status,mode:w.mode,at:writerAt,error:typeof w.error==='string'&&FAILURE_CODES.has(w.error)?w.error:null,
    failureCount,failures:failures.slice(0,16),failuresTruncated:failureCount>16,
    receipt:{bytes:writer.meta.bytes,sha256:writer.meta.sha256}},
