@@ -2052,3 +2052,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2279/3,485 = 65.39%, 잔여 1206. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch416 상세 원장](./shared-skill-new-paths-batch416-6869.md).
 - Candidate admission, parquet coverage, read binding, sidecar order, provenance and scoped metadata readback. Tests executed 0.
+
+## 최신 집계 — Batch417
+
+- 전체 2303, MJS 2287, 비-MJS 16, Controller 292, Product 2011.
+- MJS 2287/3,485 = 65.62%, 잔여 1198. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- [Batch417 상세 원장](./shared-skill-new-paths-batch417-6869.md).
+- Collection evidence, CAS reconciliation, immutable reuse, tooltip deduplication and strict observation dates. Tests executed 0.
