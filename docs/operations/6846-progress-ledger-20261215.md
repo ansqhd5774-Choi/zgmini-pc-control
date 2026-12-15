@@ -23,7 +23,7 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 
 ## 3. 트랙별 근거
 
-### 3.1 Legacy Core invocation receipt — 3/5
+### 3.1 Legacy Core invocation receipt — 4/5
 - Controller B #7521 target=actual 97cf5872b1149c5077f0c5e1d76a61c2bacde021, SUCCEEDED. [#7521](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7521)
 - Independent postcheck #7522: CORE_READONLY_DIAGNOSIS PASS; protected state unchanged, operational/provider/D1 writes 0, SQLite unopened. [#7522](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7522)
 - Live A #7524: STATE_UNKNOWN / LEGACY_RECEIPT_ENVELOPE_INVALID, returnContract COMPLETE, executionStatusUnchanged=true, effects 0. COMPLETE return contract는 proof PASS가 아니다. [#7524 result](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7524#issuecomment-7709879463)
@@ -95,12 +95,13 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 - Superseded old PRs #7530/#7628/#7437/#7615 are closed. Use #7630/#7631 merge SHAs as current source evidence.
 
 
-## 8. 2026-12-16 latest installed SHA and Legacy B request
+## 8. 2026-12-16 Legacy Reader metadata correction and current B state
 
-- Latest successful Controller B is #7618, request `pc-update-70800000-0000-4000-8000-202612160001`, target=actual `bf85f35fa76b058d800231666ef71f74defa2289`, SUCCEEDED, protected state unchanged, workflow enabled, report upload VERIFIED. [#7618 result](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7618#issuecomment-7740056484)
-- #7619 `CORE_READONLY_DIAGNOSIS PASS` and #7620 independent `CORE_READONLY_DIAGNOSIS PASS` confirm that preimage. #7534/#7535 (`2be76...`) are older and superseded.
-- Target overlay #501284a28dd1411c94721bc2c00fcf5e68463934 is a direct child of `bf85...` (compare 1 ahead / 0 behind), changed path exactly the Legacy Reader file. Installed operation dispatch/config and fixed-read/core-runtime helper blobs already match the baseline.
-- Manifest `approvals/controller-updates/501284a28dd1411c94721bc2c00fcf5e68463934.json`, SHA-256 `35096d85242f10e45b7337faf52f39cf850088d5c4136509d45aa7fee3283e3d`; selective pin `approvals/controller-selective-targets/501284a28dd1411c94721bc2c00fcf5e68463934.json`. Remote readback verified manifest digest, file-set fingerprint `6d55c9ff4711dc45f9f611ec6d123fedfaae6895b8b8a70da2c257042ff331aa`, and pin/manifest parity.
-- #7634 was created once with exact B request body, label `pc-controller-update`, requestId `pc-update-6846-legacy-reader-20261216-01`, target `501284...`. Latest poll saw OPEN with no progress/result comment; therefore **PENDING / not proven to have started or completed**. No duplicate was submitted.
-- The installed Controller still returns the old generic envelope code until #7634 succeeds. Only after B terminal success and fresh `core-status PASS` can one new unique A read be submitted. #7524/#7184 remain non-replayable.
-- Score remains 20/35 (57.1%); Legacy G4 is Main-integrated, G5 operational proof still OPEN.
+- Latest successful installed Controller baseline: #7618 target=actual `bf85f35fa76b058d800231666ef71f74defa2289`; #7619 postcheck and #7620 independent A confirmed it. Fresh post-failure read-only A #7641 again returned `OPERATING_AUDIT_READONLY_VERIFIED` PASS with actualExecutionSha `bf85...`; watchdog/standby, supervisor, postcheck/runner smoke and Controller file evidence VERIFIED; operational/provider/D1 writes 0, SQLite unopened. [#7641 result](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7641#issuecomment-7742908989)
+- Target overlay #501284a28dd1411c94721bc2c00fcf5e68463934 remains a direct child of that installed baseline; compare 1 ahead / 0 behind, exactly one changed path, Legacy Reader only.
+- Original #7634 failed before install with `UPDATE_FILE_SHA256_INVALID`. Root cause: manifest allowFiles used Git blob SHA-1 40 hex where the maintenance contract requires raw file SHA-256 64 hex. #7634 is terminal BLOCKED evidence; do not replay it.
+- PR #7640 corrected two approval metadata files and merged as `a8e2ef3adb93bbeef7c77d3cb9b2c8ca3e935040`. Correct file SHA-256 `0b84010016f344c88b3c1adeace478365869b8ce56077a96a6ff02a4b719e0c8`; allow-file fingerprint `5365f95f184120f01c7718e88ec92b629dd2a8cb299a1abec15f186025c695f5`; corrected raw manifest SHA-256 `98eb7011701151a62e9a653dc0ecaa59d0644194a15c3b9e6d21990e86ccd116`. Pin and manifest agree on installedSha, targetSha, sourceMainSha, approvalRef and allowFiles on Main readback.
+- PR #7640 checks: Approval Preflight #49595909107 PASS (6 tests, 0 failure; import closure 98 modules); Intake #49595909047, Development #49595909196, Agent Handoff #49595909138 all SUCCESS. Post-merge Approval Event Intake #49596231408 and Independent CAS Source Tests #49596231449 SUCCESS.
+- New corrected B request #7642, requestId `pc-update-68460000-0000-4000-8000-202612160002`, target #501284..., correct manifest pin above. Labels: pc-maintenance, pc-controller-update, pc-independent. Latest poll found no progress/result comment yet; status **PENDING**. No duplicate request.
+- On #7642 terminal success, verify target=actual, protected state unchanged, Workflow enabled, JSON/TXT upload, then fresh `core-status PASS`. Only after that submit one new unique read-only A for `legacy-core-invocation-proof-readonly`. #7524/#7184/#7634 are not to be replayed.
+- Score remains **20/35 = 57.1%**. Legacy G4 Main source + approval metadata integrated; G5 actual Reader installation and receipt proof remain OPEN.
