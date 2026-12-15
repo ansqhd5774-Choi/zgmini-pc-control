@@ -744,3 +744,27 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - 공통 후보 패턴: monotonic publication/observation acceptance, single-flight refresh and abort cleanup, cutoff-bounded public projection, continuity-aware trend gaps, mixed-frequency/vintage alignment, independent freshness gates, prior-only percentile and duplicate conflict rejection.
 - Inflation30 series policies, liquidity/commodity/rate factors and weights, history thresholds and RSI windows remain domain-scoped. Rate sentiment remains explicitly research-only/non-FedWatch; inspected test marks lookAheadSafe=false. No browser refresh, provider/network, live scoring, storage or publication invoked.
 - 8 tests statically inspected; tests executed 0. Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch285
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,247** |
+| MJS | **1,231** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **955** |
+
+- Batches B75~B285 반영. Batch285 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 테스트 7개 직접/인접 정적 검토, R3/R4 직접 테스트 경로 2개 미발견, 실행 0.
+- MJS 분모 3,485; 진행률 **1,231/3,485 = 35.32%**, 잔여 **2,254**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch285 상세 원장](./shared-skill-new-paths-batch285-6869.md).
+
+## Batch285 신규 조사 요약
+
+- 신규 Product MJS 8개: SEC EDGAR earnings R2/R3/R4 providers, SEC registered-fund-flow provider, SEC fund-flow vintage catalog and XLSX parser, sector fear/greed input normalizer and shadow scorer.
+- 공통 후보 패턴: issuer identity mapping, bounded parallelism, filing/observation provenance, unique allowlisted URL resolution, vintage chronology, bounded ZIP/XML parsing, strict CSV/schema checks, explicit PIT limitation, fixed-weight multi-axis aggregation with minimum-history gate.
+- SEC XBRL/E1 models and D1 refresh, registered-fund series and release metadata, S&P/GICS maps and sector ETFs/weights remain domain-scoped. No provider/network invocation, XLSX download or storage action. No code promoted into a global executable skill.
+- Seven direct/adjacent test files inspected; R3/R4 provider direct test paths not found; tests executed 0. SHA double-fetch and tree match 8/8; exact-path duplicate 0.
