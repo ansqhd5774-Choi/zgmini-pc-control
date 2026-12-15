@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B274 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B275 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -197,6 +197,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,143/3,485 = 32.80%**, 잔여 **2,342**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch274 상세 원장](./shared-skill-new-paths-batch274-6869.md).
+
+## 최신 집계 — Batch275
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,167** |
+| MJS | **1,151** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **875** |
+
+- Batches B75~B275 반영. Batch275 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원 테스트 7개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,151/3,485 = 33.03%**, 잔여 **2,334**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch275 상세 원장](./shared-skill-new-paths-batch275-6869.md).
 
 ## 정정 결과
 
@@ -479,3 +495,16 @@ Static-only; tests not executed; no translation/news/provider/network/score/PC/D
 - [Batch274 상세 원장](./shared-skill-new-paths-batch274-6869.md).
 
 Static-only; tests not executed; no news/AI/translation/provider/network/AIS/PC/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch275 신규 조사 요약
+
+- 신규 Product MJS 8개: Iran reference-flow R2/R3 classifiers and calculators; R1/R2/R3 public snapshot validators; R4 retrospective backcast and seven-day tuning; AIS transit continuity.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 지원 테스트 7개 정적 검토, 실행 0. R2/R3 classifier/public contracts, R1 public contract, R4 retrospective/tuning, AIS transit continuity 확인. R2 public validator는 R2/R3 인접 테스트에서의 근접 근거만 확보.
+- 핵심 제약: R1/R2/R3 reference score는 확률/공식 종전 판정이 아니다. 단일 출처 뉴스는 독립 검증 사건이 아니다. R4 역산·튜닝은 연구·비공개. AIS 연속성은 정상 물동량 회복·항로 안전을 증명하지 않는다.
+- 재사용 후보는 source allowlists, strict date/weight/public-schema checks, null-preserving as-of replay, bounded tuning validation, freshness/terms gates이다. 도메인 가중치·라이선스·상태 판정 권한은 유지.
+- 누적: **1,167 unique paths** (Controller292 / Product875); MJS **1,151**, non-MJS16; MJS-only coverage **1,151/3,485 = 33.03%**, remaining **2,334**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch275 상세 원장](./shared-skill-new-paths-batch275-6869.md).
+
+Static-only; tests not executed; no news/AIS/provider/network/PC/DB/D1/API/production/workflow/schedule/configuration changes.
