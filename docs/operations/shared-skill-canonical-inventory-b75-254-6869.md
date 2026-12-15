@@ -1021,3 +1021,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Rate and legacy stored displays remain current-vintage / already-published view validation, not a scorer or PIT backtest. No public API/D1 invocation or provider request.
 - Five related tests statically inspected; tests executed 0. No lint/build/runtime, endpoint/network, DB/D1, PC, score, publication, workflow, schedule or production/config action.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch296
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,335** |
+| MJS | **1,319** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,043** |
+
+- Batches B75~B296 반영. Batch296 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. Candidate R52 build orchestrator, dual-DB import transformer, branch gate, CSS preload filter, candidate guard/import boundary and UI transform 정적 검토. 관련 test/config 경로 6개 식별, 실행 0.
+- MJS 분모 3,485; 진행률 **1,319/3,485 = 37.88%**, 잔여 **2,166**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch296 상세 원장](./shared-skill-new-paths-batch296-6869.md).
+
+## Batch296 신규 조사 요약
+
+- 신규 Product MJS 8개: candidate R52 build/render orchestrator, candidate dual DB import transform, dual DB test file, main-branch gate, CSS-only preload filter, candidate guard tests, general candidate import transform, candidate R5 UI build transform.
+- 공통 후보 패턴: allowlisted import mediation, SELECT-only DB adapters, branch guard fail-closed, immutable build asset hash comparison, narrow HTML asset allowlists and fail-fast source-anchor drift.
+- R52 build script is side-effectful: it runs tests/build, starts local Wrangler, fetches localhost routes, extracts RSC and writes artifacts. It was not executed. Candidate-only guards/transforms do not prove production authorization or deployment success.
+- Dual-DB behavior includes explicit scheduled-writer exception; do not describe all transformed modules as read-only. Candidate transforms are application/build-context-specific, not generic skill implementations.
+- Tests/config integrations identified; tests executed 0. No build, test, CI, Wrangler, network, DB/D1, PC, score, public API, publication, workflow, schedule or production/config action.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
