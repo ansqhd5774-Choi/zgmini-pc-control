@@ -1919,3 +1919,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2127/3,485 = 61.03%, 잔여 1358. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch397 상세 원장](./shared-skill-new-paths-batch397-6869.md).
 - Raw consumer parity, calendar anchors, native units, lazy fallback, fail-closed evidence and shadow isolation. Tests executed 0.
+
+## 최신 집계 — Batch398
+
+- 전체 2151, MJS 2135, 비-MJS 16, Controller 292, Product 1859.
+- MJS 2135/3,485 = 61.26%, 잔여 1350. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch398 상세 원장](./shared-skill-new-paths-batch398-6869.md).
+- Runtime corroboration, bounded diagnostics, exact calendar inputs, local-only backfill and verified launcher discovery. Tests executed 0.
