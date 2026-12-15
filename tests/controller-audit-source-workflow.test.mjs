@@ -31,7 +31,10 @@ test('Controller audit historical contract CI uses exact Owner-gated hosted Wind
     'tests/controller-operating-audit-selective.test.mjs',
     'tests/controller-operating-audit-b-manifest.test.mjs',
     'tests/controller-audit-public-b-operator-once.test.mjs',
-    'tests/controller-audit-lineage-approval.test.mjs'
+    'tests/controller-audit-lineage-approval.test.mjs',
+    'config/operations.json',
+    'controller/earnings-qfr-snapshot-readonly.mjs',
+    'tests/earnings-qfr-snapshot-readonly.test.mjs'
   ]) assert.ok(source.includes(required), required);
   assert.ok(source.includes('contents: read'));
   for (const forbidden of [

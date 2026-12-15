@@ -32,6 +32,9 @@ on:
       - 'tests/controller-audit-source-workflow.test.mjs'
       - 'tests/controller-cline-development-child-failure-diagnostic.test.mjs'
       - 'controller/core-publication-failure-readonly.mjs'
+      - 'config/operations.json'
+      - 'controller/earnings-qfr-snapshot-readonly.mjs'
+      - 'tests/earnings-qfr-snapshot-readonly.test.mjs'
       - 'tests/core-publication-failure-readonly.test.mjs'
       - 'approvals/controller-updates/cde1dd372210e4658ae348cb9e2577967cb11634.json'
       - 'approvals/controller-selective-targets/cde1dd372210e4658ae348cb9e2577967cb11634.json'
@@ -97,3 +100,5 @@ jobs:
         run: node --test tests/controller-cline-development-child-failure-diagnostic.test.mjs
       - name: Run fixed Core publication failure readonly tests
         run: node --test tests/core-publication-failure-readonly.test.mjs
+      - name: Run fixed QFR SQLite and D1 snapshot read-only tests
+        run: node --test tests/earnings-qfr-snapshot-readonly.test.mjs
