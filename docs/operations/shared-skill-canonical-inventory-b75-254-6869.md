@@ -1198,3 +1198,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - R2/R3/R5 operators, shared publication layer and R15 publisher are privileged executable workflows; may read/write PC SQLite, claim leases, fetch feeds and publish D1/score arrows/facts. They were not invoked. R5 explicitly blocks production publication absent current-reality verification and calibration.
 - Test mapping found for R41 AI/rights, R2/R3/R5 and related published integration. No dedicated R38 helper test or R15 CLI wrapper test found in targeted search. Tests executed 0.
 - No local DB/PC, Ollama, external feeds/API, D1, public score/facts, credentials, task schedule, workflow or production action. Source double-fetch and pinned tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch303
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,391** |
+| MJS | **1,375** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,099** |
+
+- Batches B75~B303 반영. Batch303 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned tree SHA 8/8. Published-news score input, hash-change watcher, immutable update history, fixed Qatar historical assertion, read-only R4 local audit and event window, R2 read-only historical replay, legacy R1 flow publisher 정적 검토. Eight related tests/docs paths mapped; tests executed 0.
+- MJS 분모 3,485; 진행률 **1,375/3,485 = 39.46%**, 잔여 **2,110**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch303 상세 원장](./shared-skill-new-paths-batch303-6869.md).
+
+## Batch303 신규 조사 요약
+
+- 신규 Product MJS 8개: published R41/R1 news-to-score input adapter, public-news hash watcher, verified immutable publication-history ledger helper, fixed Qatar 2026-10-06 historical assertion adapter, local R4 read-only reality audit, R4 latest-revision event-window aggregator, R2 read-only SQLite replay, legacy R1 operational flow calculator/publisher.
+- 일반화 후보: public-source strict selection/fallback, snapshot-hash change triggers, verified-result checkpoint advancement, immutable as-published history, exact fixed evidence assertions, read-only as-of SQL aggregates, receipt hash replay and explicit production gate.
+- Published-news watcher is not passive: changed public hash invokes R5 wrapper and may trigger D1/score-arrow publication. It writes local state/health files and retries. It was not started. R1 flow script claims SQLite lease and can publish D1; R2 replay is distinct and read-only for input DB.
+- Qatar adapter proves only a fixed historical mediator-contact assertion for 2026-10-06; it explicitly does not verify agreement, implementation or current state. R4 audit/event window counts stored verified events and explicitly cannot prove complete coverage or peace.
+- Eight related test/doc paths mapped; tests executed 0. No PC/local DB, public API, D1, model, score, watcher, schedule, publication or production operation.
+- Source double-fetch and pinned tree SHA match 8/8; exact-path duplicate 0.
