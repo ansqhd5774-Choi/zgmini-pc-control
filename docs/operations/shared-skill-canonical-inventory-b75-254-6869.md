@@ -1415,3 +1415,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1551/3,485 = 44.51%, 잔여 1934. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch325 상세 원장](./shared-skill-new-paths-batch325-6869.md).
 - Calendar acquisition/publication, pinned CSV private-to-derived separation, monthly PIT scoring, resumable cohort and complete-manifest publisher. Scoped quota, immutable staging and post-lock reread; delegated authority not certified. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch326
+
+- 전체 1575, MJS 1559, 비-MJS 16, Controller 292, Product 1283.
+- MJS 1559/3,485 = 44.73%, 잔여 1926. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch326 상세 원장](./shared-skill-new-paths-batch326-6869.md).
+- Calendar half-month publication and R34 sync, exact R44 readback and storage audit, two taxonomy builders, market orchestration and paid connection probe. Coverage preservation, credential separation and bounded streaming; delegated authority not certified. Selective static review; tests executed 0.
