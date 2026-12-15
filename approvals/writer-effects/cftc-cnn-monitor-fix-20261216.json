@@ -1,0 +1,23 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "458130daf69e24c459e7a49db85a851577b0dfb4",
+  "preimageIssueNumber": 7625,
+  "preimageRequestId": "pc-cftc-cnn-preimage-20261216-02",
+  "preimageManifestPath": "approvals/writer-preimage/cftc-cnn-monitor-fix-20261216.json",
+  "preimageManifestSha256": "919615ad3ba82fe46fef64ea2749b189cfb47230d8cd36bc696f4521106a45cd",
+  "preimageExecutionSha": "bf85f35fa76b058d800231666ef71f74defa2289",
+  "files": [
+    {
+      "path": "lib/cftc-calendar.mjs",
+      "change": "M",
+      "afterSha256": "38ee49045010815e6bbe3f4c687d59acf3f29e39d80ee607630275b828ec12bd"
+    },
+    {
+      "path": "scripts/pc-writer/functional-provider-runtime.mjs",
+      "change": "M",
+      "afterSha256": "cdef00d25fd8fafba40056676e56f9eb44fbf03100f934946aa9479c505ef504"
+    }
+  ]
+}
