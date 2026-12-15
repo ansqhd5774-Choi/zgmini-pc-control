@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B277 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B278 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -245,6 +245,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,167/3,485 = 33.49%**, 잔여 **2,318**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch277 상세 원장](./shared-skill-new-paths-batch277-6869.md).
+
+## 최신 집계 — Batch278
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,191** |
+| MJS | **1,175** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **899** |
+
+- Batches B75~B278 반영. Batch278 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,175/3,485 = 33.72%**, 잔여 **2,310**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch278 상세 원장](./shared-skill-new-paths-batch278-6869.md).
 
 ## 정정 결과
 
@@ -566,3 +582,16 @@ Static-only; tests not executed; no score/news/AIS/provider/network/PC/DB/D1/API
 - [Batch277 상세 원장](./shared-skill-new-paths-batch277-6869.md).
 
 Static-only; tests not executed; no news/market/provider/network/PC/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch278 신규 조사 요약
+
+- 신규 Product MJS 8개: Iran R1 reference flow; DeltaScreener offline private CSV parser; 283-key economic input public counts display and fixed manifest; ER1 saved-snapshot forecast adapter and explicit B/D1 publish bridge; provisional FHS R3 public projection; private issuer alias-coverage report.
+- Canonical repository+path exact-match 중복 0. Product fixed commit에서 source double-fetch SHA 및 pinned recursive-tree SHA 일치 8/8.
+- 직접 대응 테스트 8개 정적 검토, 실행 0. 각 자산 테스트는 quote classifier, pinned CSV contracts, 283-input count/manifest, ER1 saved adapter/bridge handoff, FHS public allowlist, private alias coverage를 확인한다.
+- 재사용 후보는 quote/source binding, duplicate conflict rejection, counts-only partial-feed projection, manifest SHA census, complete-snapshot digest/readback handshake, same-instant conflict logic, public allowlist projection, private coverage reporting이다.
+- 핵심 경계: Iran R1은 확률/공식 평화 판정 아님. Delta CSV는 PC-private. 경제 입력 283개 중 97개는 일정 비대상. ER1 publication requires separate explicit B approval + D1 readback; no publishing performed. FHS is provisional; issuer alias report is private.
+- 누적: **1,191 unique paths** (Controller292 / Product899); MJS **1,175**, non-MJS16; MJS-only coverage **1,175/3,485 = 33.72%**, remaining **2,310**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch278 상세 원장](./shared-skill-new-paths-batch278-6869.md).
+
+Static-only; tests not executed; no CSV download/forecast score/stage/publication/D1/provider/network/PC/production/workflow/schedule/configuration changes.
