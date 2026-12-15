@@ -67,6 +67,7 @@ test('Writer B Core and Census contracts are always included when Writer source 
  assert.deepEqual(selectGroups(['writer-b/windows-adapter.mjs']),['writer']);
  assert.deepEqual(selectGroups(['writer-b/qfr-public-r2-once.test.mjs']),['writer']);
  assert.deepEqual(selectGroups(['.github/workflows/pc-qfr-r2-public-append-once.yml']),['writer']);
+ assert.deepEqual(selectGroups(['shared-resource/issue-admission.mjs']),['r47']);
  assert.deepEqual(selectGroups(['writer-b/contract.test.mjs']),['writer']);
  assert.deepEqual(selectGroups(['.github/workflows/pc-writer-b-source-once.yml']),['writer']);
  assert.deepEqual(selectGroups(['inflation-census-api-b/coordinator.test.mjs']),['writer']);
