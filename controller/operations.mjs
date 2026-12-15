@@ -151,6 +151,17 @@ export function inspectControllerOperatingAuditReadonly({
  const alive=n=>pid(n)!==null&&pidAlive(n)===true;
  const wd=safeRead(path.join(watchdogRoot,'STATUS.json'),16384);
  const wdOwner=safeRead(path.join(watchdogRoot,'receiver','owner.json'),4096);
+ // Publish only bounded lifecycle timestamps and identity agreement. Never
+ // return the private PID, nonce, path, command line or raw owner record.
+ const watchdogLeaseCreatedMs=iso(wdOwner?.at);
+ const watchdogStatusMs=iso(wd?.at);
+ const watchdogOwnerPid=pid(wdOwner?.pid);
+ const watchdogStatusPid=pid(wd?.pid);
+ const watchdogLeaseCreatedAt=watchdogLeaseCreatedMs===null?null:new Date(watchdogLeaseCreatedMs).toISOString();
+ const watchdogStatusAt=watchdogStatusMs===null?null:new Date(watchdogStatusMs).toISOString();
+ const watchdogLeasePidMatchesStatus=watchdogOwnerPid!==null&&watchdogStatusPid!==null&&
+  watchdogOwnerPid===watchdogStatusPid;
+ const watchdogLeaseOwnerAlive=watchdogOwnerPid===null?null:pidAlive(watchdogOwnerPid)===true;
  const supervisor=safeRead(path.join(controlRoot,'SUPERVISOR_STATUS.json'),32768);
  const supOwner=safeRead(path.join(controlRoot,'leases','supervisor','owner.json'),4096);
  const host=safeRead(path.join(controlRoot,'host.json'),32768);
@@ -197,6 +208,8 @@ export function inspectControllerOperatingAuditReadonly({
   code:complete?'OPERATING_AUDIT_READONLY_VERIFIED':'OPERATING_AUDIT_EVIDENCE_INCOMPLETE',
   evidenceScope:'FIXED_LOCAL_SNAPSHOT_NO_PUBLIC_RAW_LEDGER',
   watchdogReady:wdHealthy,standbyPairReady:pairReady,
+  watchdogLeaseCreatedAt,watchdogStatusAt,watchdogLeasePidMatchesStatus,
+  watchdogLeaseOwnerAlive,
   supervisorVerified:supervisorReady,
   localPostcheckLedgerVerified:original.postcheck,
   localRunnerSmokeLedgerVerified:original.smoke,
