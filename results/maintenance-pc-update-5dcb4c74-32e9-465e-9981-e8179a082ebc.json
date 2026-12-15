@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-5dcb4c74-32e9-465e-9981-e8179a082ebc",
+  "targetControllerSha": "5fab9e4e5e6a5abf353701b2361f4f133ecddb0a",
+  "status": "BLOCKED",
+  "code": "UPDATE_VALIDATE_FAILED",
+  "lastPass": "BLOCKED",
+  "firstFail": "RECEIVED",
+  "actualControllerSha": "501284a28dd1411c94721bc2c00fcf5e68463934",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": true
+}
