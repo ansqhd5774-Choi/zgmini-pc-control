@@ -99,7 +99,7 @@ export async function reportQfrR2Result({fetchImpl=fetch,env=process.env}={}){
  return {status:'REPORTED',issueNumber:issue.number,commentId:created.id,
   resultStatus:value.status,resultCode:value.code};
 }
-if(process.argv[1]&&new URL(import.meta.url).pathname.toLowerCase()===path.resolve(process.argv[1]).replace(/\\/g,'/').toLowerCase()){
+if(process.argv[1]&&fileURLToPath(import.meta.url).toLowerCase()===path.resolve(process.argv[1]).toLowerCase()){
  try{console.log(JSON.stringify(await reportQfrR2Result()));}
  catch(error){console.error(safe(error?.code)?error.code:'QFR_R2_REPORT_FAILED');process.exitCode=1;}
 }
