@@ -1688,3 +1688,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1863/3,485 = 53.46%, 잔여 1622. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch364 상세 원장](./shared-skill-new-paths-batch364-6869.md).
 - Market-specific source disclosure, shared UI scope, deterministic synthetic fixtures, mocked provider probe guards and absolute-time DST countdown. Tests executed 0.
+
+## 최신 집계 — Batch365
+
+- 전체 1887, MJS 1871, 비-MJS 16, Controller 292, Product 1595.
+- MJS 1871/3,485 = 53.69%, 잔여 1614. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch365 상세 원장](./shared-skill-new-paths-batch365-6869.md).
+- Calendar timing and disclosure, functional evidence versus transport, consumed-anchor receipt checks, production UI test classification and prospective fund-flow research boundaries. Tests executed 0.
