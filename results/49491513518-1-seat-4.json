@@ -1,0 +1,52 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "c6aa380700e39b493fe78c026895ecf115039e17",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "8d59ea98c18c0b9acd2dcbebcdd17182bf55c1f316d4bd6ade6f647063e6ef1e",
+  "protectedAfterSha256": "8d59ea98c18c0b9acd2dcbebcdd17182bf55c1f316d4bd6ade6f647063e6ef1e",
+  "startedAt": "2026-12-15T07:49:56.069Z",
+  "finishedAt": "2026-12-15T07:50:13.052Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49491513518-1-seat-4",
+  "requestId": "pc-2258-current-shared-resource-20261215-02",
+  "operation": "shared-resource-release-readonly",
+  "seat": 4,
+  "status": "STATE_UNKNOWN",
+  "code": "SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE",
+  "result": {
+    "status": "STATE_UNKNOWN",
+    "code": "SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE",
+    "evidenceLevel": "PC_LOCAL_OBSERVATION_INCOMPLETE",
+    "releaseVerified": false,
+    "runtimeSourceVerified": false,
+    "approvalVerified": false,
+    "ownerReplanAuthorized": false,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false,
+    "operationalWrites": 0
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 1,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "37232715a26cc0f9fad862043f7379e5a8758ee1792a2f3d175c32687e85af23",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
