@@ -239,7 +239,7 @@ export function inspectCorePublicationFailureReadonly(dataRoot,{
   w={coreCycleId:request.coreCycleId,source:request.expectedNativeSourceSha,
    at:lineageWriter.at,mode:lineageWriter.mode,status:lineageWriter.status,
    failures:Array.isArray(embedded.failures)?embedded.failures.map(item=>({
-    id:item.id,reason:item.code
+    id:item.id,reason:item.code??item.reason
    })):[],error:embedded.receiptError?.code??null};
   writerReceipt={source:'COMPLETED_CORE_CHILD_OUTCOME',bytes:null,
    sha256:SHA64.test(embedded.stdoutSha256??'')?embedded.stdoutSha256:null};
