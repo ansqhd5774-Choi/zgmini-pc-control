@@ -1249,3 +1249,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - `boundedRead` is only a transport size/timeout helper and does not provide host allowlisting, rights, redirect or fact verification. `reviewed-flow` hash validates immutability, not correctness of human review.
 - Related test paths mapped; no dedicated R35 replay/orchestrator/R2 shadow/sources helper test found in targeted search. Tests executed 0.
 - No local DB, subprocess, network/provider, Ollama, D1, score, publication, workflow, schedule or production operation. Source double-fetch/tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch305
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,407** |
+| MJS | **1,391** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,115** |
+
+- Batches B75~B305 반영. Batch305 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 및 pinned tree SHA 일치 8/8. SQLite store primitives, R26 publication-readiness gate, evidence/independent-source event verifier, CI changed-source lint runner, R10 one-year history/raw readonly preflights and one-shot D1 publishers 정적 검토. 관련 테스트·문서 경로 6개 확인, 실행 0.
+- MJS 분모 3,485; 진행률 **1,391/3,485 = 39.91%**, 잔여 **2,094**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch305 상세 원장](./shared-skill-new-paths-batch305-6869.md).
+
+## Batch305 신규 조사 요약
+
+- 신규 Product MJS 8개: Iran SQLite persistence store, private-news publication-readiness audit, quote/hash + independent-source event verification, changed-source CI lint runner, R10 one-year history D1 publisher and readonly audit, R10 raw sidecar one-shot publisher and readonly preflight.
+- 공통 후보: immutable record persistence vs mutable checkpoint separation, rights-gated review queue, exact-source quote/hash grounding, independent-root verification, pure changed-path selection, read-only source consistency checks, explicit one-shot approval and authoritative readback.
+- `store.mjs` openStore creates directories/tables and enables WAL; it is not a read-only audit adapter. `verification.mjs` requires structured fixed-rule evidence beyond a matching quote. R26 publication gate keeps rights/display/public-ready counts at zero until article body, rights, summary and impact review.
+- Changed-source CI lint runner invokes Git/Bash/ESLint and may create temporary reports; it was not run. R10 one-shot scripts can write specific D1 sidecar keys only behind explicit confirmation/approved-root/source validation; readonly PC audits still require access to protected local financial data. None were invoked.
+- Six related test/doc references inspected; tests executed 0. No PC/SQLite/files, CI/lint, D1, provider, credential, score, publication or production action.
+- Source double-fetch and pinned tree SHA match 8/8; exact-path duplicate 0.
