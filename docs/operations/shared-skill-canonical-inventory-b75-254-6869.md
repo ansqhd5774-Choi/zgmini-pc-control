@@ -2066,3 +2066,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2295/3,485 = 65.85%, 잔여 1190. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch418 상세 원장](./shared-skill-new-paths-batch418-6869.md).
 - Treasury parsing, SSR contracts, source isolation, bounded Core budget and publication admission. Tests executed 0.
+
+## 최신 집계 — Batch419
+
+- 전체 2319, MJS 2303, 비-MJS 16, Controller 292, Product 2027.
+- MJS 2303/3,485 = 66.08%, 잔여 1182. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- [Batch419 상세 원장](./shared-skill-new-paths-batch419-6869.md).
+- Immutable private save, CAS/readback, complete history, accessible chart and monotonic UI acceptance. Tests executed 0.
