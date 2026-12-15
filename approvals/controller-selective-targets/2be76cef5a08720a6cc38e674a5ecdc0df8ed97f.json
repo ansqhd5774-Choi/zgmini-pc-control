@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "97cf5872b1149c5077f0c5e1d76a61c2bacde021",
+  "targetSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "sourceMainSha": "f4c52ee38bdc29db9c006608de0b7310955dff12",
+  "targetBranch": "codex/7367-watchdog-lease-observer-overlay-20261215",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "45fadbf283f1a4cb7aad88efe08e97c6707b51e1bdc92319e532dd5884d839fd"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7533"
+}
