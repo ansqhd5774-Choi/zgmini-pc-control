@@ -176,3 +176,41 @@ The existing proposal-only SDK run now has an internal deadline of min(provider 
 - A run that does not settle within grace returns `SDK_ABORT_UNCONFIRMED`; the Host hard stop remains the final termination boundary.
 - Missing/throwing abort capability is separately reported. No second model call is issued.
 - The SDK's documented `aborted` run status is treated as settlement, not successful proposal output.
+
+
+## 2026-12-15 — #7080 최신 구현·운영 현황 및 잔여 작업
+
+기준 Main: `bdeb3b36dd64b7eff5ce9a02ffb2c65f1f5b32a1`  
+기준 운영 Controller: 마지막 독립 사후조회 #7535 / Run `49471076235`에서 `2be76cef5a08720a6cc38e674a5ecdc0df8ed97f` 확인. 이 값은 **2026-12-15 05:27 UTC 관측값**이며 현재 시각의 설치 SHA로 재사용하지 않는다.
+
+### 확정 완료 — 소스/기능/CI
+
+- #7080의 4-1~4-5 기능 계약은 최신 Main에 반영됐다. 단일 capability 계약, 요청·실행 한도 일치, proposal-only 단계 구분, exact-text 부분편집 V2와 기존 V1 호환, 안전한 `fix/…` 브랜치 지원, SDK 0.2.2 transcript 의미 검증, 단계별 결과·실패 진단을 유지한다.
+- 실제 로컬 Ollama `qwen3:8b` 추론과 private proposal 독립 readback: #7526 / Run `49363111167` PASS, 92,615ms, 1 iteration, 1 change, 저장 proposal 4,953 bytes. private artifact의 provider/model, proposal hash, PATCH_VALID와 정확한 AFTER 내용까지 독립 readback. 이 요청은 proposal-only이며 그 자체가 소스 적용·시험 완료를 뜻하지 않는다.
+- 사용자 승인 proposal의 단일 테스트 변경은 [zgmini PR #2310](https://github.com/ansqhd5774-Choi/zgmini/pull/2310)로 Main merge `c5a5b0379172cb50866b0ca8d17e0773d153787a`. Main Node CI Run `49468870850`: 6,999 tests, 6,989 pass, 0 fail, 7 skipped, 3 todo. Merge-commit CodeQL/Node/Secret Scan/Worker 검증도 성공.
+- SDK 실행 제한: [#7610](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7610) merge commit `44ed3826ebda21d4e0998ac1bf847d48f3ca422a`. SDK 내부 run deadline 170초, `Agent.abort()`, 10초 settle grace, `SDK_RUN_TIMEOUT` / `SDK_ABORT_UNCONFIRMED` 구분 및 Host stage 전달. Provider timeout 180초와 Host hard stop 195초는 유지.
+- #7610 merge-commit Actions Run group `49553048620`: Intake focused regression을 포함한 9개 연관 workflow 모두 completed/success. Intake regression job #152572178549 로그에서 Cline suite 274 tests, 272 pass, 0 fail, 2 skipped 확인. 7개 SDK deadline/abort 테스트와 Host abort-stage propagation test의 개별 TAP PASS는 PR exact-head CI 원장 #7736813919에 기록.
+
+### 기존 운영 증거와 한계
+
+- Controller B #7505는 target=actual `610863d16fc2b47d400a60daba1c109814562256`, protected state unchanged, workflow enabled, result upload verified로 성공. #7507 read-only postcheck PASS 및 Cline 실추론 #7526 PASS는 해당 설치 버전의 대표 제안 왕복을 입증한다.
+- 이후 최신 설치 preimage를 기준으로 한 B #7534 / requestId `pc-update-0752b46c-ad51-461b-b6cf-4ccaa6f69bf7`가 target=actual `2be76cef5a08720a6cc38e674a5ecdc0df8ed97f`로 SUCCEEDED, protected state unchanged, workflow enabled, report upload verified. #7535 / Run `49471076235`의 독립 `core-status`는 PASS, `operationalWrites=0`, `providerCalls=0`, `d1Writes=0`, protected before/after hash 동일. #7535의 재사용 실행 `49471076751`도 같은 성공 증거를 재확인했다.
+- **중요 미완료:** #7534의 target `2be76cef…`에 설치된 `controller/cline-development-sdk.mjs`는 이전 코드이며 `Agent.abort()` deadline 로직이 없다. SDK integrity pin도 이전 SDK SHA-256 `777f3f…`를 가리킨다. 따라서 Main PR #7610 병합과 CI 성공만으로 운영 abort 기능 설치를 주장하지 않는다.
+- #7497은 잘못된 file SHA 입력으로 `UPDATE_FILE_SHA256_INVALID` 차단, 재요청하지 않는다. #7505와 #7534의 성공은 서로 다른 시점/목표의 증거로 보존한다.
+
+### 잔여 필수 작업 — 다음 실행 순서
+
+1. **운영 preimage 재확인:** 기존 독립 read-only Controller/Core 경로로 현재 실제 설치 SHA, 보호 상태, 활성 설치/lease 충돌을 읽는다. #7535의 과거 `2be76cef…`를 현재 preimage라고 가정하지 않는다.
+2. **최소 overlay 작성:** 현재 설치 SHA를 유일한 직접 parent로 하는 새 단일 커밋을 만든다. 변경은 우선 `controller/cline-development-sdk.mjs`, `controller/cline-development-sdk-integrity.mjs`, `controller/operations.mjs` 3개만 포함한다. SDK 파일은 최신 Main의 170초 deadline/abort 구현을 취하고, integrity 파일은 정확한 SDK SHA-256을 핀하며, Operations에는 허용된 abort 오류코드와 stage만 추가한다. 나머지 운영 파일을 Main 버전으로 덮어쓰지 않는다.
+3. **정규 승인/설치 명세:** 설치 preimage와 exact target, 3개 UTF-8 파일 SHA-256, 선택 source 핀, rollback SHA 및 raw manifest SHA-256을 기존 Controller B 절차로 산출·검증한다. import closure/설치 delta/기존 유지보수 Workflow의 focused CI를 확인하고 PR 및 pin/manifest를 Main에 등록한다. 과거 #7497 manifest/hash 재사용 금지.
+4. **단회 B 설치 및 사후검사:** 기존 B 단일 책임 경로로 한 번 적용한다. terminal JSON/TXT의 target=actual, protected state unchanged, workflow enabled, report upload를 확인한 뒤 새 독립 read-only postcheck로 실제 Controller SHA와 보호 해시를 대조한다. 결과 불명 상태에서 재요청하지 않는다.
+5. **실행 기능 검증:** 운영 Node와 설치된 SDK 0.2.2에서 정상 proposal 1건을 확인하고, 실제 deadline 경과 시 `Agent.abort()`가 호출되고 SDK promise settle 여부가 stage/code로 반환되는지 검증한다. 가능하면 이미 승인된 격리용 synthetic 입력/기존 테스트 경로를 사용하고 운영 업무 파일·데이터는 변경하지 않는다. 정상 실추론 #7526을 다시 반복하지 않는다.
+6. **종결 원장:** 실행/종료 단계와 실제 abort 결과, 설치 SHA, Run/Issue/PR/CI 링크를 #7080과 이 문서에 반영한다. 그 전까지 #7080은 구현·Main CI 완료, 운영 적용·abort live 검증 미완료로 유지한다.
+
+### 남은 작업의 완료 판정
+
+- 소스/PR/CI: 완료.
+- 기능 설계·부분편집·proposal 저장/회수·정상 실제 Ollama 왕복: 완료 증거 확보.
+- 최신 SDK timeout/abort Controller 운영 설치: 미완료.
+- 실PC SDK abort 실제 동작: 미완료.
+- #7080 최종 완료: 위 두 운영 항목 및 원장 갱신까지 완료한 뒤 판정.
