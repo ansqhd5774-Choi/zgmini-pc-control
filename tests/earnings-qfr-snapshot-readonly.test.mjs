@@ -66,7 +66,7 @@ function d1Fixture({period='2026-Q3',retrievedAt='2026-12-07T15:00:00.000Z'}={})
 const validatePayload=p=>p;
 const qfrFreshness=(row,{now})=>{
  const end=new Date(Date.UTC(Number(row.observationPeriod.slice(0,4)),
-  Number(row.observationPeriod.slice(-1))*3-2,1));
+  Number(row.observationPeriod.slice(-1))*3,1));
  const retrieved=Date.parse(row.retrievedAt);
  const reason=now-retrieved>=165*86400000?'SOURCE_RETRIEVAL_EXPIRED':
   now-end.getTime()>=165*86400000?'OBSERVATION_EXPIRED':null;
