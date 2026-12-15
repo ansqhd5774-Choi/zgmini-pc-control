@@ -2,10 +2,10 @@
 
 > [계획서](6846-corrected-plan-20261211.md)와 [통합원장](6846-progress-ledger-20261215.md)의 57.1%(20/35) 기준. 완료 시 원본 Issue/PR 결과와 이 파일을 함께 갱신한다.
 
-## P0 — Legacy receipt 진단 승인·적용·재판독
+## P0 — Legacy receipt 운영 적용·재판독
 - [x] PR #7630 Legacy diagnostic source/test Main 병합 완료. Reader/test Blob은 이전 exact-Blob CI 통과 파일과 동일.
-- [ ] 병합 전 PR diff가 Reader + 테스트 2파일뿐인지, Main base/head와 정확 SHA 재확인.
-- [ ] 승인 후 실제 installed SHA와 shared Controller B queue 재조회. 다른 작업이 같은 Controller를 변경 중이면 중단하고 새 installed preimage에서 재파생.
+- [x] PR #7630 diff는 Reader + 테스트 2파일이며 Main base/head와 exact Blob 확인 완료.
+- [ ] 운영 갱신 전 실제 installed SHA와 shared Controller B queue 재조회. 다른 작업이 같은 Controller를 변경 중이면 중단하고 새 installed preimage에서 재파생.
 - [ ] 최소 selective target / manifest / rollback을 현행 정확 SHA로 만들고 별도 운영 승인.
 - [ ] B 결과의 target=actual, protected state unchanged, Workflow enabled, JSON/TXT 업로드 확인 및 fresh core-status PASS.
 - [ ] 수정된 A operation을 신규 고유 requestId로 1회 실행. #7524/#7184 재사용 금지.
@@ -82,7 +82,7 @@
 8. 진행률 분자/분모 및 갱신 근거
 
 **다음 재개 지점:** P0 Legacy Reader 운영 설치. Main source is merged; read actual installed SHA and shared Controller B queue, validate the existing update manifest/backup/rollback contract, apply only the necessary minimum Controller change, then run one new unique read-only A to classify the envelope. Do not replay #7524/#7184.
-\n\n## 2026-12-16 기준선 변경\n- 기존 문서 PR #7615는 Main 26 commits behind로 stale. 최신 Main 기반 PR #7629로 대체한다.\n- 기존 코드 PR #7530은 Main 158 commits behind로 stale. #7628이 대체 PR이다.\n- 일반 source PR에는 독립 PR review를 필수 Gate로 추가하지 않는다. 관련 exact-head CI와 diff 확인 후 Main 반영하고, 운영 Controller 변경은 별도 승인·CAS·rollback·사후 검증 경로로 처리한다.\n
+\n\n## 2026-12-16 기준선 변경\n- 기존 문서 PR #7615는 Main 26 commits behind로 stale; 대체 PR #7629가 Main에 병합됐다.\n- 기존 코드 PR #7530/#7628은 stale로 종료. 대체 PR #7630이 Main에 병합됐다.\n- 일반 source PR에는 독립 PR review를 필수 Gate로 추가하지 않는다. 관련 exact-head CI와 diff 확인 후 Main 반영하고, 운영 Controller 변경은 별도 승인·CAS·rollback·사후 검증 경로로 처리한다.\n
 
 ## 2026-12-16 Main merge progress
 - Legacy #7630 MERGED; Controller install and live A proof remain open.
