@@ -240,10 +240,11 @@ test('outer envelope failures return sanitized predicate-specific codes',()=>{
   const envelope=JSON.parse(f.files.get(file).toString('utf8'));
   mutate(envelope);
   f.files.set(file,Buffer.from(JSON.stringify(envelope)));
-  assert.equal(read(f).code,expected,name);
-  assert.equal(read(f).operationalWrites,0,name);
-  assert.equal(read(f).providerCalls,0,name);
-  assert.equal(read(f).d1Writes,0,name);
-  assert.equal(read(f).sqliteOpened,false,name);
+  const result=read(f);
+  assert.equal(result.code,expected,name);
+  assert.equal(result.operationalWrites,0,name);
+  assert.equal(result.providerCalls,0,name);
+  assert.equal(result.d1Writes,0,name);
+  assert.equal(result.sqliteOpened,false,name);
  }
 });
