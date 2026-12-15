@@ -17,6 +17,11 @@ test('preserves allowlisted SDK setup and invocation failures',()=>{
     'SDK_MODEL_BINDING_MISSING',
     'SDK_AGENT_CONSTRUCTION_FAILED',
     'SDK_RUN_FAILED',
+    'SDK_RUN_TIMEOUT',
+    'SDK_ABORT_UNCONFIRMED',
+    'SDK_ABORT_FAILED',
+    'SDK_ABORT_UNAVAILABLE',
+    'SDK_DEADLINE_CONFIG_INVALID',
     'SDK_EVALUATION_FAILED',
     'INVALID_ADAPTER_INPUT',
     'INVALID_SOURCE_SNAPSHOT',
@@ -70,10 +75,10 @@ import {developmentHostFailureEvidence} from '../controller/operations.mjs';
 import {publicPcReportProjection} from '../controller/common.mjs';
 test('host timeout and process failures retain technical cause through public result without raw output',()=>{
  for(const code of ['TIMEOUT','CHILD_EXIT_NONZERO','SPAWN_FAILED','OUTPUT_LIMIT']){
-  const host={status:'FAILED',code,exitCode:1,signal:'SIGTERM',terminationVerified:true,lastStage:'SDK_AGENT_RUN_STARTED',stdout:'PRIVATE_SOURCE',stderr:'PRIVATE_TOKEN',stack:'PRIVATE_STACK'};
+  const host={status:'FAILED',code,exitCode:1,signal:'SIGTERM',terminationVerified:true,lastStage:'SDK_AGENT_ABORT_UNCONFIRMED',stdout:'PRIVATE_SOURCE',stderr:'PRIVATE_TOKEN',stack:'PRIVATE_STACK'};
   const evidence=developmentHostFailureEvidence(host);
   const result=publicPcReportProjection({schema:'ZGMINI_PC_RESULT_V1',jobId:'run-7051-1-seat-4',requestId:'pc-cline-host-diagnostic-fixture',operation:'cline-development-proposal',seat:4,status:'BLOCKED',code:'DEV_HOST_EXECUTION_FAILED',result:{status:'BLOCKED',code:'DEV_HOST_EXECUTION_FAILED',...evidence}});
-  assert.equal(result.result.stage,'DEVELOPMENT_HOST');assert.equal(result.result.cause.code,code);assert.equal(result.result.cause.exitCode,1);assert.equal(result.result.cause.signal.code,'SIGTERM');assert.equal(result.result.cause.lastStage,'SDK_AGENT_RUN_STARTED');assert.equal(result.returnContract.status,'COMPLETE');assert.doesNotMatch(JSON.stringify(result),/PRIVATE_SOURCE|PRIVATE_TOKEN|PRIVATE_STACK|stdout|stderr|stack/);
+  assert.equal(result.result.stage,'DEVELOPMENT_HOST');assert.equal(result.result.cause.code,code);assert.equal(result.result.cause.exitCode,1);assert.equal(result.result.cause.signal.code,'SIGTERM');assert.equal(result.result.cause.lastStage,'SDK_AGENT_ABORT_UNCONFIRMED');assert.equal(result.returnContract.status,'COMPLETE');assert.doesNotMatch(JSON.stringify(result),/PRIVATE_SOURCE|PRIVATE_TOKEN|PRIVATE_STACK|stdout|stderr|stack/);
  }
 });
 test('unknown termination and cleanup failures retain their actual state without asserting completion',()=>{
