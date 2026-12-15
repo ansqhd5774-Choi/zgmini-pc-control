@@ -121,7 +121,8 @@
     268,
     269,
     270,
-    271
+    271,
+    272
   ],
   "records": [
     {
@@ -12505,6 +12506,94 @@
         "B271"
       ],
       "pinnedTreeSha": "aba4145f1fdecf63c70660565041901ab53fbc8e",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-breadth/compute.mjs",
+      "firstBatch": "B272",
+      "sourceBlobSha": "f9f79b0bb54cd63c35028fd56bb73fc6f611f064",
+      "occurrences": [
+        "B272"
+      ],
+      "pinnedTreeSha": "f9f79b0bb54cd63c35028fd56bb73fc6f611f064",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-breadth/us-marketparquet-confirmed-history-percent-r32.mjs",
+      "firstBatch": "B272",
+      "sourceBlobSha": "6a62c35f171b4b0b1dad8a097b4388d1366434cf",
+      "occurrences": [
+        "B272"
+      ],
+      "pinnedTreeSha": "6a62c35f171b4b0b1dad8a097b4388d1366434cf",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-breadth/us-marketparquet-confirmed-public-r2.mjs",
+      "firstBatch": "B272",
+      "sourceBlobSha": "ace8970db3819ac61b624595a5b65f64ac3ff284",
+      "occurrences": [
+        "B272"
+      ],
+      "pinnedTreeSha": "ace8970db3819ac61b624595a5b65f64ac3ff284",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-breadth/us-marketparquet-confirmed-reader-r2.mjs",
+      "firstBatch": "B272",
+      "sourceBlobSha": "e941be438449a42fcffa7000657ba46bd0d8699a",
+      "occurrences": [
+        "B272"
+      ],
+      "pinnedTreeSha": "e941be438449a42fcffa7000657ba46bd0d8699a",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-breadth/us-marketparquet-paid-calculator-r2.mjs",
+      "firstBatch": "B272",
+      "sourceBlobSha": "c88b200051e0c5df969acc1a5ab7e702954f38fa",
+      "occurrences": [
+        "B272"
+      ],
+      "pinnedTreeSha": "c88b200051e0c5df969acc1a5ab7e702954f38fa",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-breadth/us-marketparquet-paid-r2-adapter.mjs",
+      "firstBatch": "B272",
+      "sourceBlobSha": "bdf2e17ccd54cf52cb2e1ec6d6bd76d1e66bf561",
+      "occurrences": [
+        "B272"
+      ],
+      "pinnedTreeSha": "bdf2e17ccd54cf52cb2e1ec6d6bd76d1e66bf561",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-breadth/us-provisional-r1.mjs",
+      "firstBatch": "B272",
+      "sourceBlobSha": "5c46f67cdd941b297f6b68b425de26bfcb13808d",
+      "occurrences": [
+        "B272"
+      ],
+      "pinnedTreeSha": "5c46f67cdd941b297f6b68b425de26bfcb13808d",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-breadth/us-provisional-ui-r4.mjs",
+      "firstBatch": "B272",
+      "sourceBlobSha": "278ded75e88d2bfc363cb9947616d7348af80278",
+      "occurrences": [
+        "B272"
+      ],
+      "pinnedTreeSha": "278ded75e88d2bfc363cb9947616d7348af80278",
       "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
