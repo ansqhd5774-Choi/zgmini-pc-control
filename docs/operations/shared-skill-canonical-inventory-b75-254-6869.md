@@ -1639,3 +1639,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1807/3,485 = 51.85%, 잔여 1678. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch357 상세 원장](./shared-skill-new-paths-batch357-6869.md).
 - Append-only archive/rollback, guarded stored route, local source parser variants, hash-addressed release revisions, descriptive overlap and nonblocking prospective refresh. Tests executed 0.
+
+## 최신 집계 — Batch358
+
+- 전체 1831, MJS 1815, 비-MJS 16, Controller 292, Product 1539.
+- MJS 1815/3,485 = 52.08%, 잔여 1670. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch358 상세 원장](./shared-skill-new-paths-batch358-6869.md).
+- Mocked responsive chart checks, fiscal/evaluation calendar retention, raw-score parity, temporary SQLite source and stored-only projection, overlapping route guards and source-date display. Tests executed 0.
