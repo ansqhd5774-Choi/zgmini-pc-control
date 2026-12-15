@@ -284,7 +284,7 @@ function formatReport(v,runUrl){
 
 export async function runQfrPublicR2Once({eventPath=process.env.GITHUB_EVENT_PATH,
  workspace=process.env.GITHUB_WORKSPACE,env=process.env}={}){
- let request=null,output=null,result=null,runId=env.GITHUB_RUN_ID;
+ let request=null,output=null,result=null,runId=env.GITHUB_RUN_ID,applyStarted=false;
  try{
   if(!eventPath||!workspace||env.GITHUB_REPOSITORY!==CONTROL||
    env.GITHUB_EVENT_NAME!=='issues'||env.GITHUB_EVENT_ACTION!=='opened'||
@@ -322,6 +322,7 @@ export async function runQfrPublicR2Once({eventPath=process.env.GITHUB_EVENT_PAT
    writeResult(output,result);
   }else{
    assertCoreQuietNow(path.resolve(workspace,'qfr-control'));
+   applyStarted=true;
    const applyExec=executeNode(r2,['--apply','--confirm-census-qfr-sqlite-append',
     '--expected-source-sha256',request.expectedSourceSha256],childEnv);
    let applyReceipt=null;
@@ -350,9 +351,10 @@ export async function runQfrPublicR2Once({eventPath=process.env.GITHUB_EVENT_PAT
   }
  }catch(error){
   result={schema:'ZGMINI_QFR_PUBLIC_APPEND_RESULT_V1',issueNumber:request?.issueNumber??null,
-   requestId:request?.requestId??null,status:'BLOCKED',
-   code:safeCode(error?.code)?error.code:'QFR_PUBLIC_B_EXECUTOR_BLOCKED',
-   sqliteCommitted:'NOT_STARTED',d1Writes:0,scoreWrites:0,
+   requestId:request?.requestId??null,status:applyStarted?'STATE_UNKNOWN':'BLOCKED',
+   code:applyStarted?'QFR_PUBLIC_B_APPLY_OUTCOME_UNCERTAIN':
+    (safeCode(error?.code)?error.code:'QFR_PUBLIC_B_EXECUTOR_BLOCKED'),
+   sqliteCommitted:applyStarted?'UNKNOWN':'NOT_STARTED',d1Writes:0,scoreWrites:0,
    pageUiChanges:0,taskCadenceChanges:0};
   try{output??=resultPath();if(!fs.existsSync(output))writeResult(output,result);}catch{}
  }
