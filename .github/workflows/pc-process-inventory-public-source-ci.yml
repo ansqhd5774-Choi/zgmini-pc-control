@@ -88,6 +88,8 @@ on:
       - 'tests/supervisor-orphan-seat-readonly.test.mjs'
       - '.github/workflows/pc-process-inventory-public-source-ci.yml'
       - 'tests/pc-process-inventory-public-source-ci.test.mjs'
+      - 'qfr-r2-public-b/**'
+      - '.github/workflows/qfr-r2-public-b-once.yml'
 permissions:
   contents: read
 concurrency:
@@ -165,3 +167,8 @@ jobs:
         run: |
           node --test tests/cnn-public-d1-api-readback-readonly.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'CNN exact readback source tests failed' }
+      - name: Verify fixed QFR public R2 append and R3 readback contract
+        shell: pwsh
+        run: |
+          node --test qfr-r2-public-b/contract.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'QFR public R2/R3 contract tests failed' }
