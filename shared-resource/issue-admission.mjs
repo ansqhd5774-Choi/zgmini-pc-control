@@ -63,6 +63,8 @@ const DELEGATED_EXACT_TITLES=Object.freeze(new Set([
   'cnn-sidecar-onefile-b-install',
   // Exact GMH task retirement is authorized by its own manifest and Writer B CAS; do not reject it as an unknown shared-label route.
   'gmh-exact-task-retire-once',
+  // Public exact QFR SQLite B has its own owner-authenticated one-shot workflow.
+  'qfr-r2-sqlite-append-public-once',
 ]));
 const stop=code=>{throw new Error('SHARED_ISSUE_ADMISSION_'+code);};
 const exactKeys=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&
