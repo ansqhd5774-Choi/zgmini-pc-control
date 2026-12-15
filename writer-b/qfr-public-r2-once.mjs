@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -137,6 +136,12 @@ async function awaitCoreQuiet(controlRoot){
  },{windowMs:MAX_CORE_IDLE_WAIT_MS});
 }
 function validateCandidate(root,request){
+ const controlRoot=path.resolve(root,'qfr-control');
+ const controlHead=run('git',['-C',controlRoot,'rev-parse','HEAD'],{timeout:15000});
+ if(controlHead!==process.env.GITHUB_SHA)fail('QFR_PUBLIC_B_CONTROL_SOURCE_SHA_MISMATCH');
+ const controlOrigin=run('git',['-C',controlRoot,'config','--get','remote.origin.url'],{timeout:15000});
+ if(!/github\\.com[:/]ansqhd5774-Choi\\/zgmini-pc-control(?:\\.git)?$/i.test(controlOrigin))
+  fail('QFR_PUBLIC_B_CONTROL_ORIGIN_MISMATCH');
  const candidate=path.resolve(root,'qfr-product');
  const expected=path.resolve(root,'qfr-product');
  if(candidate.toLowerCase()!==expected.toLowerCase()||
@@ -349,6 +354,7 @@ export async function runQfrPublicR2Once({eventPath=process.env.GITHUB_EVENT_PAT
    }
    const previewExec=executeNode(r3,[],childEnv);
    const preview=readScriptReceipt(scriptRoot,previewExec.stdout,'EARNINGS_CENSUS_QFR_R3_STORED_PREVIEW_READONLY');
+   if(readTaskXml()!==taskXmlSha256)fail('QFR_PUBLIC_B_TASK_DEFINITION_DRIFT_AFTER_APPEND');
    result={...summarize({request,preflight,apply:applyReceipt,preview,
      taskXmlSha256,quietSamples:idleSamples,runId}),
      schema:'ZGMINI_QFR_PUBLIC_APPEND_RESULT_V1',issueNumber:request.issueNumber,
@@ -378,7 +384,7 @@ if(process.argv[1]&&fileURLToPath(import.meta.url).toLowerCase()===path.resolve(
   console.log(JSON.stringify({status:r.status,code:r.code,issueNumber:r.issueNumber,
    observedThrough:r.observedThrough??null,sqliteCommitted:r.sqliteCommitted??null,
    d1Writes:r.d1Writes??0}));
-  if(!['PASS','BLOCKED','STATE_UNKNOWN'].includes(r.status))process.exitCode=1;
+  if(r.status!=='PASS')process.exitCode=2;
  }).catch(error=>{
   console.error(safeCode(error?.code)?error.code:'QFR_PUBLIC_B_FATAL');
   process.exitCode=1;
