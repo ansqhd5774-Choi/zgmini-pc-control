@@ -2164,3 +2164,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2407/3,485 = 69.07%, 잔여 1078. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch432 상세 원장](./shared-skill-new-paths-batch432-6869.md).
 - Forward-only update, lease cleanup, date admission, time-series normalization, duplicate rejection, scheduler status separation and provider validation. Tests executed 0.
+
+## 최신 집계 — Batch433
+
+- 전체 2431, MJS 2415, 비-MJS 16, Controller 292, Product 2139.
+- MJS 2415/3,485 = 69.30%, 잔여 1070. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- [Batch433 상세 원장](./shared-skill-new-paths-batch433-6869.md).
+- Projection parity, stored-only calculation, queue admission, freshness, retirement tombstone and request-local memoization. Version ordering, queue deduplication and cache correctness not certified. Tests executed 0.
