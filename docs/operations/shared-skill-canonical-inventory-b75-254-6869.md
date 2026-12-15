@@ -818,3 +818,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - D05 local append/private-event writes require explicit path/receipts and independent Writer authority; not invoked. Market shadow evidence remains claim-scoped and does not prove complete upstream PIT/effective use.
 - Seven tests statically inspected; sector tooltip test path not found; tests executed 0. No filesystem/DB/D1 write, PC lock, provider/network, score, publication, production, workflow, schedule or config changes.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch288
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,271** |
+| MJS | **1,255** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **979** |
+
+- Batches B75~B288 반영. Batch288 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 대응/인접 테스트 7개 정적 검토, theme ETF dashboard 직접 테스트 경로 1개 미발견, 실행 0.
+- MJS 분모 3,485; 진행률 **1,255/3,485 = 36.01%**, 잔여 **2,230**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch288 상세 원장](./shared-skill-new-paths-batch288-6869.md).
+
+## Batch288 신규 조사 요약
+
+- 신규 Product MJS 8개: W05 five-slot public/D1 readback comparator, protected SELECT-only prework adapter, bounded public API reader, W06 readback evidence reconciler, Recession R13 stored-display gate, dynamic configured-theme merge, validated theme ETF dashboard series and deduplicated tooltip rows.
+- 공통 후보 패턴: exact-source cross-system comparison, SQL/key allowlist, owner-supplied read-only adapter, redirect-denying bounded streaming fetch, acquisition-vs-comparison distinction, fail-closed reconciliation, version/freshness presentation gate, identity-safe additive merge and deduped chart projection.
+- W05/W06 compare supplied artifacts only; acquisition/freshness/production are not independently attested. Public API client not invoked; browser/Playwright check not run. Theme dashboard direct test not found.
+- 7 tests statically inspected; tests executed 0. No network/API, browser, DB/D1, PC, score, publication, production, workflow, schedule or configuration changes.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
