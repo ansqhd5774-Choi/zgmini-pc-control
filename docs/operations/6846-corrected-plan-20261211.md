@@ -49,7 +49,7 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 
 ## 4. 실행 우선순위
 
-1. **P0 — Legacy 운영 반영:** 진단 Reader #7630은 Main에 병합됐다. 실제 installed SHA와 공유 Controller B queue를 읽기 전용 재조회하고, 기존 운영 갱신 경로의 정확 preimage·manifest·backup/rollback을 검증한 뒤 필요한 최소 Controller 업데이트를 진행한다. 설치 후 신규 고유 read-only A 1회만 실행해 세부 envelope 코드를 판독한다. #7524/#7184는 재실행하지 않는다.
+1. **P0 — Legacy 운영 확인:** 최신 성공 B #7618/#7619/#7620으로 installed SHA `bf85f35fa76b058d800231666ef71f74defa2289`를 확인했다. 이 preimage의 직접 자식 target `501284a28dd1411c94721bc2c00fcf5e68463934`는 Reader 1파일만 변경한다. Manifest/pin의 원격 digest와 parity를 확인한 뒤 #7634로 단회 B 요청을 접수했다. 현재 #7634 progress/result 댓글은 아직 없어 실행 상태는 PENDING이다. 중복 요청을 만들지 않고 #7634 terminal result를 확인한다. 성공 시 target=actual·보호 상태·workflow·report upload, postcheck `core-status PASS`를 확인한 뒤 새 고유 read-only A 1회만 실행한다. #7524/#7184 재실행 금지.
 2. **P1 — Archive #6876:** 기존 exact read-only Owner-PC inventory / receipt 출력을 회수한다. Native와 Legacy의 same-invocation/source/cycle/parent-child/exit/result lineage를 확인하고 중복 Archive 억제 여부를 결정한다. 증거 없으면 UNKNOWN 및 보류 유지.
 3. **P1 — R38 #2269:** 기존 read-only 패킷의 최신 Blob을 재확인한 후 Owner-PC에서 ZGMINI_PC_HOME=E:\ZGmini\data\pc-writer를 지정하여 R20/R21/R22 inventory, manifest, lock, receipt를 확인한다. 결과에 따라 Native 독립 실행/발행 권한을 설계한다.
 4. **P2 — Runner 06:** 소스 및 lifetime/cache 회귀시험은 Main에 반영됐다. 자연 발생 연결/heartbeat/Listener lifetime의 현행 증거를 read-only로 확보한다. 실시간 PASS가 아니면 UNKNOWN 유지.
@@ -81,3 +81,12 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - #7631 Runner lifetime/cache test-only 변경이 Main에 병합됐다. Exact-head CI Intake #49588212901, Development #49588212735, PC Work Monitor Windows #49588212904, Agent Handoff #49588212850 4/4 SUCCESS; Windows PowerShell 5.1 130 assertions PASS. 실제 Runner 06 연결은 UNKNOWN.
 - 이전 #7530/#7628/#7437 및 문서 #7615 PR은 stale/superseded로 종료됐다. 최신 정본은 Main의 이 문서와 #7630/#7631 병합 커밋이다.
 - Legacy 및 Runner의 Main 통합 관문 G4를 완료로 반영하여 전체 점수를 20/35 = 57.1%로 갱신. 양 트랙 G5 실제 운영 관측은 OPEN.
+
+
+## 9. 2026-12-16 Legacy 운영 overlay 접수 상태
+
+- 최신 성공 설치 이력은 #7618, target=actual `bf85f35fa76b058d800231666ef71f74defa2289`; postchecks #7619 and independent A #7620 PASS. 이것을 현재 installed preimage로 사용한다. 이전 #7534/#7535의 `2be76...`는 superseded baseline이다.
+- Selective target branch `codex/6846-legacy-reader-overlay-bf85-20261216`; target `501284a28dd1411c94721bc2c00fcf5e68463934`, installed-preimage compare 1 ahead / 0 behind, exact changed path one: `controller/legacy-core-invocation-readonly.mjs`. Existing operation dispatch/config and fixed-read/core-identity helper blobs already match installed baseline.
+- Exact update manifest `approvals/controller-updates/501284a28dd1411c94721bc2c00fcf5e68463934.json`; raw SHA-256 `35096d85242f10e45b7337faf52f39cf850088d5c4136509d45aa7fee3283e3d`. Selective pin parity and one-file fingerprint readback verified.
+- Canonical request #7634 / requestId `pc-update-6846-legacy-reader-20261216-01` submitted once. Latest poll: issue OPEN, progress/result comments absent. Thus PENDING, not installed/succeeded. Do not replay or create duplicate.
+- Overall project remains 20/35 = 57.1%. Legacy G4 remains Main-integrated; G5 actual installed Reader and live A proof remain OPEN.
