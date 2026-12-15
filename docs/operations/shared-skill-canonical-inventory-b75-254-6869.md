@@ -1485,3 +1485,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1631/3,485 = 46.80%, 잔여 1854. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch335 상세 원장](./shared-skill-new-paths-batch335-6869.md).
 - Nine-theme historical coverage, adaptive scoring and maturity weighting, stored-price audit, resumable collection, fixed-window scorer and source staging. Streaming bounds, formula eligibility and checkpoint consistency candidates; retirement, quota, calendar and installation boundaries retained. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch336
+
+- 전체 1655, MJS 1639, 비-MJS 16, Controller 292, Product 1363.
+- MJS 1639/3,485 = 47.03%, 잔여 1846. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch336 상세 원장](./shared-skill-new-paths-batch336-6869.md).
+- Paid theme calculation/cycle/registry and fixtures, metadata-only presence evidence, pure R25/R32 scoring and seven-theme history. Exact CAS, evidence scope, real observation and bounded streaming candidates; retired provider, credential, publication and AUM boundaries retained. Selective static review; tests executed 0.
