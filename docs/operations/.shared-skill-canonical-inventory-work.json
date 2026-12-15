@@ -1,6 +1,6 @@
 {
   "schema": "ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1",
-  "asOfBranchHead": "7841050d56043329572c5d8f99b4c8e030492ba8",
+  "asOfBranchHead": "a98eb91e4c722e28dc93123842b71159277fe397",
   "baseline": {
     "controllerCount": 204,
     "productCount": 124,
@@ -285,7 +285,8 @@
     432,
     433,
     434,
-    435
+    435,
+    436
   ],
   "records": [
     {
@@ -27102,14 +27103,102 @@
       ],
       "pinnedTreeSha": "dce21ba1a3311b4e55348d5441e09e0b08e6ca35",
       "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "worker/phase2-sensitivity.mjs",
+      "firstBatch": "B436",
+      "sourceBlobSha": "566d657023dfe2ed468f277a3e6fc8ca0281f4d2",
+      "occurrences": [
+        "B436"
+      ],
+      "pinnedTreeSha": "566d657023dfe2ed468f277a3e6fc8ca0281f4d2",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "worker/phase3-korea-stock-price.mjs",
+      "firstBatch": "B436",
+      "sourceBlobSha": "fe5956fee98f452dd30ac8e9cb338a1e7138cddd",
+      "occurrences": [
+        "B436"
+      ],
+      "pinnedTreeSha": "fe5956fee98f452dd30ac8e9cb338a1e7138cddd",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "worker/projection-builders/credit-current-score-anchor.mjs",
+      "firstBatch": "B436",
+      "sourceBlobSha": "1c285d769bfdb78e5c869206cd851f415ec91d18",
+      "occurrences": [
+        "B436"
+      ],
+      "pinnedTreeSha": "1c285d769bfdb78e5c869206cd851f415ec91d18",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "worker/projection-builders/credit-risk-stored-history.mjs",
+      "firstBatch": "B436",
+      "sourceBlobSha": "c8c73a1c4278f179841b8b7fd0462669680f663d",
+      "occurrences": [
+        "B436"
+      ],
+      "pinnedTreeSha": "c8c73a1c4278f179841b8b7fd0462669680f663d",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "worker/projection-builders/inflation.mjs",
+      "firstBatch": "B436",
+      "sourceBlobSha": "23fe332bcf74761f0aea9c3e715e828beeb63601",
+      "occurrences": [
+        "B436"
+      ],
+      "pinnedTreeSha": "23fe332bcf74761f0aea9c3e715e828beeb63601",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "worker/projection-builders/koreaFearGreed.mjs",
+      "firstBatch": "B436",
+      "sourceBlobSha": "00c09a198177ce43f37eeab227586557c7e910f5",
+      "occurrences": [
+        "B436"
+      ],
+      "pinnedTreeSha": "00c09a198177ce43f37eeab227586557c7e910f5",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "worker/projection-builders/liquidity-stored-history.mjs",
+      "firstBatch": "B436",
+      "sourceBlobSha": "41663a96abae4bc4ef749b81747238c48215dbf1",
+      "occurrences": [
+        "B436"
+      ],
+      "pinnedTreeSha": "41663a96abae4bc4ef749b81747238c48215dbf1",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "worker/projection-builders/recession-stored-history.mjs",
+      "firstBatch": "B436",
+      "sourceBlobSha": "648ea98db5fe4a86db078d0fe4342e9ffc484a4e",
+      "occurrences": [
+        "B436"
+      ],
+      "pinnedTreeSha": "648ea98db5fe4a86db078d0fe4342e9ffc484a4e",
+      "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
   "summary": {
     "uniqueController": 292,
-    "uniqueProduct": 2155,
-    "uniqueTotal": 2447,
+    "uniqueProduct": 2163,
+    "uniqueTotal": 2455,
     "denominator": 3485,
-    "completionPct": "69.76",
+    "completionPct": "69.99",
     "duplicates": 83,
     "duplicateOccurrences": 98,
     "productPinnedMissing": 0,
@@ -27122,17 +27211,17 @@
     "controllerTreeTruncated": false,
     "controllerTreeEntries": 8558,
     "controllerShaVerified": 292,
-    "uniqueMjs": 2431,
+    "uniqueMjs": 2439,
     "uniqueNonMjs": 16,
     "denominatorVerified": true,
     "denominatorControllerMjs": 1309,
     "denominatorProductMjs": 2176,
     "denominatorNonMjsExcluded": 10,
-    "comparableCompletionPct": "69.76",
-    "remainingMjs": 1054,
+    "comparableCompletionPct": "69.99",
+    "remainingMjs": 1046,
     "priorMixedExtensionRatio": "WITHDRAWN",
     "completionNumerator": "uniqueMjs",
-    "totalUniquePaths": 2447,
+    "totalUniquePaths": 2455,
     "nonMjsExtensionCounts": {
       "cmd": 12,
       "ts": 3,
@@ -27459,7 +27548,9 @@
     "newBatch434Unique": 8,
     "newBatch434Duplicates": 0,
     "newBatch435Unique": 8,
-    "newBatch435Duplicates": 0
+    "newBatch435Duplicates": 0,
+    "newBatch436Unique": 8,
+    "newBatch436Duplicates": 0
   },
   "earlyBatches": [
     {
@@ -27549,9 +27640,9 @@
   },
   "recordExtensionCounts": {
     "tsx": 1,
-    "mjs": 2431,
+    "mjs": 2439,
     "cmd": 12,
     "ts": 3
   },
-  "lastReconciledBatch": 435
+  "lastReconciledBatch": 436
 }

@@ -2185,3 +2185,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2431/3,485 = 69.76%, 잔여 1054. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch435 상세 원장](./shared-skill-new-paths-batch435-6869.md).
 - Runtime classification, staged diagnostics, source identity, bounded pagination, statistical and weight validation. Expired P0 remains historical only. Tests executed 0.
+
+## 최신 집계 — Batch436
+
+- 전체 2455, MJS 2439, 비-MJS 16, Controller 292, Product 2163.
+- MJS 2439/3,485 = 69.99%, 잔여 1046. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- [Batch436 상세 원장](./shared-skill-new-paths-batch436-6869.md).
+- Sensitivity reconciliation, provider diagnostics, stored score anchoring, history conflict checks, period comparisons and public projection. Static limitations recorded; tests executed 0.
