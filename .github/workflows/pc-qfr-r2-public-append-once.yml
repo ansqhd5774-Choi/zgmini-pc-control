@@ -61,4 +61,5 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
         run: '"E:\ZGmini\runtime\node.exe" "%GITHUB_WORKSPACE%\qfr-control\writer-b\qfr-public-r2-once.mjs"'
