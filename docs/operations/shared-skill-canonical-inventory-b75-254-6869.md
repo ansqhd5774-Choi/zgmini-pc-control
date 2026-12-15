@@ -2017,3 +2017,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2239/3,485 = 64.25%, 잔여 1246. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch411 상세 원장](./shared-skill-new-paths-batch411-6869.md).
 - Protected transport, matrix integrity, retirement isolation, readiness and versioned numerical contracts. Tests executed 0.
+
+## 최신 집계 — Batch412
+
+- 전체 2263, MJS 2247, 비-MJS 16, Controller 292, Product 1971.
+- MJS 2247/3,485 = 64.48%, 잔여 1238. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- [Batch412 상세 원장](./shared-skill-new-paths-batch412-6869.md).
+- Cache invalidation, stored-only publication, observation freshness, controlled revisions and retirement isolation. Tests executed 0.
