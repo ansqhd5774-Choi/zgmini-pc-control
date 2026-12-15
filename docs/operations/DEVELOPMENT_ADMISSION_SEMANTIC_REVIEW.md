@@ -161,3 +161,12 @@ The post-baseline provenance changes affecting the Mixed admission/effect paths 
 The semantic rows remain effect-scoped: diagnostic/read-only paths do not become execution grants; B paths retain their existing approval, one-shot and host-preflight contracts; Private-only paths remain restricted. No Private guard was removed or broadly enabled by this evidence refresh.
 
 The latest Main SHA pointer is checked against the inventory document by `tests/public-migration-job-inventory.test.mjs`. The hosted inventory audit must pass on this PR's exact head before this refresh is accepted. This remains source/document/test evidence only; no self-hosted dispatch or operating-PC effect was performed.
+
+
+## 2026-12-16 — QFR Public Owner one-shot B effect
+
+A new Public-guard self-hosted Job, `qfr-r2-public-b-once.yml / qfr-r2-public-sqlite-once`, is limited to the exact Owner-created `issues.opened` request in the public control repository (repository ID 1442936296, owner/actor/sender/Issue author ID 327938088, Main Workflow ref, first attempt, exact title and existing `pc-writer-b-install` label). It accepts only the fixed product Main SHA and verified Census QFR ZIP SHA for the 2026-Q3 update. It has no arbitrary command, path, URL, package or source input.
+
+The effect reuses the existing R2 CLI: read-only all-snapshot/chunk preflight first, exact fresh ZIP SHA pin, append-only transaction to the fixed local QFR SQLite database, and R3 read-only stored ZIP/parser/history readback. A failed/uncertain apply is never retried automatically. It cannot publish to D1, alter the score/cache, deploy Worker/site assets or alter Task cadence. The existing generic Writer B and Publication B workflows retain their Private-only conditions unchanged.
+
+This is a purpose-specific Public-guard exception to the prior blanket absence of public self-hosted write effects; source CI verifies the exact request and effect scope before any execution. The Main merge itself is not an operating receipt. Actual PC SQLite append and R3 readback require the unique issue request and its first-attempt run result.
