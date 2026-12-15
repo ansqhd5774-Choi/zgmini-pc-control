@@ -1,0 +1,77 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "0fd30f4ce306120af51bb6f4d3b33b1785dc63d7",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-15T05:40:39.078Z",
+  "finishedAt": "2026-12-15T05:40:42.026Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49472882886-1-seat-1",
+  "requestId": "pc-2258-publication-bind-20261215-04",
+  "operation": "core-publication-failure-readonly",
+  "seat": 1,
+  "status": "STATE_UNKNOWN",
+  "code": "CORE_PUBLICATION_CYCLE_BINDING_MISMATCH",
+  "result": {
+    "status": "STATE_UNKNOWN",
+    "code": "CORE_PUBLICATION_CYCLE_BINDING_MISMATCH",
+    "bindingEvidence": {
+      "cycle": {
+        "laneCore": false,
+        "cycleIdMatches": false,
+        "checkoutSourceMatches": false,
+        "releaseSchemaMatches": false,
+        "nativeOriginVerified": false,
+        "releaseSourceMatches": false,
+        "nativeRunIdMatches": false,
+        "lineageVerified": false,
+        "lineageCycleIdMatches": false,
+        "collectionCycleIdMatches": false,
+        "writerCycleIdMatches": false,
+        "writerSourceMatches": false
+      },
+      "completed": {
+        "laneCore": true,
+        "cycleIdMatches": true,
+        "checkoutSourceMatches": true,
+        "releaseSchemaMatches": true,
+        "nativeOriginVerified": true,
+        "releaseSourceMatches": true,
+        "nativeRunIdMatches": true,
+        "lineageVerified": true,
+        "lineageCycleIdMatches": true,
+        "collectionCycleIdMatches": true,
+        "writerCycleIdMatches": true,
+        "writerSourceMatches": true
+      }
+    },
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "b6f360c80c93264b844075babb24041f8ff642638610479d77551fb847f8df7d",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
