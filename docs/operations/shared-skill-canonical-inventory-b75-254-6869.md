@@ -1289,3 +1289,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1407/3,485 = 40.37%, 잔여 2078. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch307 상세 원장](./shared-skill-new-paths-batch307-6869.md).
 - Retired Alpaca collector, read-only breadth R8, composite sensitivity, dollar external/R23/R24 diagnostics, market readiness/shadow R1. LocalDatabase opens writable SQLite/WAL; diagnostic wrappers can write reports. Eight test paths mapped, tests executed 0. No operational execution or global skill promotion.
+
+## 최신 집계 — Batch308
+
+- 전체 1431, MJS 1415, 비-MJS 16, Controller 292, Product 1139.
+- MJS 1415/3,485 = 40.60%, 잔여 2070. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch308 상세 원장](./shared-skill-new-paths-batch308-6869.md).
+- Rate sentiment, remaining-market shadow, API health store, paid archive backfill, monthly replay, MarketParquet quality/stored bridge and new-symbol research planner. Separate pure research from local writes and paid collection. Ten related test paths mapped; tests executed 0. Long health source selectively reviewed. No operational execution or global skill promotion.
