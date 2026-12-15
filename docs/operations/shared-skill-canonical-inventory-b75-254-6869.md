@@ -1667,3 +1667,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1839/3,485 = 52.77%, 잔여 1646. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch361 상세 원장](./shared-skill-new-paths-batch361-6869.md).
 - Method-specific inflation lineage, public axis allowlist, stored-period comparison guards, catalog copy checks, conditional CSS build inspection and cross-page date parity. Tests executed 0.
+
+## 최신 집계 — Batch362
+
+- 전체 1863, MJS 1847, 비-MJS 16, Controller 292, Product 1571.
+- MJS 1847/3,485 = 53.00%, 잔여 1638. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch362 상세 원장](./shared-skill-new-paths-batch362-6869.md).
+- Stored calculation identity, independent collector failures, scoped manual intent, per-key evidence paging, synthetic history-only design and validated public display. Tests executed 0.
