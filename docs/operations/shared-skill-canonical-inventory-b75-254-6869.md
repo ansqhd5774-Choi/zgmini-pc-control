@@ -1653,3 +1653,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1823/3,485 = 52.31%, 잔여 1662. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch359 상세 원장](./shared-skill-new-paths-batch359-6869.md).
 - Versioned risk projection, isolated provisional publication/dispatch, axis collection diagnostics, disjoint factor ranks and economic route/guide parity. Tests executed 0.
+
+## 최신 집계 — Batch360
+
+- 전체 1847, MJS 1831, 비-MJS 16, Controller 292, Product 1555.
+- MJS 1831/3,485 = 52.54%, 잔여 1654. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch360 상세 원장](./shared-skill-new-paths-batch360-6869.md).
+- Terrain proportional bands and responsive source guards, mocked static rendering, gap-preserving trend normalization and economic/risk domain isolation. Tests executed 0.
