@@ -1,18 +1,18 @@
 # #6846 남은작업 실행목록 — 2026-12-16 KST
 
-> [계획서](6846-corrected-plan-20261211.md)와 [통합원장](6846-progress-ledger-20261215.md)의 51.4%(18/35) 기준. 완료 시 원본 Issue/PR 결과와 이 파일을 함께 갱신한다.
+> [계획서](6846-corrected-plan-20261211.md)와 [통합원장](6846-progress-ledger-20261215.md)의 57.1%(20/35) 기준. 완료 시 원본 Issue/PR 결과와 이 파일을 함께 갱신한다.
 
-## P0 — Legacy receipt 진단 승인·적용·재판독
-- [ ] PR #7628의 exact-head CI 및 diff를 확인하고 일반 소스 PR 병합 정책에 따라 Main 반영. 독립 리뷰는 필수조건이 아니다.
-- [ ] 병합 전 PR diff가 Reader + 테스트 2파일뿐인지, Main base/head와 정확 SHA 재확인.
-- [ ] 승인 후 실제 installed SHA와 shared Controller B queue 재조회. 다른 작업이 같은 Controller를 변경 중이면 중단하고 새 installed preimage에서 재파생.
+## P0 — Legacy receipt 운영 적용·재판독
+- [x] PR #7630 Legacy diagnostic source/test Main 병합 완료. Reader/test Blob은 이전 exact-Blob CI 통과 파일과 동일.
+- [x] PR #7630 diff는 Reader + 테스트 2파일이며 Main base/head와 exact Blob 확인 완료.
+- [ ] 운영 갱신 전 실제 installed SHA와 shared Controller B queue 재조회. 다른 작업이 같은 Controller를 변경 중이면 중단하고 새 installed preimage에서 재파생.
 - [ ] 최소 selective target / manifest / rollback을 현행 정확 SHA로 만들고 별도 운영 승인.
 - [ ] B 결과의 target=actual, protected state unchanged, Workflow enabled, JSON/TXT 업로드 확인 및 fresh core-status PASS.
 - [ ] 수정된 A operation을 신규 고유 requestId로 1회 실행. #7524/#7184 재사용 금지.
 - [ ] sanitized envelope code로 outer status / exitCode / source / runId / invocation status / nested object 중 실패 조건 판별. 민감 원문은 반환하지 않는다.
 - [ ] producer/consumer 실제 schema와 대조하고 필요한 경우만 최소 수정.
 - **완료 기준:** A가 PASS / LEGACY_CORE_INVOCATION_PROOF_VERIFIED를 반환하거나, 실제 실패 원인을 증명하고 보수적 처리 방향을 확정. 동일 실행의 Core/Legacy/receipt binding 확인.
-- 근거: [PR #7628](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7628) · [#7524](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7524)
+- 근거: [PR #7630](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7630) · [#7524](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7524)
 
 ## P1 — Archive successor / sidecar 전환 (#6876)
 - [ ] 최신 #6876 연구 브랜치와 Windows packet Blob을 재조회해 exact SHA 고정.
@@ -40,12 +40,12 @@
 - 근거: [zgmini#2269](https://github.com/ansqhd5774-Choi/zgmini/issues/2269)
 
 ## P2 — Runner 06 live status
-- [ ] PR #7437의 최신 Main 대비 diff/mergeability 및 exact-head CI를 확인하고 일반 소스 PR 정책에 따라 테스트 변경을 반영. 독립 리뷰는 필수조건이 아니다. 기존 CI 4/4와 130 assertion은 해당 exact HEAD evidence로 보존.
+- [x] PR #7631 Runner lifetime/cache 회귀테스트 Main 병합 완료. Exact-head CI 4/4, Windows 130 assertions PASS.
 - [ ] 최신 Controller/monitor source와 Runner 06 Listener identity/start-time/heartbeat read-only 확인.
 - [ ] full-log vs tail400/cache expiry/Listener lifetime 차이가 현행 운영 데이터에서 재현되는지 확인.
 - [ ] 신규 연결 근거 없으면 UNKNOWN 유지. 과거 CONNECTED_RECORDED를 current live PASS로 표시하지 않는다.
 - **완료 기준:** fresh heartbeat/connection record가 정확한 Listener lifetime에 결속되고 승인된 판정 로직과 일치.
-- 근거: [PR #7437](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7437), [PR #6851](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6851)
+- 근거: [PR #7631](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7631), [PR #6851](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6851)
 
 ## P2 — Provider/HTTP 실패 4 routes
 - [ ] 4 fingerprints / 74회 404 이력과 30 hosts / 84 routes / 80 OK / 4 FAILED를 구별하고 원본 시각/request ID 확인.
@@ -81,5 +81,10 @@
 7. 남은 FIRST_FAIL 또는 외부 Owner-PC 증거
 8. 진행률 분자/분모 및 갱신 근거
 
-**다음 재개 지점:** P0 PR #7628 exact-head CI와 Main 반영. Source merge와 Controller 운영 설치를 분리하고, 현행 installed SHA·공유 B queue·manifest·rollback 확인 전 운영 설치나 새 A 실행 금지.
-\n\n## 2026-12-16 기준선 변경\n- 기존 문서 PR #7615는 Main 26 commits behind로 stale. 최신 Main 기반 PR #7629로 대체한다.\n- 기존 코드 PR #7530은 Main 158 commits behind로 stale. #7628이 대체 PR이다.\n- 일반 source PR에는 독립 PR review를 필수 Gate로 추가하지 않는다. 관련 exact-head CI와 diff 확인 후 Main 반영하고, 운영 Controller 변경은 별도 승인·CAS·rollback·사후 검증 경로로 처리한다.\n
+**다음 재개 지점:** P0 Legacy Reader 운영 설치. Main source is merged; read actual installed SHA and shared Controller B queue, validate the existing update manifest/backup/rollback contract, apply only the necessary minimum Controller change, then run one new unique read-only A to classify the envelope. Do not replay #7524/#7184.
+\n\n## 2026-12-16 기준선 변경\n- 기존 문서 PR #7615는 Main 26 commits behind로 stale; 대체 PR #7629가 Main에 병합됐다.\n- 기존 코드 PR #7530/#7628은 stale로 종료. 대체 PR #7630이 Main에 병합됐다.\n- 일반 source PR에는 독립 PR review를 필수 Gate로 추가하지 않는다. 관련 exact-head CI와 diff 확인 후 Main 반영하고, 운영 Controller 변경은 별도 승인·CAS·rollback·사후 검증 경로로 처리한다.\n
+
+## 2026-12-16 Main merge progress
+- Legacy #7630 MERGED; Controller install and live A proof remain open.
+- Runner test-only #7631 MERGED; live Runner 06 connection remains UNKNOWN.
+- Superseded PRs #7530/#7628/#7437/#7615 are CLOSED. Current progress 20/35 = 57.1%.
