@@ -1835,3 +1835,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2031/3,485 = 58.28%, 잔여 1454. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch385 상세 원장](./shared-skill-new-paths-batch385-6869.md).
 - Stored-first computation, last-good preservation, fixed keys, persisted ACK, exact selection witness and explicit unavailable states. Tests executed 0.
+
+## 최신 집계 — Batch386
+
+- 전체 2055, MJS 2039, 비-MJS 16, Controller 292, Product 1763.
+- MJS 2039/3,485 = 58.51%, 잔여 1446. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch386 상세 원장](./shared-skill-new-paths-batch386-6869.md).
+- Entitlement checks, point-in-time coverage, session gap/freshness audits, bounded DB calls, replay idempotence and stable indicator IDs. Tests executed 0.
