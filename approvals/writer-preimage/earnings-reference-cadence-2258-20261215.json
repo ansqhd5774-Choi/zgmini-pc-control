@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "change": "M",
+      "path": "scripts/pc-writer/core-release-native.mjs"
+    },
+    {
+      "change": "M",
+      "path": "scripts/pc-writer/earnings-r5-reference-native-supervisor-2258.mjs"
+    }
+  ],
+  "allowOtherPaths": false
+}
