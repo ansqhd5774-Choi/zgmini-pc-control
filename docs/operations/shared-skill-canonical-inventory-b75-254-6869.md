@@ -1618,3 +1618,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1783/3,485 = 51.16%, 잔여 1702. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch354 상세 원장](./shared-skill-new-paths-batch354-6869.md).
 - Rate guards, explicit as-of wiring, mocked canary authorization, prospective maturity and dollar shadow feature/PIT diagnostics. Version, vintage, research-only and evidence boundaries retained. Tests executed 0.
+
+## 최신 집계 — Batch355
+
+- 전체 1807, MJS 1791, 비-MJS 16, Controller 292, Product 1515.
+- MJS 1791/3,485 = 51.39%, 잔여 1694. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch355 상세 원장](./shared-skill-new-paths-batch355-6869.md).
+- Dollar final holdout/redundancy, distinct observation delta, NY-day attempt isolation and BEA stored projection, source provenance and display boundaries. Tests executed 0.
