@@ -996,3 +996,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Legacy inflation uses CURRENT_VINTAGE_ONLY history. Inflation R3 is SHADOW_ONLY. Sector public needs 11 aligned sectors × 252 dates and approved 756 reference; its success is not a freshness or production proof. S&P PIT reconstruction depends on complete/effective-dated official events. Startup and outbreak modules are narrow UI helpers, not data collection or scoring skills.
 - Eight related tests statically inspected; tests executed 0. No runtime/lint/build, archive/network/provider, DB/D1, PC, score, publication, workflow, schedule or production/config action.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch295
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,327** |
+| MJS | **1,311** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,035** |
+
+- Batches B75~B295 반영. Batch295 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. PCE validator/calendar, rate sentiment stored-display gate, theme visible-as-of helper, PostCSS config, 3 W05 compatibility entrypoints and economic model-input census 정적 검토. 관련 테스트 5개 정적 검토, 실행 0.
+- MJS 분모 3,485; 진행률 **1,311/3,485 = 37.59%**, 잔여 **2,174**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch295 상세 원장](./shared-skill-new-paths-batch295-6869.md).
+
+## Batch295 신규 조사 요약
+
+- 신규 Product MJS 8개: FRED/BEA core PCE 월간 validator·ICS release calendar helper, H.15 rate sentiment stored-display verifier, visible theme as-of selector, PostCSS build config, W05 comparator/SELECT-only prework/public API compatibility wrappers 3개, economic model-input census.
+- 공통 후보 패턴: source-vs-derived taxonomy, cross-source monthly corroboration, stored-payload integrity/freshness gate, fixed API/D1 allowlists, bounded response and pre/post source drift checks, visible entity date selection, timezone-aware release day conversion.
+- W05 script paths are forwarding-only compatibility entrypoints; canonical reusable logic remains in lib/w05-audit. Do not register three duplicate implementations. Economic census explicitly describes code model-input appearances, not live provider inventory or independent source counts. PostCSS is configuration, not a skill.
+- Rate and legacy stored displays remain current-vintage / already-published view validation, not a scorer or PIT backtest. No public API/D1 invocation or provider request.
+- Five related tests statically inspected; tests executed 0. No lint/build/runtime, endpoint/network, DB/D1, PC, score, publication, workflow, schedule or production/config action.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
