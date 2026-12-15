@@ -1,6 +1,6 @@
 {
   "schema": "ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1",
-  "asOfBranchHead": "4c96c05c87b8913d133325df1632c1b496c4f3d5",
+  "asOfBranchHead": "40f7600ae6722e491982d05b0241cfe7ddb8e5a3",
   "baseline": {
     "controllerCount": 204,
     "productCount": 124,
@@ -147,7 +147,8 @@
     294,
     295,
     296,
-    297
+    297,
+    298
   ],
   "records": [
     {
@@ -14820,14 +14821,102 @@
       ],
       "pinnedTreeSha": "785cee9197ca1f6a64009bd6d748c89c25e6d264",
       "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/consumption-r4-saved-audit.mjs",
+      "firstBatch": "B298",
+      "sourceBlobSha": "792df3b9867f01cd69ccf988e1f29bce1b12f29f",
+      "occurrences": [
+        "B298"
+      ],
+      "pinnedTreeSha": "792df3b9867f01cd69ccf988e1f29bce1b12f29f",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/consumption-r5-saved-audit.mjs",
+      "firstBatch": "B298",
+      "sourceBlobSha": "03cd5b0ae5c101a07b6e39b349fa3cfbb838ef2c",
+      "occurrences": [
+        "B298"
+      ],
+      "pinnedTreeSha": "03cd5b0ae5c101a07b6e39b349fa3cfbb838ef2c",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/earnings-ui-chart-gate.mjs",
+      "firstBatch": "B298",
+      "sourceBlobSha": "0fb806c75df68e653401f0c6fc8a6cc4f3c7d8b6",
+      "occurrences": [
+        "B298"
+      ],
+      "pinnedTreeSha": "0fb806c75df68e653401f0c6fc8a6cc4f3c7d8b6",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/indexnow-notify.mjs",
+      "firstBatch": "B298",
+      "sourceBlobSha": "8fdfe77eb728d756fd6d9e0843d18a82b14223f5",
+      "occurrences": [
+        "B298"
+      ],
+      "pinnedTreeSha": "8fdfe77eb728d756fd6d9e0843d18a82b14223f5",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/iran-progress/ai.mjs",
+      "firstBatch": "B298",
+      "sourceBlobSha": "bec35893c53eb51790bef4d61afce684ec1bd996",
+      "occurrences": [
+        "B298"
+      ],
+      "pinnedTreeSha": "bec35893c53eb51790bef4d61afce684ec1bd996",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/iran-progress/audit-daily-shadow-r5.mjs",
+      "firstBatch": "B298",
+      "sourceBlobSha": "5b0919bd7da4a2da162d324941b110900fd317f7",
+      "occurrences": [
+        "B298"
+      ],
+      "pinnedTreeSha": "5b0919bd7da4a2da162d324941b110900fd317f7",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/iran-progress/candidate-batch.mjs",
+      "firstBatch": "B298",
+      "sourceBlobSha": "8983e4dd2ee64e6643e3f177b60d4b7590eb61d5",
+      "occurrences": [
+        "B298"
+      ],
+      "pinnedTreeSha": "8983e4dd2ee64e6643e3f177b60d4b7590eb61d5",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/iran-progress/continuous-news-r2.mjs",
+      "firstBatch": "B298",
+      "sourceBlobSha": "9d49f99e623f524e252af74f514efe2819ff984b",
+      "occurrences": [
+        "B298"
+      ],
+      "pinnedTreeSha": "9d49f99e623f524e252af74f514efe2819ff984b",
+      "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
   "summary": {
     "uniqueController": 292,
-    "uniqueProduct": 1051,
-    "uniqueTotal": 1343,
+    "uniqueProduct": 1059,
+    "uniqueTotal": 1351,
     "denominator": 3485,
-    "completionPct": "38.08",
+    "completionPct": "38.31",
     "duplicates": 83,
     "duplicateOccurrences": 98,
     "productPinnedMissing": 0,
@@ -14840,17 +14929,17 @@
     "controllerTreeTruncated": false,
     "controllerTreeEntries": 8558,
     "controllerShaVerified": 292,
-    "uniqueMjs": 1327,
+    "uniqueMjs": 1335,
     "uniqueNonMjs": 16,
     "denominatorVerified": true,
     "denominatorControllerMjs": 1309,
     "denominatorProductMjs": 2176,
     "denominatorNonMjsExcluded": 10,
-    "comparableCompletionPct": "38.08",
-    "remainingMjs": 2158,
+    "comparableCompletionPct": "38.31",
+    "remainingMjs": 2150,
     "priorMixedExtensionRatio": "WITHDRAWN",
     "completionNumerator": "uniqueMjs",
-    "totalUniquePaths": 1343,
+    "totalUniquePaths": 1351,
     "nonMjsExtensionCounts": {
       "cmd": 12,
       "ts": 3,
@@ -14901,7 +14990,9 @@
     "newBatch296Unique": 8,
     "newBatch296Duplicates": 0,
     "newBatch297Unique": 8,
-    "newBatch297Duplicates": 0
+    "newBatch297Duplicates": 0,
+    "newBatch298Unique": 8,
+    "newBatch298Duplicates": 0
   },
   "earlyBatches": [
     {
@@ -14995,5 +15086,5 @@
     "cmd": 12,
     "ts": 3
   },
-  "lastReconciledBatch": 297
+  "lastReconciledBatch": 298
 }
