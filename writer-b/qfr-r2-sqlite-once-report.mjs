@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 const CONTROL='ansqhd5774-Choi/zgmini-pc-control';
 const OWNER='ansqhd5774-Choi';
 const TITLE='qfr-r2-sqlite-append-once';
@@ -17,7 +18,8 @@ function eventContext(){
   !Number.isSafeInteger(issue?.number)||!issue.labels?.some(x=>x?.name===LABEL))
   fail('QFR_R2_REPORT_EVENT_INVALID');
  const request=JSON.parse(issue.body);
- if(request?.schema!=='ZGMINI_QFR_R2_APPEND_ONCE_V1'||
+ const requestKeys=['schema','requestId','sourceRepository','sourceSha','expectedSourceSha256'];
+ if(!request||typeof request!=='object'||Array.isArray(request)||Object.keys(request).length!==requestKeys.length||!requestKeys.every(k=>Object.hasOwn(request,k))||!/^qfr-r2-[a-z0-9-]{8,60}$/.test(request.requestId??'')||request?.schema!=='ZGMINI_QFR_R2_APPEND_ONCE_V1'||
   request?.sourceRepository!=='ansqhd5774-Choi/zgmini'||
   request?.sourceSha!=='05f71e125904e10d9e35663d56f108c1ff98f83b'||
   request?.expectedSourceSha256!=='b2cfcf3c75561c4df5aaf597aa5a3dd736734069fa08189bbf61d76c0ceb9a90')
