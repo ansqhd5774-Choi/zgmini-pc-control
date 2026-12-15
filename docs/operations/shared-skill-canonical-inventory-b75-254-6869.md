@@ -1,28 +1,28 @@
-# #6869 공통 스킬 라이브러리 — B75~B261 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B262 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
 - 기계 판독 인벤토리: [`docs/operations/.shared-skill-canonical-inventory-work.json`](./.shared-skill-canonical-inventory-work.json)
-- 인벤토리 Blob SHA: `ddbbedaef02d81cce67749be05eb9378835d5261`
+- 인벤토리 Blob SHA: `d706ec27d0a6cc9153e9b049b62f30fa79c0515b`
 - 스키마: `ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1`
 
 ## 정정 결과
 
 | 구분 | 고유 경로 수 |
 |---|---:|
-| 전체 고유 경로 | **1,055** |
-| 그중 MJS 경로 | **1,039** |
+| 전체 고유 경로 | **1,063** |
+| 그중 MJS 경로 | **1,047** |
 | 비-MJS 경로 (`.cmd` 12, `.ts` 3, `.tsx` 1) | **16** |
 
 | 저장소 | 고유 경로 수 |
 |---|---:|
 | Controller (`zgmini-pc-control`) | **292** |
-| Product (`zgmini`) | **763** |
+| Product (`zgmini`) | **771** |
 | 합계 | **1,031** |
 
 원장 레코드 1,031개는 저장소와 상대 경로를 키로 삼아 전역 중복 제거한 결과다. B75~B164 구간의 고유 경로 510개와 B165~B254 구간에서 추가된 고유 경로 489개, Batch255~257 신규 각 8개를 합산했다.
 
-- B165~B261 배치: 95개, 연속 번호 전체 반영.
+- B165~B262 배치: 95개, 연속 번호 전체 반영.
 - Batch255 신규 Product 경로 8개, 중복 0개. 고정 Product tree SHA 8/8 일치. [Batch255 상세 원장](./shared-skill-new-paths-batch255-6869.md).
 - Batch256 신규 Product MJS 경로 8개, 중복 0개. 이중 회수 및 pinned tree SHA 8/8 일치. [Batch256 상세 원장](./shared-skill-new-paths-batch256-6869.md).
 - Batch257 신규 Product MJS 경로 8개, 중복 0개. 이중 회수 및 pinned tree SHA 8/8 일치. [Batch257 상세 원장](./shared-skill-new-paths-batch257-6869.md).
@@ -57,7 +57,7 @@ Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive
 - 합계 분모: **3,485개 `.mjs`**, 두 tree 모두 `truncated=false`.
 - 분모에서 제외: Controller `.js` 4개, Product `.js` 1개, 별도 source mirror `.mjs` 5개. 따라서 더 넓은 JavaScript 계열 합계 3,495개와 조사 분모 3,485개는 범위가 다르다.
 - 정합한 분자는 1,031개 전체 경로가 아니라 동일 확장자 `.mjs`만 계산한 **1,015개**다.
-- MJS 범위 조사율: **1,039/3,485 = 29.81%**. 미조사 MJS 경로: **2,446개**.
+- MJS 범위 조사율: **1,047/3,485 = 30.04%**. 미조사 MJS 경로: **2,438개**.
 - 기존 1,263/3,485(36.24%)는 중복 집계라 철회한다. Batch254 당시 999/3,485를 사용했던 수치도 그때의 분자가 비-MJS 16개를 포함해 부적격이었다. 이전 999/3,485 표기도 Batch255·256 시점의 임시 분자였으므로 현재 진행률로 사용하지 않는다. 현재 유효 분자는 Batch255~258까지 추가 검증된 MJS 1,015개다.
 - 1,031개 전체는 조사·검토 원장에 기록된 고유 경로 수이지, 재사용 승인된 공통 스킬 수나 운영 배포 완료 수가 아니다.
 
@@ -127,4 +127,15 @@ Product는 고정 커밋 `584c3aec41edb91ca0b3a51c467fcddc9efa9022`의 recursive
 - identity resolver, fixed fiscal calendar, content-vintage comparison은 제한적 범용 패턴 후보. Directory/registry/submissions refresh는 SEC receipt, identity, shared guard, CAS/readback 및 발행 권한 경계를 유지해야 하는 Product 도메인 자산이다.
 - 누적: **1,055 unique paths** (Controller292 / Product763); MJS **1,039**, non-MJS16; MJS-only coverage **1,039/3,485 = 29.81%**, remaining **2,446**. Duplicate register 83 paths / 98 extra occurrences.
 - [Batch261 상세 원장](./shared-skill-new-paths-batch261-6869.md).
+
+
+
+## Batch262 신규 조사 요약
+
+- 신규 Product MJS 8개: `asset-bubble-stored-display-r4`, `community-chat-r1`, `company-registered-work`, `consumption-accepted-display-window`, `credit-risk-stored-display-r4`, `dashboard-chart-startup`, `debt-risk-stored-display-r4`, `diagnostic-layer/functional-connection-display`.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 원본 이중 조회 SHA 및 pinned tree SHA 일치 8/8.
+- 보조 테스트 7개 정적 검토, 실행 0. Consumption accepted-window의 직접 대응 테스트는 찾지 못해 테스트 근거 공백으로 기록.
+- Chat draft validation, RAF startup/cleanup, exact-shape public aggregate validation은 좁은 범용 패턴 후보. Asset/consumption/credit/debt display modules are methodology/source-vintage bound; company registered-work selector is approval-scope reconciliation only. 공통 권한이나 배포로 승격하지 않는다.
+- 누적: **1,063 unique paths** (Controller292 / Product771); MJS **1,047**, non-MJS16; MJS-only coverage **1,047/3,485 = 30.04%**, remaining **2,438**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch262 상세 원장](./shared-skill-new-paths-batch262-6869.md).
 
