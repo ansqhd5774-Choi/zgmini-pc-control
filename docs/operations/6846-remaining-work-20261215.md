@@ -10,10 +10,11 @@
 - [x] PR #7640에서 approval metadata 2파일 수정 및 Main 병합. Correct raw file SHA-256 `0b84010016f344c88b3c1adeace478365869b8ce56077a96a6ff02a4b719e0c8`; file-set fingerprint `5365f95f184120f01c7718e88ec92b629dd2a8cb299a1abec15f186025c695f5`; raw manifest SHA-256 `98eb7011701151a62e9a653dc0ecaa59d0644194a15c3b9e6d21990e86ccd116`.
 - [x] Main readback confirms pin/manifest installedSha, targetSha, sourceMainSha, approvalRef and allowFiles hash all agree.
 - [x] PR #7640 exact-head Approval Preflight 6/6 and import closure 98 modules PASS; Intake, Development and Agent Handoff SUCCESS; post-merge Approval Event Intake and Independent CAS Source Tests SUCCESS.
-- [x] 신규 corrected B #7642 단회 접수: requestId `pc-update-68460000-0000-4000-8000-202612160002`; labels pc-maintenance / pc-controller-update / pc-independent.
-- [ ] #7642 terminal result 확인. Require target=actual, protected state unchanged, Workflow enabled, JSON/TXT upload verified. No duplicate request.
-- [ ] #7642 success 후 fresh `core-status PASS`.
-- [ ] 이후 신규 고유 read-only A `legacy-core-invocation-proof-readonly` 1회 실행해 sanitized envelope code 판독. #7524/#7184/#7634 replay 금지.
+- [x] 신규 corrected B #7642 단회 접수 및 terminal SUCCEEDED: target=actual `501284a28dd1411c94721bc2c00fcf5e68463934`, protected state unchanged, Workflow enabled, JSON/TXT VERIFIED.
+- [x] target `controller/operations.mjs` / `config/operations.json` preimage와 비교: 동일 Blob, operation `legacy-core-invocation-proof-readonly` 이미 A급 60초/light로 등록.
+- [ ] 신규 `core-status` A #7647 PASS와 actualExecutionSha `501284...` 확인. 현재 QUEUED/결과 대기.
+
+- [ ] #7647 PASS 이후 신규 고유 read-only A `legacy-core-invocation-proof-readonly` 1회 실행해 sanitized envelope code 판독. #7524/#7184/#7634 replay 금지.
 - [ ] producer/consumer 실제 schema와 대조하고 필요한 경우에만 최소 수정.
 - **완료 기준:** A가 PASS / LEGACY_CORE_INVOCATION_PROOF_VERIFIED 반환하거나, 실제 실패 원인을 증명하고 보수적 해결 방향 확정. 동일 실행의 Core/Legacy/receipt binding 확인.
 - 근거: [PR #7630](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7630) · [PR #7640](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7640) · [#7641](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7641) · [#7642](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7642)
@@ -99,5 +100,5 @@
 - #7634 terminal BLOCKED / UPDATE_FILE_SHA256_INVALID. Manifest file SHA used a 40-char Git blob ID instead of 64-char raw SHA-256. Preserve, do not replay.
 - #7640 corrected approval manifest + selective pin and merged Main. PR approval preflight, 98-module import closure, Intake/Development/Agent Handoff CI and post-merge CAS/source tests passed.
 - Fresh read-only A #7641 confirms actual installed Controller SHA is still `bf85f35fa76b058d800231666ef71f74defa2289`.
-- New corrected B request #7642 / requestId `pc-update-68460000-0000-4000-8000-202612160002` is pending first progress/result comment. It is the only active Legacy B request for this target; do not create duplicates.
-- Overall score remains 20/35 = 57.1%. Legacy G5 remains open until B/postcheck/new A proof complete.
+- Corrected B #7642 is terminal SUCCEEDED, target=actual `501284...`, protected state unchanged, Workflow enabled, report upload verified. Do not duplicate.
+- Fresh post-install `core-status` A #7647 is submitted and awaiting its result. After PASS, run one unique Legacy proof A. Overall score remains 20/35 = 57.1%; Legacy G5 remains open until proof A completes.
