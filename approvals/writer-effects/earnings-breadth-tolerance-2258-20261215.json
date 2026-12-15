@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "763f71076aa8c18c466cfa7758a61fbbfee019f7",
+  "preimageIssueNumber": 7601,
+  "preimageRequestId": "pc-2258-breadth-tolerance-preimage-20261215-01",
+  "preimageManifestPath": "approvals/writer-preimage/earnings-breadth-tolerance-2258-20261215.json",
+  "preimageManifestSha256": "56fb3b32c2c4f73f6fafce4cd2feb808271fea9abfb1b380ab1117b03c8e8292",
+  "preimageExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "files": [
+    {
+      "path": "scripts/pc-writer/breadth-paid-calculate.mjs",
+      "change": "M",
+      "afterSha256": "8b7da394c64e55b8558d3de6d6b61a1675a385681a38964a3142ea4bfdc00838"
+    }
+  ]
+}
