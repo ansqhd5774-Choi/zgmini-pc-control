@@ -1940,3 +1940,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2151/3,485 = 61.72%, 잔여 1334. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch400 상세 원장](./shared-skill-new-paths-batch400-6869.md).
 - Schema dispatch, row diagnostics, exact identity, cutoff-safe windows, statistical normalization and bounded pagination. Tests executed 0.
+
+## 최신 집계 — Batch401
+
+- 전체 2175, MJS 2159, 비-MJS 16, Controller 292, Product 1883.
+- MJS 2159/3,485 = 61.95%, 잔여 1326. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch401 상세 원장](./shared-skill-new-paths-batch401-6869.md).
+- Gap-safe smoothing, expiry guards, accessibility, publication checkpoints, versioned shard selection and dependency slicing. Tests executed 0.
