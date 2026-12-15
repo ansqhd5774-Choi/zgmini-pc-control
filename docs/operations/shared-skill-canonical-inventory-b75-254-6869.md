@@ -1821,3 +1821,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2015/3,485 = 57.82%, 잔여 1470. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch383 상세 원장](./shared-skill-new-paths-batch383-6869.md).
 - Provider identity, safe taxonomy projection, localization, pinned input preservation, exact readback and stored-history precedence. Tests executed 0.
+
+## 최신 집계 — Batch384
+
+- 전체 2039, MJS 2023, 비-MJS 16, Controller 292, Product 1747.
+- MJS 2023/3,485 = 58.05%, 잔여 1462. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch384 상세 원장](./shared-skill-new-paths-batch384-6869.md).
+- Store fixture, stable feature identity, complete cohorts, hover placement, awaited inputs and non-mutating provenance. Tests executed 0.
