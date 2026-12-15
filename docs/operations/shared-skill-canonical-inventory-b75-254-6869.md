@@ -1513,3 +1513,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1663/3,485 = 47.72%, 잔여 1822. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch339 상세 원장](./shared-skill-new-paths-batch339-6869.md).
 - Versioned publication wrappers, provider preview, local universe and score audits, variable basket and dated AUM/roster evidence. Wrapper override boundary and response resource limits require review; private approval is not publication authority. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch340
+
+- 전체 1687, MJS 1671, 비-MJS 16, Controller 292, Product 1395.
+- MJS 1671/3,485 = 47.95%, 잔여 1814. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch340 상세 원장](./shared-skill-new-paths-batch340-6869.md).
+- Stored breadth cycle/save/CAS/planning, W06 candidate, projection regression and official identity coverage. Optional finally effects, provenance/unchanged boundaries and fixture-only evidence retained. Selective static review; tests executed 0.
