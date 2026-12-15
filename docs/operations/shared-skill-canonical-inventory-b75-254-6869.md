@@ -1660,3 +1660,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1831/3,485 = 52.54%, 잔여 1654. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch360 상세 원장](./shared-skill-new-paths-batch360-6869.md).
 - Terrain proportional bands and responsive source guards, mocked static rendering, gap-preserving trend normalization and economic/risk domain isolation. Tests executed 0.
+
+## 최신 집계 — Batch361
+
+- 전체 1855, MJS 1839, 비-MJS 16, Controller 292, Product 1563.
+- MJS 1839/3,485 = 52.77%, 잔여 1646. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch361 상세 원장](./shared-skill-new-paths-batch361-6869.md).
+- Method-specific inflation lineage, public axis allowlist, stored-period comparison guards, catalog copy checks, conditional CSS build inspection and cross-page date parity. Tests executed 0.
