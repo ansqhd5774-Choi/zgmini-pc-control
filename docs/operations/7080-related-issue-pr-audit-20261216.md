@@ -192,3 +192,44 @@
 - PR별 직접 관련/선행/독립 범위와 미병합 종료의 대체 PR 정확히 연결; 기존 CI 증거 재사용. 현재 조회된 merged 여부는 개별 CI PASS를 의미하지 않는다.
 - #7051의 과거 업무 실패와 후속 진단 개선 분리; 다른 담당자의 원래 업무 요청은 임의 종료하지 않음.
 - 검색 외 참조 관계와 신규 검색 후보의 누락 여부 최종 대조. 최종 원장 갱신·PR 병합 후 정리 완료 판정.
+
+## 2026-12-16 후속 개별 대조
+
+### 미병합 직접 관련 PR 7건
+| PR | 대체 관계 |
+|---|---|
+| [#7215](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7215) | 최종 #7618 설치로 대체; 종료 댓글 7740387249 |
+| [#7275](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7275) | #7280 / #7300; 종료 댓글 7695978402 |
+| [#7357](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7357) | #7353 installed preimage 변경; #7358 후속; PR body |
+| [#7395](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7395) | #7605 → #7610; 종료 댓글 7736688498 |
+| [#7447](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7447) | #7451; 상위 원장 댓글 7704912329 |
+| [#7461](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7461) | 최종 #7618 설치로 대체; 종료 댓글 7740385053 |
+| [#7605](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7605) | #7610; 종료 댓글 7736793626 |
+
+### CI 관측 21건 원본 Job 로그 회수
+모든 행은 개별 Job 로그의 관측된 실패 조건이다. 유사한 메시지만으로 모든 근본 원인이나 해당 작업 소유권이 같다고 단정하지 않는다. 숫자는 해당 로그의 실패 집계이며 여러 suite가 있는 경우 별도 표기. 원래 실패는 보존한다.
+| Issue | Job | 관측 실패 |
+|---|---|---|
+| [#7088](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7088) | 151066917408 | Public Intake assertions + Cline 81 failures; prior ledger SDK pin mismatch; composite |
+| [#7092](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7092) | 151067872860 | Public Intake assertions + Cline 2 failures |
+| [#7201](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7201) | 151492825413 | DEV_APPROVAL_SDK_UNVERIFIED / SDK_HASH_MISMATCH; 79 |
+| [#7281](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7281) | 151563405613 | Gateway/fake Agent/transcript assertion; 26 |
+| [#7283](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7283) | 151564580439 | Gateway/fake Agent/transcript assertion; 26 |
+| [#7284](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7284) | 151564731502 | private delivery assertion; 17 |
+| [#7285](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7285) | 151564792561 | deliveryFixture is not defined; 18 |
+| [#7340](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7340) | 151611331992 | DEV_APPROVAL_SDK_UNVERIFIED; 79 |
+| [#7399](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7399) | 151730083968 | core-source-context.mjs:132 invalid regex flags; 3/11/2 in separate suites; other-owner source not assigned |
+| [#7401](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7401) | 151730119953 | DEV_APPROVAL_SDK_UNVERIFIED; 80 |
+| [#7406](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7406) | 151730904854 | DEV_APPROVAL_SDK_UNVERIFIED; 80 |
+| [#7408](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7408) | 151733211382 | DEV_APPROVAL_SDK_UNVERIFIED; 80 |
+| [#7409](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7409) | 151734289617 | DEV_APPROVAL_SDK_UNVERIFIED; 81 |
+| [#7412](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7412) | 151735862861 | Public Intake EVIDENCE_MISSING vs OBSERVED_ONLY; 18/27 separate suites |
+| [#7415](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7415) | 151739376063 | Public Intake assertion; 18/81 separate suites; #7395 head |
+| [#7468](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7468) | 151802683250 | Host lastStage undefined vs SDK_AGENT_RUN_STARTED; 1; #7465 fixture ordering correction |
+| [#7470](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7470) | 151803666343 | Host lastStage undefined vs SDK_AGENT_RUN_STARTED; 1; #7465 fixture ordering correction |
+| [#7541](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7541) | 152299296771 | SyntaxError invalid or unexpected token; four test modules fail |
+| [#7566](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7566) | 152350660156 | public cause stage undefined vs DEVELOPMENT_HOST; 1 |
+| [#7567](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7567) | 152350905909 | public cause stage undefined vs DEVELOPMENT_HOST; 1 |
+| [#7568](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7568) | 152350994386 | public cause stage undefined vs DEVELOPMENT_HOST; 1 |
+
+최종 Main [Run 49553048620](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49553048620) Job 152572178549 직접 로그: exact approval, host technical cause, real pinned SDK fake Agent, private transport, bounded stderr stage 각각 TAP PASS; Cline 274 tests, fail 0. #7468/#7470은 #7465 fixture ordering 수정 및 Run 49332359334 PASS 기록과 대조. 나머지 과거 HEAD별 개별 소유권/복합 원인은 아직 완전 확정하지 않음. CI 관측 이슈 자체를 현재 장애 또는 과거 PASS로 변환하지 않는다.
