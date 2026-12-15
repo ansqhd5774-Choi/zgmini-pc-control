@@ -1173,3 +1173,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - No PC/local cache/SQLite, Ollama, feed/network, D1/public API, credentials, task scheduler, score, display publication or production action. No global skill promotion.
 - R26-specific draft/source evidence dedicated tests were not found in targeted search; this is a test coverage gap. Four related test files and four docs statically inspected; tests executed 0.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch302
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,383** |
+| MJS | **1,367** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,091** |
+
+- Batches B75~B302 반영. Batch302 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. R41 provisional AI interpretation, source rights policy, two-stage relevance helper, R2/R3/R5 operational orchestrators, shared D1 publication layer and R15 official facts publisher 정적 검토. 관련 테스트 다수 식별, 실행 0.
+- MJS 분모 3,485; 진행률 **1,367/3,485 = 39.23%**, 잔여 **2,118**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch302 상세 원장](./shared-skill-new-paths-batch302-6869.md).
+
+## Batch302 신규 조사 요약
+
+- 신규 Product MJS 8개: R41 AI provisional interpretation, R41 source rights policy, R38 two-stage keyword matcher, R2/R3/R5 operational orchestrators, shared D1 publication boundary and R15 official facts publisher.
+- 일반화 후보: evidence-vs-inference contract, verbatim quote grounding, source policy allowlists, review-only duplicate/event resolution, freshness gates, monotonic snapshot readback, provisional-vs-production gate and immutable source revision reconciliation.
+- AI interpretation remains provisional, not event verification or R5 score. Rights policy is not permission: Guardian/DW/BBC/Al Jazeera direct fetch is restricted; UN needs notice/rights review. R38 keyword hit means relevance only.
+- R2/R3/R5 operators, shared publication layer and R15 publisher are privileged executable workflows; may read/write PC SQLite, claim leases, fetch feeds and publish D1/score arrows/facts. They were not invoked. R5 explicitly blocks production publication absent current-reality verification and calibration.
+- Test mapping found for R41 AI/rights, R2/R3/R5 and related published integration. No dedicated R38 helper test or R15 CLI wrapper test found in targeted search. Tests executed 0.
+- No local DB/PC, Ollama, external feeds/API, D1, public score/facts, credentials, task schedule, workflow or production action. Source double-fetch and pinned tree SHA match 8/8; exact-path duplicate 0.
