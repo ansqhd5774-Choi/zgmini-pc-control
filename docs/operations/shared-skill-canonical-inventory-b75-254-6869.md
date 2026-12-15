@@ -1912,3 +1912,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2119/3,485 = 60.80%, 잔여 1366. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch396 상세 원장](./shared-skill-new-paths-batch396-6869.md).
 - Fail-closed rights, SSR isolation, progressive disclosure, denominator validation, scoped responsive evidence and safe diagnostic coalescing. Tests executed 0.
+
+## 최신 집계 — Batch397
+
+- 전체 2143, MJS 2127, 비-MJS 16, Controller 292, Product 1851.
+- MJS 2127/3,485 = 61.03%, 잔여 1358. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch397 상세 원장](./shared-skill-new-paths-batch397-6869.md).
+- Raw consumer parity, calendar anchors, native units, lazy fallback, fail-closed evidence and shadow isolation. Tests executed 0.
