@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 
 const CONTROL='ansqhd5774-Choi/zgmini-pc-control';
 const PRODUCT='ansqhd5774-Choi/zgmini';
@@ -86,9 +87,9 @@ function writeResult(file,value){
  const fd=fs.openSync(file,'wx',0o600);
  try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
 }
-function validateCandidate(candidateRoot,request){
+function validateCandidate(candidateRoot,request,workspace){
  const root=fs.realpathSync(candidateRoot);
- const expected=path.resolve(process.env.GITHUB_WORKSPACE??'','qfr-r2-candidate');
+ const expected=path.resolve(workspace,'qfr-r2-candidate');
  if(root.toLowerCase()!==expected.toLowerCase())fail('QFR_R2_CANDIDATE_ROOT_MISMATCH');
  const gitExe=process.env.GIT_EXE??'git';
  if(git(gitExe,root,['rev-parse','HEAD'])!==request.sourceSha)fail('QFR_R2_CANDIDATE_SHA_MISMATCH');
@@ -159,7 +160,7 @@ export async function runQfrR2Once({eventFile=process.env.GITHUB_EVENT_PATH,
   request=validateQfrR2Issue(event);
   resultPath=safeOutputPath();
   if(fs.existsSync(resultPath))fail('QFR_R2_EXISTING_RUN_RESULT');
-  const candidate=validateCandidate(path.join(workspace,'qfr-r2-candidate'),request);
+  const candidate=validateCandidate(path.join(workspace,'qfr-r2-candidate'),request,workspace);
   const r2='EARNINGS_CENSUS_QFR_R2_SQLITE_APPEND.mjs';
   const r3='EARNINGS_CENSUS_QFR_R3_STORED_PREVIEW_READONLY.mjs';
   const preflight=runScript(node,candidate,r2,[]);
@@ -208,11 +209,24 @@ export async function runQfrR2Once({eventFile=process.env.GITHUB_EVENT_PATH,
   return value;
  }
 }
-if(import.meta.url===new URL('file://'+process.argv[1]).href){
- const result=await runQfrR2Once();
- console.log(JSON.stringify({status:result.status,code:result.code,issueNumber:result.issueNumber,
-  sourceSha256:result.sourceSha256??result.expectedSourceSha256??null,
-  observedThrough:result.observedThrough??null,sqliteCommitted:result.sqliteCommitted??null,
-  d1Writes:result.d1Writes??0,scoreWrites:result.scoreWrites??0}));
- if(!['PASS','BLOCKED'].includes(result.status))process.exitCode=1;
+export function writeQfrR2CheckoutOutput(eventFile=process.env.GITHUB_EVENT_PATH,
+ output=process.env.GITHUB_OUTPUT){
+ if(!eventFile||!output)fail('QFR_R2_REQUEST_OUTPUT_CONTEXT_MISSING');
+ const request=validateQfrR2Issue(JSON.parse(fs.readFileSync(eventFile,'utf8')));
+ fs.appendFileSync(output,'sourceSha='+request.sourceSha+'\\nexpectedSourceSha256='+request.expectedSourceSha256+'\\n',
+  {encoding:'utf8',flag:'a'});
+ return {sourceSha:request.sourceSha,expectedSourceSha256:request.expectedSourceSha256};
+}
+if(process.argv[1]&&fileURLToPath(import.meta.url)===path.resolve(process.argv[1])){
+ if(process.argv[2]==='--validate-request'){
+  const value=writeQfrR2CheckoutOutput();
+  console.log(JSON.stringify({status:'REQUEST_VERIFIED',sourceSha:value.sourceSha}));
+ }else{
+  const result=await runQfrR2Once();
+  console.log(JSON.stringify({status:result.status,code:result.code,issueNumber:result.issueNumber,
+   sourceSha256:result.sourceSha256??result.expectedSourceSha256??null,
+   observedThrough:result.observedThrough??null,sqliteCommitted:result.sqliteCommitted??null,
+   d1Writes:result.d1Writes??0,scoreWrites:result.scoreWrites??0}));
+  if(!['PASS','BLOCKED'].includes(result.status))process.exitCode=1;
+ }
 }
