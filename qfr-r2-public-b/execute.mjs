@@ -91,6 +91,7 @@ export function validateQfrAppend(rows,expectedSha=SOURCE_SHA){
   rows.EXPECTED_SOURCE_SHA256!==expectedSha||rows.SOURCE_SHA256!==expectedSha||
   rows.OBSERVED_THROUGH!=='2026-Q3'||rows.SQLITE_COMMITTED!=='YES'||
   rows.RAW_ZIP_ARCHIVED_IN_EXISTING_SQLITE!=='YES'||
+  rows.PRIOR_CENSUS_SNAPSHOTS!=='1'||rows.PRIOR_CENSUS_CHUNKS!=='1'||
   rows.CHUNKS_INSERTED!=='1'||rows.SNAPSHOTS_INSERTED!=='1'||
   rows.D1_WRITES!=='0'||rows.WEB_DEPLOYMENTS!=='0'||rows.SCORE_WRITES!=='0'||
   rows.SQLITE_DELETIONS_OR_REPLACEMENTS!=='0'||rows.SCHEMA_MIGRATIONS!=='0')
@@ -187,9 +188,6 @@ function runFixedChild(scriptDir,file,args=[]){
  const match=stdout.match(/(?:^|\r?\n)TXT_CREATED=([A-Za-z0-9_.-]{1,160}\.txt)(?:\r?\n|$)/);
  if(!match)return {exitCode,rows:null,stdoutStatus:stdout.split(/\r?\n/).filter(x=>/^RESULT=|^ERROR=/.test(x)).slice(0,4)};
  const name=match[1];
- if(!name.startsWith(file.replace('.mjs','').replace('EARNINGS_CENSUS_','EARNINGS_CENSUS_'))) {
-  // The exact file prefix is checked below against the result family.
- }
  const expectedPrefix=file.includes('_R2_')?'EARNINGS_CENSUS_QFR_R2_STORE_RESULT_':
   'EARNINGS_CENSUS_QFR_R3_STORED_RESULT_';
  if(!name.startsWith(expectedPrefix))fail('QFR_PUBLIC_B_RESULT_FILENAME_INVALID');
@@ -230,12 +228,19 @@ export async function runQfrPublicR2Once({event=safeEvent(),env=process.env,work
    writeResult(result);return result;
   }
   validateQfrPreflight(preflight.rows,request.expectedSourceSha256);
-  const apply=runFixedChild(scriptDir,'EARNINGS_CENSUS_QFR_R2_SQLITE_APPEND.mjs',[
-   '--apply','--confirm-census-qfr-sqlite-append',
-   '--expected-source-sha256',request.expectedSourceSha256
-  ]);
+  // R2 result filenames are UTC-second based. Keep the dry-run and apply receipts distinct.
+  await new Promise(resolve=>setTimeout(resolve,1100));
+  let apply={exitCode:1,rows:null};
+  try{
+   apply=runFixedChild(scriptDir,'EARNINGS_CENSUS_QFR_R2_SQLITE_APPEND.mjs',[
+    '--apply','--confirm-census-qfr-sqlite-append',
+    '--expected-source-sha256',request.expectedSourceSha256
+   ]);
+  }catch{/* Do not retry an append with an uncertain result. */}
   // Regardless of apply outcome, reconcile once using the read-only R3 path.
-  const preview=runFixedChild(scriptDir,'EARNINGS_CENSUS_QFR_R3_STORED_PREVIEW_READONLY.mjs');
+  let preview={exitCode:1,rows:null};
+  try{preview=runFixedChild(scriptDir,'EARNINGS_CENSUS_QFR_R3_STORED_PREVIEW_READONLY.mjs');}
+  catch{/* R3 is read-only; retain UNKNOWN and never repeat the write. */}
   let stored=null,storedError=null;
   try{if(preview.exitCode!==0)fail('QFR_R3_PROCESS_FAILED');stored=validateQfrR3Readback(preview.rows,request.expectedSourceSha256);}
   catch(error){storedError=safeCode(error?.code)?error.code:'QFR_R3_READBACK_FAILED';}
