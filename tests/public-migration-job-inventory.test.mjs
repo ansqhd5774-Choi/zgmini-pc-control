@@ -608,7 +608,7 @@ test('Approved Runtime B keeps three exact authenticated one-shot jobs and five 
 test('Writer B source once retains private Owner guards and exact candidate pins on Node24 checkout', () => {
   const yml = read('pc-writer-b-source-once.yml');
   const expectedCheckout = 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
-  assert.equal(yml.split(expectedCheckout).length - 1, 7);
+  assert.equal(yml.split(expectedCheckout).length - 1, 8);
   assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'));
   for (const required of [
     "github.event.repository.private == true",
