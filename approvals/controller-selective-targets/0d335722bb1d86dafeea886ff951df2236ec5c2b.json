@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "5fab9e4e5e6a5abf353701b2361f4f133ecddb0a",
+  "targetSha": "0d335722bb1d86dafeea886ff951df2236ec5c2b",
+  "sourceMainSha": "23e4b9d41c450a7769ca71e8ced905f1c6cd96c8",
+  "targetBranch": "codex/controller-inventory-budget-overlay-20261216",
+  "customPaths": [
+    "config/operations.json"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "c8381a78032ae95c1d046a6c7f940362faa018cec1fb0ae76a3e67b81af40818"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/23e4b9d41c450a7769ca71e8ced905f1c6cd96c8"
+}
