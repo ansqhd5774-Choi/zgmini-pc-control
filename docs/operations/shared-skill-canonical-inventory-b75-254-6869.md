@@ -2136,3 +2136,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2375/3,485 = 68.15%, 잔여 1110. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch428 상세 원장](./shared-skill-new-paths-batch428-6869.md).
 - Version/readback, freshness, score parity, provisional record validation, header-presence diagnostics, changed-series tracking and provider classification. Authentication and entitlement not verified. Tests executed 0.
+
+## 최신 집계 — Batch429
+
+- 전체 2399, MJS 2383, 비-MJS 16, Controller 292, Product 2107.
+- MJS 2383/3,485 = 68.38%, 잔여 1102. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- [Batch429 상세 원장](./shared-skill-new-paths-batch429-6869.md).
+- Genuine history, request budget, input quality, code identity, public projection and checkpoint validation, last-good preservation and provider admission. Tests executed 0.
