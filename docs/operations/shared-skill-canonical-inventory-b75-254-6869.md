@@ -1331,3 +1331,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1455/3,485 = 41.75%, 잔여 2030. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch313 상세 원장](./shared-skill-new-paths-batch313-6869.md).
 - V11 factor/annual evaluator and runner/public record/retired publisher, R10 release gate, R7 PIT reconstruction and legacy R10 research. R10 source gate blocks excluded Alpaca; legacy research executes on import; V11 publication retired. Nine related test paths mapped; executed 0. Selective static review; no operational execution or global skill promotion.
+
+## 최신 집계 — Batch314
+
+- 전체 1479, MJS 1463, 비-MJS 16, Controller 292, Product 1187.
+- MJS 1463/3,485 = 41.98%, 잔여 2022. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch314 상세 원장](./shared-skill-new-paths-batch314-6869.md).
+- CNN archive/current CAS, dollar vintage collectors, company directory/submission ledger and dispatch. Durable submitting/readback reconciliation, issuer dedupe, scoped file staging. Provider and D1 effects require separate authority. Twelve related test paths mapped; executed 0. Selective static review; no operational execution or global skill promotion.
