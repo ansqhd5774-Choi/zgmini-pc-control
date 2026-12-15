@@ -72,3 +72,22 @@ test('duplicate delivery recovers bound original evidence without another operat
  const twice={...reused,prior:reused};assert.equal(publicPcReportProjection(twice).result.scopedPreimage.files[0].sha256,h);
  for(const key of ['requestId','operation','actualExecutionSha']){const bad=structuredClone(reused);bad.prior[key]='different';assert.equal(publicPcReportProjection(bad).result,undefined);}
 });
+
+
+test('Controller PC Job projection retains bounded Writer stages and redacts arbitrary stage text',()=>{
+ const input={...report(),result:{status:'PASS',failures:[
+  {stage:'market',reason:'MARKET_REQUIRED_SCORE_MISSING'},
+  {stage:'w05-saved-sidecar:qfr',reason:'QFR_D1_SOURCE_STALE'},
+  {stage:'private response body with credentials',reason:'UNCLASSIFIED_FAILURE'},
+ ]}};
+ const out=publicPcReportProjection(input);
+ assert.deepEqual(out.result.failures,[
+  {stage:'market',reason:'MARKET_REQUIRED_SCORE_MISSING'},
+  {stage:'w05-saved-sidecar:qfr',reason:'QFR_D1_SOURCE_STALE'},
+  {reason:'UNCLASSIFIED_FAILURE'},
+ ]);
+
+ assert.equal(out.returnContract.status,'INCOMPLETE');
+ assert.ok(out.returnContract.missingFields.includes('/failures/2/stage'));
+ assert.equal(JSON.stringify(out).includes('private response body'),false);
+});
