@@ -843,3 +843,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - W05/W06 compare supplied artifacts only; acquisition/freshness/production are not independently attested. Public API client not invoked; browser/Playwright check not run. Theme dashboard direct test not found.
 - 7 tests statically inspected; tests executed 0. No network/API, browser, DB/D1, PC, score, publication, production, workflow, schedule or configuration changes.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch289
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,279** |
+| MJS | **1,263** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **987** |
+
+- Batches B75~B289 반영. Batch289 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 대응 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 진행률 **1,263/3,485 = 36.24%**, 잔여 **2,222**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch289 상세 원장](./shared-skill-new-paths-batch289-6869.md).
+
+## Batch289 신규 조사 요약
+
+- 신규 Product MJS 8개 CI 도구: axe 접근성 측정, 변경 workflow actionlint, AST 아키텍처 경계 검사, JS/CSS 번들 크기 측정, Firefox/WebKit 교차 브라우저 관찰, synthetic 데이터 계약 검증, CI 실패 로그 진단, 의존성 영향도 shadow 분석.
+- 공통 후보 패턴: 개인정보 최소화 보고, 변경 경로 제한 및 바이너리 SHA 검증, AST 경계 검사, TOCTOU/심볼릭 링크 차단, 완전한 테스트 매트릭스 검증, synthetic 상태 계약과 금지 호출 트립와이어, ZIP 파서 자원 제한, opaque fallback을 포함한 보수적 영향도 분석.
+- 영향도 shadow는 actual test mode FULL을 유지하며 회귀 테스트 생략을 허가하지 않음. 교차브라우저 결과는 관찰치일 뿐 Production 검증 아님. 데이터 계약 검사는 synthetic 상태만 대상으로 함.
+- 대응 테스트 8개 정적 검토, 테스트 실행 0. CI/브라우저/actionlint/build/log extraction/network 미실행. Workflow, CI gate, Runner, DB/D1, PC, Production 변경 없음.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
