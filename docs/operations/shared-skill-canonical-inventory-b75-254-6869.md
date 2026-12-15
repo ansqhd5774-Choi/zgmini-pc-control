@@ -1765,3 +1765,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1951/3,485 = 55.98%, 잔여 1534. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch375 상세 원장](./shared-skill-new-paths-batch375-6869.md).
 - Independent crosschecks, temporal provenance, shadow separation, historical replay, bounded tuning and versioned payload validation. Tests executed 0.
+
+## 최신 집계 — Batch376
+
+- 전체 1975, MJS 1959, 비-MJS 16, Controller 292, Product 1683.
+- MJS 1959/3,485 = 56.21%, 잔여 1526. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch376 상세 원장](./shared-skill-new-paths-batch376-6869.md).
+- Receipt integrity, freshness separation, independent UI adapters, authentication-before-effects and bounded canary guards. Tests executed 0.
