@@ -13,3 +13,31 @@ for(const [name,patch] of Object.entries({manifest:{manifestSha256:'b'.repeat(64
 
 test('safe runner memory metrics survive the public technical evidence projection',()=>{const projected=projectTechnicalEvidence({status:'PASS',resource:{totalMiB:32768,freeMiB:16384,unknownMetric:123,secret:'private'},unregisteredMetric:456});assert.deepEqual(projected.value,{status:'PASS',resource:{totalMiB:32768,freeMiB:16384}});assert.equal(projected.returnContract.status,'COMPLETE');assert.ok(projected.returnContract.protectedFieldCount>=3)});
 test('runner memory metrics require finite numbers and exact allowlisted keys',()=>{const projected=projectTechnicalEvidence({resource:{totalMiB:NaN,freeMiB:'16384',totalMB:32768,freeMB:16384}});assert.deepEqual(projected.value,{resource:{}});assert.equal(projected.returnContract.status,'COMPLETE')});
+
+
+test('bounded lowercase Writer stage identifiers survive the shared technical evidence return',()=>{
+ const projected=projectTechnicalEvidence({failures:[
+  {stage:'market',reason:'MARKET_REQUIRED_SCORE_MISSING'},
+  {stage:'w05-saved-sidecar:qfr',reason:'QFR_D1_SOURCE_STALE'},
+ ]});
+ assert.deepEqual(projected.value.failures,[
+  {stage:'market',reason:'MARKET_REQUIRED_SCORE_MISSING'},
+  {stage:'w05-saved-sidecar:qfr',reason:'QFR_D1_SOURCE_STALE'},
+ ]);
+ assert.equal(projected.returnContract.status,'COMPLETE');
+});
+
+test('unbounded or message-like stage strings are withheld and mark evidence incomplete',()=>{
+ const secret='private response body with credentials';
+ const projected=projectTechnicalEvidence({failures:[
+  {stage:'../../private/path'},
+  {stage:secret},
+  {stage:'UPPER_CASE_NOT_A_STAGE'},
+ ]});
+ assert.deepEqual(projected.value.failures,[{},{},{}]);
+ assert.equal(projected.returnContract.status,'INCOMPLETE');
+ assert.deepEqual(projected.returnContract.missingFields,[
+  '/failures/0/stage','/failures/1/stage','/failures/2/stage'
+ ]);
+ assert.equal(JSON.stringify(projected).includes(secret),false);
+});
