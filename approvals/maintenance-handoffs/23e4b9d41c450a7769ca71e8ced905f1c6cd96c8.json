@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "85b641b7a43aeb52dbd7196a549d55c67f8e3d4e",
+  "targetSha": "23e4b9d41c450a7769ca71e8ced905f1c6cd96c8",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "User-directed recovery of stored inventory timeout #7662: exact A/light 60-to-120-second migration, retain grade/resource/write protection; use existing cooperative maintenance handoff. No stopped request replay.",
+  "files": {
+    "tools/maintenance-contract.mjs": "685244458254b82af6e4c34e8e7931678e0386b14c95c867065f0e5a9b993f9e",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "fc16f2470bd089d718ee9e79000083b569c77947a4eefc73216367ac2da16065",
+    "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+    "tools/update.mjs": "bf11788df5ef7adfa9f3b85afaee2aa992f33ccd489c1a1c2c631b8daf2c295d",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "5ef4f9b33d1ee6209984123400fd1fc048a1ba7d47fcc909124151374a530714"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-contract.mjs",
+    "tools/update.mjs"
+  ],
+  "checks": {
+    "sourcePullRequest": 7663,
+    "focusedTests": "exact budget migration and denied changes PASS; Windows symlink EPERM separately recorded",
+    "sourceCi": "VERIFY_EXACT_PR_HEAD_BEFORE_APPLY",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
