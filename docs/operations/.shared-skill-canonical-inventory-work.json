@@ -1,6 +1,6 @@
 {
   "schema": "ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1",
-  "asOfBranchHead": "cf5be6214128c6fe9266face58979e7194c512c6",
+  "asOfBranchHead": "be5b06db73054b54ffacd042a6a191f130e1f8aa",
   "baseline": {
     "controllerCount": 204,
     "productCount": 124,
@@ -167,7 +167,8 @@
     314,
     315,
     316,
-    317
+    317,
+    318
   ],
   "records": [
     {
@@ -16600,14 +16601,102 @@
       ],
       "pinnedTreeSha": "38342c864c75943d8d1016ff0aafde5f00e5770a",
       "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/employment-r6-one-year-stage.mjs",
+      "firstBatch": "B318",
+      "sourceBlobSha": "eaa8865eedc86f3513361aee4195ce7764d570c4",
+      "occurrences": [
+        "B318"
+      ],
+      "pinnedTreeSha": "eaa8865eedc86f3513361aee4195ce7764d570c4",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/employment-r6-pit-coverage.mjs",
+      "firstBatch": "B318",
+      "sourceBlobSha": "33082d4ba64d032562b702af116331d2f7e9a76a",
+      "occurrences": [
+        "B318"
+      ],
+      "pinnedTreeSha": "33082d4ba64d032562b702af116331d2f7e9a76a",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/er1-monthly-vintage-publication.mjs",
+      "firstBatch": "B318",
+      "sourceBlobSha": "2b0349090ca901423581f2e439d8dfa85ae88207",
+      "occurrences": [
+        "B318"
+      ],
+      "pinnedTreeSha": "2b0349090ca901423581f2e439d8dfa85ae88207",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/etf-market-fear-greed-cycle-r2.mjs",
+      "firstBatch": "B318",
+      "sourceBlobSha": "f2c69263a3b208e1022290631e0b16b591f9aecd",
+      "occurrences": [
+        "B318"
+      ],
+      "pinnedTreeSha": "f2c69263a3b208e1022290631e0b16b591f9aecd",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs",
+      "firstBatch": "B318",
+      "sourceBlobSha": "75a67232a8b354e98d0be9dde0f9c0cc0688e6d6",
+      "occurrences": [
+        "B318"
+      ],
+      "pinnedTreeSha": "75a67232a8b354e98d0be9dde0f9c0cc0688e6d6",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/functional-provider-independent-proof-1980.mjs",
+      "firstBatch": "B318",
+      "sourceBlobSha": "a7f178a71f747779628bee3074b1ae0c84ebdebb",
+      "occurrences": [
+        "B318"
+      ],
+      "pinnedTreeSha": "a7f178a71f747779628bee3074b1ae0c84ebdebb",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/functional-provider-receipt-join-1980.mjs",
+      "firstBatch": "B318",
+      "sourceBlobSha": "9276c8d36cc03f9e0080087980af571b68636a8d",
+      "occurrences": [
+        "B318"
+      ],
+      "pinnedTreeSha": "9276c8d36cc03f9e0080087980af571b68636a8d",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/functional-provider-stored-proofs.mjs",
+      "firstBatch": "B318",
+      "sourceBlobSha": "db15e9117f33a942a9b0569f373322c1507be94a",
+      "occurrences": [
+        "B318"
+      ],
+      "pinnedTreeSha": "db15e9117f33a942a9b0569f373322c1507be94a",
+      "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
   "summary": {
     "uniqueController": 292,
-    "uniqueProduct": 1211,
-    "uniqueTotal": 1503,
+    "uniqueProduct": 1219,
+    "uniqueTotal": 1511,
     "denominator": 3485,
-    "completionPct": "42.67",
+    "completionPct": "42.90",
     "duplicates": 83,
     "duplicateOccurrences": 98,
     "productPinnedMissing": 0,
@@ -16620,17 +16709,17 @@
     "controllerTreeTruncated": false,
     "controllerTreeEntries": 8558,
     "controllerShaVerified": 292,
-    "uniqueMjs": 1487,
+    "uniqueMjs": 1495,
     "uniqueNonMjs": 16,
     "denominatorVerified": true,
     "denominatorControllerMjs": 1309,
     "denominatorProductMjs": 2176,
     "denominatorNonMjsExcluded": 10,
-    "comparableCompletionPct": "42.67",
-    "remainingMjs": 1998,
+    "comparableCompletionPct": "42.90",
+    "remainingMjs": 1990,
     "priorMixedExtensionRatio": "WITHDRAWN",
     "completionNumerator": "uniqueMjs",
-    "totalUniquePaths": 1503,
+    "totalUniquePaths": 1511,
     "nonMjsExtensionCounts": {
       "cmd": 12,
       "ts": 3,
@@ -16721,7 +16810,9 @@
     "newBatch316Unique": 8,
     "newBatch316Duplicates": 0,
     "newBatch317Unique": 8,
-    "newBatch317Duplicates": 0
+    "newBatch317Duplicates": 0,
+    "newBatch318Unique": 8,
+    "newBatch318Duplicates": 0
   },
   "earlyBatches": [
     {
@@ -16811,9 +16902,9 @@
   },
   "recordExtensionCounts": {
     "tsx": 1,
-    "mjs": 1367,
+    "mjs": 1375,
     "cmd": 12,
     "ts": 3
   },
-  "lastReconciledBatch": 317
+  "lastReconciledBatch": 318
 }
