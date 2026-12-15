@@ -68,6 +68,12 @@ function fixedBinary(name){
  if(!value||!fs.existsSync(value))fail('QFR_PUBLIC_B_FIXED_BINARY_MISSING');
  return value;
 }
+function fixedGit(){
+ const paths=['C:/Program Files/Git/cmd/git.exe','C:/Program Files/Git/bin/git.exe'];
+ const value=paths.find(p=>fs.existsSync(p));
+ if(!value)fail('QFR_PUBLIC_B_GIT_RUNTIME_MISSING');
+ return value;
+}
 function run(exe,args,{timeout=30000}={}){
  const r=spawnSync(exe,args,{encoding:'utf8',shell:false,windowsHide:true,
   timeout,maxBuffer:256*1024,stdio:['ignore','pipe','pipe']});
@@ -137,9 +143,9 @@ async function awaitCoreQuiet(controlRoot){
 }
 function validateCandidate(root,request){
  const controlRoot=path.resolve(root,'qfr-control');
- const controlHead=run('git',['-C',controlRoot,'rev-parse','HEAD'],{timeout:15000});
+ const controlHead=run(fixedGit(),['-C',controlRoot,'rev-parse','HEAD'],{timeout:15000});
  if(controlHead!==process.env.GITHUB_SHA)fail('QFR_PUBLIC_B_CONTROL_SOURCE_SHA_MISMATCH');
- const controlOrigin=run('git',['-C',controlRoot,'config','--get','remote.origin.url'],{timeout:15000});
+ const controlOrigin=run(fixedGit(),['-C',controlRoot,'config','--get','remote.origin.url'],{timeout:15000});
  if(!/github\\.com[:/]ansqhd5774-Choi\\/zgmini-pc-control(?:\\.git)?$/i.test(controlOrigin))
   fail('QFR_PUBLIC_B_CONTROL_ORIGIN_MISMATCH');
  const candidate=path.resolve(root,'qfr-product');
@@ -147,9 +153,9 @@ function validateCandidate(root,request){
  if(candidate.toLowerCase()!==expected.toLowerCase()||
   fs.realpathSync.native(candidate).toLowerCase()!==candidate.toLowerCase())
   fail('QFR_PUBLIC_B_CANDIDATE_ROOT_INVALID');
- const git=run('git',['-C',candidate,'rev-parse','HEAD'],{timeout:15000});
+ const git=run(fixedGit(),['-C',candidate,'rev-parse','HEAD'],{timeout:15000});
  if(git!==request.sourceSha)fail('QFR_PUBLIC_B_PRODUCT_SOURCE_SHA_MISMATCH');
- run('git',['-C',candidate,'diff','--quiet','HEAD','--'],{timeout:15000});
+ run(fixedGit(),['-C',candidate,'diff','--quiet','HEAD','--'],{timeout:15000});
  const fileHashes={};
  for(const [relative,expectedSha] of Object.entries(EXPECTED)){
   const file=path.join(candidate,...relative.split('/'));
