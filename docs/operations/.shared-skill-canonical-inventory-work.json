@@ -18673,11 +18673,11 @@
     "denominatorControllerMjs": 1309,
     "denominatorProductMjs": 2176,
     "denominatorNonMjsExcluded": 10,
-    "comparableCompletionPct": "47.72",
-    "remainingMjs": 1822,
+    "comparableCompletionPct": "47.95",
+    "remainingMjs": 1814,
     "priorMixedExtensionRatio": "WITHDRAWN",
     "completionNumerator": "uniqueMjs",
-    "totalUniquePaths": 1679,
+    "totalUniquePaths": 1687,
     "nonMjsExtensionCounts": {
       "cmd": 12,
       "ts": 3,
@@ -18812,7 +18812,9 @@
     "newBatch338Unique": 8,
     "newBatch338Duplicates": 0,
     "newBatch339Unique": 8,
-    "newBatch339Duplicates": 0
+    "newBatch339Duplicates": 0,
+    "newBatch340Unique": 8,
+    "newBatch340Duplicates": 0
   },
   "earlyBatches": [
     {
