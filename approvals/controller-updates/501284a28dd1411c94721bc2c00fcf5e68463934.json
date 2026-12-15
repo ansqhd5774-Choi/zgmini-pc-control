@@ -1,0 +1,39 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "bf85f35fa76b058d800231666ef71f74defa2289",
+  "targetSha": "501284a28dd1411c94721bc2c00fcf5e68463934",
+  "allowFiles": [
+    {
+      "path": "controller/legacy-core-invocation-readonly.mjs",
+      "sha256": "2f174935928779409b0278b341ebcda0e93d4822"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/6846-legacy-reader-overlay-bf85-20261216",
+    "mainSha": "845a2acbabccbd41df01dea17c569040ab4af15e",
+    "customPaths": []
+  },
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/501284a28dd1411c94721bc2c00fcf5e68463934"
+  },
+  "checks": {
+    "targetSha": "501284a28dd1411c94721bc2c00fcf5e68463934",
+    "status": "PASS",
+    "manifestSha256": "6d55c9ff4711dc45f9f611ec6d123fedfaae6895b8b8a70da2c257042ff331aa"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "bf85f35fa76b058d800231666ef71f74defa2289"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "05f71e125904e10d9e35663d56f108c1ff98f83b"
+}
