@@ -122,7 +122,8 @@
     269,
     270,
     271,
-    272
+    272,
+    273
   ],
   "records": [
     {
@@ -12594,6 +12595,94 @@
         "B272"
       ],
       "pinnedTreeSha": "278ded75e88d2bfc363cb9947616d7348af80278",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/browser-news-translation-r1.mjs",
+      "firstBatch": "B273",
+      "sourceBlobSha": "65b981a1f5409e0b59a9906034d669feb2c5f5b5",
+      "occurrences": [
+        "B273"
+      ],
+      "pinnedTreeSha": "65b981a1f5409e0b59a9906034d669feb2c5f5b5",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/calibration-evidence-r4.mjs",
+      "firstBatch": "B273",
+      "sourceBlobSha": "b681e602c48003c6d674fbed83e419f091c5e823",
+      "occurrences": [
+        "B273"
+      ],
+      "pinnedTreeSha": "b681e602c48003c6d674fbed83e419f091c5e823",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/claim-review-r4.mjs",
+      "firstBatch": "B273",
+      "sourceBlobSha": "6f4281b1d985e3a726ec101c8025bbb5a17ff9ea",
+      "occurrences": [
+        "B273"
+      ],
+      "pinnedTreeSha": "6f4281b1d985e3a726ec101c8025bbb5a17ff9ea",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/daily-anchored-shadow-r5.mjs",
+      "firstBatch": "B273",
+      "sourceBlobSha": "5340aa60f66a14f317a5431e32198949a6a42dac",
+      "occurrences": [
+        "B273"
+      ],
+      "pinnedTreeSha": "5340aa60f66a14f317a5431e32198949a6a42dac",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/daily-public-r5.mjs",
+      "firstBatch": "B273",
+      "sourceBlobSha": "80f93b9695b728fd2e52469c33e25bf0c40ace6d",
+      "occurrences": [
+        "B273"
+      ],
+      "pinnedTreeSha": "80f93b9695b728fd2e52469c33e25bf0c40ace6d",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/daily-reality-check-r5.mjs",
+      "firstBatch": "B273",
+      "sourceBlobSha": "349e37f4a2473a9424cde3554f3f9d055a279e12",
+      "occurrences": [
+        "B273"
+      ],
+      "pinnedTreeSha": "349e37f4a2473a9424cde3554f3f9d055a279e12",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/facts.mjs",
+      "firstBatch": "B273",
+      "sourceBlobSha": "4f3551b136136461b30d8e396218d0fa9544e73e",
+      "occurrences": [
+        "B273"
+      ],
+      "pinnedTreeSha": "4f3551b136136461b30d8e396218d0fa9544e73e",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/intraday-history-r1.mjs",
+      "firstBatch": "B273",
+      "sourceBlobSha": "12a70179ab90d3be4fceb705ffaacf1c613f39ed",
+      "occurrences": [
+        "B273"
+      ],
+      "pinnedTreeSha": "12a70179ab90d3be4fceb705ffaacf1c613f39ed",
       "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
