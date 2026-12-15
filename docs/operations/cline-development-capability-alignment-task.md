@@ -160,3 +160,7 @@ SDK transcript는 실제 사용 중인 SDK 0.2.2의 반환 계약을 필요한 �
 - 마지막 관측 Controller 설치 SHA `2be76cef5a08720a6cc38e674a5ecdc0df8ed97f`는 #7535 / Run `49471076235`에서 2026-12-15 05:27 UTC에 확인된 값이다. 당시 보호 상태 불변·workflow 정상·read-only PASS였지만 이 설치본의 SDK에는 새 abort 구현이 없다. 현재 preimage는 설치 직전 다시 읽어야 한다.
 - 운영 완료 잔여: 현재 설치 preimage 기반 3파일 최소 overlay → 정확한 B manifest/선택 source pin/PR CI → 단회 B 설치 → 독립 postcheck → 실PC SDK abort 실제 동작 검증. 이 절차 외에 정상 Ollama 왕복이나 업무 proposal을 반복하지 않는다.
 
+
+## 2026-12-16 KST — 최종 완료 상태
+
+개발·운영 적용 DONE. #7618 B SUCCEEDED, #7619/#7620 postcheck PASS, actual Controller `bf85f35fa76b058d800231666ef71f74defa2289`. 기존 3파일 잔여 계획은 5파일 overlay로 정정 후 완료. 실제 production SDK timeout 종료는 UNVERIFIED 시운전 관찰 항목으로 보존하며 인위적 재실행하지 않는다. 정상 proposal #7526의 actual Controller는 `97cf5872b1149c5077f0c5e1d76a61c2bacde021`이며 최종 설치본의 실추론 증거로 소급하지 않는다. 상세 완료·운영 인계는 [실행계획 원장](cline-development-execution-plan.md)의 최종 절 참조.
