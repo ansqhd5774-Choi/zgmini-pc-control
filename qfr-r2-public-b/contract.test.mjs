@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
  validateQfrRequestEvent,parseQfrResultTxt,validateQfrPreflight,
  validateQfrAppend,validateQfrR3Readback,writeQfrCheckoutOutputs
@@ -43,6 +45,7 @@ const applyRows={
  EXPECTED_SOURCE_SHA256:SOURCE_SHA,SOURCE_SHA256:SOURCE_SHA,
  OBSERVED_THROUGH:'2026-Q3',SQLITE_COMMITTED:'YES',
  RAW_ZIP_ARCHIVED_IN_EXISTING_SQLITE:'YES',
+ PRIOR_CENSUS_SNAPSHOTS:'1',PRIOR_CENSUS_CHUNKS:'1',
  CHUNKS_INSERTED:'1',SNAPSHOTS_INSERTED:'1',
  D1_WRITES:'0',WEB_DEPLOYMENTS:'0',SCORE_WRITES:'0',
  SQLITE_DELETIONS_OR_REPLACEMENTS:'0',SCHEMA_MIGRATIONS:'0'
@@ -92,9 +95,9 @@ test('only the exact public Owner, Main workflow and pinned QFR append request i
 });
 
 test('request validation writes only the fixed checkout SHA to the workflow output',t=>{
- const dir=fs.mkdtempSync('qfr-public-b-');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'qfr-public-b-'));
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
- const out=dir+'/github-output.txt';
+ const out=path.join(dir,'github-output.txt');
  const request=writeQfrCheckoutOutputs(issueEvent(),{...env,GITHUB_OUTPUT:out});
  assert.equal(request.sourceSha,PRODUCT_SHA);
  assert.equal(fs.readFileSync(out,'utf8'),'sourceSha='+PRODUCT_SHA+'\nrequestId='+REQUEST_ID+'\n');
