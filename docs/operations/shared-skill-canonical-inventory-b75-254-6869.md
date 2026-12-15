@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B266 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B267 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -69,6 +69,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,079/3,485 = 30.96%**, 잔여 **2,406**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch266 상세 원장](./shared-skill-new-paths-batch266-6869.md).
+
+## 최신 집계 — Batch267
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,103** |
+| MJS | **1,087** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **811** |
+
+- Batches B75~B267 반영. Batch267 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원 테스트 7개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,087/3,485 = 31.19%**, 잔여 **2,398**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch267 상세 원장](./shared-skill-new-paths-batch267-6869.md).
 
 ## 정정 결과
 
@@ -249,5 +265,17 @@ Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/wor
 - 재사용 패턴 후보는 schema allowlist validation, timestamp/observation validation, bounded window selection, duplicate detection, provisional/confirmed status separation이다. S2.1·Supply R9 계산방법론은 유지. EarningsAPI의 PC-private·rights·비공개·미확정 제약은 공통 권한으로 확대하지 않는다.
 - 누적: **1,095 unique paths** (Controller292 / Product803); MJS **1,079**, non-MJS16; MJS-only coverage **1,079/3,485 = 30.96%**, remaining **2,406**. Duplicate register 83 paths / 98 extra occurrences.
 - [Batch266 상세 원장](./shared-skill-new-paths-batch266-6869.md).
+
+Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch267 신규 조사 요약
+
+- 신규 Product MJS 8개: earnings projection status; earnings-risk calendar display; Economic Breadth B1-R5, Commodity K1-R2, Consumption R5/R65, Credit R2 stored display/calendar, Dollar FX R54 stored display.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 지원 테스트 7개 정적 검토, 실행 0. Earnings status/calendar 및 Breadth/Commodity/Consumption/Credit/Dollar FX 저장 표시 계약에 대한 직접/근접 테스트를 확인했다. Credit calendar window 자체는 별도 테스트 근거를 확인하지 못했다.
+- 재사용 후보는 error allowlist mapping, exact stored provenance/score/weight parity, conflict-aware date projection, retained-tail status separation이다. 점수 게이트는 각각의 승인된 방법론 스키마에 종속되므로 공통 계산 로직으로 추출하지 않는다.
+- 누적: **1,103 unique paths** (Controller292 / Product811); MJS **1,087**, non-MJS16; MJS-only coverage **1,087/3,485 = 31.19%**, remaining **2,398**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch267 상세 원장](./shared-skill-new-paths-batch267-6869.md).
 
 Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/workflow/schedule/configuration changes.
