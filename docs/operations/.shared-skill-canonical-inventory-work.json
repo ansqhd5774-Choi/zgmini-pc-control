@@ -113,7 +113,8 @@
     260,
     261,
     262,
-    263
+    263,
+    264
   ],
   "records": [
     {
@@ -11793,6 +11794,94 @@
         "B263"
       ],
       "pinnedTreeSha": "e761f91de4ea0de924e00838dab8670a469c56a3",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/diagnostic-layer/asset-bubble-r10-history-archive-r4.mjs",
+      "firstBatch": "B264",
+      "sourceBlobSha": "4755dd211b21d202d64c4a1916aae2013b5c05a7",
+      "occurrences": [
+        "B264"
+      ],
+      "pinnedTreeSha": "4755dd211b21d202d64c4a1916aae2013b5c05a7",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/diagnostic-layer/asset-bubble-r10-raw-evidence-r1.mjs",
+      "firstBatch": "B264",
+      "sourceBlobSha": "6619cb4db83f28d477fceb46ba49029f3c47228c",
+      "occurrences": [
+        "B264"
+      ],
+      "pinnedTreeSha": "6619cb4db83f28d477fceb46ba49029f3c47228c",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/diagnostic-layer/asset-bubble-r10-release-gate.mjs",
+      "firstBatch": "B264",
+      "sourceBlobSha": "2387294dbbec763b1bc578a8219ecdc1d3e87c88",
+      "occurrences": [
+        "B264"
+      ],
+      "pinnedTreeSha": "2387294dbbec763b1bc578a8219ecdc1d3e87c88",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/diagnostic-layer/asset-bubble-r9-components.mjs",
+      "firstBatch": "B264",
+      "sourceBlobSha": "c2ecb67610fbcdba310cac36c7c4624f818e0a75",
+      "occurrences": [
+        "B264"
+      ],
+      "pinnedTreeSha": "c2ecb67610fbcdba310cac36c7c4624f818e0a75",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/diagnostic-layer/batch-b-official-adapters.mjs",
+      "firstBatch": "B264",
+      "sourceBlobSha": "8982f2c98f536a2b0fac1304990647d97c5616d9",
+      "occurrences": [
+        "B264"
+      ],
+      "pinnedTreeSha": "8982f2c98f536a2b0fac1304990647d97c5616d9",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/diagnostic-layer/bond-vol-r6-components.mjs",
+      "firstBatch": "B264",
+      "sourceBlobSha": "173cb9807e80253a406a28b72083302e0166e146",
+      "occurrences": [
+        "B264"
+      ],
+      "pinnedTreeSha": "173cb9807e80253a406a28b72083302e0166e146",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/diagnostic-layer/diagnostic-assembly.mjs",
+      "firstBatch": "B264",
+      "sourceBlobSha": "ad824352bc1a3c5e565cb03aa25e3645a9414e5c",
+      "occurrences": [
+        "B264"
+      ],
+      "pinnedTreeSha": "ad824352bc1a3c5e565cb03aa25e3645a9414e5c",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/diagnostic-layer/employment-r538-components.mjs",
+      "firstBatch": "B264",
+      "sourceBlobSha": "10a03f91f6a79764fc7bef892963797a6fe0daba",
+      "occurrences": [
+        "B264"
+      ],
+      "pinnedTreeSha": "10a03f91f6a79764fc7bef892963797a6fe0daba",
       "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
