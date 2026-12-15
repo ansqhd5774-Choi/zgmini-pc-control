@@ -720,3 +720,27 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - BLS BED schemas/D1, Equibles API/entitlement, ICI table schema, inflation factor catalog/weights remain domain-scoped. Provider/collector modules were not invoked; no live data or publication effects.
 - 8 test files statically inspected; tests executed 0. Dedicated ICI parser test not identified in this pinned tree scan.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0. No PC, provider/network, DB/D1, score, publication, production, workflow, schedule or configuration changes.
+
+
+## 최신 집계 — Batch284
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,239** |
+| MJS | **1,223** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **947** |
+
+- Batches B75~B284 반영. Batch284 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 관련 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 진행률 **1,223/3,485 = 35.09%**, 잔여 **2,262**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch284 상세 원장](./shared-skill-new-paths-batch284-6869.md).
+
+## Batch284 신규 조사 요약
+
+- 신규 Product MJS 8개: Inflation30 mixed-frequency input V2, liquidity active public projection, live-refresh coordinator, public-domain producers R1/R2, rate score R2/R3, research-only rate sentiment R1.
+- 공통 후보 패턴: monotonic publication/observation acceptance, single-flight refresh and abort cleanup, cutoff-bounded public projection, continuity-aware trend gaps, mixed-frequency/vintage alignment, independent freshness gates, prior-only percentile and duplicate conflict rejection.
+- Inflation30 series policies, liquidity/commodity/rate factors and weights, history thresholds and RSI windows remain domain-scoped. Rate sentiment remains explicitly research-only/non-FedWatch; inspected test marks lookAheadSafe=false. No browser refresh, provider/network, live scoring, storage or publication invoked.
+- 8 tests statically inspected; tests executed 0. Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
