@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B264 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B265 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -37,6 +37,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,063/3,485 = 30.50%**, 잔여 **2,422**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch264 상세 원장](./shared-skill-new-paths-batch264-6869.md).
+
+## 최신 집계 — Batch265
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,087** |
+| MJS | **1,071** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **795** |
+
+- Batches B75~B265 반영. Batch265 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원 테스트 6개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,071/3,485 = 30.73%**, 잔여 **2,414**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch265 상세 원장](./shared-skill-new-paths-batch265-6869.md).
 
 ## 정정 결과
 
@@ -193,5 +209,17 @@ Static-only; tests not executed; no PC/provider/DB/D1/API/production/workflow/sc
 - 재사용 패턴 후보는 provenance/lineage 비교, bounded HTTP, duplicate-period conflict rejection, null-preserving pure aggregation. 하지만 OFR 호출은 기존 network/quota 정책, R10은 권리·PIT·방법론·publication 경계, 채권변동성/고용은 계산 방법론 경계를 유지한다. 공통 스킬 승인/배포는 하지 않았다.
 - 누적: **1,079 unique paths** (Controller292 / Product787); MJS **1,063**, non-MJS16; MJS-only coverage **1,063/3,485 = 30.50%**, remaining **2,422**. Duplicate register 83 paths / 98 extra occurrences.
 - [Batch264 상세 원장](./shared-skill-new-paths-batch264-6869.md).
+
+Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch265 신규 조사 요약
+
+- 신규 Product MJS 8개: full diagnostic orchestrator; functional provider evidence counter; Inflation R2 stored engine; Liquidity Funding R7 components; official FRED/BLS/BEA adapters; Open Resolution R53/R54 components; R1 diagnostic pipeline; Recession R13 components.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 지원 테스트 6개 정적 검토, 실행 0. Functional provider counts, official macro adapter, Open Resolution, Inflation R2는 직접 관련 테스트를 확인. Full orchestrator와 Liquidity Funding에는 직접 대응 테스트를 찾지 못함. R1 pipeline 및 Recession R13은 간접 관련 근거에 한정.
+- 재사용 후보는 증거 roster freshness aggregation, bounded HTTP parsing, as-of 선택, missing-component fail-closed 패턴이다. 공식 방법론·임계값·공급자 정책은 공통 스킬로 분리하지 않는다. 운영 승인/배포 없음.
+- 누적: **1,087 unique paths** (Controller292 / Product795); MJS **1,071**, non-MJS16; MJS-only coverage **1,071/3,485 = 30.73%**, remaining **2,414**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch265 상세 원장](./shared-skill-new-paths-batch265-6869.md).
 
 Static-only; tests not executed; no PC/provider/network/DB/D1/API/production/workflow/schedule/configuration changes.
