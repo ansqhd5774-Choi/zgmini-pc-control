@@ -1541,3 +1541,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1695/3,485 = 48.64%, 잔여 1790. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch343 상세 원장](./shared-skill-new-paths-batch343-6869.md).
 - SEO edge/crawl checks, supply candidate comparison/sensitivity and stored audit, hydration and quota worker fixtures. Live effects, vintage, resource and fixture boundaries retained. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch344
+
+- 전체 1719, MJS 1703, 비-MJS 16, Controller 292, Product 1427.
+- MJS 1703/3,485 = 48.87%, 잔여 1782. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch344 상세 원장](./shared-skill-new-paths-batch344-6869.md).
+- Health classification, five-key bounded structural comparison, asset projection/UI/guard/sidecar fixtures and refresh history/cache/backoff. Fixture-only, rights, scope and current-vintage boundaries retained. Selective static review; tests executed 0.
