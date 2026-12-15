@@ -1,0 +1,28 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "93f96e248220ef419ef8918cbeb4356e80896d78",
+  "preimageIssueNumber": 7579,
+  "preimageRequestId": "pc-2258-reference-bootstrap-preimage-20261215-01",
+  "preimageManifestPath": "approvals/writer-preimage/earnings-reference-bootstrap-2258-20261215.json",
+  "preimageManifestSha256": "0867f4281e8689f3fd063f444d0678275b0e7378806c3e1a2af4e7e8eb077d9a",
+  "preimageExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+  "files": [
+    {
+      "change": "M",
+      "afterSha256": "77a460dbf0002ed9a6e94c17fa9d4907db12bffe8952478ddb398aaa4bde5d9d",
+      "path": "scripts/pc-writer/core-release-launcher.mjs"
+    },
+    {
+      "change": "M",
+      "afterSha256": "efa98d71eba084a588a9bdaad2bd10b93f4e83110183a230cd9bd28e730a1a92",
+      "path": "scripts/pc-writer/core-release-native.mjs"
+    },
+    {
+      "change": "A",
+      "afterSha256": "c8137e94b38f8deb01293c84a4ae26fe9baf612a42092cd7f4930d955cedf09c",
+      "path": "scripts/pc-writer/core-reference-completion-2258.mjs"
+    }
+  ]
+}
