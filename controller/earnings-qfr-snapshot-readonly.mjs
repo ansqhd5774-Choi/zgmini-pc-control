@@ -48,8 +48,7 @@ export function summarizeQfrLocalSnapshot(snapshot,chunk,{analyzeQfrZip}={}){
   ||snapshot.history_mode!=='CURRENT_RETRIEVAL_NOT_PIT'||snapshot.row_count!==5
   ||!Array.isArray(hashes)||hashes.length!==1||!SHA64.test(hashes[0]))
   return {...base,code:'QFR_LOCAL_SNAPSHOT_INVALID'};
- if(!Array.isArray(hashes)||hashes.length!==1||!SHA64.test(hashes[0])||
-  !exact(provenance,['contract','authority','program','sourceURL','sourceSha256','archiveFormat',
+ if(!exact(provenance,['contract','authority','program','sourceURL','sourceSha256','archiveFormat',
    'sourceDataUpdatedOn','sourceRetrievedAt','dataTypes','category','geo','isAdj','etIdx',
    'frequency','unit','officialVintageId','derivedMarginMethod','independentSourceCount',
    'scoreInput','sourceAttribution']))
@@ -169,13 +168,17 @@ function readLocalQfr(dataRoot,{fileSystem,openDatabase,analyzeQfrZip}){
  let db;
  try{
   db=openDatabase(filename);
-  db.exec('PRAGMA query_only=ON');
+  db.exec('PRAGMA query_only=ON; BEGIN');
   const snapshots=db.prepare(`SELECT snapshot_sha256,as_of,retrieved_at,status,history_mode,
    row_count,latest_observation_date,chunk_hashes_json,provenance_json
    FROM api_history_snapshots_v1 WHERE provider=? AND dataset=?
    ORDER BY retrieved_at DESC LIMIT 20`).all(PROVIDER,DATASET);
   if(!snapshots.length)return {status:'MISSING',snapshots:0,chunks:0,sqliteOpened:true};
   const latest=snapshots[0];
+  if(snapshots[1]?.retrieved_at===latest.retrieved_at&&
+   snapshots[1]?.snapshot_sha256!==latest.snapshot_sha256)
+   return {status:'STATE_UNKNOWN',code:'QFR_SQLITE_LATEST_TIMESTAMP_CONFLICT',
+    snapshots:snapshots.length,sqliteOpened:true};
   let hashes;
   try{hashes=JSON.parse(latest.chunk_hashes_json);}catch{return {status:'STATE_UNKNOWN',code:'QFR_SQLITE_CHUNK_LINK_INVALID',sqliteOpened:true};}
   if(!Array.isArray(hashes)||hashes.length!==1||!SHA64.test(hashes[0]))
@@ -185,6 +188,7 @@ function readLocalQfr(dataRoot,{fileSystem,openDatabase,analyzeQfrZip}){
    .all(PROVIDER,DATASET,hashes[0]);
   if(chunk.length!==1)return {status:'STATE_UNKNOWN',code:'QFR_SQLITE_CHUNK_MISSING_OR_DUPLICATE',sqliteOpened:true};
   const summary=summarizeQfrLocalSnapshot(latest,chunk[0],{analyzeQfrZip});
+  db.exec('COMMIT');
   return {...summary,snapshots:snapshots.length,sqliteOpened:true};
  }catch(e){return {status:'STATE_UNKNOWN',code:/^QFR_[A-Z0-9_]+$/.test(e?.code??'')?e.code:'QFR_SQLITE_READ_FAILED',sqliteOpened:!!db};}
  finally{try{db?.close();}catch{}}
@@ -216,6 +220,13 @@ export async function inspectEarningsQfrSnapshot(dataRoot,{
   if(![analyzeQfrZip,validatePayload,qfrFreshness,client,credential].every(x=>typeof x==='function'))
    return unknown('QFR_APPROVED_EXPORT_UNVERIFIED');
  }catch{return unknown('QFR_APPROVED_MODULE_IMPORT_FAILED');}
+ try{
+  if(approvedCheckout(dataRoot,config,fileSystem)!==root)
+   return unknown('QFR_APPROVED_SOURCE_CHANGED');
+  const fresh=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','config.json'),{
+   fileSystem,verifiedRoot:dataRoot,minBytes:2,maxBytes:131072});
+  if(!fresh.ok||!fresh.bytes.equals(read.bytes))return unknown('QFR_WRITER_CONFIG_CHANGED');
+ }catch{return unknown('QFR_APPROVED_SOURCE_RECHECK_FAILED');}
  const local=readLocalQfr(dataRoot,{fileSystem,openDatabase,analyzeQfrZip});
  let d1;
  try{
@@ -258,9 +269,12 @@ export async function inspectEarningsQfrSnapshot(dataRoot,{
      publicApi.observationPeriod=row.observationPeriod;
      publicApi.retrievedAt=row.retrievedAt;
      publicApi.sourceStoredAt=p.sourceStoredAt??null;
+     publicApi.sourceVersion=p.sourceVersion??null;
+     publicApi.sourceSha256=p.sourceSha256??null;
      publicApi.match=Boolean(d1?.status==='VALID'||d1?.status==='STALE')&&
-      d1.observationPeriod===row.observationPeriod&&d1.retrievedAt===row.retrievedAt&&
-      d1.sourceVersion===p.sourceVersion;
+      d1.observationPeriod===row.observationPeriod&&d1.observedThrough===publicApi.observedThrough&&
+      d1.retrievedAt===row.retrievedAt&&d1.sourceStoredAt===publicApi.sourceStoredAt&&
+      d1.sourceVersion===p.sourceVersion&&d1.sourceSha256===p.sourceSha256;
     }
    }
   }
@@ -268,6 +282,7 @@ export async function inspectEarningsQfrSnapshot(dataRoot,{
  const good=local.status==='VALID'&&['VALID','STALE'].includes(d1?.status)&&match.status==='MATCH';
  return {status:good?'PASS':'STATE_UNKNOWN',
   code:good?(d1.status==='STALE'?'QFR_D1_ROW_CONFIRMED_STALE':'QFR_SQLITE_D1_MATCHED'):
+   match.status==='MISMATCH'?'QFR_SQLITE_D1_MISMATCH':
    match.code??'QFR_EVIDENCE_INCOMPLETE',
   key:QFR_SNAPSHOT_KEY,local,d1,publicApi,match,
   providerCalls:0,d1Writes:0,sqliteWrites:0,operationalWrites:0,
