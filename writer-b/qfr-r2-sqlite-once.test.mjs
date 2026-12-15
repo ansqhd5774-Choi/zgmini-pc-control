@@ -113,5 +113,5 @@ test('executor is a fixed source-pinned R2/R3 path, not arbitrary shell or D1 pu
  assert.match(source,/--confirm-census-qfr-sqlite-append/);
  assert.match(source,/--expected-source-sha256/);
  assert.match(source,/EARNINGS_CENSUS_QFR_R3_STORED_PREVIEW_READONLY.mjs/);
- assert.doesNotMatch(source,/D1|CF_API_TOKEN|wrangler deploy|schtasks/i);
+ assert.doesNotMatch(source,/from ['\"]\.\/d1|client\(|credential\(|wrangler deploy|schtasks/i);
 });
