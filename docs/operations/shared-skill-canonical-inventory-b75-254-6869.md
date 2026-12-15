@@ -1443,3 +1443,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1583/3,485 = 45.42%, 잔여 1902. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch329 상세 원장](./shared-skill-new-paths-batch329-6869.md).
 - Sector provisional calculation, resumable local seed, confirmed/provisional stagflation publishers, two retired-source AI modules, task mirror and authentication adapter. CAS/readback and checkpoint candidates; retirement, seed integrity, scheduler and credential boundaries preserved. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch330
+
+- 전체 1607, MJS 1591, 비-MJS 16, Controller 292, Product 1315.
+- MJS 1591/3,485 = 45.65%, 잔여 1894. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch330 상세 원장](./shared-skill-new-paths-batch330-6869.md).
+- Biotech confirmed cycle, retired R8 runner, installation/task connection, history continuation and forensic comparison. Manifest binding, stage isolation and immutable output candidates; retirement, credential, scheduler and filesystem boundaries preserved. Selective static review; tests executed 0.
