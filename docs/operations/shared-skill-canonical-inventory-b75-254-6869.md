@@ -893,3 +893,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Lint shadow does not waive actual lint; performance lab is local fixture and not Production/Core Web Vitals; secret range helper does not run scanner; supply-chain review is advisory, not vulnerability audit; failure triage does not prove root cause.
 - 6 tests statically inspected; dedicated tests for supply-chain review and report formatter not found; tests executed 0. No CI/lint/browser/secret scanner/GitHub issue/API/supply-chain scan/DB/PC/workflow/schedule/production action.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch291
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,295** |
+| MJS | **1,279** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,003** |
+
+- Batches B75~B291 반영. Batch291 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 관련 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 진행률 **1,279/3,485 = 36.73%**, 잔여 **2,206**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch291 상세 원장](./shared-skill-new-paths-batch291-6869.md).
+
+## Batch291 신규 조사 요약
+
+- 신규 Product MJS 8개: B1-R2 BEA/SEC/CFTC collection pipeline, B1-R6 breadth components, B1-R7 historical membership PIT shadow, B1-R8 base and valid-session R2 shadow, Commodities R3 shadow, Consumption C1-R3 fixed CORE95/seven-axis aggregator, and frozen C1-R3 research operational config.
+- 공통 후보 패턴: canonical raw evidence hashing, bounded retries, raw/normalized separation, factor-level coverage, historical as-of universe, per-entity last-N valid sessions, fixed factor aggregation/no reweight, per-source freshness, immutable vintage manifest and warmup/evaluation separation.
+- Shadow/research outputs are not production approval. R7 relies on complete/effective-dated membership snapshots; R8 valid-session windows alone do not prove universe PIT. C1-R3 remains research working revision and config says production C1-R1 unchanged; several source-frequency mappings explicitly unreconciled.
+- B1-R2 collector can make provider calls and D1 writes; no invocation. Eight related tests inspected statically, none executed. No DB/D1, provider/network, score, publication, PC, production, workflow, schedule or configuration changes.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
