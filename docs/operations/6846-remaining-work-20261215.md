@@ -101,4 +101,6 @@
 - #7640 corrected approval manifest + selective pin and merged Main. PR approval preflight, 98-module import closure, Intake/Development/Agent Handoff CI and post-merge CAS/source tests passed.
 - Fresh read-only A #7641 confirms actual installed Controller SHA is still `bf85f35fa76b058d800231666ef71f74defa2289`.
 - Corrected B #7642 is terminal SUCCEEDED, target=actual `501284...`, protected state unchanged, Workflow enabled, report upload verified. Do not duplicate.
-- Fresh post-install `core-status` A #7647 PASS, actualExecutionSha `501284...`; COMPLETE/DELIVERED, effects 0. New unique Legacy proof A #7649 has been submitted once and is pending its terminal result. Overall score remains 20/35 = 57.1%; Legacy G5 remains open pending proof result and acceptance review.
+- Fresh post-install `core-status` A #7647 PASS, actualExecutionSha `501284...`; COMPLETE/DELIVERED, effects 0.
+- New Legacy A #7649 returned `STATE_UNKNOWN / LEGACY_RECEIPT_ENVELOPE_INVOCATION_MISSING`; zero effects. Issue #7650 opened to compare exact active producer and Reader contracts; do not replay.
+- Overall score remains 20/35 = 57.1%; Legacy G5 remains open pending source/schema reconciliation and accepted proof path.
