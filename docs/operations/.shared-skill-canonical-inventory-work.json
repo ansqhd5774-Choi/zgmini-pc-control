@@ -123,7 +123,8 @@
     270,
     271,
     272,
-    273
+    273,
+    274
   ],
   "records": [
     {
@@ -12683,6 +12684,94 @@
         "B273"
       ],
       "pinnedTreeSha": "12a70179ab90d3be4fceb705ffaacf1c613f39ed",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/maritime-official-r4.mjs",
+      "firstBatch": "B274",
+      "sourceBlobSha": "b2600c9955304e5ac5fb977ead4af9d84999efa0",
+      "occurrences": [
+        "B274"
+      ],
+      "pinnedTreeSha": "b2600c9955304e5ac5fb977ead4af9d84999efa0",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/news-analysis-public-r1.mjs",
+      "firstBatch": "B274",
+      "sourceBlobSha": "cfec57fa42ffe19890d19e5e9312a6d50b5a57fd",
+      "occurrences": [
+        "B274"
+      ],
+      "pinnedTreeSha": "cfec57fa42ffe19890d19e5e9312a6d50b5a57fd",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/news-display-r1.mjs",
+      "firstBatch": "B274",
+      "sourceBlobSha": "5a3be7b6c386c19917401c134283c6ad427aa036",
+      "occurrences": [
+        "B274"
+      ],
+      "pinnedTreeSha": "5a3be7b6c386c19917401c134283c6ad427aa036",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/news-metadata-r41.mjs",
+      "firstBatch": "B274",
+      "sourceBlobSha": "0beab8769d51101b6dd57578b8c771a922445492",
+      "occurrences": [
+        "B274"
+      ],
+      "pinnedTreeSha": "0beab8769d51101b6dd57578b8c771a922445492",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/news-offtopic-exclusions-r1.mjs",
+      "firstBatch": "B274",
+      "sourceBlobSha": "80a8ea511005c97626bb9cf5c0803ab2fe0f202c",
+      "occurrences": [
+        "B274"
+      ],
+      "pinnedTreeSha": "80a8ea511005c97626bb9cf5c0803ab2fe0f202c",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/news-source-rights-r2.mjs",
+      "firstBatch": "B274",
+      "sourceBlobSha": "0a0bdcafb481890a4b235adf04c4a01c676932f5",
+      "occurrences": [
+        "B274"
+      ],
+      "pinnedTreeSha": "0a0bdcafb481890a4b235adf04c4a01c676932f5",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/news-ui-r1.mjs",
+      "firstBatch": "B274",
+      "sourceBlobSha": "64e6d7163608cedd728e4c89b5fb932c35e1c015",
+      "occurrences": [
+        "B274"
+      ],
+      "pinnedTreeSha": "64e6d7163608cedd728e4c89b5fb932c35e1c015",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/iran-progress/observed-anchors-r4.mjs",
+      "firstBatch": "B274",
+      "sourceBlobSha": "f5e2b50c55dd9701ea464261ff1118bf339af6c2",
+      "occurrences": [
+        "B274"
+      ],
+      "pinnedTreeSha": "f5e2b50c55dd9701ea464261ff1118bf339af6c2",
       "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
