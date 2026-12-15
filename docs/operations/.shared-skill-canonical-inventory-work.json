@@ -1,6 +1,6 @@
 {
   "schema": "ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1",
-  "asOfBranchHead": "29bd46329b22dfabe76880da0fba6a9a1adc46f1",
+  "asOfBranchHead": "2ff87fb22d7033aaf4a3612639eeb2cf6a538d85",
   "baseline": {
     "controllerCount": 204,
     "productCount": 124,
@@ -143,7 +143,8 @@
     290,
     291,
     292,
-    293
+    293,
+    294
   ],
   "records": [
     {
@@ -14464,14 +14465,102 @@
       ],
       "pinnedTreeSha": "0239ebd61c27b35f8e35d7d0920815dfacd0969d",
       "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/growth-r2-seed-r1.mjs",
+      "firstBatch": "B294",
+      "sourceBlobSha": "04cc804b85e75b19fd7919d70a036bbbbeee5dd6",
+      "occurrences": [
+        "B294"
+      ],
+      "pinnedTreeSha": "04cc804b85e75b19fd7919d70a036bbbbeee5dd6",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/inflation-legacy-public-domain.mjs",
+      "firstBatch": "B294",
+      "sourceBlobSha": "952ebaa15772a3b28620a99c30f52daeed1dc401",
+      "occurrences": [
+        "B294"
+      ],
+      "pinnedTreeSha": "952ebaa15772a3b28620a99c30f52daeed1dc401",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/inflation-r3-shadow.mjs",
+      "firstBatch": "B294",
+      "sourceBlobSha": "72458e84c4a1fd24c3f323695d38ddf4b0923f40",
+      "occurrences": [
+        "B294"
+      ],
+      "pinnedTreeSha": "72458e84c4a1fd24c3f323695d38ddf4b0923f40",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/sector-fear-greed-r3-public.mjs",
+      "firstBatch": "B294",
+      "sourceBlobSha": "43db2c44812f7be64975b610bca2f3b5bef47954",
+      "occurrences": [
+        "B294"
+      ],
+      "pinnedTreeSha": "43db2c44812f7be64975b610bca2f3b5bef47954",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/sector-fear-greed-r3-rolling.mjs",
+      "firstBatch": "B294",
+      "sourceBlobSha": "1142db953d512f04812712493bac0bd9921aaa4a",
+      "occurrences": [
+        "B294"
+      ],
+      "pinnedTreeSha": "1142db953d512f04812712493bac0bd9921aaa4a",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/market-score/sp500-pit-universe-r1.mjs",
+      "firstBatch": "B294",
+      "sourceBlobSha": "118ec6f6d25dafb90651c03b023ebbc4e0a0662f",
+      "occurrences": [
+        "B294"
+      ],
+      "pinnedTreeSha": "118ec6f6d25dafb90651c03b023ebbc4e0a0662f",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/noncritical-startup.mjs",
+      "firstBatch": "B294",
+      "sourceBlobSha": "fdee882f5bcc05240ccb49da1c4bfdd643abd7ca",
+      "occurrences": [
+        "B294"
+      ],
+      "pinnedTreeSha": "fdee882f5bcc05240ccb49da1c4bfdd643abd7ca",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/outbreak-change.mjs",
+      "firstBatch": "B294",
+      "sourceBlobSha": "a09ac3b90783d390df0a4a797390543ce91b7b13",
+      "occurrences": [
+        "B294"
+      ],
+      "pinnedTreeSha": "a09ac3b90783d390df0a4a797390543ce91b7b13",
+      "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
   "summary": {
     "uniqueController": 292,
-    "uniqueProduct": 1019,
-    "uniqueTotal": 1311,
+    "uniqueProduct": 1027,
+    "uniqueTotal": 1319,
     "denominator": 3485,
-    "completionPct": "37.16",
+    "completionPct": "37.36",
     "duplicates": 83,
     "duplicateOccurrences": 98,
     "productPinnedMissing": 0,
@@ -14484,17 +14573,17 @@
     "controllerTreeTruncated": false,
     "controllerTreeEntries": 8558,
     "controllerShaVerified": 292,
-    "uniqueMjs": 1295,
+    "uniqueMjs": 1303,
     "uniqueNonMjs": 16,
     "denominatorVerified": true,
     "denominatorControllerMjs": 1309,
     "denominatorProductMjs": 2176,
     "denominatorNonMjsExcluded": 10,
-    "comparableCompletionPct": "37.16",
-    "remainingMjs": 2190,
+    "comparableCompletionPct": "37.36",
+    "remainingMjs": 2182,
     "priorMixedExtensionRatio": "WITHDRAWN",
     "completionNumerator": "uniqueMjs",
-    "totalUniquePaths": 1311,
+    "totalUniquePaths": 1319,
     "nonMjsExtensionCounts": {
       "cmd": 12,
       "ts": 3,
@@ -14537,7 +14626,9 @@
     "newBatch292Unique": 8,
     "newBatch292Duplicates": 0,
     "newBatch293Unique": 8,
-    "newBatch293Duplicates": 0
+    "newBatch293Duplicates": 0,
+    "newBatch294Unique": 8,
+    "newBatch294Duplicates": 0
   },
   "earlyBatches": [
     {
@@ -14631,5 +14722,5 @@
     "cmd": 12,
     "ts": 3
   },
-  "lastReconciledBatch": 293
+  "lastReconciledBatch": 294
 }
