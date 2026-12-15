@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B273 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B274 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -181,6 +181,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,135/3,485 = 32.57%**, 잔여 **2,350**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch273 상세 원장](./shared-skill-new-paths-batch273-6869.md).
+
+## 최신 집계 — Batch274
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,159** |
+| MJS | **1,143** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **867** |
+
+- Batches B75~B274 반영. Batch274 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원 테스트 7개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,143/3,485 = 32.80%**, 잔여 **2,342**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch274 상세 원장](./shared-skill-new-paths-batch274-6869.md).
 
 ## 정정 결과
 
@@ -450,3 +466,16 @@ Static-only; tests not executed; no MarketParquet provider/purchased data/IEX/PC
 - [Batch273 상세 원장](./shared-skill-new-paths-batch273-6869.md).
 
 Static-only; tests not executed; no translation/news/provider/network/score/PC/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch274 신규 조사 요약
+
+- 신규 Product MJS 8개: R4 maritime shadow; R1 AI provisional news analysis and public news display; R41 multi-source news metadata; off-topic exclusion rules; publisher-specific rights gate; presentation pagination helper; R4 independent observed anchors.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 지원 테스트 7개 정적 검토, 실행 0. News analysis/display, metadata-card integration, off-topic exclusions, publisher rights, R4 observed-anchor contracts 확인. Maritime shadow 및 news UI helper 직접 단독 테스트는 이번 검토에서 찾지 못했다.
+- 재사용 후보는 host/URL allowlists, time-window metadata validation, rights receipt checking, content-hash identity, conservative off-topic conjunctions, UI pagination limits. 퍼블리셔 권리·편집 검토는 원천별로 유지한다.
+- 안전 경계: 공개 뉴스 요약은 R3/R5 점수 입력이 아니다. R4 maritime/observed anchors는 승인되지 않은 shadow/constraint-only이며, AIS나 현황 확증·정확 점수 추론을 하지 않는다.
+- 누적: **1,159 unique paths** (Controller292 / Product867); MJS **1,143**, non-MJS16; MJS-only coverage **1,143/3,485 = 32.80%**, remaining **2,342**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch274 상세 원장](./shared-skill-new-paths-batch274-6869.md).
+
+Static-only; tests not executed; no news/AI/translation/provider/network/AIS/PC/DB/D1/API/production/workflow/schedule/configuration changes.
