@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B272 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B273 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -165,6 +165,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,127/3,485 = 32.34%**, 잔여 **2,358**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch272 상세 원장](./shared-skill-new-paths-batch272-6869.md).
+
+## 최신 집계 — Batch273
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,151** |
+| MJS | **1,135** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **859** |
+
+- Batches B75~B273 반영. Batch273 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,135/3,485 = 32.57%**, 잔여 **2,350**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch273 상세 원장](./shared-skill-new-paths-batch273-6869.md).
 
 ## 정정 결과
 
@@ -421,3 +437,16 @@ Static-only; tests not executed; no SEC/provider/network/PC/DB/D1/API/production
 - [Batch272 상세 원장](./shared-skill-new-paths-batch272-6869.md).
 
 Static-only; tests not executed; no MarketParquet provider/purchased data/IEX/PC/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch273 신규 조사 요약
+
+- 신규 Product MJS 8개: browser news translation; R4 calibration evidence and claim-review adapters; R5 daily anchored shadow, provisional public payload validator, independent reality constraints; dated official facts; immutable intraday publication history.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 지원 테스트 8개 정적 검토, 실행 0. Translation, R4 calibration/claim review, R5 anchored shadow/publication/reality constraints, official facts and immutable intraday history contracts 확인.
+- 핵심 안전 경계: R4/R5는 unapproved shadow이며 사실 검증이나 확률 보정이 아니다. AI claim은 review-only/scoringEligible=false. 역사적 외교 사실은 currentStateVerified=false. 브라우저 번역은 무료 한도/캐시/credentials omit를 유지한다.
+- 재사용 후보는 bounded UTF-8 chunking, quote/hash identity, strict evidence allowlists, immutable publication receipt validation, contradiction-vs-compatibility distinction이다. 도메인 점수 체계·전쟁 상태 판단·발행 권한은 승격하지 않는다.
+- 누적: **1,151 unique paths** (Controller292 / Product859); MJS **1,135**, non-MJS16; MJS-only coverage **1,135/3,485 = 32.57%**, remaining **2,350**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch273 상세 원장](./shared-skill-new-paths-batch273-6869.md).
+
+Static-only; tests not executed; no translation/news/provider/network/score/PC/DB/D1/API/production/workflow/schedule/configuration changes.
