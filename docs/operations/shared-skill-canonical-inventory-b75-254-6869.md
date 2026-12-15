@@ -670,3 +670,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - BEA/SEC/CFTC contracts, breadth R2/R5 weights and thresholds, D1 schema, market-session calendar, provider endpoints and publish gates remain domain-scoped. No unrestricted runtime, database or network skill promotion.
 - 8 related tests statically inspected; none executed. No provider/network/runtime/storage invocation or production-side effects.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch282
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,223** |
+| MJS | **1,207** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **931** |
+
+- Batches B75~B282 반영. Batch282 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 관련 테스트 7개 직접/인접 정적 검토 및 1개 직접 테스트 검색 미발견, 실행 0.
+- MJS 분모 3,485; 진행률 **1,207/3,485 = 34.63%**, 잔여 **2,278**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch282 상세 원장](./shared-skill-new-paths-batch282-6869.md).
+
+## Batch282 신규 조사 요약
+
+- 신규 Product MJS 8개: Employment R4 bounded backfill planner, cadence/provider-budget runtime trigger, lease-protected shadow collector, store-only worker gate, R54 employment candidate, E1-R5 earnings scorer, G16 public detail dictionary, SEC/ICI fund-flow shadow scorer.
+- 공통 후보 패턴: bounded batch planning, explicit cadence/skip gate, lease-protected fan-out and partial accounting, read-before-act store-only gate, midpoint percentile, no-silent-reweight aggregation, stable-ID presentation dictionary, confidence shrinkage to neutral.
+- DOL/BLS schemas/PIT classes, employment D1 and cadence, R54/E1 weights, G16 display content, SEC/ICI flow definitions remain domain-scoped. Runtime/collector components are not unrestricted execution skills.
+- 7 direct/adjacent test files statically inspected; no direct fund-flow test found in pinned tree; tests executed 0. No provider/network/runtime/storage call, DB/D1 write, PC, score, publication, production, workflow, schedule or configuration change.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
