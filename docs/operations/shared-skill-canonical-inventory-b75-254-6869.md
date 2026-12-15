@@ -918,3 +918,29 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Shadow/research outputs are not production approval. R7 relies on complete/effective-dated membership snapshots; R8 valid-session windows alone do not prove universe PIT. C1-R3 remains research working revision and config says production C1-R1 unchanged; several source-frequency mappings explicitly unreconciled.
 - B1-R2 collector can make provider calls and D1 writes; no invocation. Eight related tests inspected statically, none executed. No DB/D1, provider/network, score, publication, PC, production, workflow, schedule or configuration changes.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch292
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,303** |
+| MJS | **1,287** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,011** |
+
+- Batches B75~B292 반영. Batch292 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 테스트 자산 2개 내부 assertions 및 연관 소비·신용·달러 계산 코드 정적 검토; tests executed 0.
+- MJS 분모 3,485; 진행률 **1,287/3,485 = 36.93%**, 잔여 **2,198**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch292 상세 원장](./shared-skill-new-paths-batch292-6869.md).
+
+## Batch292 신규 조사 요약
+
+- 신규 Product MJS 8개: BEA S6 테스트, 실적 통합 지표 테스트, ESLint 설정, Consumption R4/R5/R6.5 계산 모듈, Credit R2, Dollar FX R2 shadow.
+- 공통 후보 패턴: strict ISO/as-of validation, duplicate rejection, finite numeric validation, explicit PARTIAL state, minimum sample/history gates, tie-midpoint percentile, fixed-weight/no-silent-reweight, shadow/production separation.
+- PCE/BEA/BLS definitions and cadence, consumption factor/lag/weight policy, CMDI/NFCICREDIT/Treasury inputs, Dollar FX shadow thresholds remain domain-scoped. ESLint config and tests are repository assets, not standalone executable skills.
+- Consumption R5 has a duplicated-looking R6.5 official-gap handling block; it is recorded for targeted follow-up and is not asserted as a runtime defect. Current-vintage/shadow contracts do not prove PIT safety or Production approval.
+- Four related test paths identified by search; test bodies not exhaustively fetched and tests executed 0. No lint/build/runtime/benchmark/provider/API/DB/D1/PC/score/publication/workflow/schedule action or production/config change.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
