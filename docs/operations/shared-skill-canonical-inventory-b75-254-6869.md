@@ -970,3 +970,29 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - BEA projection is captured-CSV-only and its officialReleaseDate is null; do not claim release-time PIT. E1-R1 uses Equibles/tracking-fund linked universe, while E1-R2/R4 use SEC CIK-based current S&P issuer universe; methodologies are not interchangeable. E1-R2/R4 remain current-only and lookAheadSafeHistorical=false. E1-R4 removes only the margin coverage gate, not the 25% margin weight.
 - Seven related test files were statically inspected, tests executed 0. No provider/network, lint/build/runtime, benchmark, DB/D1, PC, score, publication, workflow, schedule or production/config action.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch294
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,319** |
+| MJS | **1,303** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,027** |
+
+- Batches B75~B294 반영. Batch294 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. Growth R2 seed, legacy inflation projection, Inflation R3 shadow, Sector Fear & Greed R3 public/rolling, S&P500 PIT universe, noncritical startup and outbreak change 정적 검토. 관련 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 진행률 **1,303/3,485 = 37.36%**, 잔여 **2,182**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch294 상세 원장](./shared-skill-new-paths-batch294-6869.md).
+
+## Batch294 신규 조사 요약
+
+- 신규 Product MJS 8개: Growth R2 generated PIT seed data, legacy four-factor inflation projection, Inflation R3.1 shadow, sector fear/greed R3 public transform, sector R3 rolling inputs/calculation, S&P500 official membership PIT parser/reconstructor, noncritical UI startup scheduler, outbreak display delta helper.
+- 공통 후보 패턴: observation/availability separation, unique source-record identity, strict history cardinality/alignment, official-source allowlist, reverse-event reconstruction, exact aggregate comparison, explicit SHADOW_ONLY/PARTIAL, idle scheduling with cancellation and null-safe presentation.
+- Growth seed is data-only (~797KB; 1,065 PIT-marked rows/24 candidate IDs); embedded seed SHA was not independently recomputed against its original source in this batch. Do not promote/copy it as an executable skill or claim provenance from static file fields alone.
+- Legacy inflation uses CURRENT_VINTAGE_ONLY history. Inflation R3 is SHADOW_ONLY. Sector public needs 11 aligned sectors × 252 dates and approved 756 reference; its success is not a freshness or production proof. S&P PIT reconstruction depends on complete/effective-dated official events. Startup and outbreak modules are narrow UI helpers, not data collection or scoring skills.
+- Eight related tests statically inspected; tests executed 0. No runtime/lint/build, archive/network/provider, DB/D1, PC, score, publication, workflow, schedule or production/config action.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
