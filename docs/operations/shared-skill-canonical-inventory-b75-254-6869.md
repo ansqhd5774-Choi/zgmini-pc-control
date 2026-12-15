@@ -595,3 +595,28 @@ Static-only; tests not executed; no news/market/provider/network/PC/DB/D1/API/pr
 - [Batch278 상세 원장](./shared-skill-new-paths-batch278-6869.md).
 
 Static-only; tests not executed; no CSV download/forecast score/stage/publication/D1/provider/network/PC/production/workflow/schedule/configuration changes.
+
+
+## 최신 집계 — Batch279
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,199** |
+| MJS | **1,183** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **907** |
+
+- Batches B75~B279 반영. Batch279 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 관련 테스트 파일 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,183/3,485 = 33.95%**, 잔여 **2,302**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch279 상세 원장](./shared-skill-new-paths-batch279-6869.md).
+
+## Batch279 신규 조사 요약
+
+- 신규 Product MJS 8개: hover-axis collision geometry, TIC official release-time helper, SEC issuer taxonomy builder/validator/merger, Korean taxonomy presentation map, FRED market adapter, BLS/FRED provider parsing and transport, market detail projection catalog, B1-R1 market breadth aggregator.
+- 공통 후보 패턴: finite-input/edge guards, time-zone aware date conversion, fail-closed schema validation, issuer/ticker conflict rejection, deterministic ordering, unknown-label passthrough, bounded provider transport, identity-keyed projection, coverage-gated aggregation.
+- SEC/TIC/FRED/market taxonomy and market scoring formula/threshold contracts are domain-scoped; no domain logic promoted to a shared executable skill.
+- 8 test files statically inspected. Direct tests cover hover geometry, SEC taxonomy, Korean taxonomy, detail catalog and breadth; FRED files are adjacent transport/terms diagnostics, not direct coverage of `fetchMarketFred`; no direct `ticReleaseAt` test found. Tests executed 0.
+- Source double-fetch and pinned tree SHA match 8/8; canonical exact-path duplicate 0. No PC, production, DB, D1, provider/network, score/news, workflow, schedule or configuration changes.
