@@ -2171,3 +2171,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2415/3,485 = 69.30%, 잔여 1070. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch433 상세 원장](./shared-skill-new-paths-batch433-6869.md).
 - Projection parity, stored-only calculation, queue admission, freshness, retirement tombstone and request-local memoization. Version ordering, queue deduplication and cache correctness not certified. Tests executed 0.
+
+## 최신 집계 — Batch434
+
+- 전체 2439, MJS 2423, 비-MJS 16, Controller 292, Product 2147.
+- MJS 2423/3,485 = 69.53%, 잔여 1062. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- [Batch434 상세 원장](./shared-skill-new-paths-batch434-6869.md).
+- Progressive collection, streaming, revision-bound projection, diagnostic classification, cache coalescing and bounded transport. Expired P0 and retired MarketParquet remain historical references only. Tests executed 0.
