@@ -1352,3 +1352,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1479/3,485 = 42.44%, 잔여 2006. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch316 상세 원장](./shared-skill-new-paths-batch316-6869.md).
 - Core approval/launcher candidates and three test assets, credit/debt display predicates, dollar prospective ledger. Trusted execution adapter required; exit receipt is not effect proof. Three additional test paths mapped; executed 0. Selective static review; no operational execution or global skill promotion.
+
+## 최신 집계 — Batch317
+
+- 전체 1503, MJS 1487, 비-MJS 16, Controller 292, Product 1211.
+- MJS 1487/3,485 = 42.67%, 잔여 1998. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch317 상세 원장](./shared-skill-new-paths-batch317-6869.md).
+- CFO importer R1–R3, G4 ledger, E1-R5 cycle/forward, employment collection/locator. Metadata fingerprint is weaker than full byte hash; local staged writes are not multi-writer CAS. Twelve related test paths mapped, executed 0. Selective static review; no operational execution or global skill promotion.
