@@ -28,6 +28,10 @@
     {
       "change": "M",
       "path": "scripts/pc-writer/earnings-r5-reference-refresh-2258.mjs"
+    },
+    {
+      "path": "scripts/pc-writer/earnings-r5-reference-native-supervisor-2258.mjs",
+      "change": "M"
     }
   ],
   "allowOtherPaths": false
