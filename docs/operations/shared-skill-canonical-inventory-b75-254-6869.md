@@ -1457,3 +1457,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1599/3,485 = 45.88%, 잔여 1886. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch331 상세 원장](./shared-skill-new-paths-batch331-6869.md).
 - Retired R8 provisional writer/storage entrypoints, supplied-input calculator, R7 public record builder, historical patch installers and three test assets. Retirement/test expectation conflict recorded, patch concurrency and licensing boundaries preserved. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch332
+
+- 전체 1623, MJS 1607, 비-MJS 16, Controller 292, Product 1331.
+- MJS 1607/3,485 = 46.11%, 잔여 1878. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch332 상세 원장](./shared-skill-new-paths-batch332-6869.md).
+- Historical credential adapter, private shadow calculation/CLI, task mirror and fixtures, versioned D1 writer, retired DC R8 and runner cutover. Digest binding, scoped writes and readback candidates; credentials, scheduler and retirement boundaries preserved. Selective static review; tests executed 0.
