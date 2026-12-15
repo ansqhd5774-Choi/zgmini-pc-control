@@ -761,6 +761,12 @@ export function validateControllerConfigTransition(previous,next,{resourceProfil
     throw Object.assign(Error('CONTROLLER_RETIRED_OPERATION_REINTRODUCED'),{code:'CONTROLLER_RETIRED_OPERATION_REINTRODUCED'});
   for(const [name,definition] of Object.entries(previous.operations)){
     if(removing&&name===retired)continue;
+    // The fixed stored-input inventory needs a cold-disk budget measured on
+    // the operating 1GB SQLite DB. Only its exact A/light 60 -> 120 transition
+    // is admitted; callers cannot alter grade, resource, fields or other jobs.
+    if(name==='source-inventory-runtime-readonly'&&
+      JSON.stringify(definition)===JSON.stringify({grade:'A',timeoutSeconds:60,resource:'light'})&&
+      JSON.stringify(next.operations[name])===JSON.stringify({grade:'A',timeoutSeconds:120,resource:'light'}))continue;
     if(!Object.hasOwn(next.operations,name)||
       JSON.stringify(definition)!==JSON.stringify(next.operations[name])){
       throw Object.assign(Error('CONTROLLER_EXISTING_OPERATION_CHANGED'),{code:'CONTROLLER_EXISTING_OPERATION_CHANGED'});

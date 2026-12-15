@@ -134,3 +134,17 @@ test('controller config rejection retains exact safe error code',()=>{
     {...next,maxHeavyJobs:2},controllerAdmissionForPurpose('pc-controller-heavy-readonly')),
     {code:'CONTROLLER_CONFIG_PROTECTED_POLICY_CHANGED'});
 });
+
+ test('only the fixed stored inventory admits measured cold-disk timeout migration',()=>{
+ const previous={seats:6,mutationsEnabled:false,operations:{
+  'source-inventory-runtime-readonly':{grade:'A',timeoutSeconds:60,resource:'light'},
+  'core-status':{grade:'A',timeoutSeconds:60,resource:'light'}}};
+ const next=structuredClone(previous);next.operations['source-inventory-runtime-readonly'].timeoutSeconds=120;
+ assert.equal(validateControllerConfigTransition(previous,next),true);
+ for(const patch of [{timeoutSeconds:121},{grade:'B'},{resource:'heavy'},{extra:true}]){
+  const bad=structuredClone(next);Object.assign(bad.operations['source-inventory-runtime-readonly'],patch);
+  assert.throws(()=>validateControllerConfigTransition(previous,bad),/CONTROLLER_EXISTING_OPERATION_CHANGED/);
+ }
+ const other=structuredClone(next);other.operations['core-status'].timeoutSeconds=120;
+ assert.throws(()=>validateControllerConfigTransition(previous,other),/CONTROLLER_EXISTING_OPERATION_CHANGED/);
+ });
