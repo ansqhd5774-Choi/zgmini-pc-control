@@ -161,6 +161,7 @@ test('dedicated R181 workflow titles are not falsely rejected by shared ingress'
   'w03-r47-private-readback-once',
   'w03-r48-private-readback-once',
   'w03-r51-stored-date-readback-once',
+  'qfr-r2-sqlite-append-public-once',
   'w03-r179-readback-guard-install',
   'r181-primary-route-install',
   'r181-existing-task-run-once'];
@@ -365,4 +366,19 @@ test('#5926 exact independent Writer B and restored replan are delegated without
  assert.equal(inspectSharedIssueAdmission({...make(),title:'other'}).state,'REJECTED_AT_ADMISSION');
  assert.equal(inspectSharedIssueAdmission(base()).state,'ADMITTED_TO_WORKFLOW');
  assert.equal(inspectSharedIssueAdmission({...base(),body:JSON.stringify({...request(),approvalManifestSha256:'bad'})}).state,'REJECTED_AT_ADMISSION');
+});
+
+test('public QFR SQLite append is delegated only to its exact dedicated B workflow',()=>{
+ const title='qfr-r2-sqlite-append-public-once';
+ const workflow=readFileSync(new URL('../.github/workflows/pc-qfr-r2-public-append-once.yml',
+  import.meta.url),'utf8');
+ assert.ok(workflow.includes("github.event.issue.title == '"+title+"'"));
+ assert.ok(workflow.includes("github.event.repository.private == false"));
+ const result=inspectSharedIssueAdmission({...issue(title),
+  body:JSON.stringify({schema:'ZGMINI_QFR_PUBLIC_APPEND_ONCE_V1'})});
+ assert.deepEqual(result,{state:'UNMANAGED',code:'DEDICATED_EXACT_WORKFLOW_ROUTE'});
+ const wrong=inspectSharedIssueAdmission({...issue('qfr-r2-append-public-once'),
+  body:JSON.stringify({schema:'ZGMINI_QFR_PUBLIC_APPEND_ONCE_V1'})});
+ assert.equal(wrong.state,'REJECTED_AT_ADMISSION');
+ assert.equal(wrong.code,'EXACT_ISSUE_TITLE_REQUIRED');
 });
