@@ -1296,3 +1296,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1415/3,485 = 40.60%, 잔여 2070. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch308 상세 원장](./shared-skill-new-paths-batch308-6869.md).
 - Rate sentiment, remaining-market shadow, API health store, paid archive backfill, monthly replay, MarketParquet quality/stored bridge and new-symbol research planner. Separate pure research from local writes and paid collection. Ten related test paths mapped; tests executed 0. Long health source selectively reviewed. No operational execution or global skill promotion.
+
+## 최신 집계 — Batch309
+
+- 전체 1439, MJS 1423, 비-MJS 16, Controller 292, Product 1147.
+- MJS 1423/3,485 = 40.83%, 잔여 2062. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch309 상세 원장](./shared-skill-new-paths-batch309-6869.md).
+- PIT identity audit, projection/refresh gate, release lineage review, R10 storage, R6/R7 backfills and monthly store-only orchestration. Research gate is not promotion authority; backfills can invoke provider and write local state, monthly module executes on import. Nine related test paths mapped, tests executed 0. Long backfills selectively reviewed. No operational execution or global skill promotion.
