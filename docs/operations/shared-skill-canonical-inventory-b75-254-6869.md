@@ -1,4 +1,4 @@
-# #6869 공통 스킬 라이브러리 — B75~B271 고유 경로 정정 원장
+# #6869 공통 스킬 라이브러리 — B75~B272 고유 경로 정정 원장
 
 - 기준 브랜치: `codex/shared-skill-library-20261212`
 - 고정 기준 HEAD: `280cd073febb048878dae1f5a8c971222b64adfc` (Batch254)
@@ -149,6 +149,22 @@
 - MJS 분모 3,485; 범위 진행률 **1,119/3,485 = 32.11%**, 잔여 **2,366**.
 - 중복 register: 83개 경로 / 추가 출현 98건.
 - [Batch271 상세 원장](./shared-skill-new-paths-batch271-6869.md).
+
+## 최신 집계 — Batch272
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,143** |
+| MJS | **1,127** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **851** |
+
+- Batches B75~B272 반영. Batch272 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 지원 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 범위 진행률 **1,127/3,485 = 32.34%**, 잔여 **2,358**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch272 상세 원장](./shared-skill-new-paths-batch272-6869.md).
 
 ## 정정 결과
 
@@ -392,3 +408,16 @@ Static-only; tests not executed; no PC/SEC/provider/network/DB/D1/API/production
 - [Batch271 상세 원장](./shared-skill-new-paths-batch271-6869.md).
 
 Static-only; tests not executed; no SEC/provider/network/PC/DB/D1/API/production/workflow/schedule/configuration changes.
+
+
+## Batch272 신규 조사 요약
+
+- 신규 Product MJS 8개: US issue-direction arithmetic; MarketParquet confirmed staging schema, final public reader and percent-history reader; full-market paid R2 calculator/adapter; IEX intraday provisional calculator and UI selector.
+- Canonical repository+path exact-match 중복 0. 고정 Product commit에서 source double-fetch SHA 및 pinned tree SHA 일치 8/8.
+- 지원 테스트 8개 정적 검토, 실행 0. Breadth arithmetic, paid R2 adapter, market history / provider removal, provisional adjacent contracts 확인. US provisional R1 calculator와 staging schema 단독 직접 테스트는 이번 범위에서 별도로 찾지 못했다.
+- 핵심 운영 경계: MarketParquet public current/history reader는 현재 hard 503 provider-removed denial. Paid R2는 private/unpublished only이며 receipt가 라이선스 권리를 보증하지 않는다. IEX intraday provisional은 SP500-only이며 confirmed full-market과 분리한다.
+- 재사용 후보는 issue-direction arithmetic, receipt digest validation, fail-closed projection, newest validated timestamp selection이다. 단, 공급자 권리·시장 범위·방법론 버전·공개 권한은 각 lane에 유지한다.
+- 누적: **1,143 unique paths** (Controller292 / Product851); MJS **1,127**, non-MJS16; MJS-only coverage **1,127/3,485 = 32.34%**, remaining **2,358**. Duplicate register 83 paths / 98 extra occurrences.
+- [Batch272 상세 원장](./shared-skill-new-paths-batch272-6869.md).
+
+Static-only; tests not executed; no MarketParquet provider/purchased data/IEX/PC/DB/D1/API/production/workflow/schedule/configuration changes.
