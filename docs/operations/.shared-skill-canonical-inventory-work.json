@@ -120,7 +120,8 @@
     267,
     268,
     269,
-    270
+    270,
+    271
   ],
   "records": [
     {
@@ -12416,6 +12417,94 @@
         "B270"
       ],
       "pinnedTreeSha": "da74fa0a7ed514234ee29514ad3bf73ca3566389",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/ionq-financial-history-vintage.mjs",
+      "firstBatch": "B271",
+      "sourceBlobSha": "32ee491fda6a1ca3f41f5e05212887549c60febe",
+      "occurrences": [
+        "B271"
+      ],
+      "pinnedTreeSha": "32ee491fda6a1ca3f41f5e05212887549c60febe",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/ionq-financial-history.mjs",
+      "firstBatch": "B271",
+      "sourceBlobSha": "1bf04e5ccf9fd1c3738503e0a1d87eefd5ae9199",
+      "occurrences": [
+        "B271"
+      ],
+      "pinnedTreeSha": "1bf04e5ccf9fd1c3738503e0a1d87eefd5ae9199",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/ionq-financial-ratios.mjs",
+      "firstBatch": "B271",
+      "sourceBlobSha": "8889fb087d38048a8fe6c764b9463ed0c9791382",
+      "occurrences": [
+        "B271"
+      ],
+      "pinnedTreeSha": "8889fb087d38048a8fe6c764b9463ed0c9791382",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/ionq-history-comparison.mjs",
+      "firstBatch": "B271",
+      "sourceBlobSha": "09e9b4c2bea2fb6bbd2cfe58c53fe6493175005a",
+      "occurrences": [
+        "B271"
+      ],
+      "pinnedTreeSha": "09e9b4c2bea2fb6bbd2cfe58c53fe6493175005a",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/ionq-submissions-public.mjs",
+      "firstBatch": "B271",
+      "sourceBlobSha": "6523a114f5b9e41442c6b66549cb8ffa91ea3d91",
+      "occurrences": [
+        "B271"
+      ],
+      "pinnedTreeSha": "6523a114f5b9e41442c6b66549cb8ffa91ea3d91",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/ionq-supplemental-public.mjs",
+      "firstBatch": "B271",
+      "sourceBlobSha": "0a2e009b6624e3c2b75c0929d25bda24c4a67362",
+      "occurrences": [
+        "B271"
+      ],
+      "pinnedTreeSha": "0a2e009b6624e3c2b75c0929d25bda24c4a67362",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/ionq-supplemental-publication.mjs",
+      "firstBatch": "B271",
+      "sourceBlobSha": "aa25229257984cca40380c2b8fcf6a39ad7054fd",
+      "occurrences": [
+        "B271"
+      ],
+      "pinnedTreeSha": "aa25229257984cca40380c2b8fcf6a39ad7054fd",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "lib/ionq-supplemental-source.mjs",
+      "firstBatch": "B271",
+      "sourceBlobSha": "aba4145f1fdecf63c70660565041901ab53fbc8e",
+      "occurrences": [
+        "B271"
+      ],
+      "pinnedTreeSha": "aba4145f1fdecf63c70660565041901ab53fbc8e",
       "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
