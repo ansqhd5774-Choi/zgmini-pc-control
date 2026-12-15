@@ -620,3 +620,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - SEC/TIC/FRED/market taxonomy and market scoring formula/threshold contracts are domain-scoped; no domain logic promoted to a shared executable skill.
 - 8 test files statically inspected. Direct tests cover hover geometry, SEC taxonomy, Korean taxonomy, detail catalog and breadth; FRED files are adjacent transport/terms diagnostics, not direct coverage of `fetchMarketFred`; no direct `ticReleaseAt` test found. Tests executed 0.
 - Source double-fetch and pinned tree SHA match 8/8; canonical exact-path duplicate 0. No PC, production, DB, D1, provider/network, score/news, workflow, schedule or configuration changes.
+
+
+## 최신 집계 — Batch280
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,207** |
+| MJS | **1,191** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **915** |
+
+- Batches B75~B280 반영. Batch280 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 대응 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 진행률 **1,191/3,485 = 34.18%**, 잔여 **2,294**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch280 상세 원장](./shared-skill-new-paths-batch280-6869.md).
+
+## Batch280 신규 조사 요약
+
+- 신규 Product MJS 8개: paired November display snapshot, R43 public display overlay and issuer rank, R44 market-cap coverage, B1-R3 stored-session gap/freshness audit, S&P500/IEX provider parser, B1-R3 semantic canonicalization/digest, B1-R4 stored reader/EMA series.
+- 공통 설계 후보: same-batch/same-time paired snapshot validation, keyed merge/conflict quarantine, public allowlist projection, bounded gap diagnostics, strict CSV/count/coverage validation, deterministic normalization+digest, provenance-preserving time-series aggregation.
+- R43 weights/exceptions, R44 market-cap thresholds, S&P500/IEX attribution/provider, November vendor HTML, B1-R3/R4 score/calendar/storage contracts remain domain-scoped. No global executable skill promotion.
+- Eight related tests inspected statically; tests executed 0. No provider/network, score, publication, D1/DB, PC, production, workflow, schedule or configuration changes.
+- Source double-fetch and pinned Product tree SHA match 8/8; canonical exact-path duplicate 0.
