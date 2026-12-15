@@ -37,6 +37,7 @@ export const GROUPS=Object.freeze({
   'writer-b/release-activation-journal.test.mjs',
   'writer-b/w04-eta538-national-provider-preservation.test.mjs',
   'writer-b/windows-guards.test.mjs','writer-b/core-idle-window.test.mjs',
+  'writer-b/qfr-r2-sqlite-once.test.mjs',
   'inflation-census-api-b/coordinator.test.mjs'],
  employment:['tests/employment-r6-collection-evidence-readonly.test.mjs',
   'tests/core-status-employment-r6-readonly.test.mjs',
