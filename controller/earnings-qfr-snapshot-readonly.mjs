@@ -39,16 +39,15 @@ export function summarizeQfrLocalSnapshot(snapshot,chunk,{analyzeQfrZip}={}){
  const base={status:'STATE_UNKNOWN',snapshots:0,chunks:0};
  if(!snapshot)return {...base,status:'MISSING'};
  if(typeof analyzeQfrZip!=='function')return {...base,code:'QFR_LOCAL_PARSER_UNAVAILABLE'};
- const date= snapshot.retrieved_at;
- if(!SHA64.test(snapshot.snapshot_sha256??'')||!iso(date)
-  ||snapshot.as_of!==date.slice(0,10)||snapshot.status!=='READY_DIRECT_CENSUS_QFR'
-  ||snapshot.history_mode!=='CURRENT_RETRIEVAL_NOT_PIT'||snapshot.row_count!==5
-  ||!Array.isArray(JSON.parse(snapshot.chunk_hashes_json??'[]'))
-  ||!exact(JSON.parse(snapshot.chunk_hashes_json??'[]').length===1?{x:1}:null,['x']))
-  return {...base,code:'QFR_LOCAL_SNAPSHOT_INVALID'};
+ const date=snapshot.retrieved_at;
  let hashes,provenance;
  try{hashes=JSON.parse(snapshot.chunk_hashes_json);provenance=JSON.parse(snapshot.provenance_json);}
  catch{return {...base,code:'QFR_LOCAL_SNAPSHOT_JSON_INVALID'};}
+ if(!SHA64.test(snapshot.snapshot_sha256??'')||!iso(date)
+  ||snapshot.as_of!==date.slice(0,10)||snapshot.status!=='READY_DIRECT_CENSUS_QFR'
+  ||snapshot.history_mode!=='CURRENT_RETRIEVAL_NOT_PIT'||snapshot.row_count!==5
+  ||!Array.isArray(hashes)||hashes.length!==1||!SHA64.test(hashes[0]))
+  return {...base,code:'QFR_LOCAL_SNAPSHOT_INVALID'};
  if(!Array.isArray(hashes)||hashes.length!==1||!SHA64.test(hashes[0])||
   !exact(provenance,['contract','authority','program','sourceURL','sourceSha256','archiveFormat',
    'sourceDataUpdatedOn','sourceRetrievedAt','dataTypes','category','geo','isAdj','etIdx',
