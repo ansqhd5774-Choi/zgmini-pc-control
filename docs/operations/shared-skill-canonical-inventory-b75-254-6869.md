@@ -695,3 +695,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - DOL/BLS schemas/PIT classes, employment D1 and cadence, R54/E1 weights, G16 display content, SEC/ICI flow definitions remain domain-scoped. Runtime/collector components are not unrestricted execution skills.
 - 7 direct/adjacent test files statically inspected; no direct fund-flow test found in pinned tree; tests executed 0. No provider/network/runtime/storage call, DB/D1 write, PC, score, publication, production, workflow, schedule or configuration change.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch283
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,231** |
+| MJS | **1,215** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **939** |
+
+- Batches B75~B283 반영. Batch283 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 관련 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 진행률 **1,215/3,485 = 34.86%**, 잔여 **2,270**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch283 상세 원장](./shared-skill-new-paths-batch283-6869.md).
+
+## Batch283 신규 조사 요약
+
+- 신규 Product MJS 8개: Employment R4 BED candidate/collector/provider, Equibles B1/E1 providers, ICI combined-flow HTML provider, Inflation30 V1 input normalizer and pure scorer.
+- 공통 후보 패턴: immutable source-universe manifest, strict date/CSV parsing, as-of/exact-period alignment, bounded pagination/request/concurrency/body, entitlement/evidence gate, stable content hash/provenance, required-series all-or-partial contract, robust median/MAD, fixed-weight no-reweight aggregation, prior-state PIT classification and lease-protected writes.
+- BLS BED schemas/D1, Equibles API/entitlement, ICI table schema, inflation factor catalog/weights remain domain-scoped. Provider/collector modules were not invoked; no live data or publication effects.
+- 8 test files statically inspected; tests executed 0. Dedicated ICI parser test not identified in this pinned tree scan.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0. No PC, provider/network, DB/D1, score, publication, production, workflow, schedule or configuration changes.
