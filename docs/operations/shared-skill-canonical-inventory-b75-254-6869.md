@@ -1317,3 +1317,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1439/3,485 = 41.29%, 잔여 2046. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch311 상세 원장](./shared-skill-new-paths-batch311-6869.md).
 - Shared backtest evaluator, beginner copy generation/reuse/cycle, paid breadth calculation/source/CAS cycle and fixture tests. Copy filter is not semantic verification; private paid cycle still reads remote D1 and provider catalog; unknown write must not retry. Included 13 named tests; executed 0. Selective static review; no operational execution or global skill promotion.
+
+## 최신 집계 — Batch312
+
+- 전체 1463, MJS 1447, 비-MJS 16, Controller 292, Product 1171.
+- MJS 1447/3,485 = 41.52%, 잔여 2038. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch312 상세 원장](./shared-skill-new-paths-batch312-6869.md).
+- V9 public record/retired publisher, shadow CLI/audit/engine/formula, R7 prospective ledger and V11 compatibility export. Retired publishRecord must not be reactivated; preview and prospective wrappers can write local artifacts. Eight related test paths mapped; tests executed 0. Selective static review; no operational execution or global skill promotion.
