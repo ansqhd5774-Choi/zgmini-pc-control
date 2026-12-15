@@ -186,9 +186,18 @@ export function readLegacyCoreInvocationProof({
   if(typeof envelope.at!=='string'||!Number.isFinite(Date.parse(envelope.at)))
    return fail('LEGACY_RECEIPT_ENVELOPE_TIME_INVALID');
   const completion=safeJson(completionBytes,'LEGACY_RECEIPT_COMPLETION_JSON_INVALID');
-  if(envelope.status!=='CHILD_EXIT_OBSERVED'||envelope.exitCode!==0||
-   envelope.source!==receipt?.source||envelope.runId!==receipt?.runId||
-   envelope.legacyInvocationStatus!=='VERIFIED'||!receipt)return fail('LEGACY_RECEIPT_ENVELOPE_INVALID');
+  if(!receipt||typeof receipt!=='object'||Array.isArray(receipt))
+   return fail('LEGACY_RECEIPT_ENVELOPE_INVOCATION_MISSING');
+  if(envelope.status!=='CHILD_EXIT_OBSERVED')
+   return fail('LEGACY_RECEIPT_ENVELOPE_STATUS_INVALID');
+  if(envelope.exitCode!==0)
+   return fail('LEGACY_RECEIPT_ENVELOPE_EXIT_CODE_INVALID');
+  if(envelope.source!==receipt.source)
+   return fail('LEGACY_RECEIPT_ENVELOPE_SOURCE_MISMATCH');
+  if(envelope.runId!==receipt.runId)
+   return fail('LEGACY_RECEIPT_ENVELOPE_RUN_ID_MISMATCH');
+  if(envelope.legacyInvocationStatus!=='VERIFIED')
+   return fail('LEGACY_RECEIPT_ENVELOPE_INVOCATION_STATUS_INVALID');
   const configSha256=digest(configBytes),receiptSha256=digest(receiptBytes);
   const completionSha256=digest(completionBytes);
   const identity=identityReader(SOURCE_ROOT,{configFile:CONFIG_FILE});
