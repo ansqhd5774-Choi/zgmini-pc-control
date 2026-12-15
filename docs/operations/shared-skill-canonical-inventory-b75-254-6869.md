@@ -768,3 +768,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - 공통 후보 패턴: issuer identity mapping, bounded parallelism, filing/observation provenance, unique allowlisted URL resolution, vintage chronology, bounded ZIP/XML parsing, strict CSV/schema checks, explicit PIT limitation, fixed-weight multi-axis aggregation with minimum-history gate.
 - SEC XBRL/E1 models and D1 refresh, registered-fund series and release metadata, S&P/GICS maps and sector ETFs/weights remain domain-scoped. No provider/network invocation, XLSX download or storage action. No code promoted into a global executable skill.
 - Seven direct/adjacent test files inspected; R3/R4 provider direct test paths not found; tests executed 0. SHA double-fetch and tree match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch286
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,255** |
+| MJS | **1,239** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **963** |
+
+- Batches B75~B286 반영. Batch286 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 대응 테스트 8개 정적 검토, 실행 0.
+- MJS 분모 3,485; 진행률 **1,239/3,485 = 35.55%**, 잔여 **2,246**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch286 상세 원장](./shared-skill-new-paths-batch286-6869.md).
+
+## Batch286 신규 조사 요약
+
+- 신규 Product MJS 8개: D05 final market score output local readback/event projection, final sector readback, paid theme candidate readback, independent input selector witness, post-archive lineage bridge, guarded local lineage append adapter and lineage event contract.
+- 공통 후보 패턴: immutable output/checkpoint readback, deterministic minimal event IDs, hash-addressed artifact checks, cross-representation consistency, bounded archive scans, claim-scoped attestations, explicit non-claims, archive-gated handoff, lease-attested path-confined append and stable provenance digest.
+- **중요 제한:** 해당 원장 증거는 selected seven batches / local receipt 범위에 한정. raw PIT lineage, effective use, complete D05 input lineage, public D1 검증을 입증하지 않는다. Append adapter write-capable이며 독립 Writer lease와 별도 승인이 필요; 이번 배치에서 append/PC lock/runtime 사용 없음.
+- 8 tests statically inspected; tests executed 0. No filesystem append, DB/D1, PC, provider/network, publication, workflow, schedule or configuration changes.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
