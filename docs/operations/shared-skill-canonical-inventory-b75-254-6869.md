@@ -793,3 +793,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - **중요 제한:** 해당 원장 증거는 selected seven batches / local receipt 범위에 한정. raw PIT lineage, effective use, complete D05 input lineage, public D1 검증을 입증하지 않는다. Append adapter write-capable이며 독립 Writer lease와 별도 승인이 필요; 이번 배치에서 append/PC lock/runtime 사용 없음.
 - 8 tests statically inspected; tests executed 0. No filesystem append, DB/D1, PC, provider/network, publication, workflow, schedule or configuration changes.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+
+## 최신 집계 — Batch287
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,263** |
+| MJS | **1,247** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **971** |
+
+- Batches B75~B287 반영. Batch287 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. 대응 테스트 7개 정적 검토, 툴팁 위치 테스트 경로 1개 미발견, 실행 0.
+- MJS 분모 3,485; 진행률 **1,247/3,485 = 35.78%**, 잔여 **2,238**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch287 상세 원장](./shared-skill-new-paths-batch287-6869.md).
+
+## Batch287 신규 조사 요약
+
+- 신규 Product MJS 8개: D05 lineage local record/private theme event storage, exact selected-market-batch provenance matcher/read adapter, market input observation shadow, sector tooltip geometry, Supply R10 stored display verifier, strict theme chart UTC day validator.
+- 공통 후보 패턴: prepare/commit authority separation, exact selected-row provenance join, bounded read-only evidence lookup, no-mutation side-channel observation, hash-bound private artifact receipts, fixed payload/display gate, contiguous-history validation, strict UTC dates and clamped overlay geometry.
+- D05 local append/private-event writes require explicit path/receipts and independent Writer authority; not invoked. Market shadow evidence remains claim-scoped and does not prove complete upstream PIT/effective use.
+- Seven tests statically inspected; sector tooltip test path not found; tests executed 0. No filesystem/DB/D1 write, PC lock, provider/network, score, publication, production, workflow, schedule or config changes.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
