@@ -28,7 +28,7 @@ test('Public PC Process Inventory source lane is exact-owner gated, hosted and r
     'persist-credentials: false',
     'node --test --test-concurrency=1 tests/pc-process-inventory-readonly.test.mjs',
     'node --test --test-concurrency=1 tests/gmh-task-retire.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs',
-    'node --test --test-concurrency=1 tests/shared-resource-issue-admission.test.mjs'
+    'node --test --test-concurrency=1 tests/shared-resource-issue-admission.test.mjs',
     'node --test qfr-r2-public-b/contract.test.mjs'
   ]) assert.ok(publicWorkflow.includes(required), required);
 
