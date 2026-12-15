@@ -1,6 +1,6 @@
 {
   "schema": "ZGMINI_SHARED_SKILL_CANONICAL_PATH_INVENTORY_V1",
-  "asOfBranchHead": "be5b06db73054b54ffacd042a6a191f130e1f8aa",
+  "asOfBranchHead": "6c2119d0d7746b05f4d9a3964d7698f420b4f555",
   "baseline": {
     "controllerCount": 204,
     "productCount": 124,
@@ -168,7 +168,8 @@
     315,
     316,
     317,
-    318
+    318,
+    319
   ],
   "records": [
     {
@@ -16689,14 +16690,102 @@
       ],
       "pinnedTreeSha": "db15e9117f33a942a9b0569f373322c1507be94a",
       "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/growth-r2-saved-factor-history.mjs",
+      "firstBatch": "B319",
+      "sourceBlobSha": "ab06fd304d4e33ae02707dc2bb21f5fecf08a050",
+      "occurrences": [
+        "B319"
+      ],
+      "pinnedTreeSha": "ab06fd304d4e33ae02707dc2bb21f5fecf08a050",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/inflation-a401-baseline23-readonly.mjs",
+      "firstBatch": "B319",
+      "sourceBlobSha": "7027e335783ec5a8dc71d189c4b248162933377b",
+      "occurrences": [
+        "B319"
+      ],
+      "pinnedTreeSha": "7027e335783ec5a8dc71d189c4b248162933377b",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/inflation-a407-integrity-readonly.mjs",
+      "firstBatch": "B319",
+      "sourceBlobSha": "4e6b612fc963f01914b68acd9893e82939cdaa77",
+      "occurrences": [
+        "B319"
+      ],
+      "pinnedTreeSha": "4e6b612fc963f01914b68acd9893e82939cdaa77",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/inflation-causal-bls8.mjs",
+      "firstBatch": "B319",
+      "sourceBlobSha": "cf28c092df472260d150d4ed334d2df2d22f4a88",
+      "occurrences": [
+        "B319"
+      ],
+      "pinnedTreeSha": "cf28c092df472260d150d4ed334d2df2d22f4a88",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/inflation-causal-candidate-bls3.mjs",
+      "firstBatch": "B319",
+      "sourceBlobSha": "bd5cb58c53511e65f7060d928c06a2a9bbdd3941",
+      "occurrences": [
+        "B319"
+      ],
+      "pinnedTreeSha": "bd5cb58c53511e65f7060d928c06a2a9bbdd3941",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/inflation-causal-candidate-bls3.test.mjs",
+      "firstBatch": "B319",
+      "sourceBlobSha": "c350af7a868aa382227226984152087d398f670b",
+      "occurrences": [
+        "B319"
+      ],
+      "pinnedTreeSha": "c350af7a868aa382227226984152087d398f670b",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/inflation-causal-candidate-census-m3.mjs",
+      "firstBatch": "B319",
+      "sourceBlobSha": "32a9d5648d8afad40b1b39509c0d48c846a53337",
+      "occurrences": [
+        "B319"
+      ],
+      "pinnedTreeSha": "32a9d5648d8afad40b1b39509c0d48c846a53337",
+      "sourceBlobShaOrigin": "fixed_product_tree"
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "path": "scripts/pc-writer/inflation-causal-candidate-census-m3.test.mjs",
+      "firstBatch": "B319",
+      "sourceBlobSha": "d910f8b9c46c13a7c8ec928e21783c437de8c136",
+      "occurrences": [
+        "B319"
+      ],
+      "pinnedTreeSha": "d910f8b9c46c13a7c8ec928e21783c437de8c136",
+      "sourceBlobShaOrigin": "fixed_product_tree"
     }
   ],
   "summary": {
     "uniqueController": 292,
-    "uniqueProduct": 1219,
-    "uniqueTotal": 1511,
+    "uniqueProduct": 1227,
+    "uniqueTotal": 1519,
     "denominator": 3485,
-    "completionPct": "42.90",
+    "completionPct": "43.13",
     "duplicates": 83,
     "duplicateOccurrences": 98,
     "productPinnedMissing": 0,
@@ -16709,17 +16798,17 @@
     "controllerTreeTruncated": false,
     "controllerTreeEntries": 8558,
     "controllerShaVerified": 292,
-    "uniqueMjs": 1495,
+    "uniqueMjs": 1503,
     "uniqueNonMjs": 16,
     "denominatorVerified": true,
     "denominatorControllerMjs": 1309,
     "denominatorProductMjs": 2176,
     "denominatorNonMjsExcluded": 10,
-    "comparableCompletionPct": "42.90",
-    "remainingMjs": 1990,
+    "comparableCompletionPct": "43.13",
+    "remainingMjs": 1982,
     "priorMixedExtensionRatio": "WITHDRAWN",
     "completionNumerator": "uniqueMjs",
-    "totalUniquePaths": 1511,
+    "totalUniquePaths": 1519,
     "nonMjsExtensionCounts": {
       "cmd": 12,
       "ts": 3,
@@ -16812,7 +16901,9 @@
     "newBatch317Unique": 8,
     "newBatch317Duplicates": 0,
     "newBatch318Unique": 8,
-    "newBatch318Duplicates": 0
+    "newBatch318Duplicates": 0,
+    "newBatch319Unique": 8,
+    "newBatch319Duplicates": 0
   },
   "earlyBatches": [
     {
@@ -16902,9 +16993,9 @@
   },
   "recordExtensionCounts": {
     "tsx": 1,
-    "mjs": 1375,
+    "mjs": 1383,
     "cmd": 12,
     "ts": 3
   },
-  "lastReconciledBatch": 318
+  "lastReconciledBatch": 319
 }
