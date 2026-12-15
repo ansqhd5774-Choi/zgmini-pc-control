@@ -1345,3 +1345,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1471/3,485 = 42.21%, 잔여 2014. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch315 상세 원장](./shared-skill-new-paths-batch315-6869.md).
 - Company publication/refresh store, composite history/archive, consumption R4/R5/R65 audit and fixed WMI origin probe. Durable claims, staged promotion, read-only replay. Composite timestamp-only predicate is weaker than exact preimage CAS; storedOnly may write. Thirteen test paths mapped; executed 0. Selective static review; no operational execution or global skill promotion.
+
+## 최신 집계 — Batch316
+
+- 전체 1495, MJS 1479, 비-MJS 16, Controller 292, Product 1203.
+- MJS 1479/3,485 = 42.44%, 잔여 2006. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch316 상세 원장](./shared-skill-new-paths-batch316-6869.md).
+- Core approval/launcher candidates and three test assets, credit/debt display predicates, dollar prospective ledger. Trusted execution adapter required; exit receipt is not effect proof. Three additional test paths mapped; executed 0. Selective static review; no operational execution or global skill promotion.
