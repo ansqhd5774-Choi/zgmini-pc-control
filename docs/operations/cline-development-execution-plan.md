@@ -166,3 +166,13 @@ DEV_HOST_EXECUTION_FAILED는 단독 원인이 아니다. 기존 결과의 stage=
 - PIN/Manifest PR #7343 merged as `e05ff40f449aca3329498a8ca073bf364485fed7`. Current 3-file allowlist fingerprint: `b170c1d41db0b70245578c16aaf9d0a52b3e6415dd8d5bb4b0a0e0d59313857c`. Current 1619-byte raw Manifest SHA-256: `da5b530ae51c76c1603df6ad431432f6540f7d6676ddefeb17904af36042ba35`.
 - Other Controller B request #7344 (`pc-update-9ad6e21f-7b38-4e9a-8e35-14ce20261214`, target `8e14ac186acae3c13d2bb9daaa2f350a711430a7`) has already reached `REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED` at 2026-12-14T11:44:58.820Z. It is the active shared Controller install request at this checkpoint; no Cline B request has been submitted for target `08fc...`. Wait for #7344's terminal result, read exact target/actual/protected/workflow JSON/TXT, then use its ACTUAL Controller SHA as the Cline B preimage. If it installed, rebuild the Cline target as a new single-parent overlay against its target; if it did not install and a new independent read-only probe still returns 108df, the just-merged #7343 PIN/Manifest remains exact and can be used once with a new requestId.
 - After the Cline B install succeeds, independently verify exact actual SHA, protected state unchanged, workflow enabled and core-status; then use one fresh A proposal to test actual local Ollama inference, V2 patch validation and private delivery readback. Source PR/CI, B install and live E2E remain distinct.
+
+
+## 2026-12-15 — SDK-run deadline and Agent abort
+
+The existing proposal-only SDK run now has an internal deadline of min(provider API timeout, Host hard timeout minus 25 seconds), currently 170 seconds, followed by a 10-second bounded wait for the SDK run promise to settle after `Agent.abort()`. This does not alter provider/model, prompt, iteration, tool policy or Host's 195-second final kill boundary.
+
+- A settled SDK run after abort returns `SDK_RUN_TIMEOUT`.
+- A run that does not settle within grace returns `SDK_ABORT_UNCONFIRMED`; the Host hard stop remains the final termination boundary.
+- Missing/throwing abort capability is separately reported. No second model call is issued.
+- The SDK's documented `aborted` run status is treated as settlement, not successful proposal output.
