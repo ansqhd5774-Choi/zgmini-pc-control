@@ -477,3 +477,15 @@ test('20 stderr consumed without disclosure', async () => {
     false
   );
 });
+
+test('21 SDK abort lifecycle stage is retained when Host enforces the final deadline',async()=>{
+  const f=fixture();
+  const promise=f.run();
+  f.fire(TIMEOUT_MS);
+  f.child.stderr.emit('data',Buffer.from('ZGMINI_CLINE_STAGE_V1 {"stage":"SDK_AGENT_ABORT_UNCONFIRMED"}\n'));
+  f.close(null,'SIGTERM');
+  const result=await promise;
+  assert.equal(result.status,'FAILED');
+  assert.equal(result.code,'TIMEOUT');
+  assert.equal(result.lastStage,'SDK_AGENT_ABORT_UNCONFIRMED');
+});

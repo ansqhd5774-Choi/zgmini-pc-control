@@ -11,6 +11,9 @@ import {prepareClineDevelopment,decodeClineSdkDevelopment,CLINE_DEVELOPMENT_PROV
 const ROOT='E:\\ZGmini\\runtime\\cline-cli\\node_modules\\cline';
 const reject=code=>({status:'ADAPTER_REJECTED',code});
 
+const RUN_TIMEOUT_MS=Math.min(CLINE_DEVELOPMENT_CAPABILITIES.apiTimeoutMs,CLINE_DEVELOPMENT_CAPABILITIES.hostTimeoutMs-25_000);
+const ABORT_SETTLE_GRACE_MS=10_000;
+
 async function loadInstalledSdk() {
   const root=fs.realpathSync(ROOT);
   const require=createRequire(path.join(root,'package.json'));
@@ -31,7 +34,7 @@ async function loadInstalledSdk() {
 }
 
 // Dependency injection is for unit tests, never a request-supplied setting.
-export async function runClineSdkDevelopment(input,{loadSdk=loadInstalledSdk,now=Date.now,onStage=()=>{}}={}) {
+export async function runClineSdkDevelopment(input,{loadSdk=loadInstalledSdk,now=Date.now,onStage=()=>{},runTimeoutMs=RUN_TIMEOUT_MS,abortSettleGraceMs=ABORT_SETTLE_GRACE_MS}={}) {
   const stage=name=>{try{if(typeof onStage==='function')onStage(name);}catch{}};
   stage('SDK_INPUT_VALIDATION_STARTED');
   const ready=prepareClineDevelopment(input);
@@ -72,12 +75,64 @@ export async function runClineSdkDevelopment(input,{loadSdk=loadInstalledSdk,now
       maxIterations:CLINE_DEVELOPMENT_CAPABILITIES.maxIterations,maxTokensPerTurn:CLINE_DEVELOPMENT_CAPABILITIES.maxTokensPerTurn,temperature:0.1,apiTimeoutMs:CLINE_DEVELOPMENT_CAPABILITIES.apiTimeoutMs});
   } catch {stage('SDK_AGENT_CONSTRUCTION_FAILED');return reject('SDK_AGENT_CONSTRUCTION_FAILED');}
   stage('SDK_AGENT_CONSTRUCTION_COMPLETED');
+  if(loadSdk===loadInstalledSdk && typeof agent.abort!=='function') {
+    stage('SDK_AGENT_ABORT_UNAVAILABLE');
+    return reject('SDK_ABORT_UNAVAILABLE');
+  }
+  if(!Number.isSafeInteger(runTimeoutMs)||runTimeoutMs<=0||
+     !Number.isSafeInteger(abortSettleGraceMs)||abortSettleGraceMs<0) {
+    return reject('SDK_DEADLINE_CONFIG_INVALID');
+  }
+
   const start=now();
-  let result;
   stage('SDK_AGENT_RUN_STARTED');
-  try {result=await agent.run(prepared.prompt);} catch {stage('SDK_AGENT_RUN_FAILED');return reject('SDK_RUN_FAILED');}
+  const runPromise=Promise.resolve().then(()=>agent.run(prepared.prompt));
+  let timedOut=false;
+  let timeoutHandle=null;
+  const outcome=await Promise.race([
+    runPromise.then(
+      value=>({kind:timedOut?'timed-out-settled':'completed',value}),
+      ()=>({kind:timedOut?'timed-out-settled':'failed'})
+    ),
+    new Promise(resolve=>{
+      timeoutHandle=setTimeout(()=>{
+        timedOut=true;
+        stage('SDK_AGENT_ABORT_REQUESTED');
+        if(typeof agent.abort!=='function') {
+          stage('SDK_AGENT_ABORT_UNAVAILABLE');
+          resolve({kind:'abort-unavailable'});
+          return;
+        }
+        try {agent.abort(new Error('ZGMINI_CLINE_SDK_RUN_TIMEOUT'));}
+        catch {stage('SDK_AGENT_ABORT_FAILED');resolve({kind:'abort-failed'});return;}
+        resolve({kind:'timeout'});
+      },runTimeoutMs);
+    })
+  ]);
+  if(timeoutHandle!==null)clearTimeout(timeoutHandle);
+
+  if(outcome.kind==='abort-unavailable')return reject('SDK_ABORT_UNAVAILABLE');
+  if(outcome.kind==='abort-failed')return reject('SDK_ABORT_FAILED');
+  if(outcome.kind==='failed') {
+    stage('SDK_AGENT_RUN_FAILED');
+    return reject('SDK_RUN_FAILED');
+  }
+  if(outcome.kind==='timeout'||outcome.kind==='timed-out-settled') {
+    let settleTimer=null;
+    const settled=await Promise.race([
+      runPromise.then(()=>true,()=>true),
+      new Promise(resolve=>{settleTimer=setTimeout(()=>resolve(false),abortSettleGraceMs);})
+    ]);
+    if(settleTimer!==null)clearTimeout(settleTimer);
+    if(settled) {
+      stage('SDK_AGENT_ABORT_SETTLED');
+      return reject('SDK_RUN_TIMEOUT');
+    }
+    stage('SDK_AGENT_ABORT_UNCONFIRMED');
+    return reject('SDK_ABORT_UNCONFIRMED');
+  }
   stage('SDK_AGENT_RUN_COMPLETED');
-  const decoded=decodeClineSdkDevelopment(snapshot,result,now()-start);
+  const decoded=decodeClineSdkDevelopment(snapshot,outcome.value,now()-start);
   stage('SDK_RESULT_DECODED');
   return decoded;
 }
