@@ -1,0 +1,85 @@
+# #6846 남은작업 실행목록 — 2026-12-16 KST
+
+> [계획서](6846-corrected-plan-20261211.md)와 [통합원장](6846-progress-ledger-20261215.md)의 51.4%(18/35) 기준. 완료 시 원본 Issue/PR 결과와 이 파일을 함께 갱신한다.
+
+## P0 — Legacy receipt 진단 승인·적용·재판독
+- [ ] PR #7628의 exact-head CI 및 diff를 확인하고 일반 소스 PR 병합 정책에 따라 Main 반영. 독립 리뷰는 필수조건이 아니다.
+- [ ] 병합 전 PR diff가 Reader + 테스트 2파일뿐인지, Main base/head와 정확 SHA 재확인.
+- [ ] 승인 후 실제 installed SHA와 shared Controller B queue 재조회. 다른 작업이 같은 Controller를 변경 중이면 중단하고 새 installed preimage에서 재파생.
+- [ ] 최소 selective target / manifest / rollback을 현행 정확 SHA로 만들고 별도 운영 승인.
+- [ ] B 결과의 target=actual, protected state unchanged, Workflow enabled, JSON/TXT 업로드 확인 및 fresh core-status PASS.
+- [ ] 수정된 A operation을 신규 고유 requestId로 1회 실행. #7524/#7184 재사용 금지.
+- [ ] sanitized envelope code로 outer status / exitCode / source / runId / invocation status / nested object 중 실패 조건 판별. 민감 원문은 반환하지 않는다.
+- [ ] producer/consumer 실제 schema와 대조하고 필요한 경우만 최소 수정.
+- **완료 기준:** A가 PASS / LEGACY_CORE_INVOCATION_PROOF_VERIFIED를 반환하거나, 실제 실패 원인을 증명하고 보수적 처리 방향을 확정. 동일 실행의 Core/Legacy/receipt binding 확인.
+- 근거: [PR #7628](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7628) · [#7524](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7524)
+
+## P1 — Archive successor / sidecar 전환 (#6876)
+- [ ] 최신 #6876 연구 브랜치와 Windows packet Blob을 재조회해 exact SHA 고정.
+- [ ] Owner-PC read-only packet으로 archive-run 및 R20/R21/R22/Task/VBS/manifest/lock의 허용 정보와 receipt 회수. 대상 경로와 hash가 current installed source를 고정하는지 선검증.
+- [ ] Native Core / Legacy Archive의 parent-child PID, creation time, source HEAD, config hash, Core cycle/runId, exit/status, result hash를 same invocation으로 묶는다.
+- [ ] Native 저장/게시 완료 여부와 Archive의 독립 consumer·history·public output 소유권 확인.
+- [ ] V3 pin-only를 runtime effect approval로 해석하지 않는다. 필요한 경우 별도 effect approval / trust root / one-shot anti-replay / restore 계약 설계 및 독립 검토.
+- [ ] stale/mismatch/unknown/rollback/failure propagation/historical data preservation 회귀시험.
+- [ ] 승인 뒤에만 backup/rollback, protected hash, fresh postcheck, natural scheduled execution 검증.
+- **완료 기준:** 실행 계보·전환 결정·정확 effect approval·독립 회귀 PASS·자연 실행 후 Native/Archive history 및 CNN/composite preservation 확인.
+- 금지: Task/VBS/XML 임의 변경, Archive 삭제, forced collection, history backfill, provider/DB/D1 부수 효과.
+- 근거: [#6876](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876)
+
+## P1 — R38 Native 호환 (#2269)
+- [ ] 전용 branch의 Main ancestry 및 INSPECT_R38_R23_INSTALLED_SIDECARS_READONLY.ps1 exact Blob 재검증.
+- [ ] Owner-PC read-only inventory에서 Native 경로와 동일한 ZGMINI_PC_HOME=E:\ZGmini\data\pc-writer 사용.
+- [ ] R20/R21/R22 source bytes·SHA·manifest·lock·mtime·receipt 및 Core dispatch envelope 허용 필드를 회수.
+- [ ] R21 append/readback 성공, R22 lock의 실행 소유, R23 receipt same invocation 여부 분리 판정.
+- [ ] R38 BEGIN APPROVED_CONFIG_DRIFT를 Archive SOURCE_SHA_CHANGED와 독립적으로 분석.
+- [ ] #2258 E1-R5와 R21 append-only history, 500 Companyfacts 공유 경로를 보존한 Native execution/publication contract 설계.
+- [ ] 별도 승인 최소 변경의 격리 회귀·성능·rollback 검증.
+- [ ] 승인 설치 후 natural scheduled execution의 새 관측과 public API 재조회.
+- **완료 기준:** Native 실행·발행 계약, 독립 회귀, 정확 설치, 자연 실행, 새 public API 관측.
+- 금지: 신규 SEC collector, forced scan, 날짜 위조, config.source 임의 수정, lock 완화, duplicate publication, #2258 변경.
+- 근거: [zgmini#2269](https://github.com/ansqhd5774-Choi/zgmini/issues/2269)
+
+## P2 — Runner 06 live status
+- [ ] PR #7437의 최신 Main 대비 diff/mergeability 및 exact-head CI를 확인하고 일반 소스 PR 정책에 따라 테스트 변경을 반영. 독립 리뷰는 필수조건이 아니다. 기존 CI 4/4와 130 assertion은 해당 exact HEAD evidence로 보존.
+- [ ] 최신 Controller/monitor source와 Runner 06 Listener identity/start-time/heartbeat read-only 확인.
+- [ ] full-log vs tail400/cache expiry/Listener lifetime 차이가 현행 운영 데이터에서 재현되는지 확인.
+- [ ] 신규 연결 근거 없으면 UNKNOWN 유지. 과거 CONNECTED_RECORDED를 current live PASS로 표시하지 않는다.
+- **완료 기준:** fresh heartbeat/connection record가 정확한 Listener lifetime에 결속되고 승인된 판정 로직과 일치.
+- 근거: [PR #7437](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7437), [PR #6851](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6851)
+
+## P2 — Provider/HTTP 실패 4 routes
+- [ ] 4 fingerprints / 74회 404 이력과 30 hosts / 84 routes / 80 OK / 4 FAILED를 구별하고 원본 시각/request ID 확인.
+- [ ] SEC 2·Fed 2 실패 경로의 호출 owner, operation, response code, retry/repair owner 식별.
+- [ ] API 14/14·HTTP 22/22 functional state와 transport 80/84 상태를 다른 지표로 유지.
+- [ ] 실제 승인·호출 근거 없는 재시도 금지. 기존 실패 이력 삭제 금지.
+- **완료 기준:** 각 4개 route에 owner·원인·복구 또는 지속 실패 사유를 연결한 증거.
+- 근거: [#6845 final verification](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6845#issuecomment-7622386712)
+
+## P2 — A-grade denominator / evidence quality
+- [ ] 71 modules, 1,376 ledger entries counting definition 및 source-of-truth 확인.
+- [ ] pagination/page limit/time window/duplicate filter/partial query semantics 검증.
+- [ ] 모듈별 current PASS / historical PASS / observed / FAILED / BLOCKED / UNKNOWN / NOT OBSERVED 상태와 timestamp·requestId·evidence link 기록.
+- [ ] 실제 결함이 확인된 모듈만 기존 승인 operation으로 단회 실행.
+- **완료 기준:** 분모·분자·현행성·유효성·제외 사유를 독립 재계산하여 원장과 일치.
+- 금지: 전체 모듈 강제 실행, 누락을 PASS로 치환.
+- 근거: [#6850 transferred record](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6850)
+
+## DONE 유지 — Cline #6568
+- [x] GPT→GitHub→Cline/Ollama→JSON/TXT 및 private return→GPT remote readback 지정 범위 완료.
+- [x] 공식 지침 업데이트 및 Issue 종료.
+- [ ] #7033 cleanup 경고는 재발 또는 사용자 영향 증거가 있을 때만 별도 비차단 후속으로 처리.
+- 재개 조건: 성공/전달/원격 회수 증거의 실제 훼손 또는 cleanup mismatch 재발.
+- 근거: [#6568 final ledger](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6568#issuecomment-7654134229), [#7033](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7033)
+
+## 매 회차 완료 보고 필수 항목
+1. 실제 실행 작업과 파일/Issue/PR 링크
+2. 정확한 branch/head SHA 및 base 비교
+3. 정확한 HEAD CI run IDs/결과
+4. 독립 리뷰 상태
+5. 실제 installed SHA 및 A/B 결과(해당 시)
+6. protected-state/effect counters/rollback
+7. 남은 FIRST_FAIL 또는 외부 Owner-PC 증거
+8. 진행률 분자/분모 및 갱신 근거
+
+**다음 재개 지점:** P0 PR #7628 exact-head CI와 Main 반영. Source merge와 Controller 운영 설치를 분리하고, 현행 installed SHA·공유 B queue·manifest·rollback 확인 전 운영 설치나 새 A 실행 금지.
+\n\n## 2026-12-16 기준선 변경\n- 기존 문서 PR #7615는 Main 26 commits behind로 stale. 최신 Main 기반 PR #7629로 대체한다.\n- 기존 코드 PR #7530은 Main 158 commits behind로 stale. #7628이 대체 PR이다.\n- 일반 source PR에는 독립 PR review를 필수 Gate로 추가하지 않는다. 관련 exact-head CI와 diff 확인 후 Main 반영하고, 운영 Controller 변경은 별도 승인·CAS·rollback·사후 검증 경로로 처리한다.\n
