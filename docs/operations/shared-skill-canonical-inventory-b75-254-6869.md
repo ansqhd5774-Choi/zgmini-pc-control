@@ -1436,3 +1436,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1575/3,485 = 45.19%, 잔여 1910. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
 - [Batch328 상세 원장](./shared-skill-new-paths-batch328-6869.md).
 - Rate publication, recession shape refresh, ZIP/TSV reader, sector readiness, retired ETF collector, input cache and rolling/local cycle. Provider retirement preserved; ZIP bounds and cache concurrency need review. Selective static review; tests executed 0.
+
+## 최신 집계 — Batch329
+
+- 전체 1599, MJS 1583, 비-MJS 16, Controller 292, Product 1307.
+- MJS 1583/3,485 = 45.42%, 잔여 1902. 신규 8개, 중복 0, source double-fetch and tree SHA 8/8.
+- [Batch329 상세 원장](./shared-skill-new-paths-batch329-6869.md).
+- Sector provisional calculation, resumable local seed, confirmed/provisional stagflation publishers, two retired-source AI modules, task mirror and authentication adapter. CAS/readback and checkpoint candidates; retirement, seed integrity, scheduler and credential boundaries preserved. Selective static review; tests executed 0.
