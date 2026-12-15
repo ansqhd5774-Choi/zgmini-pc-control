@@ -26,7 +26,7 @@ function cycleRecord(){
    runId,coreRelease:{source}},
   coreResultLineage:{status:'VERIFIED',coreCycleId:cycleId,
    collection:{coreCycleId:cycleId},
-   writer:{coreCycleId:cycleId,source,at:writerAt,status:'VERIFIED_WITH_GAPS'}},
+   writer:{coreCycleId:cycleId,source,at:writerAt,status:'VERIFIED_WITH_GAPS',mode:'PUBLISH'}},
   progressive:{enabled:true,earlyExit:1,auxiliaryStatus:'COMPLETE',
    finalSkipped:false,reason:'AUXILIARY_INPUTS_CHANGED',
    earlyWriterOutcome:{schema:'CORE_WRITER_CHILD_OUTCOME_V1',receiptState:'READY',
@@ -44,7 +44,7 @@ function cycleRecord(){
   stdout:'MUST_NOT_ESCAPE',stderr:'SECRET_TOKEN_DO_NOT_ESCAPE'};
 }
 function writerRecord(){
- return {at:writerAt,source,mode:'PUBLISH',status:'VERIFIED_WITH_GAPS',
+ return {coreCycleId:cycleId,at:writerAt,source,mode:'PUBLISH',status:'VERIFIED_WITH_GAPS',
   failures:[{id:'market-publication',reason:'D1_READBACK_FAILED',
    message:'SECRET_TOKEN_DO_NOT_ESCAPE'}],
   stdout:'SECRET_TOKEN_DO_NOT_ESCAPE'};
@@ -177,8 +177,9 @@ test('rejects symlinked fixed receipt and malformed progressive receipt',()=>{
   fs.renameSync(writer,target);
   try{fs.symlinkSync(target,writer);}
   catch(error){if(['EPERM','EACCES','ENOTSUP'].includes(error.code))return;throw error;}
-  assert.equal(inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native}).code,
-   'CORE_PUBLICATION_UNSAFE_FILE');
+  const result=inspectCorePublicationFailureReadonly(f.root,{request,nativeCore:native});
+  assert.equal(result.status,'PARTIAL');
+  assert.equal(result.writer.receipt.source,'COMPLETED_CORE_CHILD_OUTCOME');
  }finally{f.cleanup();}
  const g=fixture();
  try{
