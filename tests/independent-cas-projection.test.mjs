@@ -19,10 +19,12 @@ test('bounded lowercase Writer stage identifiers survive the shared technical ev
  const projected=projectTechnicalEvidence({failures:[
   {stage:'market',reason:'MARKET_REQUIRED_SCORE_MISSING'},
   {stage:'w05-saved-sidecar:qfr',reason:'QFR_D1_SOURCE_STALE'},
+  {stage:'projection-publication:assetBubble',reason:'PROJECTION_NOT_READY'},
  ]});
  assert.deepEqual(projected.value.failures,[
   {stage:'market',reason:'MARKET_REQUIRED_SCORE_MISSING'},
   {stage:'w05-saved-sidecar:qfr',reason:'QFR_D1_SOURCE_STALE'},
+  {stage:'projection-publication:assetBubble',reason:'PROJECTION_NOT_READY'},
  ]);
  assert.equal(projected.returnContract.status,'COMPLETE');
 });
