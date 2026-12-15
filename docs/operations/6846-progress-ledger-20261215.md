@@ -2,7 +2,7 @@
 
 > 현재 정합 원장이다. 과거 댓글·운영 증거는 보존하며 현재 판정을 별도로 기록한다. #6846 본 이슈는 2026-12-12 CLOSED이나 후속 작업은 계속 OPEN이다.
 >
-> **20/35 = 51.4%.** 7개 트랙 × 5개 동일 관문. 기존 #6876 연구 하위 단계의 8/14(57.14%)는 별도 지표이며 전체 #6846 지수와 혼합하지 않는다.
+> **20/35 = 57.1%.** 7개 트랙 × 5개 동일 관문. 기존 #6876 연구 하위 단계의 8/14(57.14%)는 별도 지표이며 전체 #6846 지수와 혼합하지 않는다.
 
 ## 1. 산정 원칙
 
@@ -76,7 +76,7 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 
 ## 5. Blocker map
 
-- Approval:  #7628 및 #7437 독립 리뷰 미확보.
+- Operational: Legacy Reader는 Main에 병합됐으나 Controller 미설치·새 A proof 미확보. Runner 테스트는 Main에 병합됐으나 실시간 연결은 UNKNOWN.
 - Owner-PC evidence: Archive/R38 installed source·manifest·receipt 결과 부재.
 - Live observation: Legacy receipt UNKNOWN, Runner 06 UNKNOWN.
 - Attribution: SEC/Fed 4 failed route owner 및 recovery proof 부재.
@@ -86,7 +86,7 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 ## 6. 산식 / 갱신 규칙
 
 20 / (7 × 5) = 20 / 35 = 57.142...%, 표시 57.1%. 미완료 15/35 = 42.9%. 트랙 내 별도 점수표의 백분율을 합산하지 않는다. 연결된 primary issue, PR, exact-head CI, Owner-PC receipt 없이는 관문을 갱신하지 않는다.
-\n\n## 7. 2026-12-16 Main 정합성 갱신\n\n- 현재 Main 기준 SHA: c51a9548838b2d18489be70e9c34209b7ed8eddf.\n- #7628은 최신 Main에서 재구성한 2-file source PR이며 새 exact-head CI 결과 대기. 이전 #7530의 CI는 이전 HEAD에 한정된다.\n- 문서 최신화는 #7629로 제출한다. 이전 #7615 브랜치는 Main 26 commits behind여서 최신 병합 대상으로 사용하지 않는다.\n- 독립 PR 리뷰는 일반 source PR 병합의 필수 Gate가 아니다. G4는 Main 반영과 해당하는 운영 효과 승인/적용 여부를 반영한다.\n
+\n\n## 7. 2026-12-16 Main 정합성 갱신\n\n- 현재 Main 기준 SHA: 2199290fe3880b2e3190d304a2f504f6ea52950f (#7631 merge).\n- #7630은 Main에 병합되었고 Reader/test Blob은 앞선 #7628 exact-head CI 검증 Blob과 동일하다. 이전 #7530/#7628은 superseded로 종료.\n- 문서 PR #7629는 Main에 병합됐다. 이전 #7615는 stale-base로 종료.\n- 독립 PR 리뷰는 일반 source PR 병합의 필수 Gate가 아니다. G4는 Main 반영을 평가하며 운영 효과 승인은 G5 실제 적용/관측과 분리한다.\n
 
 ## 7. 2026-12-16 Main integration checkpoint
 
