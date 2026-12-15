@@ -93,3 +93,14 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 - Legacy: #7630 merged; G4 Main integration complete. Controller install + new unique read-only A proof still open, so G5 remains OPEN.
 - Runner 06: #7631 merged; exact-head CI 4/4 and 130 Windows assertions PASS. G4 Main integration complete; G5 live connectivity remains UNKNOWN.
 - Superseded old PRs #7530/#7628/#7437/#7615 are closed. Use #7630/#7631 merge SHAs as current source evidence.
+
+
+## 8. 2026-12-16 latest installed SHA and Legacy B request
+
+- Latest successful Controller B is #7618, request `pc-update-70800000-0000-4000-8000-202612160001`, target=actual `bf85f35fa76b058d800231666ef71f74defa2289`, SUCCEEDED, protected state unchanged, workflow enabled, report upload VERIFIED. [#7618 result](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7618#issuecomment-7740056484)
+- #7619 `CORE_READONLY_DIAGNOSIS PASS` and #7620 independent `CORE_READONLY_DIAGNOSIS PASS` confirm that preimage. #7534/#7535 (`2be76...`) are older and superseded.
+- Target overlay #501284a28dd1411c94721bc2c00fcf5e68463934 is a direct child of `bf85...` (compare 1 ahead / 0 behind), changed path exactly the Legacy Reader file. Installed operation dispatch/config and fixed-read/core-runtime helper blobs already match the baseline.
+- Manifest `approvals/controller-updates/501284a28dd1411c94721bc2c00fcf5e68463934.json`, SHA-256 `35096d85242f10e45b7337faf52f39cf850088d5c4136509d45aa7fee3283e3d`; selective pin `approvals/controller-selective-targets/501284a28dd1411c94721bc2c00fcf5e68463934.json`. Remote readback verified manifest digest, file-set fingerprint `6d55c9ff4711dc45f9f611ec6d123fedfaae6895b8b8a70da2c257042ff331aa`, and pin/manifest parity.
+- #7634 was created once with exact B request body, label `pc-controller-update`, requestId `pc-update-6846-legacy-reader-20261216-01`, target `501284...`. Latest poll saw OPEN with no progress/result comment; therefore **PENDING / not proven to have started or completed**. No duplicate was submitted.
+- The installed Controller still returns the old generic envelope code until #7634 succeeds. Only after B terminal success and fresh `core-status PASS` can one new unique A read be submitted. #7524/#7184 remain non-replayable.
+- Score remains 20/35 (57.1%); Legacy G4 is Main-integrated, G5 operational proof still OPEN.
