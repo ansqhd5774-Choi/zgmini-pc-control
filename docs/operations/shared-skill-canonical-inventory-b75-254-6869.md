@@ -1709,3 +1709,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1887/3,485 = 54.15%, 잔여 1598. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch367 상세 원장](./shared-skill-new-paths-batch367-6869.md).
 - Synthetic market fixtures, affected-route mapping, scoped beginner guide, raw observation provenance and exact-row CAS/readback guards. Tests executed 0.
+
+## 최신 집계 — Batch368
+
+- 전체 1911, MJS 1895, 비-MJS 16, Controller 292, Product 1619.
+- MJS 1895/3,485 = 54.38%, 잔여 1590. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch368 상세 원장](./shared-skill-new-paths-batch368-6869.md).
+- Displayed-series extrema, mock research UI, scoped favorites, literacy and metadata guards, factor help parity and strict calendar-gap geometry. Tests executed 0.
