@@ -1597,3 +1597,10 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 1759/3,485 = 50.47%, 잔여 1726. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
 - [Batch351 상세 원장](./shared-skill-new-paths-batch351-6869.md).
 - Observed geometry, deferred UI/history fixtures, native navigation, stored-only favorites, responsive rails and axis checks. Static, mocked, privacy and display boundaries retained. Tests executed 0.
+
+## 최신 집계 — Batch352
+
+- 전체 1783, MJS 1767, 비-MJS 16, Controller 292, Product 1491.
+- MJS 1767/3,485 = 50.70%, 잔여 1718. 신규 8개, 중복 0, source double-fetch 8/8 and pinned tree SHA recorded.
+- [Batch352 상세 원장](./shared-skill-new-paths-batch352-6869.md).
+- Stored GET/freshness, risk endpoint parity and provisional selection, responsive panels, source disclosure and debt detail fixtures. Static, mocked, attribution and authority boundaries retained. Tests executed 0.
