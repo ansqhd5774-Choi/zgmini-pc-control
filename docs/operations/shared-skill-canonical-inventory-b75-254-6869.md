@@ -1147,3 +1147,29 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - R46 performs existing R41 D1 metadata writes and public API readback only when qualified rows are present. Task planner `--apply` creates a new independent 10-minute Windows task. R26 `--collect` writes private PC cache. Display maintenance `--apply` mutates local cache and `--publish` writes D1. None executed.
 - Retired `ZGMINI-PC-Iran-Progress-R13` was not restored or modified. No PC task/cache/SQLite, provider/API, D1, score, public publication or production operation occurred.
 - Six related test files and four docs statically inspected; tests executed 0. Source double-fetch and pinned tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch301
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,375** |
+| MJS | **1,359** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,083** |
+
+- Batches B75~B301 반영. Batch301 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. Display snapshot publisher, R4 one-off D1 publisher, rights-gated display mapper, R26 source registry, R42 one-time metadata D1 loader, R41 metadata stager, R26 Ollama private draft generator and bounded source evidence fetcher 정적 검토. 관련 테스트 4개 및 문서 4개 확인, 테스트 실행 0.
+- MJS 분모 3,485; 진행률 **1,359/3,485 = 39.00%**, 잔여 **2,126**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch301 상세 원장](./shared-skill-new-paths-batch301-6869.md).
+
+## Batch301 신규 조사 요약
+
+- 신규 Product MJS 8개: display D1 snapshot publisher, R4 first-run one-article publisher, display-only cache/rights mapper, R26 display feed registry, R42 one-off 39-row D1 metadata loader, R41 metadata staging/upsert helper, R26 Ollama Korean private draft generator, R26 source article-body evidence fetcher.
+- 일반화 후보: monotonic D1 upsert/readback, canonical URL SHA identity, bounded write batches/readback, explicit preview/apply/publish split, publisher-specific rights validator, strict private draft evidence matching, exact host/redirect/byte limits.
+- Rights verification and display eligibility are independent from article metadata review. R26 drafts remain PENDING_EDITORIAL_AND_RIGHTS_REVIEW, rightsVerified=false, displayEligible=false. No automatic approval.
+- R41/R42 are real D1 write paths; R42's test file is archived. D1 failure requires manual read-only triage, not blind retry. R4 one-shot publishing has a fixed single article and refuses an existing target key.
+- No PC/local cache/SQLite, Ollama, feed/network, D1/public API, credentials, task scheduler, score, display publication or production action. No global skill promotion.
+- R26-specific draft/source evidence dedicated tests were not found in targeted search; this is a test coverage gap. Four related test files and four docs statically inspected; tests executed 0.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
