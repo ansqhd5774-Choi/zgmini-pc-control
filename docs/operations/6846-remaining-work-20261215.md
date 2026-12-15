@@ -110,3 +110,14 @@
 - A #7649는 결과 전달 COMPLETE이나 `STATE_UNKNOWN / LEGACY_RECEIPT_ENVELOPE_INVOCATION_MISSING`. 현재 envelope는 Native 실행 기록이고 `legacyInvocation`이 없다. 이를 Legacy 실행 증명 또는 Core 장애로 바꾸어 해석하지 않는다. 동일 Legacy 조회를 반복하지 않고, 현재 Native 상태 조회는 검증된 `core-status`를 사용한다. 과거 Legacy G5 증거는 별도로 미확정 유지한다.
 - #7643 원자료 목록 조회의 timeout은 별개다. 대형 SQLite batch 본문을 종류별로 반복 검색·정렬하던 처리를 메타데이터 1회 분류 후 최신 본문만 PK로 조회하도록 변경한다. fixture 회귀 26/26 PASS. 운영 저장자료 읽기 전용 재현 PASS(59.410초), 운영 쓰기·공급자 호출·D1 쓰기 0건. 아직 새 코드 운영 설치·원격 조회 완료를 의미하지 않는다.
 - 당시 GitHub inventory incomplete 경고는 현재 관측에서 재현되지 않았다. 목록 완전성 검사는 유지한다.
+## 2026-12-16 접수·목록 조회 최종 복구 증거
+
+- 기존 #7634/#7655는 수정 명세와 성공한 후속 설치로 대체 완료했다. 실패 영수증과 단회 Claim은 보존했고 재실행하지 않았다.
+- PR #7652의 반복 batch 본문 검색 제거만으로는 운영 A #7662가 60초에 중단됐다. 로컬 재현 성공을 운영 성공으로 취급하지 않고, #7663에서 해당 고정 A/light operation만 120초로 정합화했다. 다른 operation/등급/자원 변경을 거부하는 회귀 및 CI 9/9 PASS를 확인했다.
+- #7664의 기존 Receiver 인계는 `STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED` PASS. Receiver source는 `23e4b9d41c450a7769ca71e8ced905f1c6cd96c8`이다.
+- 설정 단일 파일 B #7665: `SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`, Controller `0d335722bb1d86dafeea886ff951df2236ec5c2b`, 보호 상태 유지, Workflow 활성, 사후검사 PASS. 실제 설정 120초를 재조회했다.
+- 새 A #7667: `PASS / SOURCE_INVENTORY_STORED_READONLY`, 실제 실행 SHA 위와 일치, 반환 계약 COMPLETE/missingFields=[]/protectedFieldCount=0, 운영·D1 쓰기 및 공급자 호출 0건. #7643/#7662는 이 결과로 대체 종결했다.
+- 최종 관측: Controller `IDLE / NO_NEW_INDEPENDENT_REQUEST`, CAS `IDLE / NO_REQUEST`, Runner 6/6 online이며 busy=false. 중지된 다른 업무를 재개하지 않았다. GitHub inventory incomplete 경고는 회차 중 재관측됐으나 현재 전체 목록 249건 완전 조회와 정상 접수로 복구를 확인했다. 당시 실패 predicate 자체는 확정하지 않았으며 완전성 검사를 완화하지 않았다.
+- 재사용 경로: 현재 Native 실행 진단은 #7651의 `core-status`, 저장 원자료 목록은 #7667의 `source-inventory-runtime-readonly`를 사용한다. Native envelope에 없는 Legacy invocation을 반복 요청하지 않는다. 과거 Legacy G5는 여전히 별도 미확정이며 현재 Core 장애로 확대하지 않는다.
+- 설치 명세 작성 시 source PR에 아직 target pin이 없으면 그 PR ref는 설치 검증에서 실패한다. 명세의 실제 `verifyControllerExecutionSource()`까지 검증하고, 검증된 Main commit ref 및 동일 selective pin 계약을 재사용한다. Git Blob SHA1을 파일 SHA256으로 사용하지 않는다.
+- 이후 재개는 해당 업무의 마지막 완료점부터 수행한다. 같은 Controller/Receiver를 다시 설치하거나 실패 요청을 재실행하는 것을 재개 조건으로 만들지 않는다.
