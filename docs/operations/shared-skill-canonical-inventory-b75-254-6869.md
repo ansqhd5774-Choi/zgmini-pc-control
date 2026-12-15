@@ -1097,3 +1097,28 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - R5 audit opens a designated PC SQLite DB read-only; no local data was read. Consumption audit scripts would read PC JSON/SQLite if invoked. No user PC path was accessed.
 - Seven related tests were statically inspected; tests executed 0. No local DB/file access, network/provider/Ollama/IndexNow call, D1, PC, score, publication, workflow, schedule or production operation.
 - Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
+
+## 최신 집계 — Batch299
+
+| 구분 | 누적 고유 경로 수 |
+|---|---:|
+| 전체 | **1,359** |
+| MJS | **1,343** |
+| 비-MJS | **16** |
+| Controller | **292** |
+| Product | **1,067** |
+
+- Batches B75~B299 반영. Batch299 신규 Product MJS 8개, exact-path duplicate 0.
+- Source double-fetch SHA 8/8 및 pinned Product tree SHA 8/8. Iran R3/R1 news collectors, GDELT discovery, R15 official-facts builder, Windows flow/legacy installer and evidence-bound news-analysis D1 publisher 정적 검토. 관련 테스트 5개 및 문서 5개 참조, 실행 0.
+- MJS 분모 3,485; 진행률 **1,343/3,485 = 38.54%**, 잔여 **2,142**.
+- 중복 register: 83개 경로 / 추가 출현 98건.
+- [Batch299 상세 원장](./shared-skill-new-paths-batch299-6869.md).
+
+## Batch299 신규 조사 요약
+
+- 신규 Product MJS 8개: R3 multi-feed continuous news, legacy R1 Tasnim collector, conflict contract constants, GDELT discovery, fixed-provenance official facts, R1/R2 flow scheduled launcher installer, legacy R13 scheduled-task installer, evidence-bound news-analysis D1 publisher.
+- 공통 후보 패턴: bounded ingestion, URL normalization/hash dedupe, explicit seenAt vs eventAt, adaptive chunking and retry cooldown, immutable provenance revalidation, monotonic D1 upsert/readback, launcher backup/readback.
+- R3 and R1 signals remain single-source reports, not independent verification. GDELT is discovery only; `seendate` is not event time and occurrence remains unverified. Official facts builder only revalidates fixed immutable Qatar mediator evidence and currentStateVerified=false.
+- `install.mjs` creates the retired `ZGMINI-PC-Iran-Progress-R13` scheduled task and must not be used to restore it. `install-reference-flow.mjs` mutates an existing launcher and likewise requires separate authorization. News-analysis publication writes a dedicated D1 key only in publish mode; no file or remote DB was accessed.
+- Five related test files and five docs statically inspected; tests executed 0. No feed/GDELT/Ollama/API/PC/SQLite/schtasks/D1/publication/workflow/schedule/production action.
+- Source double-fetch and pinned Product tree SHA match 8/8; exact-path duplicate 0.
