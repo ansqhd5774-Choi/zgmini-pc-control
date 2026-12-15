@@ -223,3 +223,27 @@ test('exact LF-to-CRLF checkout representation does not weaken source identity',
  const result=read(f);
  assert.equal(result.status,'VERIFIED');
 });
+
+
+test('outer envelope failures return sanitized predicate-specific codes',()=>{
+ const cases=[
+  ['status',e=>{e.status='EXIT_UNKNOWN';},'LEGACY_RECEIPT_ENVELOPE_STATUS_INVALID'],
+  ['exitCode',e=>{e.exitCode=2;},'LEGACY_RECEIPT_ENVELOPE_EXIT_CODE_INVALID'],
+  ['source',e=>{e.source='a'.repeat(40);},'LEGACY_RECEIPT_ENVELOPE_SOURCE_MISMATCH'],
+  ['runId',e=>{e.runId='32345678-1234-4234-8234-123456789abc';},'LEGACY_RECEIPT_ENVELOPE_RUN_ID_MISMATCH'],
+  ['invocation status',e=>{e.legacyInvocationStatus='UNKNOWN';},'LEGACY_RECEIPT_ENVELOPE_INVOCATION_STATUS_INVALID'],
+  ['missing invocation',e=>{delete e.legacyInvocation;},'LEGACY_RECEIPT_ENVELOPE_INVOCATION_MISSING'],
+ ];
+ for(const [name,mutate,expected] of cases){
+  const f=fixture();
+  const file=HOME+'/local-core-release-last-run.json';
+  const envelope=JSON.parse(f.files.get(file).toString('utf8'));
+  mutate(envelope);
+  f.files.set(file,Buffer.from(JSON.stringify(envelope)));
+  assert.equal(read(f).code,expected,name);
+  assert.equal(read(f).operationalWrites,0,name);
+  assert.equal(read(f).providerCalls,0,name);
+  assert.equal(read(f).d1Writes,0,name);
+  assert.equal(read(f).sqliteOpened,false,name);
+ }
+});
