@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "501284a28dd1411c94721bc2c00fcf5e68463934",
+  "targetSha": "5fab9e4e5e6a5abf353701b2361f4f133ecddb0a",
+  "sourceMainSha": "d795d49ebb2d968bdde9219bf8297ffe42e53eb7",
+  "targetBranch": "codex/controller-inventory-overlay-501284-20261216",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/source-inventory-runtime-readonly.mjs",
+      "sha256": "6efb4d60c9cdbd37cf4a85e05fb939aec605d6113cc247f5e48167f5938e4085"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7652"
+}
