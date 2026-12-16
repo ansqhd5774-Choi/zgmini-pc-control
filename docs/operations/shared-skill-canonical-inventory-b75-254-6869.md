@@ -2957,3 +2957,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1028/1309.
 - [Batch532 상세 원장](./shared-skill-new-paths-batch532-6869.md).
 - W05 publication and service fixtures, W06 cadence, composite evidence, selective pin and fixed receipt fixtures. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch533
+
+- 전체 3228, MJS 3212, 비-MJS 16, Controller 1036, Product 2192.
+- MJS 3212/3,485 = 92.17%, 잔여 273. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1036/1309.
+- [Batch533 상세 원장](./shared-skill-new-paths-batch533-6869.md).
+- W06 receipt and source CI, Watchdog protection, upgrade, Guardian and handoff fixtures. Prior import findings retained; tests executed 0.
