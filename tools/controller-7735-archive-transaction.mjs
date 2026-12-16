@@ -63,7 +63,7 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   ownerAttested=true;
   const lockedSnapshot=await ports.observe();
   need(lockedSnapshot?.local?.ownerReservationHeld===true&&
-   lockedSnapshot?.local?.installLockHeld===false&&
+   lockedSnapshot?.local?.installLockHeld===true&&
    lockedSnapshot?.local?.installLockRecoveryRequired===false,
    'ARCHIVE_POSTLOCK_OWNER_READBACK_UNVERIFIED');
   lockReadbackVerified=true;
