@@ -39,7 +39,7 @@ test('self-hosted Jobs without Private predicates retain explicit Owner or depen
   assert.ok(selector.includes("github.ref == 'refs/heads/main'"));
 
   const singlePc = read('single-operating-pc-readonly.yml');
-  assert.ok(singlePc.includes('on:\n  workflow_dispatch:'));
+  assert.match(singlePc,/^on:\r?\n  workflow_dispatch:\s*$/m);
   assert.ok(singlePc.includes("github.repository_id == '1442936296'"));
   assert.ok(singlePc.includes("github.repository_owner_id == '327938088'"));
   assert.ok(singlePc.includes("github.actor == 'ansqhd5774-Choi'"));
