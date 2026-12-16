@@ -74,8 +74,9 @@ test('missing engine dependency or host manifest yields uploadable BLOCKED point
   assert.equal(pointer.report.operationalWrites,0);
   assert.equal(pointer.report.providerCalls,0);
   assert.equal(pointer.report.d1Writes,0);
-  assert.match(out.stdout,/PUBLIC_LOCAL_RESULT_REDACTED/);
-  assert.doesNotMatch(out.stdout,/CONTROLLER_IMPORT_MISSING/);
+  assert.match(out.stdout,/CONTROLLER_IMPORT_MISSING/);
+  assert.match(out.stdout,/ENGINE_IMPORT/);
+  assert.doesNotMatch(out.stdout,/unavailable-engine-module|Error:|C:\\\\|E:\\\\/);
   // Missing, invalid JSON and valid JSON with invalid host shape all need an uploadable
   // BLOCKED receipt, never an uncaught TypeError from Object.entries.
   // A missing or malformed installed host manifest also needs an uploadable
@@ -104,7 +105,8 @@ test('missing engine dependency or host manifest yields uploadable BLOCKED point
    assert.equal(receipt.issueNumber,2506);
    assert.equal(receipt.report.status,'BLOCKED');
    assert.equal(receipt.report.code,'CONTROLLER_HOST_MANIFEST_UNAVAILABLE');
-   assert.equal(receipt.report.firstFail,'HOST_MANIFEST_READ');
+   assert.equal(receipt.report.firstFail,
+    hostBytes===null||hostBytes==='{not valid json'?'HOST_MANIFEST_READ':'HOST_MANIFEST_VALIDATE');
    assert.equal(receipt.report.operationalWrites,0);
    assert.equal(receipt.report.providerCalls,0);
    assert.equal(receipt.report.d1Writes,0);
