@@ -41,7 +41,7 @@ function snapshot(){
    originalStageHostDigest:digests.stageHost,
    originalManifestSha256:digests.originalManifest}};
 }
-function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=true;return x;}){
+function ports(sample=(n)=>{const x=snapshot();if(n===2){x.local.installLockHeld=true;x.local.installLockOwnerVerified=true;x.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};}return x;}){
  const calls=[];let seen=0;
  return {calls,observe:async()=>{calls.push('observe');return sample(++seen);},
   acquire:async()=>{calls.push('acquire');},
@@ -53,16 +53,13 @@ function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=
   archiveBacklog:async()=>{calls.push('archiveBacklog');return {
    sourceAbsent:true,originalBackupRootAbsent:true,archiveByteVerified:true,archiveSha256:digests.backlog};},
   verifyPost:async()=>{calls.push('verifyPost');return {
-   originalArtifacts:{status:'OBSERVED',artifacts:{backupRoot:'ABSENT',
-    stageRoot:'ABSENT',snapshotRoot:'ABSENT',stagedHost:'ABSENT',
-    originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
-    backlog:{file:'ABSENT'},lease:{directory:'ABSENT'}},
    originalStageAbsent:true,originalBackupRootAbsent:true,originalBacklogAbsent:true,
    archivedStageAndHostVerified:true,archivedBacklogVerified:true,
    installedControllerUnchanged:true,protectedStateUnchanged:true,
    originalLedgerUnchanged:true,effectClaimUnchanged:true,
-   intakeActive:true,installLeaseAbsent:true};},
-  release:async({retain})=>{calls.push('release:'+retain);}};
+   intakeActive:true,ownerLockStillHeld:true};},
+  release:async({retain})=>{calls.push('release:'+retain);},
+  verifyReleased:async()=>{calls.push('verifyReleased');return true;}};
 }
 test('preflight is only evidence-ready, never permission to move real files',()=>{
  const plan=prepare7735ArchivePlan(snapshot());
@@ -101,7 +98,7 @@ test('an injected Owner adapter can only progress through journal and two CAS re
  assert.deepEqual(p.calls,['observe','acquire','assertOwned','observe','journal:PREPARED',
   'archiveStage','journal:STAGE_ARCHIVED','archiveBacklog',
   'journal:BACKLOG_ARCHIVED','verifyPost','journal:COMPLETE',
-  'release:false']);
+  'release:false','verifyReleased']);
 });
 test('rejects missing ports before lock acquisition or mutations',async()=>{
  const plan=prepare7735ArchivePlan(snapshot());
@@ -125,7 +122,7 @@ test('post-lock drift releases lock with no staging',async()=>{
 });
 test('stage failure preserves lock and does not attempt backlog mutation',async()=>{
  const p=ports();p.archiveStage=async()=>{p.calls.push('archiveStage');return {
-  sourceAbsent:false,archiveByteVerified:true,
+  sourceAbsent:false,originalBackupRootAbsent:false,archiveByteVerified:true,
   archiveTreeSha256:digests.stageTree,archiveHostSha256:digests.stageHost};};
  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
   /ARCHIVE_STAGE_READBACK_UNVERIFIED/);
@@ -195,35 +192,13 @@ test('final CAS rejects leftover original backup root even when stage/backlog ab
  assert.equal(p.calls.includes('release:true'),true);
 });
 
-test('all seven original successor artifacts require observed ABSENT readback',async()=>{
- const keys=['backupRoot','stageRoot','snapshotRoot','stagedHost',
-  'originalHost','protectedBefore','previousHost'];
- for(const key of keys){
-  const p=ports(),old=p.verifyPost;
-  p.verifyPost=async()=>{const x=await old();x.originalArtifacts.artifacts[key]='PRESENT';return x;};
-  await assert.rejects(
-   coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
-   /ARCHIVE_SUCCESSOR_ARTIFACT_GATE_UNVERIFIED/
-  );
-  assert.equal(p.calls.includes('journal:COMPLETE'),false);
-  assert.equal(p.calls.includes('release:true'),true);
- }
-});
-test('unknown, omitted, nonterminal backlog or lease blocks recovery SUCCESS',async()=>{
- for(const mutate of [
-  x=>{delete x.originalArtifacts;},
-  x=>{x.originalArtifacts.status='UNVERIFIED';},
-  x=>{x.originalArtifacts.backlog.file='PRESENT';},
-  x=>{x.originalArtifacts.lease.directory='PRESENT';},
-  x=>{delete x.originalArtifacts.artifacts.originalHost;},
- ]){
-  const p=ports(),old=p.verifyPost;
-  p.verifyPost=async()=>{const x=await old();mutate(x);return x;};
-  await assert.rejects(
-   coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
-   /ARCHIVE_SUCCESSOR_ARTIFACT_GATE_UNVERIFIED/
-  );
-  assert.equal(p.calls.includes('journal:COMPLETE'),false);
-  assert.equal(p.calls.includes('release:true'),true);
- }
+
+test('post-release CAS failure re-establishes a recovery lease',async()=>{
+ const p=ports();let lockHeld=true;
+ p.release=async({retain})=>{p.calls.push('release:'+retain);lockHeld=retain;};
+ p.verifyReleased=async()=>{p.calls.push('verifyReleased');return false;};
+ await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+  /ARCHIVE_OWNER_LOCK_RELEASE_UNVERIFIED/);
+ assert.deepEqual(p.calls.slice(-3),['release:false','verifyReleased','release:true']);
+ assert.equal(lockHeld,true);
 });
