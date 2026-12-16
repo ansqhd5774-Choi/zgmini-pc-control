@@ -68,3 +68,48 @@ test('reader is absent: comparator cannot issue HTTP, OAuth, or Cloudflare write
  assert.equal(typeof compare,'function');
  assert.equal(run().reason,'STRUCTURAL_CANDIDATE_ONLY');
 });
+
+import {observeW05ActiveBuildSourceCandidate as observe} from '../controller/w05-active-build-source-candidate.mjs';
+const account='a'.repeat(32);
+const token='TEST-ONLY-MOCK-TOKEN-DO-NOT-USE';
+test('fixed Cloudflare Builds GET references only verified active Version',async()=>{
+ const calls=[];
+ const got=await observe({account,token,...args,fetchImpl:async(url,opts)=>{
+  calls.push({url,method:opts.method,redirect:opts.redirect,cache:opts.cache,auth:opts.headers.Authorization});
+  return {status:200,json:async()=>response};
+ }});
+ assert.deepEqual(got,{status:'MATCH',reason:'STRUCTURAL_CANDIDATE_ONLY'});
+ assert.deepEqual(calls,[{
+  url:'https://api.cloudflare.com/client/v4/accounts/'+account+'/builds/builds?version_ids='+version,
+  method:'GET',redirect:'error',cache:'no-store',auth:'Bearer '+token
+ }]);
+ for(const sensitive of [account,token,version,sha,buildId])
+  assert.equal(JSON.stringify(got).includes(sensitive),false);
+});
+test('unauthorized/forbidden Builds access remains UNKNOWN, not fabricated PASS',async()=>{
+ for(const status of [401,403]){
+  const got=await observe({account,token,...args,fetchImpl:async()=>({status})});
+  assert.deepEqual(got,{status:'UNKNOWN',reason:'BUILDS_EXISTING_CREDENTIAL_UNVERIFIED'});
+ }
+});
+test('malformed credential and invalid live traffic never access the network',async()=>{
+ let calls=0;
+ const fetchImpl=async()=>{calls++;return {status:200,json:async()=>response};};
+ assert.equal((await observe({account:'invalid',token,...args,fetchImpl})).status,'UNKNOWN');
+ assert.equal((await observe({account,token:'short',...args,fetchImpl})).status,'UNKNOWN');
+ assert.equal((await observe({account,token,...args,activeReport:{
+  ...active,activeVersions:[{versionId:version,percentage:50},
+    {versionId:second,percentage:50}]
+ },fetchImpl})).status,'UNKNOWN');
+ assert.equal(calls,0);
+});
+test('transport, HTTP, malformed JSON and missing build are bounded UNKNOWN',async()=>{
+ const transport=await observe({account,token,...args,fetchImpl:async()=>{throw Error('secret');}});
+ const status=await observe({account,token,...args,fetchImpl:async()=>({status:502})});
+ const parse=await observe({account,token,...args,fetchImpl:async()=>({status:200,json:async()=>{throw Error('secret');}})});
+ const missing=await observe({account,token,...args,fetchImpl:async()=>({status:200,json:async()=>({success:true,result:{builds:{}}})})});
+ assert.deepEqual([transport.reason,status.reason,parse.reason,missing.reason],[
+  'BUILDS_TRANSPORT_UNVERIFIED','BUILDS_HTTP_UNVERIFIED',
+  'BUILDS_JSON_UNVERIFIED','ACTIVE_BUILD_NOT_FOUND'
+ ]);
+});
