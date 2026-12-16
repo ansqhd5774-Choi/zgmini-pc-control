@@ -51,3 +51,5 @@
 - MON-BLOCKED 후속: #7859 유지보수 SUCCEEDED 원본 JSON/TXT 핵심 9개 필드 일치, 실제/목표 Controller SHA 동일. 기존 #7726 BLOCKED 원인·생성기 버전과 별개이며 현재 Drain 정상 증명이 아니다. CANDIDATE 유지.
 
 - MON-PROVIDER 후속: zgmini #1980 최종 원장(2026-12-13T12:57:16.645Z)에서 SQLite→Writer→공개 GET API 14/14·HTTP 22/22 정상 보고 확인. 운영자 반환 로그 요약이며 원본 로그 독립 회수 및 활성 Worker identity 미확인. 이번 웹 리더 GET 접근 불가; 현재 상태 단정 금지, CANDIDATE 유지.
+
+- Native Writer B 후속: #7837 등록 SUCCEEDED, 원본 JSON/TXT 12개 필드 일치. #7860 별도 사후검사에서 동일 selected requestId·source·manifest와 완료 lineage 일치, 해당 회차 Writer VERIFIED 및 collection/publication exit 0/0 확인. 등록 시 runtimeVerified=false 및 보호 상태 null 보존. #7860 진단 Controller SHA는 B 설치 실행기 SHA가 아니며 이후 checkpoint PUBLICATION_NOT_VERIFIED와도 구분. CANDIDATE 유지, 재실행/운영 조합 금지.
