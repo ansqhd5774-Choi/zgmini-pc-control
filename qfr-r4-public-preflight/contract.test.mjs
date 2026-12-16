@@ -96,9 +96,10 @@ test('bounded result parser rejects duplicate keys and oversized evidence',()=>{
 });
 test('R4 executor is fixed to one QFR dry-run and cannot call the D1 apply path',()=>{
  const source=fs.readFileSync(new URL('./execute.mjs',import.meta.url),'utf8');
- const workflow=fs.readFileSync(new URL('../.github/workflows/qfr-r4-public-preflight-once.yml',import.meta.url),'utf8');
- assert.match(workflow,/path: qfr-candidate\\s+fetch-depth: 0/);
- assert.doesNotMatch(workflow,/path: qfr-candidate\\s+fetch-depth: 1/);
+ const workflow=fs.readFileSync(new URL('../.github/workflows/qfr-r4-public-preflight-once.yml',import.meta.url),'utf8').replace(/\\r\\n/g,'\\n');
+ const sourceCheckout=workflow.slice(workflow.indexOf('Checkout exact approved QFR product Main source'));
+ assert.ok(sourceCheckout.includes('path: qfr-candidate\\n          fetch-depth: 0'));
+ assert.ok(!sourceCheckout.includes('fetch-depth: 1'));
  assert.match(source,/PRODUCT_SHA='de5bfda89812d1b75e9112c68e81d23dafa3d9d2'/);
  assert.match(source,/EARNINGS_CENSUS_QFR_R4_D1_ONCE\.mjs/);
  assert.match(source,/\,\s*'--dry-run'\]/);
