@@ -5575,8 +5575,8 @@ export function project7716DrainLedgerReadonly({original,successor,updater}={}){
  const token=x=>typeof x==='string'&&/^[A-Z][A-Z0-9_]{0,95}$/.test(x)?x:null;
  const source=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:null;
  const a=source(original),b=source(successor),u=source(updater);
- const exact=a?.requestId===REQUEST7716_DRAIN&&a?.issueNumber===7726&&
-  b?.requestId===REQUEST7716_SUCCESSOR&&b?.issueNumber===7731;
+ const exact=a?.requestId===REQUEST7716_DRAIN&&a?.issueNumber===7726;
+ const successorBound=b?.requestId===REQUEST7716_SUCCESSOR&&b?.issueNumber===7731;
  const report=x=>x?{
   status:token(x.status),code:token(x.result?.code??x.code),
   phase:token(x.phase??x.result?.phase),
@@ -5593,7 +5593,7 @@ export function project7716DrainLedgerReadonly({original,successor,updater}={}){
   schema:'ZGMINI_7716_DRAIN_LEDGER_A_V1',
   status:exact&&safeLedger?'OBSERVED':'UNVERIFIED',
   code:exact&&safeLedger?'W05_7716_DRAIN_LEDGER_OBSERVED':'W05_7716_DRAIN_LEDGER_UNVERIFIED',
-  originalReceiver:report(a),successorReceiver:report(b),originalUpdater:safeLedger,
+  originalReceiver:report(exact?a:null),successorReceiver:report(successorBound?b:null),originalUpdater:safeLedger,
   recoveryEligible:false,executionAuthorized:false,originalRequestRetried:false,
   operationalWrites:0,providerCalls:0,d1Writes:0
  });
