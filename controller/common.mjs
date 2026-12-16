@@ -132,6 +132,34 @@ export function exactPublicUpdatePostcheckTitle(title,body){
 // Worker result, provenance inventory, installation paths or private DB details.
 // Keep complete results on the operating PC; this is not a data publication API.
 // Fixed W05 public verdict: never publish Cloudflare identifiers, OAuth, or raw results.
+// #7716: expose only bounded diagnostic classifications, not version IDs,
+// Check contents, URLs, credentials, accounts or arbitrary free text.
+// A structural MATCH is not an authenticated source-to-deployment attestation.
+export function projectW05BuildActivePublicDiagnostic(report){
+ if(report?.operation!=='w05-cloudflare-build-active-parity-readonly')return null;
+ const r=report.result;
+ const outcomes=new Set(['MATCH','MISMATCH','UNKNOWN']);
+ const reasons=new Set([
+  'SOURCE_SHA_INVALID','CHECK_CARDINALITY_UNVERIFIED',
+  'CHECK_PROVENANCE_UNVERIFIED','CHECK_NOT_SUCCESS',
+  'CHECK_VERSION_UNVERIFIED','ACTIVE_DEPLOYMENT_UNVERIFIED',
+  'ACTIVE_VERSION_OR_TRAFFIC_UNVERIFIED','READERS_NOT_CONFIGURED',
+  'CHECK_HTTP_UNVERIFIED','CHECK_TRANSPORT_UNVERIFIED',
+  'CLOUDFLARE_READ_UNVERIFIED','STRUCTURAL_CANDIDATE_ONLY'
+ ]);
+ const valid=report.status==='STATE_UNKNOWN'&&
+  r?.status==='STATE_UNKNOWN'&&
+  r?.code==='CF_BUILD_ACTIVE_VERSION_UNVERIFIED'&&
+  r?.sourceShaVerified===false&&r?.operationalWrites===0&&
+  outcomes.has(r?.comparisonOutcome)&&reasons.has(r?.verificationReason);
+ return Object.freeze({
+  status:valid?'UNVERIFIED':'UNKNOWN',
+  comparisonOutcome:valid?r.comparisonOutcome:'UNKNOWN',
+  verificationReason:valid?r.verificationReason:'UNVERIFIED',
+  sourceShaAttested:false,
+  operationalVersionParityAttested:false
+ });
+}
 // The pinned historical build version is NOT an attestation of the current Main SHA.
 export function projectW05CloudflarePublicVerdict(report){
  if(report?.operation!=='w05-cloudflare-deployment-readonly')return null;
@@ -189,6 +217,7 @@ export function publicPcReportProjection(report){
   actualExecutionSha:safe(report.actualExecutionSha,/^[a-f0-9]{40}$/),
   ...(report.operation==='core-status'&&projectCoreSourcePublicSummary(report.result?.core?.nativeCore)?{nativeCore:projectCoreSourcePublicSummary(report.result.core.nativeCore)}:{}),
   ...(report.operation==='w05-cloudflare-deployment-readonly'?{cloudflareDeployment:projectW05CloudflarePublicVerdict(report)}:{}),
+  ...(report.operation==='w05-cloudflare-build-active-parity-readonly'?{cloudflareBuildActive:projectW05BuildActivePublicDiagnostic(report)}:{}),
   reportTransfer:{status:evidence?(evidence.returnContract.status==='COMPLETE'?'TECHNICAL_EVIDENCE':'INCOMPLETE'):'SUMMARY_ONLY',
    code:evidence?'STRUCTURED_TECHNICAL_RETURN':'PUBLIC_REPOSITORY_REDACTED',
    ...(evidence?{fullReportSha256:createHash('sha256').update(JSON.stringify(report)).digest('hex'),hashRepresentation:'COMPACT_JSON_UTF8'}:{})}
