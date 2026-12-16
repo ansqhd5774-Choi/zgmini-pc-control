@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {publicPcReportProjection} from '../controller/common.mjs';
 import {projectTechnicalEvidence,publicTechnicalCode,normalizeTechnicalEnvelope} from '../tools/independent-cas-projection.mjs';
+import {projectTechnicalEvidence as projectControllerTechnicalEvidence} from '../controller/core-source-context.mjs';
 import {renderCompleteReport,assembleReportParts} from '../controller/report-upload-verified.mjs';
 import {independentPublicReceipt,projectIndependentMaintenanceDiagnostics,executeIndependentJob} from '../tools/independent-cas-watchdog-runtime.mjs';
 const h='a'.repeat(64),sha='b'.repeat(40);
@@ -179,6 +180,22 @@ test('Controller PC Job projection retains bounded Writer stages and redacts arb
  assert.equal(out.returnContract.status,'INCOMPLETE');
  assert.ok(out.returnContract.missingFields.includes('/failures/2/stage'));
  assert.equal(JSON.stringify(out).includes('private response body'),false);
+});
+
+test('V3 Archive reportedStatus is exposed only for fixed unauthenticated sidecar candidates',()=>{
+ const allowed=['BLOCKED','LOCAL_STORED','LOCAL_STORED_REMOTE_FAILED','SKIPPED_ACTIVE_CYCLE'];
+ const sample={archiveTrace:{sidecar:{candidates:allowed.map(reportedStatus=>({reportedStatus}))}}};
+ const independent=projectTechnicalEvidence(sample);
+ const controller=projectControllerTechnicalEvidence(sample);
+ assert.deepEqual(controller,independent);
+ assert.deepEqual(independent.value.archiveTrace.sidecar.candidates.map(x=>x.reportedStatus),allowed);
+ assert.equal(independent.returnContract.status,'COMPLETE');
+ const unsupported=projectTechnicalEvidence({archiveTrace:{sidecar:{candidates:[{reportedStatus:'SECRET_PRIVATE_STATUS'}]}}});
+ assert.equal(unsupported.value.archiveTrace.sidecar.candidates[0].reportedStatus,undefined);
+ assert.ok(unsupported.returnContract.missingFields.includes('/archiveTrace/sidecar/candidates/0/reportedStatus'));
+ const outsideScope=projectTechnicalEvidence({other:{sidecar:{candidates:[{reportedStatus:'LOCAL_STORED'}]}}});
+ assert.equal(outsideScope.value.other.sidecar.candidates[0].reportedStatus,undefined);
+ assert.equal(outsideScope.returnContract.status,'INCOMPLETE');
 });
 
 test('fear-greed archive currentPublic projection preserves only bounded status, score and storedAt fields',()=>{
