@@ -201,3 +201,6 @@ import './controller-7735-stage-content-readonly.test.mjs';
 
 // #7735 original backlog windows and immutable bytes.
 import './controller-7735-backlog-byte-readonly.test.mjs';
+
+// #7735 journaled archive transaction; injectable adapter, no operational effects.
+import './controller-7735-archive-transaction.test.mjs';
