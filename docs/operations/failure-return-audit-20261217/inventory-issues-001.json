@@ -1,0 +1,887 @@
+{
+  "schema": "ZGMINI_FAILURE_AUDIT_INVENTORY_V1",
+  "cutoff": "2026-12-16T18:22:59Z",
+  "notes": "First two pages only; all issue/PR states, not failure counts. Continue page 3; filter fixed cutoff locally and deduplicate; missing/deleted range unknown.",
+  "pages": [
+    {
+      "repo": "ansqhd5774-Choi/zgmini-pc-control",
+      "kind": "issues",
+      "page": 1,
+      "endpoint": "issues?state=all&sort=created&direction=asc&per_page=30&page=1",
+      "received": 30,
+      "rows": [
+        {
+          "number": 1,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:43:02Z",
+          "comments": 1
+        },
+        {
+          "number": 2,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:44:38Z",
+          "comments": 1
+        },
+        {
+          "number": 3,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:44:39Z",
+          "comments": 1
+        },
+        {
+          "number": 4,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:44:40Z",
+          "comments": 2
+        },
+        {
+          "number": 5,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:44:41Z",
+          "comments": 1
+        },
+        {
+          "number": 6,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:44:42Z",
+          "comments": 2
+        },
+        {
+          "number": 7,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:44:43Z",
+          "comments": 1
+        },
+        {
+          "number": 8,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:47:08Z",
+          "comments": 2
+        },
+        {
+          "number": 9,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:47:09Z",
+          "comments": 2
+        },
+        {
+          "number": 10,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:47:10Z",
+          "comments": 2
+        },
+        {
+          "number": 11,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:47:11Z",
+          "comments": 1
+        },
+        {
+          "number": 12,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:47:12Z",
+          "comments": 2
+        },
+        {
+          "number": 13,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:47:13Z",
+          "comments": 1
+        },
+        {
+          "number": 14,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:55:53Z",
+          "comments": 1
+        },
+        {
+          "number": 15,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:55:54Z",
+          "comments": 1
+        },
+        {
+          "number": 16,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:55:55Z",
+          "comments": 1
+        },
+        {
+          "number": 17,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:55:56Z",
+          "comments": 1
+        },
+        {
+          "number": 19,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:55:58Z",
+          "comments": 1
+        },
+        {
+          "number": 18,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:55:58Z",
+          "comments": 1
+        },
+        {
+          "number": 20,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:55:59Z",
+          "comments": 1
+        },
+        {
+          "number": 21,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T12:56:00Z",
+          "comments": 1
+        },
+        {
+          "number": 22,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T13:16:23Z",
+          "comments": 1
+        },
+        {
+          "number": 23,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T13:20:03Z",
+          "comments": 1
+        },
+        {
+          "number": 24,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T13:20:04Z",
+          "comments": 1
+        },
+        {
+          "number": 25,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T13:23:03Z",
+          "comments": 1
+        },
+        {
+          "number": 26,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T13:23:13Z",
+          "comments": 1
+        },
+        {
+          "number": 27,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T13:30:57Z",
+          "comments": 1
+        },
+        {
+          "number": 28,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-11-02T13:31:16Z",
+          "comments": 0
+        },
+        {
+          "number": 29,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T13:31:32Z",
+          "comments": 1
+        },
+        {
+          "number": 30,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-11-02T13:43:11Z",
+          "comments": 0
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini-pc-control",
+      "kind": "issues",
+      "page": 2,
+      "endpoint": "issues?state=all&sort=created&direction=asc&per_page=30&page=2",
+      "received": 30,
+      "rows": [
+        {
+          "number": 31,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T13:44:34Z",
+          "comments": 1
+        },
+        {
+          "number": 32,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-11-02T14:07:24Z",
+          "comments": 4
+        },
+        {
+          "number": 33,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T14:08:16Z",
+          "comments": 27
+        },
+        {
+          "number": 34,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T14:37:49Z",
+          "comments": 1
+        },
+        {
+          "number": 35,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T14:49:50Z",
+          "comments": 1
+        },
+        {
+          "number": 36,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T16:15:38Z",
+          "comments": 1
+        },
+        {
+          "number": 37,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-11-02T17:48:09Z",
+          "comments": 1
+        },
+        {
+          "number": 38,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T18:09:51Z",
+          "comments": 1
+        },
+        {
+          "number": 39,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T18:32:12Z",
+          "comments": 1
+        },
+        {
+          "number": 40,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T18:47:43Z",
+          "comments": 1
+        },
+        {
+          "number": 41,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T18:52:53Z",
+          "comments": 2
+        },
+        {
+          "number": 42,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T19:15:00Z",
+          "comments": 2
+        },
+        {
+          "number": 43,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T19:15:44Z",
+          "comments": 1
+        },
+        {
+          "number": 44,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T19:24:07Z",
+          "comments": 1
+        },
+        {
+          "number": 45,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T19:28:50Z",
+          "comments": 1
+        },
+        {
+          "number": 46,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-11-02T19:55:17Z",
+          "comments": 0
+        },
+        {
+          "number": 47,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T19:56:07Z",
+          "comments": 1
+        },
+        {
+          "number": 48,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T19:56:09Z",
+          "comments": 1
+        },
+        {
+          "number": 49,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T20:01:43Z",
+          "comments": 1
+        },
+        {
+          "number": 50,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-11-02T20:02:24Z",
+          "comments": 0
+        },
+        {
+          "number": 51,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T20:06:19Z",
+          "comments": 1
+        },
+        {
+          "number": 52,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T20:08:45Z",
+          "comments": 3
+        },
+        {
+          "number": 53,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-11-02T20:08:50Z",
+          "comments": 0
+        },
+        {
+          "number": 54,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T20:12:34Z",
+          "comments": 1
+        },
+        {
+          "number": 55,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T20:16:36Z",
+          "comments": 1
+        },
+        {
+          "number": 56,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T20:18:12Z",
+          "comments": 1
+        },
+        {
+          "number": 57,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T20:18:25Z",
+          "comments": 1
+        },
+        {
+          "number": 58,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T20:23:10Z",
+          "comments": 1
+        },
+        {
+          "number": 59,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-11-02T20:23:44Z",
+          "comments": 0
+        },
+        {
+          "number": 60,
+          "type": "issue",
+          "state": "closed",
+          "created": "2026-11-02T20:26:20Z",
+          "comments": 1
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini",
+      "kind": "issues",
+      "page": 1,
+      "endpoint": "issues?state=all&sort=created&direction=asc&per_page=30&page=1",
+      "received": 30,
+      "rows": [
+        {
+          "number": 1,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-01T13:08:48Z",
+          "comments": 0
+        },
+        {
+          "number": 2,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T09:07:18Z",
+          "comments": 0
+        },
+        {
+          "number": 3,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T09:09:18Z",
+          "comments": 0
+        },
+        {
+          "number": 4,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T12:39:51Z",
+          "comments": 0
+        },
+        {
+          "number": 5,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T12:52:00Z",
+          "comments": 0
+        },
+        {
+          "number": 6,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T12:56:40Z",
+          "comments": 1
+        },
+        {
+          "number": 7,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T13:19:04Z",
+          "comments": 0
+        },
+        {
+          "number": 8,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T13:56:37Z",
+          "comments": 0
+        },
+        {
+          "number": 9,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T14:15:50Z",
+          "comments": 1
+        },
+        {
+          "number": 10,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T14:24:43Z",
+          "comments": 0
+        },
+        {
+          "number": 11,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T15:20:35Z",
+          "comments": 0
+        },
+        {
+          "number": 12,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T16:26:50Z",
+          "comments": 0
+        },
+        {
+          "number": 13,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T18:00:20Z",
+          "comments": 0
+        },
+        {
+          "number": 14,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T18:13:08Z",
+          "comments": 0
+        },
+        {
+          "number": 15,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T18:24:11Z",
+          "comments": 0
+        },
+        {
+          "number": 16,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T18:45:34Z",
+          "comments": 0
+        },
+        {
+          "number": 17,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T19:34:18Z",
+          "comments": 0
+        },
+        {
+          "number": 18,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T19:35:09Z",
+          "comments": 0
+        },
+        {
+          "number": 19,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T19:42:14Z",
+          "comments": 0
+        },
+        {
+          "number": 20,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T20:42:28Z",
+          "comments": 0
+        },
+        {
+          "number": 21,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T21:04:03Z",
+          "comments": 0
+        },
+        {
+          "number": 22,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T21:18:59Z",
+          "comments": 0
+        },
+        {
+          "number": 23,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-02T21:23:44Z",
+          "comments": 0
+        },
+        {
+          "number": 24,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-03T01:04:11Z",
+          "comments": 0
+        },
+        {
+          "number": 25,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T02:34:53Z",
+          "comments": 0
+        },
+        {
+          "number": 26,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T02:37:57Z",
+          "comments": 0
+        },
+        {
+          "number": 27,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T06:15:19Z",
+          "comments": 0
+        },
+        {
+          "number": 28,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T06:17:01Z",
+          "comments": 0
+        },
+        {
+          "number": 29,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T06:22:42Z",
+          "comments": 0
+        },
+        {
+          "number": 30,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T06:24:58Z",
+          "comments": 0
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini",
+      "kind": "issues",
+      "page": 2,
+      "endpoint": "issues?state=all&sort=created&direction=asc&per_page=30&page=2",
+      "received": 30,
+      "rows": [
+        {
+          "number": 31,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T06:30:29Z",
+          "comments": 0
+        },
+        {
+          "number": 32,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T06:37:25Z",
+          "comments": 0
+        },
+        {
+          "number": 33,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T06:42:13Z",
+          "comments": 0
+        },
+        {
+          "number": 34,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T06:43:35Z",
+          "comments": 0
+        },
+        {
+          "number": 35,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T06:48:11Z",
+          "comments": 0
+        },
+        {
+          "number": 36,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T06:51:55Z",
+          "comments": 0
+        },
+        {
+          "number": 37,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T06:56:22Z",
+          "comments": 0
+        },
+        {
+          "number": 38,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:03:51Z",
+          "comments": 0
+        },
+        {
+          "number": 39,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:09:43Z",
+          "comments": 0
+        },
+        {
+          "number": 40,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:12:07Z",
+          "comments": 0
+        },
+        {
+          "number": 41,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:13:59Z",
+          "comments": 0
+        },
+        {
+          "number": 42,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:15:38Z",
+          "comments": 0
+        },
+        {
+          "number": 43,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:19:33Z",
+          "comments": 0
+        },
+        {
+          "number": 44,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:23:51Z",
+          "comments": 0
+        },
+        {
+          "number": 45,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:27:37Z",
+          "comments": 0
+        },
+        {
+          "number": 46,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:31:04Z",
+          "comments": 0
+        },
+        {
+          "number": 47,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:43:17Z",
+          "comments": 0
+        },
+        {
+          "number": 48,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:47:41Z",
+          "comments": 0
+        },
+        {
+          "number": 49,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T07:50:18Z",
+          "comments": 0
+        },
+        {
+          "number": 50,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T08:03:26Z",
+          "comments": 0
+        },
+        {
+          "number": 51,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T08:05:35Z",
+          "comments": 0
+        },
+        {
+          "number": 52,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T10:22:32Z",
+          "comments": 0
+        },
+        {
+          "number": 53,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T12:10:55Z",
+          "comments": 0
+        },
+        {
+          "number": 54,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-04T13:49:36Z",
+          "comments": 0
+        },
+        {
+          "number": 55,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-05T06:31:28Z",
+          "comments": 0
+        },
+        {
+          "number": 56,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-05T06:36:03Z",
+          "comments": 0
+        },
+        {
+          "number": 57,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-05T07:12:10Z",
+          "comments": 0
+        },
+        {
+          "number": 58,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-05T07:23:43Z",
+          "comments": 0
+        },
+        {
+          "number": 59,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-05T07:44:27Z",
+          "comments": 0
+        },
+        {
+          "number": 60,
+          "type": "PR",
+          "state": "closed",
+          "created": "2026-10-05T07:46:12Z",
+          "comments": 0
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    }
+  ]
+}
