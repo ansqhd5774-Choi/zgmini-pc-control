@@ -145,7 +145,10 @@ export function projectW05BuildActivePublicDiagnostic(report){
   'CHECK_VERSION_UNVERIFIED','ACTIVE_DEPLOYMENT_UNVERIFIED',
   'ACTIVE_VERSION_OR_TRAFFIC_UNVERIFIED','READERS_NOT_CONFIGURED',
   'CHECK_HTTP_UNVERIFIED','CHECK_TRANSPORT_UNVERIFIED',
-  'CLOUDFLARE_READ_UNVERIFIED','STRUCTURAL_CANDIDATE_ONLY'
+  'CLOUDFLARE_READ_UNVERIFIED','CF_SOURCE_CONTEXT_UNVERIFIED',
+  'CF_EXISTING_OAUTH_UNVERIFIED','BUILDS_TRANSPORT_UNVERIFIED',
+  'BUILDS_OAUTH_PERMISSION_UNVERIFIED','BUILDS_HTTP_UNVERIFIED',
+  'BUILDS_JSON_UNVERIFIED','STRUCTURAL_CANDIDATE_ONLY'
  ]);
  const valid=report.status==='STATE_UNKNOWN'&&
   r?.status==='STATE_UNKNOWN'&&
@@ -191,6 +194,15 @@ export function publicPcReportProjection(report){
  const code=publicTechnicalCode(report.code)??'PUBLIC_RESULT_CODE_REDACTED';
  // Engine reuse preserves the authenticated prior report rather than replaying the effect.
  let resultReport=report;
+ // Reused envelopes may carry a minimal non-sensitive result object that
+ // omits the original bounded W05 diagnostic. Prefer the authenticated prior
+ // only when the request, operation, execution SHA and verdict are identical.
+ if(report.reused===true&&report.reuseCode==='DUPLICATE_REUSED_NO_EXECUTION'&&
+   report.prior?.requestId===report.requestId&&
+   report.prior?.operation===report.operation&&
+   report.prior?.actualExecutionSha===report.actualExecutionSha&&
+   report.prior?.status===report.status&&report.prior?.code===report.code&&
+   report.prior.result!==undefined)resultReport=report.prior;
  for(let depth=0;resultReport.result===undefined&&depth<16;depth++){
   const prior=resultReport.prior;
   if(resultReport.reused!==true||resultReport.reuseCode!=='DUPLICATE_REUSED_NO_EXECUTION'||
@@ -217,7 +229,7 @@ export function publicPcReportProjection(report){
   actualExecutionSha:safe(report.actualExecutionSha,/^[a-f0-9]{40}$/),
   ...(report.operation==='core-status'&&projectCoreSourcePublicSummary(report.result?.core?.nativeCore)?{nativeCore:projectCoreSourcePublicSummary(report.result.core.nativeCore)}:{}),
   ...(report.operation==='w05-cloudflare-deployment-readonly'?{cloudflareDeployment:projectW05CloudflarePublicVerdict(report)}:{}),
-  ...(report.operation==='w05-cloudflare-build-active-parity-readonly'?{cloudflareBuildActive:projectW05BuildActivePublicDiagnostic(report)}:{}),
+  ...(report.operation==='w05-cloudflare-build-active-parity-readonly'?{cloudflareBuildActive:projectW05BuildActivePublicDiagnostic(resultReport)}:{}),
   reportTransfer:{status:evidence?(evidence.returnContract.status==='COMPLETE'?'TECHNICAL_EVIDENCE':'INCOMPLETE'):'SUMMARY_ONLY',
    code:evidence?'STRUCTURED_TECHNICAL_RETURN':'PUBLIC_REPOSITORY_REDACTED',
    ...(evidence?{fullReportSha256:createHash('sha256').update(JSON.stringify(report)).digest('hex'),hashRepresentation:'COMPACT_JSON_UTF8'}:{})}
@@ -356,11 +368,35 @@ export async function readAllPages(readPage,{maxPages=100}={}){
  * into publicly readable GitHub Actions logs. This is a log projection only;
  * the original receipt remains available to the protected local ledger.
  */
+const PUBLIC_SAFE_ENTRY_CODES=new Set([
+ 'INTERNAL_EXECUTION_ERROR','CONTROLLER_POLICY_UNAVAILABLE',
+ 'CONTROLLER_HOST_MANIFEST_UNAVAILABLE','CONTROLLER_SOURCE_DRIFT',
+ 'SUPERVISOR_OWNERSHIP_UNVERIFIED','SUPERVISOR_OWNERSHIP_LOST',
+ 'CONTROL_REPOSITORY_MISMATCH','CONTROL_REPOSITORY_IDENTITY_UNVERIFIED',
+ 'CONTROL_WORKFLOW_OR_EVENT_UNTRUSTED','CONTROL_OWNER_IDENTITY_UNVERIFIED',
+ 'CONTROL_ISSUE_SCOPE_UNTRUSTED','CONTROL_EVENT_ACTION_UNTRUSTED',
+ 'ACTOR_NOT_ALLOWED','REQUEST_OBJECT','REQUEST_FIELDS','REQUEST_SCHEMA',
+ 'REQUEST_ID','CHAT_ID','OPERATION_NOT_ALLOWED','SOURCE_REPOSITORY',
+ 'SOURCE_BRANCH','SOURCE_SHA','PUBLIC_A_ONLY_POLICY_UNVERIFIED',
+ 'A_READONLY_EFFECT_NOT_ALLOWED','PREIMAGE_STAGE_SOURCE_NOT_ATTESTED',
+ 'DEV_STAGE_SOURCE_NOT_ATTESTED','DEV_APPROVAL_STAGE_UNVERIFIED',
+ 'CONTROLLER_IMPORT_MISSING','CONTROLLER_IMPORT_SYNTAX_ERROR'
+]);
+const PUBLIC_SAFE_ENTRY_STAGES=new Set([
+ 'EVENT_READ','POLICY_READ','POLICY_VALIDATE','HOST_MANIFEST_READ',
+ 'HOST_MANIFEST_VALIDATE','CONTROLLER_SOURCE_VERIFY','SUPERVISOR_OWNERSHIP',
+ 'EVENT_ATTESTATION','ACTOR_POLICY','REQUEST_BODY','REQUEST_VALIDATE',
+ 'PUBLIC_OPERATION_POLICY','A_EFFECT_GUARD','PREIMAGE_STAGE_IMPORT',
+ 'DEV_APPROVAL_STAGE_IMPORT','ENGINE_IMPORT','ENGINE_EXECUTION',
+ 'RESULT_POINTER_WRITE','RESULT_LOG_PROJECTION'
+]);
 export function publicJobLogEnvelope(report,repositoryPrivate){
  if(repositoryPrivate===true)return report;
  const status=['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(report?.status)
    ?report.status:'BLOCKED';
- return Object.freeze({status,code:'PUBLIC_LOCAL_RESULT_REDACTED'});
+ const code=PUBLIC_SAFE_ENTRY_CODES.has(report?.code)?report.code:'PUBLIC_LOCAL_RESULT_REDACTED';
+ const firstFail=PUBLIC_SAFE_ENTRY_STAGES.has(report?.firstFail)?report.firstFail:null;
+ return Object.freeze({status,code,...(firstFail?{firstFail}:{})});
 }
 
 // Fixed reads whose result does not attest shared scheduled-task integrity.
