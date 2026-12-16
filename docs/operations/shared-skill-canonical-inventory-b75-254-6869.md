@@ -2293,3 +2293,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 364/1309.
 - [Batch449 상세 원장](./shared-skill-new-paths-batch449-6869.md).
 - Private staging, candidate/approval separation, delegation and CI receipt evidence. Metadata projection and runtime proof limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch450
+
+- 전체 2564, MJS 2548, 비-MJS 16, Controller 372, Product 2192.
+- MJS 2548/3,485 = 73.11%, 잔여 937. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 372/1309.
+- [Batch450 상세 원장](./shared-skill-new-paths-batch450-6869.md).
+- Integration tree, delegation, publication scope and native visibility patterns. Evidence/authority separation and dispatch review limitations recorded. Tests executed 0.
