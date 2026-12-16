@@ -2981,3 +2981,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1052/1309.
 - [Batch535 상세 원장](./shared-skill-new-paths-batch535-6869.md).
 - Writer request, generic inventory, one-shot registration, host overlay, automation status, bootstrap and scoped CI. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch536
+
+- 전체 3252, MJS 3236, 비-MJS 16, Controller 1060, Product 2192.
+- MJS 3236/3,485 = 92.86%, 잔여 249. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1060/1309.
+- [Batch536 상세 원장](./shared-skill-new-paths-batch536-6869.md).
+- CI Controller B policy, operator/host/receipt observations and write proof, Gitleaks, Native publisher and Oxlint. Prior import findings retained; tests executed 0.
