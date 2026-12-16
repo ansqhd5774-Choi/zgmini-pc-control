@@ -2749,3 +2749,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 820/1309.
 - [Batch506 상세 원장](./shared-skill-new-paths-batch506-6869.md).
 - Maintenance backlog/recovery/contract/drain/failure/independence/postcheck fixtures. Historical and actual execution authority distinguished. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch507
+
+- 전체 3020, MJS 3004, 비-MJS 16, Controller 828, Product 2192.
+- MJS 3004/3,485 = 86.20%, 잔여 481. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA verified.
+- Product 2176/2176, Controller 828/1309.
+- [Batch507 상세 원장](./shared-skill-new-paths-batch507-6869.md).
+- Maintenance postcheck/preflight/R6 registration/reconnect/recovery/request/Runner seats fixtures. Historical and live authority distinguished. Prior import findings retained; tests executed 0.
