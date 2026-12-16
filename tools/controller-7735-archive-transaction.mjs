@@ -101,9 +101,13 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
    result?.originalLedgerUnchanged===true&&
    result?.effectClaimUnchanged===true&&
    result?.intakeActive===true&&
-   result?.installLeaseAbsent===true,
+   result?.ownerLockStillHeld===true,
    'ARCHIVE_FINAL_CAS_UNVERIFIED');
   await ports.journal('COMPLETE');
+  await ports.release({retain:false});
+  need(await ports.verifyReleased(plan.pinned)===true,
+   'ARCHIVE_OWNER_LOCK_RELEASE_UNVERIFIED');
+  held=false;
   started=false;
   return Object.freeze({
    schema:'ZGMINI_7735_ARCHIVE_TRANSACTION_RESULT_V1',status:'PASS',
