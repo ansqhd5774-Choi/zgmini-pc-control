@@ -14,8 +14,8 @@ test('approval on a later comment page selects the exact reviewed SHA, not curre
   snapshotKey:spec.snapshotKey,publisherFiles:Object.fromEntries(spec.sourceFiles.map(p=>[p,'c'.repeat(64)])),
   approval:{grade:'B',scope:spec.approvalScope,actor,issueNumber:84},
   execution:{mode:'ONCE',maxAutomaticRetries:0,maxD1Keys:1,provider:spec.provider},
-  ...(operation==='census-qfr-margin-once'?{qfrSource:{rawZipSha256:'e'.repeat(64),
-    sourceVersion:'f'.repeat(64),sourceStoredAt:'1797362659837',observedThrough:'2026-Q3'}}:{})};
+  qfrSource:{rawZipSha256:'e'.repeat(64),sourceVersion:'f'.repeat(64),
+   sourceStoredAt:'1797362659837',observedThrough:'2026-Q3'}};
  const raw=Buffer.from(JSON.stringify(doc)),hash=sha256(raw);
  const event={action:'opened',repository:{private:true},issue:{number:99,labels:[{name:'pc-publication'}],
   body:JSON.stringify({schema:REQUEST_SCHEMA,requestId:id,chatId:'chat-12345678-1234-4123-8123-123456789abc',
