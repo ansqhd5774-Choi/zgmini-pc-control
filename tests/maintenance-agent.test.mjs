@@ -281,9 +281,10 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
           return {stdout:''};
         }
         stats.comments++;
-        assert.match(body,/zgmini-pc-maintenance-(?:result|upload|rejected):/);
-        if(commentError){issue.comments.push({body,author:{login:ACTOR}});throw commentError;}
-        issue.comments.push({body,author:{login:ACTOR}});
+        assert.match(body,/zgmini-pc-(?:maintenance-(?:result|upload|rejected)|duplicate-suppressed):/);
+        const target=extraIssueDetails.find(row=>row.number===Number(args[2]))??issue;
+        if(commentError){target.comments.push({body,author:{login:ACTOR}});throw commentError;}
+        target.comments.push({body,author:{login:ACTOR}});
         return {stdout:""};
       }
       throw Error("unexpected GitHub CLI args: "+args.join(" "));
@@ -3092,4 +3093,58 @@ test('#6881 another named untouched validation rejection is not permanently pinn
  const original=JSON.parse(fs.readFileSync(seeded.parentFile));original.result.code=code;fs.writeFileSync(seeded.parentFile,JSON.stringify(original));
  const before=fs.readFileSync(seeded.parentFile);const out=await f.agent.processIssue(f.issue);
  assert.equal(out.status,'SUCCEEDED',JSON.stringify(out));assert.equal(f.stats.applies,1);assert.deepEqual(fs.readFileSync(seeded.parentFile),before);
+});
+
+function drainTimeout7726(priorRequest,manifest,number,backlog={file:'PRESENT',windows:1,openWindows:0,replayCount:0}){
+ const ledger={schema:'ZGMINI_PC_UPDATE_RESULT_V1',requestId:priorRequest.requestId,issueNumber:number,status:'BLOCKED',phase:'BLOCKED',code:'DRAIN_WAIT_TIMEOUT',failureOperation:'waitForDrain',mutationStarted:true,affectedScope:'SHARED_INTAKE',intakePaused:false,workflowEnabled:true,installedShaBefore:manifest.installedSha,actualInstalledSha:manifest.installedSha,targetSha:manifest.targetSha,fingerprint:digest(JSON.stringify({issue:priorRequest,manifest,targetSha:manifest.targetSha}))};
+ const current={actualControllerSha:manifest.installedSha,controlSensitiveClean:true,installLock:{held:false,recoveryRequired:false},artifacts:absent6881(),ledger:null};
+ const previous={...structuredClone(current),artifacts:{...absent6881(),backlog},ledger};
+ return {previous,current,priorRequest,priorIssueNumber:number,priorFailureCode:'DRAIN_WAIT_TIMEOUT',manifest};
+}
+test('#7731 cleanly resumed DRAIN_WAIT_TIMEOUT accepts Owner successor proof and rejects dirty/unclosed variants',()=>{
+ const {issue,manifest}=sampleRequest(),base=drainTimeout7726(issue,manifest,7726);
+ assert.equal(verifiedUntouchedControllerSuccessor(base),true);
+ assert.equal(verifiedUntouchedControllerSuccessor(drainTimeout7726(issue,manifest,7726,{file:'ABSENT'})),true);
+ const rejectCases=[
+  x=>x.previous.ledger.intakePaused=true,
+  x=>x.previous.ledger.workflowEnabled=false,
+  x=>x.previous.ledger.failureOperation='backup',
+  x=>x.previous.ledger.affectedScope='CONTROLLER_RUNTIME_AND_INTAKE',
+  x=>x.previous.ledger.mutationStarted=false,
+  x=>x.previous.ledger.actualInstalledSha='0'.repeat(40),
+  x=>x.previous.artifacts.backlog={file:'PRESENT',windows:1,openWindows:1,replayCount:0},
+  x=>x.previous.artifacts.backlog={file:'UNVERIFIED',windows:null,openWindows:null,replayCount:null},
+  x=>x.current.artifacts.backlog={file:'PRESENT',windows:1,openWindows:0,replayCount:0},
+  x=>x.previous.artifacts.artifacts.stageRoot='PRESENT',
+  x=>x.current.controlSensitiveClean=false,
+ ];
+ for(const mutate of rejectCases){const x=structuredClone(base);mutate(x);assert.equal(verifiedUntouchedControllerSuccessor(x),false,mutate.toString());}
+});
+test('#7731 distinct Owner successor applies once after cleanly resumed DRAIN_WAIT_TIMEOUT',async t=>{
+ const extra=[];let seeded;
+ const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,independentExecution:true,extraIssueDetails:extra,statusFaults:id=>id===seeded?.parentRequest.requestId?seeded.proof.previous:seeded?.proof.current});
+ seeded=seed6881(f,extra);
+ seeded.proof=drainTimeout7726(seeded.parentRequest,f.manifest,seeded.parentRequest.issueNumber??71);
+ const original=JSON.parse(fs.readFileSync(seeded.parentFile));original.result.code='DRAIN_WAIT_TIMEOUT';fs.writeFileSync(seeded.parentFile,JSON.stringify(original));
+ const result=await f.agent.processIssue(f.issue);
+ assert.equal(result.status,'SUCCEEDED',JSON.stringify(result));assert.equal(f.stats.applies,1);
+});
+test('#7731 DUPLICATE_EFFECT_SUPPRESSED posts one-shot sanitized notice onto suppressed issue',async t=>{
+ const dupId='pc-99999999-8888-4777-9666-555555555555';
+ const extra=[];
+ const f=fixture(t,{extraIssueDetails:extra});
+ const dupIssue={...f.issue,number:73,body:JSON.stringify({...JSON.parse(f.issue.body),requestId:dupId}),comments:[]};
+ extra.push(dupIssue);
+ assert.equal((await f.agent.processIssue(f.issue)).status,'SUCCEEDED');
+ const firstDup=await f.agent.processIssue(dupIssue);
+ assert.equal(firstDup.status,'BLOCKED');assert.equal(firstDup.code,'DUPLICATE_EFFECT_SUPPRESSED');
+ assert.equal(dupIssue.comments.length,1);
+ assert.match(dupIssue.comments[0].body,new RegExp(`<!-- zgmini-pc-duplicate-suppressed:73:${dupId} -->`));
+ assert.match(dupIssue.comments[0].body,/CODE: DUPLICATE_EFFECT_SUPPRESSED/);
+ assert.match(dupIssue.comments[0].body,new RegExp(`ORIGINAL_ISSUE: ${f.issue.number}`));
+ assert.match(dupIssue.comments[0].body,new RegExp(`ORIGINAL_REQUEST_ID: ${f.request.requestId}`));
+ const commentsAfterFirst=f.stats.comments;
+ await f.agent.processIssue(dupIssue);
+ assert.equal(f.stats.comments,commentsAfterFirst);
+ assert.equal(dupIssue.comments.length,1);
 });
