@@ -29,5 +29,11 @@
     "maxAutomaticRetries": 0,
     "maxD1Keys": 1,
     "provider": "STORED_SQLITE_ONLY"
+  },
+  "qfrSource": {
+    "rawZipSha256": "b2cfcf3c75561c4df5aaf597aa5a3dd736734069fa08189bbf61d76c0ceb9a90",
+    "sourceVersion": "310d555fbd43277cabcba993f69eacfe95829ff2ae30f9c1fe46f291f0a308ee",
+    "sourceStoredAt": "1797362659837",
+    "observedThrough": "2026-Q3"
   }
 }
