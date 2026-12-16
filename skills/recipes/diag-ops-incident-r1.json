@@ -1,0 +1,202 @@
+{
+  "schema": "ZGMINI_SHARED_SKILL_RECIPE_DRAFT_R1",
+  "id": "diag-ops-incident-r1",
+  "status": "DESIGN_ONLY",
+  "purpose": "Controller local health, execution route, and shared resource evidence: bounded initial triage",
+  "index": "../SKILL_INDEX.json",
+  "indexBlob": "9cbd3508c3d533312266b0f5de54a9d5970c80d3",
+  "scope": {
+    "includes": [
+      "local watchdog and supervisor audit",
+      "independent execution receipt and memory observation",
+      "shared resource observation",
+      "existing dedicated Runner status receipt, observation time bounded"
+    ],
+    "excludes": [
+      "maintenance admission authorization",
+      "provider health",
+      "root cause certainty",
+      "production recovery",
+      "fresh GitHub six Runner connectivity without matching current evidence"
+    ],
+    "note": "Partial R2 example C: existing dedicated Runner receipt is covered only within its observation window; fresh Runner connectivity is unverified. Blocked-check and provider-health remain CANDIDATE and are excluded from composition. Smoke and historical audit are not substitutes for connectivity."
+  },
+  "execution": {
+    "enabled": false,
+    "automaticComposition": false,
+    "parallel": [],
+    "mode": "serial design; all indexed canRunInParallel=false",
+    "existingAdmissionOnly": true,
+    "productionWrites": false,
+    "sourcePinsAreEvidenceOnly": true
+  },
+  "inputs": {
+    "incidentId": "existing incident identity",
+    "targetSource": "validated repository/branch/SHA for existing request contract",
+    "observationWindow": "caller-defined time range appropriate to incident; not a new global gate"
+  },
+  "steps": [
+    {
+      "stepId": "S1",
+      "skillId": "PC-CONTROLLER-AUDIT-R1",
+      "dependsOn": [],
+      "effectClass": "READ_ONLY",
+      "verificationScope": "historical exact execution only",
+      "requiresCurrentCompatibility": true,
+      "requestIdentity": "unique existing approved request; reuse matching existing receipt where appropriate",
+      "onResult": {
+        "PASS": "inspect watchdogReady, standbyPairReady, supervisorVerified independently; historical ledgers do not certify current GitHub connectivity",
+        "STATE_UNKNOWN": "record unavailable/incomplete evidence; do not infer outage"
+      },
+      "keyOutput": [
+        "watchdogReady",
+        "standbyPairReady",
+        "supervisorVerified",
+        "controllerFileEvidence"
+      ],
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "actualExecutionSha",
+        "evidenceRef",
+        "observedAt",
+        "returnContract"
+      ]
+    },
+    {
+      "stepId": "S2",
+      "skillId": "PC-RUNNER-SMOKE-R1",
+      "dependsOn": [
+        "S1"
+      ],
+      "effectClass": "READ_ONLY",
+      "verificationScope": "historical exact execution only",
+      "requiresCurrentCompatibility": true,
+      "requestIdentity": "unique existing approved request; reuse matching existing receipt where appropriate",
+      "onResult": {
+        "PASS": "record seat and returned memory; not connectivity or admission proof",
+        "STATE_UNKNOWN": "record unknown; no replay"
+      },
+      "keyOutput": [
+        "seat",
+        "resource.totalMiB",
+        "resource.freeMiB"
+      ],
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "actualExecutionSha",
+        "evidenceRef",
+        "observedAt",
+        "returnContract"
+      ]
+    },
+    {
+      "stepId": "S3",
+      "skillId": "PC-SHARED-RESOURCE-OBSERVE-R1",
+      "dependsOn": [
+        "S2"
+      ],
+      "effectClass": "READ_ONLY",
+      "verificationScope": "historical exact execution only",
+      "requiresCurrentCompatibility": true,
+      "requestIdentity": "unique existing approved request; reuse matching existing receipt where appropriate",
+      "onResult": {
+        "PASS": "record each observed resource; busy or unverified is not release authorization",
+        "STATE_UNKNOWN": "record probe unavailable; no replay"
+      },
+      "keyOutput": [
+        "sampleCount",
+        "resources",
+        "releaseVerified",
+        "approvalVerified"
+      ],
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "actualExecutionSha",
+        "evidenceRef",
+        "observedAt",
+        "returnContract"
+      ]
+    },
+    {
+      "stepId": "S4",
+      "skillId": "PC-RUNNER-STATUS-R1",
+      "dependsOn": [
+        "S3"
+      ],
+      "effectClass": "READ_ONLY",
+      "verificationScope": "historical workflow and existing receipt only",
+      "requiresCurrentCompatibility": true,
+      "requestIdentity": "existing exact approved operating inventory receipt; no new request",
+      "onResult": {
+        "PASS": "check observation window, queryState, allSixOnline and busy separately",
+        "STATE_UNKNOWN": "missing/stale/denied is unknown; no re-submit"
+      },
+      "keyOutput": [
+        "queryState",
+        "allSixOnline",
+        "runners",
+        "observedAtUtc"
+      ],
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "actualExecutionSha",
+        "evidenceRef",
+        "observedAt",
+        "returnContract"
+      ]
+    }
+  ],
+  "decision": {
+    "rule": "Classify observed symptom only; multiple or missing evidence remains UNKNOWN. No inferred single root cause.",
+    "outcomes": [
+      "LOCAL_CONTROLLER_EVIDENCE_INCOMPLETE",
+      "EXECUTION_OR_MEMORY_OBSERVATION_ONLY",
+      "SHARED_RESOURCE_BUSY_OR_UNKNOWN",
+      "NO_LOCAL_ANOMALY_IN_OBSERVED_SCOPE",
+      "INSUFFICIENT_EVIDENCE"
+    ],
+    "missingTracks": [
+      "MON-BLOCKED-CHECK-R1",
+      "MON-PROVIDER-HEALTH-R1"
+    ],
+    "note": "No automated action or admission decision."
+  },
+  "resumeFrom": {
+    "policy": "Resume first unfinished step after reconciling original request and result; prior result reusable only for same identity/scope/time window. Historical evidence for skill validation is not current incident evidence.",
+    "transport": "Re-read original result at most once for transient delivery issue; never blindly resubmit.",
+    "input": "Correct confirmed non-admitted malformed input under existing route; reconcile before submission.",
+    "logic": "Stop failing step and classify root cause; no automatic repeat.",
+    "policyBlocked": "Preserve exact code and do not bypass."
+  },
+  "verification": {
+    "status": "DESIGN_ONLY",
+    "actualOperationalRuns": 0,
+    "parallelVerified": false,
+    "partialRecoveryVerified": false,
+    "metrics": null,
+    "candidateSkills": [
+      "MON-BLOCKED-CHECK-R1",
+      "MON-PROVIDER-HEALTH-R1"
+    ],
+    "missingSkills": [],
+    "scopeLimitations": [
+      "Four historical registered observations only; two diagnostic tracks are registered CANDIDATE and not executable in composition. No fresh incident diagnosis proved."
+    ]
+  }
+}
