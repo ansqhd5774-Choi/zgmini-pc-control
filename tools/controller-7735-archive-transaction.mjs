@@ -88,13 +88,15 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
    result?.ownerLockStillHeld===true,
    'ARCHIVE_FINAL_CAS_UNVERIFIED');
   await ports.journal('COMPLETE');
-  // Complete is durable before releasing the exact lock. The adapter release
-  // verifies the owner nonce and removes only this transaction's lease.
-  started=false;
+  // Complete is durable before releasing the exact lock. Keep the transaction
+  // in recovery mode until the post-release CAS succeeds. If that readback
+  // fails, finally asks the adapter to reacquire a fresh recovery lease; an
+  // intervening foreign Owner is never overwritten.
   await ports.release({retain:false});
-  held=false;
   need(await ports.verifyReleased(plan.pinned)===true,
    'ARCHIVE_OWNER_LOCK_RELEASE_UNVERIFIED');
+  held=false;
+  started=false;
   return Object.freeze({
    schema:'ZGMINI_7735_ARCHIVE_TRANSACTION_RESULT_V1',status:'PASS',
    code:'BLOCKED_DRAIN_STAGE_BACKLOG_ARCHIVED_WITH_READBACK',
