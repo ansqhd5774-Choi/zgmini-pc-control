@@ -2229,3 +2229,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Controller fixed commit/tree binding verified; initial SHA comparison mismatch resolved. Product 2176/2176, Controller 300/1309.
 - [Batch441 상세 원장](./shared-skill-new-paths-batch441-6869.md).
 - Diagnostic/queue contracts, advisory owner reviews, API metrics, ledger identity, receipt/archive and resume validation. Authority boundaries preserved. Tests executed 0.
+
+## 최신 집계 — Batch442
+
+- 전체 2500, MJS 2484, 비-MJS 16, Controller 308, Product 2192.
+- MJS 2484/3,485 = 71.28%, 잔여 1001. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 308/1309.
+- [Batch442 상세 원장](./shared-skill-new-paths-batch442-6869.md).
+- Bounded diagnostic inventory, run identity, scoped GET ports, artifact admission, historical fixture distinction and structured observer output. Authority boundaries preserved. Tests executed 0.
