@@ -668,6 +668,20 @@
           },
           "relatedNativeComparison": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7370",
           "decision": "CANDIDATE_RETAINED; no duplicate development or replay; existing Native comparison work remains independently owned"
+        },
+        "latestFollowup": {
+          "checkedDate": "2026-12-17",
+          "searchScope": "Updated since 2026-12-16; exact operation phrase returned only #6869 and #7370, no new direct request found in this search.",
+          "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7370#issuecomment-7771663580",
+          "relatedSourceWork": [
+            7817,
+            7819,
+            7820
+          ],
+          "relatedFinalMergeSha": "2865f7384121e3bdae335d92f5a035ba6f5d9caa",
+          "relatedFinalCi": "7/7 SUCCESS per issue checkpoint",
+          "relatedScope": "Native manifest comparison source and CI; not the registered static inventory operation and not actual PC verification.",
+          "decision": "CANDIDATE_RETAINED; no new nontruncated uniquely matched static inventory evidence found; #7370 remains independently owned; do not replay or duplicate."
         }
       },
       "composition": {
