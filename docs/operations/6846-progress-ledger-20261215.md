@@ -245,3 +245,17 @@ No production data, Task/schedule, Provider, DB/D1, Cloudflare or archive/sideca
 
 
 Exact #6850 snapshot recovered from the prior Main ledger: current PASS **4/71**; prior-inclusive PASS **13/71**; observed **15/71**; valid ledger rows **178/1,376**. The difference between total and valid rows is not classified as failure or exclusion without the original query/page/cursor and row-state schema. #6737 R2's 84/84 and 1,325/1,325 are a separate population, and current 85 operation registrations are a third.
+
+
+## 2026-12-17 — Archive reader install and postcheck; invocation/history gap remains
+
+- [x] PR #7927 merged at `6052f8342a123350cfeba1eab1f964edf2e025a1`: recognize the three exact V3 terminal status strings in the bounded, unauthenticated sidecar status enum and add non-disclosure/readonly regression. No sidecar execution or history mutation.
+- [x] PR #7929 exact installed-preimage B manifest/pin registered and merged at `de21e1736105fea4c774e3575b0cf68a043154e2`; preflight, focused regression, lifecycle and Agent Handoff source CI all SUCCESS.
+- [x] Existing B #7931 completed `SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`; requestId `pc-update-68460000-0000-4000-8000-202612170002`; exact target=actual Controller SHA `93027e758fd7233266a2ea4b0fd821c54e6c7f7f`; protected state unchanged; Workflow enabled; recoverySha null; JSON/TXT upload verified.
+- [x] New installed-version A #7938 `fear-greed-archive-status` PASS on actual execution SHA `93027e758fd7233266a2ea4b0fd821c54e6c7f7f`; technical return COMPLETE (63/63 protected fields), protected-state digest unchanged, effects 0. Current public status `verified`, score 21.9142857142857, observedAt 2026-12-16T18:20:45Z. Original feed latest 2026-12-16 (2,627 points); checked-history latest 2026-11-30 (161 points).
+- [ ] Archive alignment remains `HISTORY_DIVERGENCE` because current storedAt is newer than checked-history latest. Existing 11/30 checked-history and 12/16 current/composite data are preserved; no backfill or new checked-history production was performed.
+- [ ] Sidecar ledger remains UNATTESTED: post-install A returned no attributable code/lastPass/firstFail/reason or actual/approved SHA relation; only bounded timestamp/digest and a generic reason-presence hint. The new enum recognizes known V3 values but the current stored record has not been proven to contain one of them.
+- [ ] Same-run Task→VBS→Native Core→Archive invocation identity remains unproven. R5-12 established that a Native release receipt runId joins its completed receipt but does not bind the current outer VBS invocation. The V3 sidecar records no coreCycleId/nativeRunId. Do not infer linkage from timestamps.
+- No V3 execution logic, Task XML, VBS, sidecar bytes, config, scheduler, Native Core, SQLite, Provider, D1, public publication or historical rows were changed. No new B or Archive execution is pending.
+
+**Archive #6876 remains OPEN. Integrated progress remains 20/35 = 57.1%; no category is promoted until the same-run identity and checked-history gap are resolved under the existing R5-13 approval/legacy-restore constraints.**
