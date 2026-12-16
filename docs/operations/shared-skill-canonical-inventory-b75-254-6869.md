@@ -2853,3 +2853,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 924/1309.
 - [Batch519 상세 원장](./shared-skill-new-paths-batch519-6869.md).
 - S6 backlog transaction/readback, CAS approval/handoff, SEC structural insertion and sector readback fixtures. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch520
+
+- 전체 3124, MJS 3108, 비-MJS 16, Controller 932, Product 2192.
+- MJS 3108/3,485 = 89.18%, 잔여 377. 신규 8개, 중복 0, two source SHA checks against fixed tree and direct returned-content equality 8/8.
+- Product 2176/2176, Controller 932/1309.
+- [Batch520 상세 원장](./shared-skill-new-paths-batch520-6869.md).
+- Sector ledger, shared resource independence/admission, single-PC routing, source CI/inventory, SQLite readonly and R6 stage fixtures. Prior import findings retained; tests executed 0.
