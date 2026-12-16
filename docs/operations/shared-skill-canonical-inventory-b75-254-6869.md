@@ -3093,3 +3093,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1164/1309.
 - [Batch549 상세 원장](./shared-skill-new-paths-batch549-6869.md).
 - Orphan binary/signal/crosscheck/temp writer, W03 collection time and D1 seed. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch550
+
+- 전체 3364, MJS 3348, 비-MJS 16, Controller 1172, Product 2192.
+- MJS 3348/3,485 = 96.07%, 잔여 137. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1172/1309.
+- [Batch550 상세 원장](./shared-skill-new-paths-batch550-6869.md).
+- W03 D1 seed report/preflight, manual collection and private score execution/preflight/report. Prior import findings retained; tests executed 0.
