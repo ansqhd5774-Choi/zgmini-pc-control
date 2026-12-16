@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Reuse existing Native Writer scoped activation and publication verification; prevent repeated installation when publication readback is delayed",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "e632eb5891aff8d53952c8dda76942f9c346d9e0",
+  "indexBlob": "9cbd3508c3d533312266b0f5de54a9d5970c80d3",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
@@ -176,21 +176,20 @@
     },
     {
       "stepId": "S7",
-      "skillId": null,
-      "requiredSkill": "UI-MARKET-SCORE-CHECK-R1",
-      "status": "UNREGISTERED",
+      "skillId": "UI-MARKET-SCORE-CHECK-R1",
+      "status": "REGISTERED_VERIFIED_FIXED_EMPLOYMENT_SCOPE_ONLY",
       "dependsOn": [
         "S6"
       ],
       "effectClass": "READ_ONLY",
       "keyOutput": [
-        "httpStatus",
-        "asOfDate",
-        "domainStatus",
-        "domainScore",
-        "storedReadbackMatch"
+        "local",
+        "d1",
+        "api",
+        "status",
+        "code"
       ],
-      "note": "Existing public /api/market-score GET; HTTP 200 alone insufficient; retain PARTIAL; exact requested domain and observation.",
+      "note": "Historical fixed R54 projection match only; generic market domain and exact S6 same-cycle binding not established. No automatic effect.",
       "checkpoint": [
         "stepId",
         "skillId",
@@ -200,7 +199,8 @@
         "evidenceRef",
         "observedAt",
         "actualExecutionSha"
-      ]
+      ],
+      "condition": "targetDomain is employment R54 and matching event evidence and current compatible implementation are established; otherwise UNKNOWN"
     }
   ],
   "resumeFrom": {
@@ -226,11 +226,12 @@
     "parallelVerified": false,
     "partialRecoveryVerified": false,
     "metrics": null,
-    "missingSkills": [
-      "UI-MARKET-SCORE-CHECK-R1"
-    ],
+    "missingSkills": [],
     "candidateSkills": [
       "PC-WRITER-INSTALL-R1"
+    ],
+    "scopeLimitations": [
+      "S6 saved ER1/Writer metadata and S7 fixed employment R54 readback are individually verified, not a proven same-cycle chain. Generic target-domain verification unavailable."
     ]
   }
 }
