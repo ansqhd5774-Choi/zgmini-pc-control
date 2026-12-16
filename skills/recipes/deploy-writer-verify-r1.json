@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Reuse existing Native Writer scoped activation and publication verification; prevent repeated installation when publication readback is delayed",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "18bc327980ede06ba8f5e197f60c46585453943f",
+  "indexBlob": "3412d8f9bc2fae814a174c2d414de37c8a38fa90",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
@@ -43,18 +43,19 @@
     },
     {
       "stepId": "S2",
-      "skillId": null,
-      "requiredSkill": "GH-WRITER-SOURCE-TEST-R1",
-      "status": "UNREGISTERED",
+      "skillId": "GH-WRITER-SOURCE-TEST-R1",
+      "status": "REGISTERED_VERIFIED_CI_READ_ONLY",
       "dependsOn": [
         "S1"
       ],
-      "effectClass": "WRITE_LOCAL",
+      "effectClass": "READ_ONLY",
       "keyOutput": [
         "exactTestedSha",
-        "testResults"
+        "testResults",
+        "workflowBlob",
+        "scopeVerified"
       ],
-      "note": "Reuse actual existing scoped tests and CI; no guessed generic command.",
+      "note": "Reuse exact matching existing CI evidence only; no test dispatch. If required test scope or SHA differs, keep UNKNOWN and use existing owner workflow; no automatic install.",
       "checkpoint": [
         "stepId",
         "skillId",
@@ -226,7 +227,6 @@
     "partialRecoveryVerified": false,
     "metrics": null,
     "missingSkills": [
-      "GH-WRITER-SOURCE-TEST-R1",
       "PC-WRITER-INSTALL-R1",
       "WR-LAST-RUN-INSPECT-R1",
       "UI-MARKET-SCORE-CHECK-R1"
