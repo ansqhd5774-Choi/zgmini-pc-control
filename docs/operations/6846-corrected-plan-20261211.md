@@ -1,4 +1,4 @@
-# #6846 정정 계획 R3-04 — 2026-12-16 KST
+# #6846 정정 계획 R3-10 — 2026-12-16 KST
 
 > R3-03을 대체하는 최신 총괄 계획이다. 과거 계획·실행 기록·원자료는 보존한다. 상위 #6846은 2026-12-12 CLOSED이나 후속 #6876, zgmini#2269은 OPEN이다. PR #7630/#7631/#7640은 Main MERGED, #7642 Controller B 및 #7647 postcheck는 PASS, #7649는 Native mode에서 Legacy proof N/A로 분류됐다. 부모 종료를 전체 완료로 해석하지 않는다.
 >
@@ -101,3 +101,22 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - #7650 closed as classification resolved. Historical Legacy G5 remains UNKNOWN until a genuine Legacy-mode invocation is observed or the requirement is formally retired. [#7650](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7650)
 - Overall progress remains **20/35 = 57.1%**; G5 is not awarded from Native-mode evidence.
 - 전체 진행률은 여전히 **20/35 = 57.1%**다. Legacy G4(Main source 및 승인 metadata 통합)는 완료됐으나 G5(운영 Reader 설치 후 신규 A proof)는 아직 미완료다.
+
+
+## 10. 2026-12-16 Archive / R38 최신 Main 정합성 조사
+
+### Archive #6876
+- Current Controller Main: `fb72911daa82c964efcbe57176faa13cababe452`; installed Controller SHA recorded after #7642: `501284a28dd1411c94721bc2c00fcf5e68463934`.
+- Historical Legacy/Archive overlay R3 is 1 ahead / 8,372 behind current Main; historical R8 is 3 ahead / 8,367 behind. Both are stale selective overlays tied to older preimages. Do not merge, replay, or install them.
+- PR #7166 (12-file Legacy/Hybrid source stack) remains OPEN/unmerged/non-mergeable, 15 ahead / 830 behind current Main. PR #7310 is closed unmerged/superseded. Neither is a current installation path.
+- The prior R3 TEMP packet and hosted CI results are source/fixture evidence; no exact Owner-PC combined TEMP stdout/JSON is present in #6876. No Archive transition or retirement is authorized.
+- Latest reconciliation record: [#6876 comment](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876#issuecomment-7759071370).
+
+### R38 #2269
+- Current zgmini Main: `50511618c76fc1da69ade646e0226ad169bbe025`.
+- R38 branch `fix/2269-earnings-r38-native-compatibility-20261212` is 5 ahead / 50 behind (diverged). Its only delta from Main consists of the R38 inventory design and read-only Owner-PC packet; do not blindly sync unrelated Main commits.
+- Immutable packet `tools/operator-packets/INSPECT_R38_R23_INSTALLED_SIDECARS_READONLY.ps1`, Blob `78c6284a04ed8d50816e5bae573ecd68e398cfe0`, is unchanged. Static review confirms intended read-only scope: no file writes/deletes, task/process starts, provider calls or DB access; reparse-point content reads are blocked. `-IncludeSource` is needed for sidecar source bytes.
+- Owner-PC JSON and exact R20/R21/R22 bytes/hash/manifest/lock plus R23 receipt are still absent; installed state, append/readback and producer lineage remain UNKNOWN.
+- Latest reconciliation record: [zgmini#2269 comment](https://github.com/ansqhd5774-Choi/zgmini/issues/2269#issuecomment-7759072065).
+
+**Decision:** keep Archive and R38 independent. No source/manifest/Task/VBS/XML/schedule/Archive/sidecar/DB/D1/provider/production-data change until the exact external evidence is received and analyzed. The total score stays 20/35 = 57.1%; the score does not award either workstream an operational PASS.
