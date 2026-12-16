@@ -10,3 +10,6 @@
 - 검증: `node --test tests/shared-skill-recipe-execution-r1.test.mjs`. 테스트는 실제 JS 실행의 회귀시험이며 운영 업무 성공 실증은 별도다.
 
 다음 연결: 기존 GitHub 조회 adapter를 실제 업무 계획으로 적용하고, 원장 저장·재개 후 측정한다. 기존 운영 승인이나 별도 설치를 요구하지 않는다.
+
+## GitHub 실제 연결 (R1)
+`auditMergedPr` in `recipe-github-r1.mjs` uses existing authenticated `gh api` GET; exact merged SHA, authorized repositories, one page added/modified only. Caller provides a private existing single-writer checkpoint directory. No untrusted/shared checkpoints; resume rechecks live PR binding and file list, reuses prior commit-pinned blob evidence only from trusted local receipts. API counts include revalidation. No token export, PC dispatch or operating writes. This first adapter is one registered skill, not proof of multi-skill operational composition. Tests use injected fixture GET; real authenticated run is separate.
