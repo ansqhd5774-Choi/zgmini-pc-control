@@ -103,7 +103,7 @@ export function project7735OriginalCasEvidence({
    backlogOpenWindows=windows.filter(w=>w.resumedAt==null).length;
    const rows=Object.entries(state.replays);
    replayCount=rows.length;
-   replaysTerminal=rows.every(([k,v])=>/^\\d{1,10}$/.test(k)&&validReplayState(v));
+   replaysTerminal=rows.every(([k,v])=>/^\d{1,10}$/.test(k)&&validReplayState(v));
   }
  }
  const hostValid=host?.state==='READ'&&installed?.controllerSourceSha===BEFORE&&
