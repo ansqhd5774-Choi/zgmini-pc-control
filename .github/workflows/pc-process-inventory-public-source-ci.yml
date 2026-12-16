@@ -143,6 +143,11 @@ jobs:
           $ErrorActionPreference = 'Stop'
           node --test --test-concurrency=1 tests/pc-process-inventory-readonly.test.mjs tests/controller-process-inventory-readonly.test.mjs tests/w06-cnn-task-cadence-readonly.test.mjs tests/growth-public-d1-api-readback-readonly.test.mjs tests/runner-job-history-readonly.test.mjs tests/w03-paid-private-readonly.test.mjs tests/w03-paid-source-coverage-readonly.test.mjs tests/cnn-r10-guard-replay-readonly.test.mjs writer-config-b/result-pair-atomic.test.mjs tests/maintenance-recovery-5259.test.mjs tests/maintenance-recovery.test.mjs tests/independent-recovery-lane.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'PC Process Inventory source tests failed' }
+      - name: Verify Independent Writer fixed-read handle identity (Windows)
+        shell: pwsh
+        run: |
+          node --test tests/independent-writer-fixed-readonly-bytes.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Independent Writer fixed-read identity regression failed' }
       - name: Verify exact shared Writer B issue admission and dedicated GMH delegation
         shell: pwsh
         run: |
