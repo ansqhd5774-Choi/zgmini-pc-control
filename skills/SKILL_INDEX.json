@@ -824,8 +824,8 @@
       "source": {
         "repo": "ansqhd5774-Choi/zgmini-pc-control",
         "path": "controller/operations.mjs",
-        "entry": "request.operation === 'shared-resource-release-readonly' (L587)",
-        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        "entry": "request.operation === 'shared-resource-release-readonly' (L737); inspectSharedResourceReleaseReadonly in controller/shared-resource-release-readonly.mjs L127",
+        "commit": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f"
       },
       "effectClass": "READ_ONLY",
       "idempotent": false,
@@ -840,9 +840,16 @@
         "sourceSha": "40 lowercase hex; exact source identity"
       },
       "outputs": {
-        "status": "existing operation result status; not submission receipt",
-        "code": "SHARED_RESOURCE_READONLY_SNAPSHOT / STATE_UNKNOWN",
-        "detail": "resources: object; releaseVerified: false; approvalVerified: false"
+        "status": "PASS or STATE_UNKNOWN",
+        "code": "SHARED_RESOURCE_READONLY_SNAPSHOT or diagnostic code",
+        "sampleCount": "2 on successful observation",
+        "sourceStable": "boolean",
+        "taskXmlStable": "boolean",
+        "resources": "bounded observation map: writer-source, controller-install, pc-job-heavy-memory, result-upload",
+        "releaseVerified": "false",
+        "runtimeSourceVerified": "false",
+        "approvalVerified": "false",
+        "ownerReplanAuthorized": "false"
       },
       "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
       "constraints": {
@@ -855,12 +862,13 @@
         ],
         "resource": "light",
         "operationId": "shared-resource-release-readonly",
-        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "sourceBlob": "164d3211491d5b0c4f6607019486d510bc5f90c0",
         "installedCompatibility": "UNKNOWN",
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
-        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
-        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+        "executionNote": "Historical source reference only; use existing current compatible authorized route, never install old Controller to match evidence.",
+        "outputNote": "PASS validates observation only, not all resources idle or release/admission permission. Historical writer-source busy; other three resources UNVERIFIED. Fresh observations required for current resource decisions under existing policy.",
+        "handlerBlob": "94e46e9328697fb076cd397011498161d5427f3e"
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -872,9 +880,55 @@
         "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
       },
       "verification": {
-        "status": "CANDIDATE",
-        "evidenceRef": null,
-        "evidenceNote": "Pinned source only; historical result not established in this registration."
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7560#issuecomment-7726557169",
+        "evidenceNote": "Exact historical registered pc-job executed version only, 2026-12-15, 10.775s. Original request and seven JSON/TXT scalars matched, COMPLETE, firstFail null, protected state unchanged, operational/provider/D1 writes zero. Two samples successful; writer-source OBSERVED_BUSY, three other resources UNVERIFIED. No release authorization or current installation certification.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/49483693487-1-seat-5.json",
+            "jsonBlob": "b621adbd33d556bf1b03063e5fdfa163060aa067",
+            "txtPath": "results/49483693487-1-seat-5.txt",
+            "txtBlob": "f7ca87e1a00e81fc7eb3bf2e081a0c5cc591dabb",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "historicalResult": {
+            "sampleCount": 2,
+            "sourceStable": true,
+            "taskXmlStable": true,
+            "writerSourceState": "OBSERVED_BUSY",
+            "unverifiedResourceCount": 3,
+            "releaseVerified": false,
+            "runtimeSourceVerified": false,
+            "approvalVerified": false,
+            "ownerReplanAuthorized": false,
+            "returnContract": "COMPLETE",
+            "durationMs": 10775
+          }
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "handlerBlobEqual": true,
+          "registryEntryEqual": true,
+          "additionalEvidence": [
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7573#issuecomment-7727661450",
+              "status": "PASS",
+              "scope": "bot comment only; two samples, writer busy, no release permission"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7577#issuecomment-7727697116",
+              "status": "STATE_UNKNOWN",
+              "code": "SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE",
+              "scope": "later historical probe unavailable; not current outage"
+            }
+          ],
+          "scope": "Selected static comparison only, dependencies and installed compatibility not certified. No replay or release action."
+        }
       },
       "composition": {
         "canRunInParallel": false,
