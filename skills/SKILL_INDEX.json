@@ -1514,6 +1514,35 @@
           "code": "DRAIN_WAIT_TIMEOUT",
           "protectedStateUnchanged": null,
           "followupIssue": 7807
+        },
+        "latestFollowup": {
+          "checkedDate": "2026-12-17",
+          "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7859#issuecomment-7777019091",
+          "receiptPair": {
+            "jsonPath": "results/maintenance-pc-update-94f885e9-013b-40ef-8d6e-a406ce4c3dfd.json",
+            "jsonBlob": "292368b21351750506a39497b2f9b659ed59bc6d",
+            "txtPath": "results/maintenance-pc-update-94f885e9-013b-40ef-8d6e-a406ce4c3dfd.txt",
+            "txtBlob": "89ddcd39a36f3758c2f7daf0efce5cef27f61617",
+            "scalarComparison": "MATCH",
+            "fields": [
+              "requestId",
+              "status",
+              "code",
+              "lastPass",
+              "firstFail",
+              "actualControllerSha",
+              "targetControllerSha",
+              "protectedStateUnchanged",
+              "workflowEnabled"
+            ]
+          },
+          "status": "SUCCEEDED",
+          "code": "APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED",
+          "actualControllerSha": "a2f3b148942564da663e41aa8e0eab514c4b8179",
+          "targetControllerSha": "a2f3b148942564da663e41aa8e0eab514c4b8179",
+          "protectedStateUnchanged": true,
+          "workflowEnabled": true,
+          "decision": "CANDIDATE_RETAINED; successful successor receipt read verified, but producer version of historical blocked receipt remains unverified; no inference of current drain state or original root cause."
         }
       }
     },
