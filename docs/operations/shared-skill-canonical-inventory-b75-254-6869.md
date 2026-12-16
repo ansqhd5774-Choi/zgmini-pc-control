@@ -3229,3 +3229,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1300/1309.
 - [Batch566 상세 원장](./shared-skill-new-paths-batch566-6869.md).
 - Config B two-key patch, contract, installed R6 guard and proof-only modules/tests. Symlink test coverage candidate recorded. Prior findings retained; tests executed 0.
+
+## 최신 집계 — Batch567
+
+- 전체 3501, MJS 3485, 비-MJS 16, Controller 1309, Product 2192.
+- MJS 3485/3,485 = 100.00%, 잔여 0. 신규 9개, 중복 0, source SHA and content equality 9/9.
+- Product 2176/2176, Controller 1309/1309.
+- [Batch567 상세 원장](./shared-skill-new-paths-batch567-6869.md).
+- Selected excerpts reviewed 9; tests executed 0. MJS static inventory complete at fixed source pins, not project completion. Remaining language coverage and design workstreams require separate reconciliation.
