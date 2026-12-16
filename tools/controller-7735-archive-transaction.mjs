@@ -76,7 +76,11 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   started=true;
   await ports.journal('PREPARED');
   const stage=await ports.archiveStage(plan.pinned);
-  need(stage?.sourceAbsent===true&&stage?.archiveByteVerified===true&&
+  // The successor admission requires backupRoot ABSENT, not only stageRoot.
+  // An adapter which moves only the stage/ child leaves the original backup
+  // directory behind and must never be reported as a successful recovery.
+  need(stage?.sourceAbsent===true&&stage?.originalBackupRootAbsent===true&&
+   stage?.archiveByteVerified===true&&
    stage?.archiveTreeSha256===plan.pinned.stageTree&&
    stage?.archiveHostSha256===plan.pinned.stageHost,
    'ARCHIVE_STAGE_READBACK_UNVERIFIED');
@@ -88,6 +92,7 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   await ports.journal('BACKLOG_ARCHIVED');
   const result=await ports.verifyPost(plan.pinned);
   need(result?.originalStageAbsent===true&&
+   result?.originalBackupRootAbsent===true&&
    result?.originalBacklogAbsent===true&&
    result?.archivedStageAndHostVerified===true&&
    result?.archivedBacklogVerified===true&&
