@@ -177,3 +177,12 @@ Provider stays **4/5**, G5 OPEN; integrated progress remains **20/35 = 57.1%**.
 - Candidate and approval boundary: [#6846 comment](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846#issuecomment-7762758869).
 
 Overall progress remains **20/35 = 57.1%**; Runner and Provider each remain 4/5, operational G5 open.
+
+## 14. 2026-12-16 Archive A and current Controller projection evidence
+
+- #7745 existing A operation PASS on installed Controller `0d335722bb1d86dafeea886ff951df2236ec5c2b`; returnContract INCOMPLETE at `/local/currentPublic/status`. Effects 0. [Receipt](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7745#issuecomment-7766003503)
+- Archive installed V3 `archive-run.mjs` SHA256 `894411dea16462c4ee305f7ec80102d81662063f5f76c8a8384f04977e860ac3`; other pinned VBS/R10 child files matched. Current/original/composite 2026-12-16; checked-history latest 2026-11-30; `HISTORY_DIVERGENCE` cause UNKNOWN. Sidecar ledger UNATTESTED, no safe stage/code/lastPass/firstFail/reason attribution. Zero operational/provider/D1 effects.
+- PR #7747 fixed current-feed evidence projection with exact-path validation; CI 3/3 SUCCESS; Main merge `ac0885c531c55317343a192b018c97ad3c0106c9`. Existing #7745 receipt remains INCOMPLETE until a later installed readback.
+- PR #7752 added the known installed V3 hash to static attribution only; CI 4/4 SUCCESS; Main merge `915d1d9999fb0c58a310a0330e12648384e6dc93`. No execution/approval gate was relaxed.
+- Prepared current installed-preimage candidate `c892133bde10ffa3e0e1201b2f7f5df4ba26ec65`, direct child of installed SHA and one path only (`controller/core-source-context.mjs` +62). Candidate Blob equals Main `80246875a7d5236eca60672dd46d92aed0d809e8` (source file content identical); no B submitted.
+- Shared update path still has original #7726 `DRAIN_WAIT_TIMEOUT`, #7731 QUEUED and #7735 active recovery. Do not resubmit or bypass. Runner 06 remains 4/5, Provider 4/5, Archive/R38 G5 not passed. Integrated progress remains **20/35 = 57.1%**.
