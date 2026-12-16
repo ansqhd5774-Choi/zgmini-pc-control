@@ -1,0 +1,63 @@
+{
+  "schema": "ZGMINI_SHARED_SKILL_RECIPE_DRAFT_R1",
+  "id": "cline-isolated-prepr-r1",
+  "status": "DESIGN_ONLY",
+  "purpose": "Use installed A-grade isolated verification in real pre-PR work without a per-request main approval PR; manual use is already authorized by canonical guidance.",
+  "index": "../SKILL_INDEX.json",
+  "indexBlob": "3895f4d66d668ca49745fde3013a983918cd74dd",
+  "execution": {
+    "enabled": false,
+    "automaticComposition": false,
+    "parallel": [],
+    "productionWrites": false,
+    "note": "Manual use via existing authorized pc-job is ready now; DESIGN_ONLY applies only to automatic composition, not manual skill eligibility. No new gate."
+  },
+  "inputs": {
+    "sourceSha": "exact source",
+    "proposal": "V1/V2 exact scoped patch",
+    "testFiles": "1–16 tests/*.test.mjs"
+  },
+  "steps": [
+    {
+      "stepId": "S1",
+      "skillId": "GH-SOURCE-AUDIT-R1",
+      "dependsOn": [],
+      "effectClass": "READ_ONLY",
+      "keyOutput": [
+        "sourceSha",
+        "executedCandidateCode"
+      ],
+      "note": "Reuse existing exact source evidence; no duplicate lookup if already available."
+    },
+    {
+      "stepId": "S2",
+      "skillId": "PC-CLINE-ISOLATED-VERIFY-R1",
+      "dependsOn": [
+        "S1"
+      ],
+      "effectClass": "WRITE_LOCAL",
+      "keyOutput": [
+        "status",
+        "code",
+        "cleanupVerified",
+        "developmentStages",
+        "operationalWrites"
+      ],
+      "note": "Existing A route; actual isolated PASS + cleanupVerified true before treating this test as passed. Direct development remains allowed; no per-request approval PR."
+    }
+  ],
+  "resumeFrom": {
+    "policy": "Preserve source and successful results; correct only failed patch/test, reconcile original request before a changed-input submission. No replay of valid receipt."
+  },
+  "verification": {
+    "status": "DESIGN_ONLY",
+    "actualOperationalRuns": 0,
+    "parallelVerified": false,
+    "partialRecoveryVerified": false,
+    "metrics": null,
+    "installedCapability": "READY",
+    "scopeLimitations": [
+      "No automated executor or actual recipe run claimed. Manual real-task usage authorized by #7891."
+    ]
+  }
+}
