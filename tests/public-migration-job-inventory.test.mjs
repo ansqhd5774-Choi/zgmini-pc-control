@@ -329,7 +329,56 @@ test('public Owner QFR R4 preflight is read-only, exact-source and separate from
  assert.match(publication,/github.event.repository.private == true/);
 });
 
-test('all 57 self-hosted Jobs retain bounded trigger, runner and dependency entry boundaries', () => {
+
+test('public Owner QFR D1 publication is a separate exact-manifest public B effect',()=>{
+ const workflow=read('qfr-r4-publication-b-once.yml');
+ const jobs=parseJobBlocks(workflow,'qfr-r4-publication-b-once.yml');
+ assert.equal(jobs.length,1);
+ const job=jobs[0];
+ assert.equal(job.job,'public-qfr-publication-b');
+ assert.equal(job.privacyClass,'public-guard');
+ assert.equal(job.selfHosted,true);
+ assert.equal(job.fixedRepo,true);
+ assert.equal(job.fixedOwner,true);
+ assert.equal(job.actorId,true);
+ for(const pin of [
+  "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
+  'github.event.repository.id == 1442936296',
+  'github.event.repository.owner.id == 327938088',
+  'github.event.repository.private == false',
+  'github.actor_id == 327938088',
+  'github.event.sender.id == 327938088',
+  'github.event.issue.user.id == 327938088',
+  "github.event.action == 'opened'",
+  "github.ref == 'refs/heads/main'",
+  'github.run_attempt == 1',
+  'github.event.issue.pull_request == null',
+  "github.event.issue.title == 'qfr-r4-publication-once'",
+  "contains(github.event.issue.labels.*.name, 'pc-publication')",
+  'ZGMINI_PUBLICATION_PUBLIC_QFR_ONLY',
+  'zgmini-pc-publication-b-single-lane',
+  'cancel-in-progress: false',
+  'publication-preflight.mjs','publication-executor.mjs',
+  'fetch-depth: 0','persist-credentials: false'
+ ])assert.ok(workflow.includes(pin),pin);
+ assert.doesNotMatch(workflow,/workflow_dispatch:|schedule:|pull_request:|pull_request_target:|^  push:/m);
+ assert.doesNotMatch(workflow,/github.event.repository.private == true/);
+ const prior=read('pc-publication-b.yml');
+ assert.match(prior,/github.event.repository.private == true/);
+ assert.match(prior,/PROPOSAL ONLY/);
+ const contract=readSource('tools/publication-contract.mjs');
+ assert.match(contract,/publicQfrOnly===true&&privateRepository===false/);
+ assert.match(contract,/request.operation==='census-qfr-margin-once'/);
+ assert.match(contract,/qfrSource/);
+ const admission=readSource('tools/publication-preflight.mjs');
+ assert.match(admission,/admitPublicQfrPublication/);
+ assert.match(admission,/QFR 2026-Q3 단일 D1 게시 B급 승인 요청/);
+ const executor=readSource('tools/publication-executor.mjs');
+ assert.match(executor,/PUBLICATION_QFR_APPROVED_SOURCE_MISMATCH/);
+ assert.match(executor,/admitPublicQfrPublication/);
+});
+
+test('all 58 self-hosted Jobs retain bounded trigger, runner and dependency entry boundaries', () => {
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const selfHosted = inventory.filter(row => row.selfHosted);
 
