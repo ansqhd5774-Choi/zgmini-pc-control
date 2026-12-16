@@ -90,3 +90,20 @@ Product CMD 33/57; Controller historical shell 14/19; combined shell evidence co
 New fixed blob matches 8/8; full returned CMD bodies statically reviewed 8/8. Reuse candidates: fixed stage exit codes, runtime/source presence checks, exit propagation, bounded source retrieval and temporary-workspace lifecycle. R7/R8 scheduled wrappers and R5/R6 save wrappers show structural duplication, not interchangeable execution authority. Design review candidates: stage-level reconciliation for partial setup effects, source verification parity for local and downloaded fallback, fixed log overwrite/concurrency, cleanup outcome handling. Findings concern the wrapper only, not proven callee defects. No change to authorization, scheduler, source installation, publishing, or operational files. Tests executed 0.
 
 Product CMD 41/57; Controller historical shell 14/19; combined shell evidence coverage 55/76 (72.37%), remaining 21 (16 CMD, 5 VBS). MJS 3485/3485; combined scoped evidence coverage 3540/3561 (99.41%). Historical source-record coverage is not runtime certification or overall project completion. Next Batch572: next outstanding Product CMD bodies, then Controller VBS.
+
+## Batch572 — eight Product CMD full-body static reviews
+
+| Product path | Fixed blob SHA | Static classification |
+|---|---|---|
+| scripts/pc-writer/EARNINGS_R4_C_D1_MANUAL.cmd | 881dde88593cd3f2882b7d16f43124453c5baee6 | domain manual launcher; PATH Node and unrestricted argument forwarding, no wrapper-level cwd failure check |
+| scripts/pc-writer/THEME_NINE_R39_PARQUET_COVERAGE.cmd | a09cac05b6d2571d88acaa08f0ec0925ba0e41fd | read-only declared fixed coverage inspection, bundle checks, PATH Node fallback and exit propagation |
+| scripts/pc-writer/theme-data-center-power-cycle-r2.cmd | 0148cb973e64c0c60d157768ce124349ea4ea941 | private collection cycle, fixed runtime and source checks; maps failure to generic code 1 |
+| scripts/pc-writer/theme-data-center-power-r1.cmd | 8f0a15300b1f7e85782344124856e3e440879513 | bounded two-call collection and private scoring, stop on failure; provider quota claim depends on callee |
+| scripts/pc-writer/theme-data-center-power-r3.cmd | f85679ae76aba0f74b846dd63b0ca6f719faed87 | domain cycle with forwarded options; publication authorization remains callee-specific |
+| scripts/pc-writer/theme-data-center-power-r4-bootstrap.cmd | 6315097aabcf69be6485405e83124e4506e2d4f0 | restricted source staging and private collection/score, pinned download, bounded timeout, existing-manifest branch |
+| scripts/pc-writer/theme-data-center-power-r5-install.cmd | a15eb4bf70842c62dba7c4b7d750fb21f9c2105d | restricted task installation, pinned tool download, no retry; not a general scheduling skill |
+| scripts/pc-writer/theme-data-center-power-r6-publish.cmd | c631b68a8e3893823e7a9ea6bf9f58c8b4ae5b08 | restricted publication and task cutover, explicit historical consent, public readback; mutable-main bootstrap download and downstream stage result parsing |
+
+New fixed blob matches 8/8; full CMD bodies statically reviewed 8/8. Reuse candidates: bounded network timeouts, fail-fast stage transitions, installed source checks, distinct private/public effect reporting. Improvement candidates: verify downloaded bootstrap bytes before execution, pin mutable-main bootstrap, validate returned source SHA and resolved runner path at wrapper boundary, preserve exact child exit codes, explicitly constrain forwarded options where contract requires it, reconcile partial effects without blind retry. No claim of confirmed runtime defect or deficient callee authorization. Historical consent is not current authorization. No runtime tests, publication, collection, task registration or operational change.
+
+Product CMD 49/57; Controller historical shell 14/19; combined shell evidence coverage 63/76 (82.89%), remaining 13 (8 CMD, 5 VBS). MJS 3485/3485; combined scoped coverage 3548/3561 (99.63%). Source evidence coverage only, not overall project completion. Next Batch573: final eight Product CMD, then five Controller VBS.
