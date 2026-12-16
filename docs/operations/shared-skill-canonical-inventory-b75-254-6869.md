@@ -3053,3 +3053,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1124/1309.
 - [Batch544 상세 원장](./shared-skill-new-paths-batch544-6869.md).
 - R181 task, route candidate, protected B entry/transaction/report. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch545
+
+- 전체 3324, MJS 3308, 비-MJS 16, Controller 1132, Product 2192.
+- MJS 3308/3,485 = 94.92%, 잔여 177. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1132/1309.
+- [Batch545 상세 원장](./shared-skill-new-paths-batch545-6869.md).
+- R181 protected transaction/Windows IO, saved ledger and static source shape/report. Prior import findings retained; tests executed 0.
