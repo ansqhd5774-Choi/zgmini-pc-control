@@ -371,7 +371,9 @@ export async function executeIndependentJob(issue,{executeA,executeB}={}){
  return {status:result?.status??'UNKNOWN',code:result?.code??'RESULT_UNVERIFIED',grade,
   ...(executionSha?{actualExecutionSha:executionSha}:{}),
   ...(writerSummary?{writerSummary}:{}),
-  ...(grade==='A'&&result?.result?{operationEvidence:projectTechnicalEvidence(result.result)}:{}),
+  ...(grade==='A'&&result?.result?{operationEvidence:
+   result.result?.returnContract?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'?
+    normalizeTechnicalEnvelope(result.result):projectTechnicalEvidence(result.result)}:{}),
   ...(grade==='B'?{maintenanceDiagnostics:projectIndependentMaintenanceDiagnostics(result?.maintenanceDiagnostics)}:{}),
   ...(grade==='A'&&issue.title==='pc-independent-research'&&result?.researchSummary?{researchSummary:result.researchSummary}:{})};
 }
