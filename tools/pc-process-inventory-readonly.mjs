@@ -5584,7 +5584,8 @@ export function project7716DrainLedgerReadonly({original,successor,updater}={}){
  }:null;
  const safeLedger=u?.requestId===REQUEST7716_DRAIN?{
   status:token(u.status),code:token(u.code),phase:token(u.phase),
-  firstFail:token(u.firstFail),failureOperation:token(u.failureOperation),
+  firstFail:token(u.firstFail),
+  failureOperation:['waitForDrain','validate','pauseIntake','stage'].includes(u.failureOperation)?u.failureOperation:null,
   affectedScope:token(u.affectedScope),
   mutationStarted:typeof u.mutationStarted==='boolean'?u.mutationStarted:null,
   intakePaused:typeof u.intakePaused==='boolean'?u.intakePaused:null
