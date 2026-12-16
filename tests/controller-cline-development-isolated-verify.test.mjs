@@ -259,7 +259,7 @@ test('E2E validateRequest and runOperation execute cline-development-isolated-ve
   );
   assert.deepEqual(policy.operations['cline-development-isolated-verify'], {
     grade: 'A',
-    timeoutSeconds: 180,
+    timeoutSeconds: 240,
     resource: 'heavy',
     minimumFreeMiB: 1536
   });
