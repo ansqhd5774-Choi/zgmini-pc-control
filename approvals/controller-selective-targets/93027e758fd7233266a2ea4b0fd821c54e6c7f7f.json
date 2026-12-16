@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "f86a1287f33efca5122f8eec76616a8d742444ae",
+  "targetSha": "93027e758fd7233266a2ea4b0fd821c54e6c7f7f",
+  "sourceMainSha": "6052f8342a123350cfeba1eab1f964edf2e025a1",
+  "targetBranch": "codex/6846-archive-status-f86a-20261217",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/fear-greed-archive-readonly.mjs",
+      "sha256": "16ff82d0b7b6b7d7b1e20ba5afa663a27dc91ec57eaf3a691f1525d591a60437"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/6052f8342a123350cfeba1eab1f964edf2e025a1"
+}
