@@ -1,0 +1,57 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "f86a1287f33efca5122f8eec76616a8d742444ae",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "a802aac56b4e189217addd334581d090da7e2dcc",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "startedAt": "2026-12-16T17:41:54.279Z",
+  "finishedAt": "2026-12-16T17:41:54.280Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49862234681-1-seat-4",
+  "requestId": "pc-2060-cnn-public-readback-20261217-02",
+  "operation": "cnn-public-d1-api-readback-readonly",
+  "seat": 4,
+  "status": "STATE_UNKNOWN",
+  "code": "CNN_LOCAL_DAY_INCOMPLETE",
+  "result": {
+    "status": "STATE_UNKNOWN",
+    "code": "CNN_LOCAL_DAY_INCOMPLETE",
+    "local": {
+      "status": "DAY_INCOMPLETE",
+      "date": "2026-12-16"
+    },
+    "d1": {
+      "status": "NOT_CHECKED"
+    },
+    "api": {
+      "status": "NOT_CHECKED"
+    },
+    "sameDayMatched": false,
+    "publicPeriodsMatched": false,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "sqliteOpened": true
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "f86a1287f33efca5122f8eec76616a8d742444ae",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "ee8895f7c22bc5159d63b5288c1ec8fd21524894494b99347af8520de901a36d",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
