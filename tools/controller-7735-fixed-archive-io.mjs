@@ -134,3 +134,20 @@ export function create7735FixedArchiveIo({io=fs,assertOwnerCas}={}){
   }
  });
 }
+/** Read-only verification of the two fixed archive destinations and original absence. */
+export function inspect7735FixedArchiveReadback({io:fsImpl=fs}={}){
+ const originalBackupAbsent=isAbsent(fsImpl,B);
+ const originalBacklogAbsent=isAbsent(fsImpl,K);
+ let stage=null,backlog=null;
+ if(!isAbsent(fsImpl,ARCHIVED_BACKUP)){
+  const observed=stageEvidence(fsImpl,ARCHIVED_BACKUP);
+  stage={status:'OBSERVED',treeSha256:observed.tree,hostSha256:observed.host,
+   fileCount:observed.count};
+ }
+ if(!isAbsent(fsImpl,ARCHIVED_BACKLOG)){
+  backlog={status:'OBSERVED',sha256:backlogEvidence(fsImpl,ARCHIVED_BACKLOG)};
+ }
+ return Object.freeze({schema:'ZGMINI_7735_FIXED_ARCHIVE_READBACK_V1',
+  status:'OBSERVED',originalBackupAbsent,originalBacklogAbsent,stage,backlog,
+  archiveAuthorized:false,executionAuthorized:false,operationalWrites:0});
+}
