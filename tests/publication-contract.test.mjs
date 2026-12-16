@@ -17,7 +17,9 @@ const fixture=(operation='census-qfr-margin-once')=>{
    publisherFiles:Object.fromEntries(spec.sourceFiles.map(name=>[name,'c'.repeat(64)])),
    approval:{grade:'B',scope:spec.approvalScope,actor:ACTOR,issueNumber:84},
    execution:{mode:'ONCE',maxAutomaticRetries:0,maxD1Keys:1,provider:spec.provider},
-   ...(['bea-unit-profit-once','bea-unit-nipa-json-once','bea-manufacturing-profit-once'].includes(operation)?{sourceSha256:'f'.repeat(64)}:{})};
+   ...(['bea-unit-profit-once','bea-unit-nipa-json-once','bea-manufacturing-profit-once'].includes(operation)?{sourceSha256:'f'.repeat(64)}:{}),
+   ...(operation==='census-qfr-margin-once'?{qfrSource:{rawZipSha256:'e'.repeat(64),
+     sourceVersion:'f'.repeat(64),sourceStoredAt:'1797362659837',observedThrough:'2026-Q3'}}:{})};
  const bytes=JSON.stringify(approval);
  const request={schema:REQUEST_SCHEMA,requestId:REQUEST_ID,
    chatId:'chat-12f7e7d2-2ed8-4efe-baca-e3624a84097c',operation,
@@ -56,6 +58,33 @@ test('wrong actor, public repository, label, event or extra request fields are b
   assert.throws(()=>validate(fixture(),env),/PUBLICATION_EVENT_NOT_AUTHORIZED/);
  const f=fixture();f.request.shell='cmd /c whoami';
  assert.throws(()=>validate(f),/PUBLICATION_REQUEST_FIELDS_INVALID/);
+});
+test('public repository exception is admitted only for the exact QFR one-key operation',()=>{
+ const f=fixture('census-qfr-margin-once');
+ assert.equal(validate(f,{...context,privateRepository:false,publicQfrOnly:true}).operation,
+  'census-qfr-margin-once');
+ assert.throws(()=>validate(f,{...context,privateRepository:false}),
+  /PUBLICATION_EVENT_NOT_AUTHORIZED/);
+ for(const operation of ['bea-unit-profit-once','bls-wpsfd42-service-once']){
+  const other=fixture(operation);
+  assert.throws(()=>validate(other,{...context,privateRepository:false,publicQfrOnly:true}),
+   /PUBLICATION_EVENT_NOT_AUTHORIZED/);
+ }
+});
+test('QFR approval manifest binds the exact raw ZIP, SQLite snapshot SHA, sourceStoredAt and quarter',()=>{
+ const f=fixture('census-qfr-margin-once');
+ const valid=admitted(f);
+ assert.equal(valid.approval.qfrSource.observedThrough,'2026-Q3');
+ for(const edit of [
+  x=>delete x.qfrSource,
+  x=>x.qfrSource.rawZipSha256='not-a-sha',
+  x=>x.qfrSource.sourceVersion='not-a-sha',
+  x=>x.qfrSource.sourceStoredAt='0',
+  x=>x.qfrSource.observedThrough='2026-Q2',
+ ]){
+  const next=fixture('census-qfr-margin-once');edit(next.approval);repin(next);
+  assert.throws(()=>admitted(next),/PUBLICATION_(QFR|MANIFEST)_/);
+ }
 });
 test('unique UUID, approval hash and operations are strictly validated',()=>{
  const f=fixture();f.request.requestId='pc-publication-not-a-uuid';
