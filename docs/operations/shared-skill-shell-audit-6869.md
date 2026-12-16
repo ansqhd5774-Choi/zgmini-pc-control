@@ -56,3 +56,20 @@ Prior canonical Product CMD records 12/12 match fixed tree by path and blob SHA;
 | scripts/iran-progress/IRAN_NEWS_R4B_D1_PUBLISH.cmd | 6bbec8ae1ab420131175d3acb3a2289f281cb86e | restricted single-item D1 publication |
 
 New fixed blob matches 8/8, full bodies retrieved, selected comments and keyword signals inspected; no full semantic effect proof. Product unique recorded CMD 25/57; Controller historical 14/19; shell evidence coverage 39/76 (51.32%), remaining 37 (32 Product CMD, 5 Controller VBS). MJS remains 3485/3485. No runtime tests or operational changes. Next: remaining Product CMD in fixed order and Controller VBS. Preserve retired Iran schedule policy; inventory does not authorize restoration.
+
+## Batch570 — eight Product CMD full-body static reviews
+
+| Product path | Fixed blob SHA | Static classification |
+|---|---|---|
+| scripts/iran-progress/IRAN_NEWS_R4_D1_PUBLISH.cmd | 9158dcf5386f95e09e148817df84d7fe8216edc8 | restricted historical one-item D1 publish; pinned download URL, prior receipt check, remote preflight, readback and uncertain-outcome stop; no per-download hash check in wrapper |
+| scripts/iran-progress/r4-readonly-audit.cmd | ef5b6cab0a4ea8d45bb06329f07e207898fec5a4 | domain read-only audit launcher; fixed runtime/database, TEMP log, exit propagation; callee effects not verified here |
+| scripts/iran-progress/r4-seven-day-shadow.cmd | 9b0f65d13ddb1f2269b1c060be3a91246af90e39 | domain shadow launcher; explicit mode allowlist and TEMP evidence; sample mode not assumed read-only |
+| scripts/pc-writer/ASSET_R10_1Y_HISTORY_D1_APPLY_R4.cmd | 82ae746daefd667f0bdef89b3b1380b6309017b0 | restricted archived history publication; isolated checkout, selected blob checks, dry-run, main HEAD recheck and no retry |
+| scripts/pc-writer/ASSET_R10_RAW_D1_APPLY_R2.cmd | 876be278defc67466eec8672e1ce63fb8ca674e6 | restricted raw publication; isolated checkout, selected blob checks, explicit single effect and no retry |
+| scripts/pc-writer/BIOTECH_CONTINUATION_R6.cmd | 3bc357df46fcf6f884accd65e7611cb8da8370de | domain candidate-save wrapper; installed source existence checks and exit propagation |
+| scripts/pc-writer/BIOTECH_R7_SCHEDULED.cmd | 7d9ef39f6aecb27acf76c26ce9cad8bb6161a236 | domain scheduled collect/publish wrapper; desktop log and exit propagation |
+| scripts/pc-writer/BIOTECH_R7_SCHEDULE_CHECK.cmd | 88795e6c15d3210346783c598a95c09c258bb5f7 | domain task query and last-run log collection; query success alone not proof of job success |
+
+New fixed blob matches 8/8, full returned bodies statically reviewed 8/8, no tests or operations executed. Reuse candidates are bounded input mode validation, approved runtime checks, exit propagation, isolated source validation and uncertain-effect stop; not the historical approval gates, fixed production paths, or publication wrappers themselves. Fixed log filenames may overwrite or collide; full task/log output needs sanitization review before generic reuse. These are design candidates, not proven runtime defects. Preserve retired Iran schedule policy; no restoration or execution authorized.
+
+Product CMD 33/57; Controller historical shell 14/19; combined shell evidence coverage 47/76 (61.84%), remaining 29 (24 CMD, 5 VBS). MJS 3485/3485; combined scoped coverage 3532/3561 (99.19%). This is source evidence coverage, not overall project or semantic effect certification. Next Batch571: remaining Product CMD in fixed order and Controller VBS.
