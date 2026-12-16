@@ -210,3 +210,6 @@ import './controller-7735-owner-prepare-readonly.test.mjs';
 
 // #7735 pinned source backup and backlog archive IO: Owner-CAS fail closed.
 import './controller-7735-fixed-archive-io.test.mjs';
+
+// #7735 independent desktop Owner admission, reserved CAS and durable ordered journal.
+import './controller-7735-owner-reservation.test.mjs';
