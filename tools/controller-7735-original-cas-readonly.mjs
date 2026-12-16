@@ -3,6 +3,7 @@
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
+import {inspect7735BacklogBytesReadonly} from './controller-7735-backlog-byte-readonly.mjs';
 
 const ORIGINAL='pc-update-77160000-0000-4000-8000-202612160001';
 const SUCCESSOR='pc-update-77160000-0000-4000-8000-202612160002';
@@ -53,11 +54,11 @@ function readPath(relative,root,readBytes,maxBytes){
  return readStable(W.join(root,...relative.split('/')),root,readBytes,maxBytes);
 }
 export function project7735OriginalCasEvidence({
- approvedPackage,requestLedger,effectClaim,backlog,host,
+ approvedPackage,requestLedger,effectClaim,host,backlogContent=inspect7735BacklogBytesReadonly(),
  successorRequestLedger,successorEffectClaim
 }={}){
  const pkg=parseJson(approvedPackage),request=parseJson(requestLedger),
-  effect=parseJson(effectClaim),state=parseJson(backlog),installed=parseJson(host);
+  effect=parseJson(effectClaim),installed=parseJson(host);
  const issue=pkg?.issue,rawText=pkg?.manifestRawBase64;
  let raw=null,manifest=null;
  try{
@@ -87,25 +88,10 @@ export function project7735OriginalCasEvidence({
   sha(request.fingerprint)&&typeof request.status==='string'&&/^[A-Z_]{2,40}$/.test(request.status);
  const effectValid=effectClaim?.state==='READ'&&effect?.schema==='ZGMINI_PC_MAINTENANCE_EFFECT_V1'&&
   effect.key===key&&effect.requestId===ORIGINAL&&effect.issueNumber===ORIGINAL_ISSUE&&effect.actor===OWNER;
- let backlogValid=false,backlogWindows=null,backlogOpenWindows=null,replayCount=null,
-  replaysTerminal=false;
- if(backlog?.state==='READ'&&state?.schema==='ZGMINI_PC_BACKLOG_V1'&&
-   state.requestId===ORIGINAL&&Array.isArray(state.windows)&&state.windows.length>=1&&
-   state.windows.length<=8&&state.replays&&typeof state.replays==='object'&&!Array.isArray(state.replays)){
-  const windows=state.windows;
-  backlogValid=windows.every(w=>{
-   const start=Date.parse(w?.pausedAt??'');
-   const end=w?.resumedAt==null?null:Date.parse(w.resumedAt);
-   return Number.isFinite(start)&&(end===null||(Number.isFinite(end)&&end>=start));
-  });
-  if(backlogValid){
-   backlogWindows=windows.length;
-   backlogOpenWindows=windows.filter(w=>w.resumedAt==null).length;
-   const rows=Object.entries(state.replays);
-   replayCount=rows.length;
-   replaysTerminal=rows.every(([k,v])=>/^\d{1,10}$/.test(k)&&validReplayState(v));
-  }
- }
+ const backlogValid=backlogContent?.status==='OBSERVED'&&sha(backlogContent.backlogSha256)&&
+  Number.isSafeInteger(backlogContent.closedWindows)&&backlogContent.closedWindows>=1&&
+  Number.isSafeInteger(backlogContent.replayCount)&&backlogContent.replayCount>=0&&
+  backlogContent.archiveAuthorized===false&&backlogContent.executionAuthorized===false;
  const hostValid=host?.state==='READ'&&installed?.controllerSourceSha===BEFORE&&
   installed.controllerFiles&&typeof installed.controllerFiles==='object'&&
   !Array.isArray(installed.controllerFiles)&&Object.keys(installed.controllerFiles).length>=1&&
@@ -142,9 +128,9 @@ export function project7735OriginalCasEvidence({
    sha256:effectClaim?.state==='READ'?effectClaim.sha256:null,
    effectKeySha256:key},
   backlog:{status:backlogValid?'OBSERVED':'UNVERIFIED',
-   sha256:backlog?.state==='READ'?backlog.sha256:null,
-   windows:backlogWindows,openWindows:backlogOpenWindows,
-   replayCount,replaysTerminal},
+   sha256:backlogValid?backlogContent.backlogSha256:null,
+   closedWindows:backlogValid?backlogContent.closedWindows:null,
+   replayCount:backlogValid?backlogContent.replayCount:null},
   host:{status:hostValid?'MATCHED':'UNVERIFIED',
    sha256:host?.state==='READ'?host.sha256:null,
    installedShaMatchesOriginal:hostValid},
@@ -177,12 +163,11 @@ export function inspect7735OriginalCasReadonly({readBytes=readFixedReadonlyBytes
   const requestLedger=readPath('requests/'+originalHash+'.json',MAINT,readBytes,131072);
   const effectClaim=key?readPath('requests/effect-'+effectKey+'.json',MAINT,readBytes,131072):
    {state:'UNVERIFIED'};
-  const backlog=readPath('backlog/'+ORIGINAL+'.json',MAINT,readBytes,131072);
   const host=readPath('host.json',CONTROL,readBytes,262144);
   const successorRequestLedger=readPath('requests/'+successorHash+'.json',MAINT,readBytes,131072);
   const successorEffectClaim=key?readPath('requests/effect-'+effectKey+'-successor-'+originalHash+'.json',MAINT,readBytes,131072):
    {state:'UNVERIFIED'};
   return project7735OriginalCasEvidence({approvedPackage,requestLedger,effectClaim,
-   backlog,host,successorRequestLedger,successorEffectClaim});
+   backlogContent:inspect7735BacklogBytesReadonly(),host,successorRequestLedger,successorEffectClaim});
  }catch{return unknown('ORIGINAL_CAS_FIXED_READ_FAILED');}
 }
