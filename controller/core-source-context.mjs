@@ -154,6 +154,42 @@ export function projectTechnicalEvidence(value){
    const allowed=['Ready','Running','Disabled','Queued','Unknown'];
    return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
   }
+  // Provider activity is a fixed local JSONL projection. Preserve only validated
+  // public DNS hostnames, fixed response-code keys and bounded counters; never
+  // pass through URLs, paths, request payloads or arbitrary host labels.
+  const providerParts=pointer.split('/');
+  const providerIndexValid=/^[0-9]+$/.test(providerParts[2]??'');
+  const providerHost=v=>typeof v==='string'&&/^(?=.{4,180}$)[a-z0-9-]+(?:\\.[a-z0-9-]+)+$/i.test(v)&&
+   !/(?:^|\\.)(?:localhost|local|internal|test|invalid)$/i.test(v)&&
+   !/^\\d+(?:\\.\\d+){3}$/.test(v);
+  const providerCount=v=>Number.isSafeInteger(v)&&v>=0&&v<=1000000000;
+  const providerBuckets=['ok2xx','client4xx','server5xx','networkError','quotaGuard','other'];
+  const providerCodes=/^(?:[1-5][0-9]{2}|NETWORK_ERROR|PROVIDER_QUOTA_GUARD)$/;
+  if(providerParts.length===4&&providerParts[1]==='hosts'&&providerIndexValid&&providerParts[3]==='host')
+   return providerHost(v)?v:(missing.push(pointer),undefined);
+  if(providerParts.length===4&&providerParts[1]==='hosts'&&providerIndexValid&&providerParts[3]==='monitoringState'){
+   const allowed=['normal','failed','unknown'];
+   return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
+  }
+  if(providerParts.length===4&&providerParts[1]==='hosts'&&providerIndexValid&&providerParts[3]==='lastOutcome'){
+   const allowed=['success','failure','mixed'];
+   return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
+  }
+  if(providerParts.length===4&&providerParts[1]==='hosts'&&providerIndexValid&&providerParts[3]==='lastRunRequests')
+   return providerCount(v)?v:(missing.push(pointer),undefined);
+  if(providerParts.length===5&&providerParts[1]==='hosts'&&providerIndexValid&&
+     ['statusCounts','lastRunResponses'].includes(providerParts[3])){
+   return providerBuckets.includes(providerParts[4])&&providerCount(v)?v:(missing.push(pointer),undefined);
+  }
+  if(providerParts.length===5&&providerParts[1]==='hosts'&&providerIndexValid&&providerParts[3]==='lastRunStatuses'){
+   return providerCodes.test(providerParts[4])&&providerCount(v)?v:(missing.push(pointer),undefined);
+  }
+  if(providerParts.length===3&&providerParts[1]==='http'){
+   const allowed=['normal','failed','unknown','total'];
+   return allowed.includes(providerParts[2])&&providerCount(v)?v:(missing.push(pointer),undefined);
+  }
+  if(['/hostsReturned','/omittedHosts'].includes(pointer))
+   return providerCount(v)?v:(missing.push(pointer),undefined);
   if(typeof v==='boolean')return v;
   if(typeof v==='number'&&Number.isFinite(v)&&numericKey(key))return v;
   if(typeof v==='string'){
