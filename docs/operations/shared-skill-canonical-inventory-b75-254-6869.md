@@ -3165,3 +3165,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1236/1309.
 - [Batch558 상세 원장](./shared-skill-new-paths-batch558-6869.md).
 - Writer config CAS, contract fixtures, Core drain/idle window and import availability tests. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch559
+
+- 전체 3436, MJS 3420, 비-MJS 16, Controller 1244, Product 2192.
+- MJS 3420/3,485 = 98.13%, 잔여 65. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1244/1309.
+- [Batch559 상세 원장](./shared-skill-new-paths-batch559-6869.md).
+- Writer independent receiver, insertion compatibility/preview, installer tests and legacy effect contract. Prior import findings retained; tests executed 0.
