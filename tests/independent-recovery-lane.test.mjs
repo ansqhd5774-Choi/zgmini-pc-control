@@ -1199,6 +1199,13 @@ test('#6705 postrelease checkpoint accepts matching unknown journal but not earl
  for(const stage of ['CLAIMED','STAGED','NEW_ORIGIN_VERIFIED','ROTATION_REQUESTED'])
   assert.equal(verifyCasPostreleaseCheckpoint({...evidence,journal:{...journal,stage}}),false);
 });
+test('#7144 READY2 unknown checkpoint requires exact post-release failure code',()=>{
+ const {evidence,journal}=postreleaseFixture();
+ const exact={...journal,status:'STATE_UNKNOWN',code:'INSTALL_POSTRELEASE_HEALTH_UNVERIFIED'};
+ assert.equal(verifyCasPostreleaseCheckpoint({...evidence,journal:exact}),true);
+ for(const code of ['INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED','INSTALL_GUARDIAN_ROTATION_REQUESTED','INTERNAL_UNKNOWN',null])
+  assert.equal(verifyCasPostreleaseCheckpoint({...evidence,journal:{...exact,code}}),false);
+});
 for(const [name,mutate] of [
  ['foreign transition',f=>f.ownerSha256='a'.repeat(64)],
  ['changed manifest',f=>f.manifestSha256='a'.repeat(64)],
