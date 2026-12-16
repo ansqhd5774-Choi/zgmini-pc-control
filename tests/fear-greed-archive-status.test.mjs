@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
-import {inspectFearGreedArchive,inspectSidecarSourceGate} from '../controller/fear-greed-archive-readonly.mjs';
+import {inspectFearGreedArchive,inspectSidecarSourceGate,SIDECAR_SOURCE_EXPECTED} from '../controller/fear-greed-archive-readonly.mjs';
 import {executeJob} from '../controller/engine.mjs';
 
 const policy=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url)));
@@ -509,4 +509,10 @@ test('changed script cannot contribute static last-run attribution',()=>{
   assert.deepEqual(r.ledgerOriginCandidates,[]);
   assert.deepEqual(r.sourceGuardCandidates,[]);
   assert.equal(r.matchingErrorSite,'NOT_CHECKED');
+});
+
+test('known installed Archive V3 source is recognized for static attribution only',()=>{
+ assert.ok(SIDECAR_SOURCE_EXPECTED['archive-run.mjs'].includes(
+  '894411dea16462c4ee305f7ec80102d81662063f5f76c8a8384f04977e860ac3'
+ ));
 });
