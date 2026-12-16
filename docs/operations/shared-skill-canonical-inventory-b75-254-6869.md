@@ -2989,3 +2989,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1060/1309.
 - [Batch536 상세 원장](./shared-skill-new-paths-batch536-6869.md).
 - CI Controller B policy, operator/host/receipt observations and write proof, Gitleaks, Native publisher and Oxlint. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch537
+
+- 전체 3260, MJS 3244, 비-MJS 16, Controller 1068, Product 2192.
+- MJS 3244/3,485 = 93.08%, 잔여 241. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1068/1309.
+- [Batch537 상세 원장](./shared-skill-new-paths-batch537-6869.md).
+- Oxlint fixtures, Zizmor, SEC archive coverage, installed proof and incident-specific Controller recovery/operator paths. Prior import findings retained; tests executed 0.
