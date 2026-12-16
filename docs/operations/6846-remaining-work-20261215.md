@@ -216,3 +216,14 @@
 - [ ] Use the new read-only Owner receipt and current fixed-byte CAS to determine eligibility; do not move files or alter Claim/lease until the separately reviewed archive adapter/transaction/authorization contract is established.
 
 **No Stage/Backlog move, deletion, Claim/lease mutation, Controller install, Runner stop, Task/schedule, DB/D1/Provider or production-data effect.** #7735 remains OPEN; overall 20/35 = 57.1%.
+
+## 2026-12-16 — #7735 lock-retention correction
+
+- [x] Merge PR #7776 Main `3c19cc6eac832747e89f82602b645b366f03d76b`; exact-head Intake / Development / Agent Handoff CI 3/3 SUCCESS.
+- [x] Require both Owner attestation and fresh held-lock readback before a pre-journal lock release is permitted.
+- [x] Retain the lock after unverified ownership/readback and after journal/partial archive uncertainty.
+- [ ] Build the actual Owner-only Stage/Backlog archive ports around an approved fixed archive manifest, same-volume atomic rename, byte/tree readback and retained recovery lease. Reuse existing maintenance resource contract; do not add a new lease name or bypass existing Controller maintenance lock.
+- [ ] Establish a separate exact archive-effect approval manifest/issue. The original #7726 Controller update approval does not itself authorize moving Stage/Backlog.
+- [ ] Obtain a fresh Windows Desktop Owner read-only CAS receipt on current Main before any effect request. No move/delete until the distinct archive approval and adapter preflight both pass.
+
+**No Stage/Backlog move, deletion, Claim/lease mutation, Controller install, Runner stop, Task/schedule, DB/D1/Provider or production-data effect.** #7735 remains OPEN; overall 20/35 = 57.1%.
