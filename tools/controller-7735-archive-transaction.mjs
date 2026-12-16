@@ -49,7 +49,7 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   'ARCHIVE_PLAN_UNVERIFIED');
  for(const name of ['observe','acquire','assertOwned','journal','archiveStage','archiveBacklog','verifyPost','release'])
   need(typeof ports[name]==='function','ARCHIVE_PORT_NOT_CONFIGURED');
- let held=false,started=false;
+ let held=false,ownerAttested=false,lockReadbackVerified=false,started=false;
  try{
   const before=prepare7735ArchivePlan(await ports.observe());
   need(before.status==='EVIDENCE_READY'&&
@@ -60,10 +60,12 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   // observation is required to see the lock as held. Treat an absent, foreign,
   // or ambiguous lock as drift. Never turn it off in the underlying runtime.
   need(await ports.assertOwned()===true,'ARCHIVE_OWNER_LOCK_UNVERIFIED');
+  ownerAttested=true;
   const lockedSnapshot=await ports.observe();
   need(lockedSnapshot?.local?.installLockHeld===true&&
    lockedSnapshot?.local?.installLockRecoveryRequired===false,
    'ARCHIVE_POSTLOCK_OWNER_READBACK_UNVERIFIED');
+  lockReadbackVerified=true;
   const locked=prepare7735ArchivePlan(lockedSnapshot,{ownerLockVerified:true});
   need(locked.status==='EVIDENCE_READY'&&
    JSON.stringify(locked.pinned)===JSON.stringify(plan.pinned),
@@ -108,6 +110,6 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
  }catch(error){
   throw fail(bounded(error));
  }finally{
-  if(held)await ports.release({retain:started});
+  if(held)await ports.release({retain:started||!ownerAttested||!lockReadbackVerified});
  }
 }
