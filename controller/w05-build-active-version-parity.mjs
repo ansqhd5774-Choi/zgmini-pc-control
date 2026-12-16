@@ -96,11 +96,13 @@ export async function inspectW05BuildActiveParity(dataRoot,expectedSha,{
  const observed=await observeW05BuildActiveCandidate({
   expectedSha,githubFetch,cloudflareRead:read
  });
- const matched=observed.status==='MATCH';
+ // A structural candidate does not authenticate the check or deployment.
+ // Do not claim a verified MATCH or operational PASS until an independent
+ // source-and-deployment attestation exists in the approved PC read path.
  return Object.freeze({
-  status:matched?'PASS':'STATE_UNKNOWN',
-  code:matched?'CF_BUILD_ACTIVE_VERSION_MATCH_VERIFIED':'CF_BUILD_ACTIVE_VERSION_UNVERIFIED',
-  buildActiveVersionMatch:matched,
+  status:'STATE_UNKNOWN',
+  code:'CF_BUILD_ACTIVE_VERSION_UNVERIFIED',
+  buildActiveVersionMatch:false,
   comparisonOutcome:observed.status,
   verificationReason:observed.reason,
   sourceShaVerified:false,
