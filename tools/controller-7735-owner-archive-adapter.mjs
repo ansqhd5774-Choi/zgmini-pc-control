@@ -32,8 +32,11 @@ const CHECKOUT='E:/ZGmini/projects/zgmini-pc-control';
 const BACKUP=path.win32.join(CONTROL,'backups','controller-update-'+ID);
 const STAGE=path.win32.join(BACKUP,'stage');
 const BACKLOG=path.win32.join(MAINT,'backlog',ID+'.json');
-const ARCHIVE=path.win32.join(BACKUP,'drain-archive-v1');
-const ARCHIVE_STAGE=path.win32.join(ARCHIVE,'stage');
+// The archive is deliberately outside backups/controller-update-<id> so the
+// original BackupRoot can be moved atomically and be truly ABSENT for successor admission.
+const ARCHIVE=path.win32.join(CONTROL,'recovery-archives',ID,'drain-archive-v1');
+const ARCHIVE_BACKUP=path.win32.join(ARCHIVE,'backup-root');
+const ARCHIVE_STAGE=path.win32.join(ARCHIVE_BACKUP,'stage');
 const ARCHIVE_BACKLOG=path.win32.join(ARCHIVE,'backlog.json');
 const JOURNAL=path.win32.join(ARCHIVE,'transaction.jsonl');
 const APPROVAL_FILE=path.win32.join(CHECKOUT,...APPROVAL_REL.split('/'));
@@ -96,6 +99,19 @@ function safeDirectory(dir,root){
  need(real.toLowerCase().startsWith(base.toLowerCase()+path.win32.sep.toLowerCase()),
   'ARCHIVE_DIRECTORY_REALPATH_UNSAFE');
  return fs.readdirSync(dir);
+}
+function ensureSafeDirectoryTree(dir,root){
+ const parts=pathParts(root,dir);
+ let current=path.win32.resolve(root);
+ for(const part of parts){
+  current=path.win32.join(current,part);
+  try{safeDirectory(current,root);}
+  catch(error){
+   if(error?.code!=='ENOENT')throw error;
+   fs.mkdirSync(current,{recursive:false});
+   safeDirectory(current,root);
+  }
+ }
 }
 function inspectStageAt(root){
  safeDirectory(root,CONTROL);
@@ -253,6 +269,9 @@ function archivedBacklogProof(){
  return project7735BacklogBytes(bytes);
 }
 function archivedEvidence(approval){
+ const backupEntries=safeDirectory(ARCHIVE_BACKUP,CONTROL).sort();
+ need(JSON.stringify(backupEntries)===JSON.stringify(['stage']),
+  'ARCHIVE_BACKUP_LAYOUT_INVALID');
  const stage=inspectStageAt(ARCHIVE_STAGE);
  need(stage.rows.length===approval.expectedStageFileCount&&
   stage.treeSha256===approval.expectedStageTreeSha256&&
@@ -275,10 +294,12 @@ function assertOriginalLedgerStill(pinned){
 }
 function fixedPathsAbsent(){
  const artifacts=readMaintenanceRecoveryStatus(ID).artifacts;
+ const states=artifacts?.artifacts;
  return artifacts?.status==='OBSERVED'&&
-  artifacts.artifacts?.stageRoot==='ABSENT'&&
-  artifacts.artifacts?.stagedHost==='ABSENT'&&
-  artifacts.backlog?.file==='ABSENT';
+  ['backupRoot','stageRoot','snapshotRoot','stagedHost','originalHost',
+   'protectedBefore','previousHost'].every(k=>states?.[k]==='ABSENT')&&
+  artifacts.backlog?.file==='ABSENT'&&
+  artifacts.lease?.directory==='ABSENT';
 }
 function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecords:0}}){
  let lock=null,initialProtection=null,originalLedgerDigest=null;
@@ -367,7 +388,8 @@ function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecord
    need(['PREPARED','STAGE_ARCHIVED','BACKLOG_ARCHIVED','COMPLETE'].includes(step),
     'ARCHIVE_JOURNAL_STEP_INVALID');
    const existed=fs.existsSync(JOURNAL);
-   if(!existed)fs.mkdirSync(ARCHIVE,{recursive:false});
+   if(!existed)ensureSafeDirectoryTree(ARCHIVE,CONTROL);
+   else safeDirectory(ARCHIVE,CONTROL);
    if(existed){
     const st=fs.lstatSync(JOURNAL);
     need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<65536,
@@ -383,16 +405,25 @@ function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecord
    need(lock&&isLockOwned(),'ARCHIVE_STAGE_OWNER_MISSING');
    need(pinned.stageTree===approval.expectedStageTreeSha256&&
     pinned.stageHost===approval.expectedStageHostSha256,'ARCHIVE_STAGE_PLAN_MISMATCH');
-   need(!fs.existsSync(ARCHIVE_STAGE),'ARCHIVE_STAGE_TARGET_EXISTS');
+   need(!fs.existsSync(ARCHIVE_BACKUP),'ARCHIVE_STAGE_TARGET_EXISTS');
+   const backupEntries=safeDirectory(BACKUP,CONTROL).sort();
+   need(JSON.stringify(backupEntries)===JSON.stringify(['stage']),
+    'ARCHIVE_ORIGINAL_BACKUP_LAYOUT_INVALID');
    const source=inspectStageAt(STAGE);
    need(source.treeSha256===pinned.stageTree&&
     source.hostSha256===pinned.stageHost,'ARCHIVE_STAGE_SOURCE_CHANGED');
-   fs.renameSync(STAGE,ARCHIVE_STAGE);
+   // Move the entire original BackupRoot, not just its stage child. This leaves
+   // no empty BackupRoot that could suppress the original B successor.
+   fs.renameSync(BACKUP,ARCHIVE_BACKUP);
    effects.renames++;
-   need(!fs.existsSync(STAGE),'ARCHIVE_STAGE_SOURCE_STILL_PRESENT');
+   need(!fs.existsSync(BACKUP),'ARCHIVE_ORIGINAL_BACKUP_ROOT_STILL_PRESENT');
+   const archivedLayout=safeDirectory(ARCHIVE_BACKUP,CONTROL).sort();
+   need(JSON.stringify(archivedLayout)===JSON.stringify(['stage']),
+    'ARCHIVE_BACKUP_LAYOUT_MISMATCH');
    const target=inspectStageAt(ARCHIVE_STAGE);
-   return {sourceAbsent:true,archiveByteVerified:
-    target.treeSha256===pinned.stageTree&&target.hostSha256===pinned.stageHost,
+   return {sourceAbsent:true,originalBackupRootAbsent:!fs.existsSync(BACKUP),
+    archiveByteVerified:target.treeSha256===pinned.stageTree&&
+     target.hostSha256===pinned.stageHost,
     archiveTreeSha256:target.treeSha256,archiveHostSha256:target.hostSha256};
   },
   archiveBacklog:async pinned=>{
@@ -420,6 +451,7 @@ function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecord
    const workflow=workflowState();
    return {
     originalStageAbsent:!fs.existsSync(STAGE),
+    originalBackupRootAbsent:!fs.existsSync(BACKUP),
     originalBacklogAbsent:!fs.existsSync(BACKLOG),
     archivedStageAndHostVerified:archived.stage.treeSha256===pinned.stageTree&&
      archived.stage.hostSha256===pinned.stageHost,
@@ -457,7 +489,8 @@ function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecord
    const cas=inspect7735OriginalCasReadonly({backlogContent:archived.backlog});
    const casSame=exactCas(cas,approval);
    const protectionSame=JSON.stringify(protectedSnapshot())===initialProtection;
-   return fixedPathsAbsent()&&recovery.actualControllerSha===BEFORE&&
+   return fixedPathsAbsent()&&!fs.existsSync(BACKUP)&&
+    recovery.actualControllerSha===BEFORE&&
     installedControllerVerified(recovery)&&protectionSame&&
     digest(Buffer.from(JSON.stringify(recovery.ledger??null)))===originalLedgerDigest&&
     casSame&&cas.requestLedger?.sha256===approval.originalRequestLedgerSha256&&
