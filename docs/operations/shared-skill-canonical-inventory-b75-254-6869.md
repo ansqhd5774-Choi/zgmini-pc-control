@@ -2213,3 +2213,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - MJS 2463/3,485 = 70.67%, 잔여 1022. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
 - [Batch439 상세 원장](./shared-skill-new-paths-batch439-6869.md).
 - Shared pure record contract, source hash binding, stored historical conflict rejection and retired overlay removal. Supplier restrictions preserved; historical paid contract is not authorization. Tests executed 0.
+
+## 최신 집계 — Batch440
+
+- 전체 2484, MJS 2468, 비-MJS 16, Controller 292, Product 2192.
+- MJS 2468/3,485 = 70.82%, 잔여 1017. 신규 5개, 중복 0, source double-fetch text/SHA 5/5 and pinned tree SHA recorded.
+- Product fixed-tree MJS coverage 2176/2176, remaining 0. Controller 292/1309, remaining 1017. Inventory coverage only.
+- [Batch440 상세 원장](./shared-skill-new-paths-batch440-6869.md).
+- Stored response freshness, source identity, publication timing and retired adapters. Supplier restrictions preserved. Tests executed 0.
