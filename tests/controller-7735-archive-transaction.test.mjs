@@ -81,11 +81,14 @@ test('missing or altered backlog proof refuses plan',()=>{
   assert.equal(prepare7735ArchivePlan(x).status,'BLOCKED');
  }
 });
-test('post-lock CAS is validated against the observed held lock, not a rewritten unlocked snapshot',async()=>{
- const x=snapshot();x.local.installLockHeld=true;
+test('post-lock CAS accepts only an attested active archive lease, never recovery-required',async()=>{
+ const x=snapshot();x.local.installLockHeld=true;x.local.installLockOwnerVerified=true;
+ x.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};
  assert.equal(prepare7735ArchivePlan(x).status,'BLOCKED');
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'EVIDENCE_READY');
  x.local.installLockRecoveryRequired=true;
+ assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'BLOCKED');
+ x.local.installLockRecoveryRequired=false;x.original.artifacts.lease.recoveryMarker='PRESENT';
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'BLOCKED');
 });
 
@@ -162,7 +165,11 @@ test('foreign or missing owner lock fails before any staging',async()=>{
  }
 });
 test('post-acquisition lock MUST be observable as held',async()=>{
- const p=ports(()=>snapshot());
+ const p=ports();const observe=p.observe;let n=0;
+ p.observe=async()=>{const x=await observe();if(++n===2){
+  x.local.installLockHeld=false;x.local.installLockOwnerVerified=false;
+  x.original.artifacts.lease={directory:'ABSENT',ownerFile:'ABSENT',recoveryMarker:'ABSENT'};
+ }return x;};
  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
   /ARCHIVE_POSTLOCK_OWNER_READBACK_UNVERIFIED/);
  assert.ok(!p.calls.includes('journal:PREPARED'));
