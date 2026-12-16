@@ -34,7 +34,8 @@ function Test-StaleSupervisorIdentity($Owner,$Process,[datetime]$Now) {
     if (!$Process.PSObject.Properties['ProcessId'] -or
         !$Process.PSObject.Properties['Name'] -or
         !$Process.PSObject.Properties['CreationDate']) {return $false}
-    if ($Process.ProcessId -isnot [int] -or $Process.ProcessId -ne [int]$Owner.pid) {return $false}
+    if (($Process.ProcessId -isnot [int] -and $Process.ProcessId -isnot [uint32]) -or
+        [long]$Process.ProcessId -ne [long]$Owner.pid) {return $false}
     if ($Process.Name -isnot [string] -or
         $Process.Name -cnotmatch '^[A-Za-z0-9_.-]{1,80}\.exe
 }
