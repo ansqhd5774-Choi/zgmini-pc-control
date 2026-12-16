@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Diagnose a missing deployed UI feature without duplicate source fixes or deployment",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "9cbd3508c3d533312266b0f5de54a9d5970c80d3",
+  "indexBlob": "7a7b5aa570e61919da122da0d92537cee860cfd3",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
@@ -169,5 +169,10 @@
     "scopeLimitations": [
       "UI-LIVE-DOM-CHECK-R1 only verified for fixed home provider popup; generic route coverage remains unverified."
     ]
+  },
+  "indexPinReview": {
+    "previousIndexBlob": "9cbd3508c3d533312266b0f5de54a9d5970c80d3",
+    "reviewedIndexBlob": "7a7b5aa570e61919da122da0d92537cee860cfd3",
+    "scope": "#7875 follow-up evidence and index scope metadata only; all 21 skill contracts and verification grades unchanged. Historical simulation pins preserved; no runtime verification or execution authorization."
   }
 }

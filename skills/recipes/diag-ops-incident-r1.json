@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Controller local health, execution route, and shared resource evidence: bounded initial triage",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "9cbd3508c3d533312266b0f5de54a9d5970c80d3",
+  "indexBlob": "7a7b5aa570e61919da122da0d92537cee860cfd3",
   "scope": {
     "includes": [
       "local watchdog and supervisor audit",
@@ -198,5 +198,10 @@
     "scopeLimitations": [
       "Four historical registered observations only; two diagnostic tracks are registered CANDIDATE and not executable in composition. No fresh incident diagnosis proved."
     ]
+  },
+  "indexPinReview": {
+    "previousIndexBlob": "9cbd3508c3d533312266b0f5de54a9d5970c80d3",
+    "reviewedIndexBlob": "7a7b5aa570e61919da122da0d92537cee860cfd3",
+    "scope": "#7875 follow-up evidence and index scope metadata only; all 21 skill contracts and verification grades unchanged. Historical simulation pins preserved; no runtime verification or execution authorization."
   }
 }
