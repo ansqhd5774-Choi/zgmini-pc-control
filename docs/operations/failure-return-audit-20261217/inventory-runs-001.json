@@ -1,0 +1,2035 @@
+{
+  "schema": "ZGMINI_FAILURE_AUDIT_INVENTORY_V1",
+  "cutoff": "2026-12-16T18:22:59Z",
+  "notes": "Latest run conclusion only; past attempts of successful runs not yet queried. Partition by date to avoid search result cap. First two pages per nonempty filter only; no job investigation except priority cases documented separately.",
+  "pages": [
+    {
+      "repo": "ansqhd5774-Choi/zgmini-pc-control",
+      "kind": "failure",
+      "page": 1,
+      "endpoint": "actions/runs?status=failure&created=%3C%3D2026-12-16T18%3A22%3A59Z&per_page=30&page=1",
+      "total": 2500,
+      "received": 30,
+      "rows": [
+        {
+          "id": 49870857054,
+          "created": "2026-12-16T18:22:01Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "fbdc08d6317307647ab920a7f9d7d7ed737bd044",
+          "workflow": ".github/workflows/independent-cas-source-tests.yml"
+        },
+        {
+          "id": 49868549227,
+          "created": "2026-12-16T18:11:17Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "de21e1736105fea4c774e3575b0cf68a043154e2",
+          "workflow": ".github/workflows/public-pc-failure-run-observation.yml"
+        },
+        {
+          "id": 49868545676,
+          "created": "2026-12-16T18:11:16Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "de21e1736105fea4c774e3575b0cf68a043154e2",
+          "workflow": ".github/workflows/public-pc-failure-run-observation.yml"
+        },
+        {
+          "id": 49867756689,
+          "created": "2026-12-16T18:07:36Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "6052f8342a123350cfeba1eab1f964edf2e025a1",
+          "workflow": ".github/workflows/public-pc-failure-run-observation.yml"
+        },
+        {
+          "id": 49862222756,
+          "created": "2026-12-16T17:41:08Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "ea8da4e893538fb4f9fde9d6d868cdf34884dc54",
+          "workflow": ".github/workflows/pc-process-inventory-readonly.yml"
+        },
+        {
+          "id": 49856930252,
+          "created": "2026-12-16T17:16:30Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "66ba92faa8d9caf611354ef26360282b04d3e21b",
+          "workflow": ".github/workflows/public-pc-failure-run-observation.yml"
+        },
+        {
+          "id": 49855416819,
+          "created": "2026-12-16T17:09:38Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "b68aeab0b1cf22114cfcaff9f44fb02684bf1e8e",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49855416736,
+          "created": "2026-12-16T17:09:38Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "b68aeab0b1cf22114cfcaff9f44fb02684bf1e8e",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49850922033,
+          "created": "2026-12-16T16:48:54Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "ccf10c7fe9a0b666b0c8f063810b84a28fdc6908",
+          "workflow": ".github/workflows/pc-process-inventory-readonly.yml"
+        },
+        {
+          "id": 49845763625,
+          "created": "2026-12-16T16:25:26Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "d318d3f9c269899e9bf8331e9dfa141885b596b3",
+          "workflow": ".github/workflows/public-pc-failure-run-observation.yml"
+        },
+        {
+          "id": 49842977323,
+          "created": "2026-12-16T16:12:54Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "a51963b6aeb0587112bbad7d7ddbcd4c9d2cb79a",
+          "workflow": ".github/workflows/controller-update-approval-preflight.yml"
+        },
+        {
+          "id": 49842946211,
+          "created": "2026-12-16T16:12:45Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "133f21bd6ef8089e7beecc26be092602fb914ff1",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49838004902,
+          "created": "2026-12-16T15:50:38Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "95dcc575745152d61b896fa718bf54fa0147db99",
+          "workflow": ".github/workflows/public-pc-failure-run-observation.yml"
+        },
+        {
+          "id": 49831651734,
+          "created": "2026-12-16T15:21:58Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "61f9ca903cbd10228dc558207756e37f2ba6ecbd",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49831585260,
+          "created": "2026-12-16T15:21:41Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "61f9ca903cbd10228dc558207756e37f2ba6ecbd",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49831492832,
+          "created": "2026-12-16T15:21:16Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "31ff39acdd919b9ffc50d8dfa628ea9fe7d5c55c",
+          "workflow": ".github/workflows/controller-update-approval-preflight.yml"
+        },
+        {
+          "id": 49831123891,
+          "created": "2026-12-16T15:19:38Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "1d3ad8ec94466eb937c051345e635a5331fa12b1",
+          "workflow": ".github/workflows/controller-update-approval-preflight.yml"
+        },
+        {
+          "id": 49829184056,
+          "created": "2026-12-16T15:11:00Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "55b0ed04606a8ddae86189cb182868a60e04f33e",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49829066029,
+          "created": "2026-12-16T15:10:29Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "c18e86146a2aebcf15ebc2aad63a6004298d803c",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49829066061,
+          "created": "2026-12-16T15:10:29Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "c18e86146a2aebcf15ebc2aad63a6004298d803c",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49826382381,
+          "created": "2026-12-16T14:58:29Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "f16cedad09611818ffa262a8210c7405702f5a57",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49826324081,
+          "created": "2026-12-16T14:58:13Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "f16cedad09611818ffa262a8210c7405702f5a57",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49826272996,
+          "created": "2026-12-16T14:57:58Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "7448e8c62576cdef7803ba4c9d17c9ea01d6fe9d",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49826272978,
+          "created": "2026-12-16T14:57:58Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "7448e8c62576cdef7803ba4c9d17c9ea01d6fe9d",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49825745947,
+          "created": "2026-12-16T14:55:30Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "e7dd5629c419a7af7d55591a25ef883f1f87cd41",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49813411716,
+          "created": "2026-12-16T13:56:50Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "d2e90c589b88713c827df55d9bac5e43b8d35013",
+          "workflow": ".github/workflows/agent-handoff-pc-failure-intake.yml"
+        },
+        {
+          "id": 49813347379,
+          "created": "2026-12-16T13:56:25Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "d2e90c589b88713c827df55d9bac5e43b8d35013",
+          "workflow": ".github/workflows/public-writer-b-run-observation.yml"
+        },
+        {
+          "id": 49813333203,
+          "created": "2026-12-16T13:56:21Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "d2e90c589b88713c827df55d9bac5e43b8d35013",
+          "workflow": ".github/workflows/pc-job.yml"
+        },
+        {
+          "id": 49811690490,
+          "created": "2026-12-16T13:48:02Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "dc2f579d7954c9bea1b77cdfb97187f5dfdb507f",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49811611892,
+          "created": "2026-12-16T13:47:38Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "1517c0cbd5986d7959ea96f13ce40039cd95740e",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini-pc-control",
+      "kind": "failure",
+      "page": 2,
+      "endpoint": "actions/runs?status=failure&created=%3C%3D2026-12-16T18%3A22%3A59Z&per_page=30&page=2",
+      "total": 2500,
+      "received": 30,
+      "rows": [
+        {
+          "id": 49811555281,
+          "created": "2026-12-16T13:47:20Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "1517c0cbd5986d7959ea96f13ce40039cd95740e",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49811478907,
+          "created": "2026-12-16T13:46:56Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "99a5791078dce8c9e39b7b40a32f6e264198ae00",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49803048430,
+          "created": "2026-12-16T13:03:23Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "1301a0dc2c989984a14c369a128fc961437bc700",
+          "workflow": ".github/workflows/native-release-comparison-ci.yml"
+        },
+        {
+          "id": 49800959432,
+          "created": "2026-12-16T12:52:05Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "56d4400427e9cb32c7fcb2f7446d7a653334ca58",
+          "workflow": ".github/workflows/pc-job.yml"
+        },
+        {
+          "id": 49786176751,
+          "created": "2026-12-16T11:29:27Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "534e84d82ddf34943c3cdd8a2d4b8fb7b3d54bf2",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49785912070,
+          "created": "2026-12-16T11:27:54Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "534e84d82ddf34943c3cdd8a2d4b8fb7b3d54bf2",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49785779292,
+          "created": "2026-12-16T11:27:07Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "534e84d82ddf34943c3cdd8a2d4b8fb7b3d54bf2",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49785519520,
+          "created": "2026-12-16T11:25:38Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "63ef91d5d41c143a96b3bb6d6dea7b3c290bf679",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49785060159,
+          "created": "2026-12-16T11:23:04Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "d0a13e6c0f9f7a5a648806f32338714f64ba5695",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49784516827,
+          "created": "2026-12-16T11:20:07Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "a06ad0ed864f32cb6c72f04dbcae771cbc6d9adf",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49782650289,
+          "created": "2026-12-16T11:09:42Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "7b8c187918448e619f4e0cc9797d1945b1953fb6",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49781106014,
+          "created": "2026-12-16T11:01:14Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "3187b0bf37d86e6cf262f6f2cf0b6051dbedb133",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        },
+        {
+          "id": 49774917201,
+          "created": "2026-12-16T10:26:45Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "78e3bd354c91b8e8eefcd986456f54f34ed95fe0",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49774829366,
+          "created": "2026-12-16T10:26:16Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "e349aa3c2535b0ace7527562267158f3d5b34421",
+          "workflow": ".github/workflows/agent-handoff-pr-evidence.yml"
+        },
+        {
+          "id": 49770869095,
+          "created": "2026-12-16T10:04:59Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "9f7ae13c0dbeef6da3c697a19e3eb7694ce97006",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49770653134,
+          "created": "2026-12-16T10:03:48Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "398f45079bcda4f8b047bdec0368f96412251a41",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49770311228,
+          "created": "2026-12-16T10:01:54Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "ff88b2517f2c80f88e3a7b3bea9e696837ebff83",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49769792681,
+          "created": "2026-12-16T09:59:10Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "b0d287137952a83ee877d1bb0fbff48393c449ab",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49769752304,
+          "created": "2026-12-16T09:58:56Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "b0d287137952a83ee877d1bb0fbff48393c449ab",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49769701450,
+          "created": "2026-12-16T09:58:39Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "b0d287137952a83ee877d1bb0fbff48393c449ab",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49769684312,
+          "created": "2026-12-16T09:58:34Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "0ca2776a59e38fa15a8026c44836a1504cee9032",
+          "workflow": ".github/workflows/agent-handoff-pr-evidence.yml"
+        },
+        {
+          "id": 49769661900,
+          "created": "2026-12-16T09:58:25Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "c7e312655bc2dd92d53d6ce1ab6c1cd5cb5f8252",
+          "workflow": ".github/workflows/agent-handoff-pr-evidence.yml"
+        },
+        {
+          "id": 49769632603,
+          "created": "2026-12-16T09:58:15Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "a7a427d0da08e8485c1ead0fce2f3845c5d104e8",
+          "workflow": ".github/workflows/agent-handoff-pr-evidence.yml"
+        },
+        {
+          "id": 49768404106,
+          "created": "2026-12-16T09:51:26Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "34ab701a599906fdf4fb6ccba4736283a33c96c2",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49763084750,
+          "created": "2026-12-16T09:22:24Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "c4280f966fd4c3a918ca74a06a9d7abfb1473d89",
+          "workflow": ".github/workflows/public-pc-failure-run-observation.yml"
+        },
+        {
+          "id": 49760078753,
+          "created": "2026-12-16T09:06:06Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "e4d7acf02ca2ffdc738537ce306dede652de8653",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        },
+        {
+          "id": 49758554016,
+          "created": "2026-12-16T08:57:31Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "8ca33fb2f7198c39dbeaad752ae1fa1240496c77",
+          "workflow": ".github/workflows/pc-process-inventory-readonly.yml"
+        },
+        {
+          "id": 49749271818,
+          "created": "2026-12-16T08:02:17Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "8535b43e342b7520c538fa438d85f5ce606e8b52",
+          "workflow": ".github/workflows/public-pc-failure-run-observation.yml"
+        },
+        {
+          "id": 49744022589,
+          "created": "2026-12-16T07:28:16Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "5dd8f4beea879aaac7662bfb274067cace8fd53b",
+          "workflow": ".github/workflows/public-intake-regression-observer.yml"
+        },
+        {
+          "id": 49743768658,
+          "created": "2026-12-16T07:26:33Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "a96ab29bae3f327ec1eb57e1835eb36b20480443",
+          "workflow": ".github/workflows/intake-focused-regression.yml"
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini-pc-control",
+      "kind": "cancelled",
+      "page": 1,
+      "endpoint": "actions/runs?status=cancelled&created=%3C%3D2026-12-16T18%3A22%3A59Z&per_page=30&page=1",
+      "total": 2500,
+      "received": 30,
+      "rows": [
+        {
+          "id": 49811500361,
+          "created": "2026-12-16T13:47:03Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "61e266d23d672d55f708f492f54ab494e82c6227",
+          "workflow": ".github/workflows/development-lifecycle.yml"
+        },
+        {
+          "id": 49811478865,
+          "created": "2026-12-16T13:46:56Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "99a5791078dce8c9e39b7b40a32f6e264198ae00",
+          "workflow": ".github/workflows/development-lifecycle.yml"
+        },
+        {
+          "id": 49743955892,
+          "created": "2026-12-16T07:27:49Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "b7806f6a10b03d116a85935b3b87a41ff95faf73",
+          "workflow": ".github/workflows/controller-d05-source-readonly-tests.yml"
+        },
+        {
+          "id": 49743955694,
+          "created": "2026-12-16T07:27:49Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "b7806f6a10b03d116a85935b3b87a41ff95faf73",
+          "workflow": ".github/workflows/controller-audit-contract-source-tests.yml"
+        },
+        {
+          "id": 49743955775,
+          "created": "2026-12-16T07:27:49Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "b7806f6a10b03d116a85935b3b87a41ff95faf73",
+          "workflow": ".github/workflows/cnn-sidecar-b-public-source-ci.yml"
+        },
+        {
+          "id": 49743955898,
+          "created": "2026-12-16T07:27:49Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "b7806f6a10b03d116a85935b3b87a41ff95faf73",
+          "workflow": ".github/workflows/automation-status-readonly-source-tests.yml"
+        },
+        {
+          "id": 49743595549,
+          "created": "2026-12-16T07:25:24Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "f03da92adceffc206e6afc6f9852c250f33530aa",
+          "workflow": ".github/workflows/controller-audit-contract-source-tests.yml"
+        },
+        {
+          "id": 49743595698,
+          "created": "2026-12-16T07:25:24Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "f03da92adceffc206e6afc6f9852c250f33530aa",
+          "workflow": ".github/workflows/controller-d05-source-readonly-tests.yml"
+        },
+        {
+          "id": 49743595631,
+          "created": "2026-12-16T07:25:24Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "f03da92adceffc206e6afc6f9852c250f33530aa",
+          "workflow": ".github/workflows/cnn-sidecar-b-public-source-ci.yml"
+        },
+        {
+          "id": 49743595632,
+          "created": "2026-12-16T07:25:24Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "f03da92adceffc206e6afc6f9852c250f33530aa",
+          "workflow": ".github/workflows/automation-status-readonly-source-tests.yml"
+        },
+        {
+          "id": 49743578377,
+          "created": "2026-12-16T07:25:17Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "afcc15b588184e65de84317f92d68fe3731dc59c",
+          "workflow": ".github/workflows/cnn-sidecar-b-public-source-ci.yml"
+        },
+        {
+          "id": 49743578297,
+          "created": "2026-12-16T07:25:17Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "afcc15b588184e65de84317f92d68fe3731dc59c",
+          "workflow": ".github/workflows/controller-d05-source-readonly-tests.yml"
+        },
+        {
+          "id": 49743578327,
+          "created": "2026-12-16T07:25:17Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "afcc15b588184e65de84317f92d68fe3731dc59c",
+          "workflow": ".github/workflows/automation-status-readonly-source-tests.yml"
+        },
+        {
+          "id": 49743578306,
+          "created": "2026-12-16T07:25:17Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "afcc15b588184e65de84317f92d68fe3731dc59c",
+          "workflow": ".github/workflows/controller-audit-contract-source-tests.yml"
+        },
+        {
+          "id": 49736004042,
+          "created": "2026-12-16T06:34:16Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "ffe49833d7172717ad72aa16d70e498d237e6b33",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49727443934,
+          "created": "2026-12-16T05:33:44Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "7d01681328082b7f826c7c9ad32ff2be07bf5902",
+          "workflow": ".github/workflows/w05-publication-public-source-ci.yml"
+        },
+        {
+          "id": 49727443957,
+          "created": "2026-12-16T05:33:44Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "7d01681328082b7f826c7c9ad32ff2be07bf5902",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49727443863,
+          "created": "2026-12-16T05:33:44Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "7d01681328082b7f826c7c9ad32ff2be07bf5902",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        },
+        {
+          "id": 49727420814,
+          "created": "2026-12-16T05:33:34Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "ea5259ad55b712380a191eeed4cb99a07b33f25f",
+          "workflow": ".github/workflows/public-source-ci-windows-migration-tests.yml"
+        },
+        {
+          "id": 49727420688,
+          "created": "2026-12-16T05:33:34Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "ea5259ad55b712380a191eeed4cb99a07b33f25f",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        },
+        {
+          "id": 49727420753,
+          "created": "2026-12-16T05:33:34Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "ea5259ad55b712380a191eeed4cb99a07b33f25f",
+          "workflow": ".github/workflows/w05-publication-public-source-ci.yml"
+        },
+        {
+          "id": 49727420663,
+          "created": "2026-12-16T05:33:34Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "ea5259ad55b712380a191eeed4cb99a07b33f25f",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49727411307,
+          "created": "2026-12-16T05:33:29Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "66ef8b90cd469afe38babb359ddb7b359aeaa128",
+          "workflow": ".github/workflows/w05-publication-public-source-ci.yml"
+        },
+        {
+          "id": 49727411282,
+          "created": "2026-12-16T05:33:29Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "66ef8b90cd469afe38babb359ddb7b359aeaa128",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49727411347,
+          "created": "2026-12-16T05:33:29Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "66ef8b90cd469afe38babb359ddb7b359aeaa128",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        },
+        {
+          "id": 49727411265,
+          "created": "2026-12-16T05:33:29Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "66ef8b90cd469afe38babb359ddb7b359aeaa128",
+          "workflow": ".github/workflows/public-source-ci-windows-migration-tests.yml"
+        },
+        {
+          "id": 49712071054,
+          "created": "2026-12-16T03:41:17Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "99c94693b214cbe86eb4e6c13737fbc00b5561cd",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        },
+        {
+          "id": 49625556277,
+          "created": "2026-12-15T19:18:24Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "e59281c675a6491b303b08a81b4cb85c40ed937b",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49625556221,
+          "created": "2026-12-15T19:18:24Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "e59281c675a6491b303b08a81b4cb85c40ed937b",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        },
+        {
+          "id": 49613126258,
+          "created": "2026-12-15T18:17:59Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "3e6574da9512fe057fc6d3c139c51884234c1d7d",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini-pc-control",
+      "kind": "cancelled",
+      "page": 2,
+      "endpoint": "actions/runs?status=cancelled&created=%3C%3D2026-12-16T18%3A22%3A59Z&per_page=30&page=2",
+      "total": 2500,
+      "received": 30,
+      "rows": [
+        {
+          "id": 49591249389,
+          "created": "2026-12-15T16:35:43Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "e47dfbac99a494cf08eb09683f116e370905bd5e",
+          "workflow": ".github/workflows/automation-status-readonly-source-tests.yml"
+        },
+        {
+          "id": 49489268944,
+          "created": "2026-12-15T07:34:58Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "62a73db263daec82134958cc557c4797d881abc8",
+          "workflow": ".github/workflows/controller-d05-source-readonly-tests.yml"
+        },
+        {
+          "id": 49489058827,
+          "created": "2026-12-15T07:33:34Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6dac6b02d7b1f3a9c3e7916bf170a2355df2ae55",
+          "workflow": ".github/workflows/controller-d05-source-readonly-tests.yml"
+        },
+        {
+          "id": 49488985250,
+          "created": "2026-12-15T07:33:06Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "565dec1b171d99ae573f207724377dc79159ab99",
+          "workflow": ".github/workflows/controller-d05-source-readonly-tests.yml"
+        },
+        {
+          "id": 49333796175,
+          "created": "2026-12-14T16:22:07Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "16afbb436608f55044aec0cb77b2ee19168d1ede",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49314936096,
+          "created": "2026-12-14T14:55:27Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "301d138f5c052e0da755178e9b0b02ba77f19202",
+          "workflow": ".github/workflows/agent-handoff-pc-failure-intake.yml"
+        },
+        {
+          "id": 49267467273,
+          "created": "2026-12-14T10:40:47Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "c7607c0a2969de341e8422cd09c224af00f01027",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49263951776,
+          "created": "2026-12-14T10:20:55Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "dafe3e1f1337ea78bed15eba8cbf768315410930",
+          "workflow": ".github/workflows/cnn-sidecar-b-public-source-ci.yml"
+        },
+        {
+          "id": 49263951861,
+          "created": "2026-12-14T10:20:55Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "dafe3e1f1337ea78bed15eba8cbf768315410930",
+          "workflow": ".github/workflows/controller-d05-source-readonly-tests.yml"
+        },
+        {
+          "id": 49263951860,
+          "created": "2026-12-14T10:20:55Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "dafe3e1f1337ea78bed15eba8cbf768315410930",
+          "workflow": ".github/workflows/controller-audit-contract-source-tests.yml"
+        },
+        {
+          "id": 49263907906,
+          "created": "2026-12-14T10:20:41Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "8c7e10978f66325b86f5967e1768d28027a0c7ee",
+          "workflow": ".github/workflows/controller-d05-source-readonly-tests.yml"
+        },
+        {
+          "id": 49263908004,
+          "created": "2026-12-14T10:20:41Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "8c7e10978f66325b86f5967e1768d28027a0c7ee",
+          "workflow": ".github/workflows/cnn-sidecar-b-public-source-ci.yml"
+        },
+        {
+          "id": 49263908096,
+          "created": "2026-12-14T10:20:41Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "8c7e10978f66325b86f5967e1768d28027a0c7ee",
+          "workflow": ".github/workflows/controller-audit-contract-source-tests.yml"
+        },
+        {
+          "id": 49254783156,
+          "created": "2026-12-14T09:29:54Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "256907c59fc98378bc44724e99c4f7ee158c9a4d",
+          "workflow": ".github/workflows/cnn-sidecar-b-public-source-ci.yml"
+        },
+        {
+          "id": 49254783115,
+          "created": "2026-12-14T09:29:54Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "256907c59fc98378bc44724e99c4f7ee158c9a4d",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49254783049,
+          "created": "2026-12-14T09:29:54Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "256907c59fc98378bc44724e99c4f7ee158c9a4d",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        },
+        {
+          "id": 49254657087,
+          "created": "2026-12-14T09:29:11Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "43e6c9a77e7bcf45eadcd72f4fb1b22e2c64baa5",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        },
+        {
+          "id": 49254457554,
+          "created": "2026-12-14T09:28:04Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "438a570f25c9bc08105dbf0203db984b78c70f40",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49254457480,
+          "created": "2026-12-14T09:28:04Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "438a570f25c9bc08105dbf0203db984b78c70f40",
+          "workflow": ".github/workflows/controller-d05-source-readonly-tests.yml"
+        },
+        {
+          "id": 49254457646,
+          "created": "2026-12-14T09:28:04Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "438a570f25c9bc08105dbf0203db984b78c70f40",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        },
+        {
+          "id": 49254457669,
+          "created": "2026-12-14T09:28:04Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "438a570f25c9bc08105dbf0203db984b78c70f40",
+          "workflow": ".github/workflows/cnn-sidecar-b-public-source-ci.yml"
+        },
+        {
+          "id": 49254457440,
+          "created": "2026-12-14T09:28:04Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "438a570f25c9bc08105dbf0203db984b78c70f40",
+          "workflow": ".github/workflows/public-source-ci-windows-migration-tests.yml"
+        },
+        {
+          "id": 49253889705,
+          "created": "2026-12-14T09:24:54Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "c025587a212ffda29b0dd6cd915011f6eb73075b",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        },
+        {
+          "id": 49253889648,
+          "created": "2026-12-14T09:24:54Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "c025587a212ffda29b0dd6cd915011f6eb73075b",
+          "workflow": ".github/workflows/cnn-sidecar-b-public-source-ci.yml"
+        },
+        {
+          "id": 49253889752,
+          "created": "2026-12-14T09:24:54Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "c025587a212ffda29b0dd6cd915011f6eb73075b",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49253889647,
+          "created": "2026-12-14T09:24:54Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "c025587a212ffda29b0dd6cd915011f6eb73075b",
+          "workflow": ".github/workflows/controller-d05-source-readonly-tests.yml"
+        },
+        {
+          "id": 49253859225,
+          "created": "2026-12-14T09:24:44Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "a52ff16dc3e96e365c15bfe07172e726d70eb927",
+          "workflow": ".github/workflows/public-source-ci-windows-migration-tests.yml"
+        },
+        {
+          "id": 49253859354,
+          "created": "2026-12-14T09:24:44Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "a52ff16dc3e96e365c15bfe07172e726d70eb927",
+          "workflow": ".github/workflows/public-event-negative-contract-ci.yml"
+        },
+        {
+          "id": 49253858995,
+          "created": "2026-12-14T09:24:43Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "a52ff16dc3e96e365c15bfe07172e726d70eb927",
+          "workflow": ".github/workflows/cnn-sidecar-b-public-source-ci.yml"
+        },
+        {
+          "id": 49253858960,
+          "created": "2026-12-14T09:24:43Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "a52ff16dc3e96e365c15bfe07172e726d70eb927",
+          "workflow": ".github/workflows/pc-process-inventory-public-source-ci.yml"
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini-pc-control",
+      "kind": "timed_out",
+      "page": 1,
+      "endpoint": "actions/runs?status=timed_out&created=%3C%3D2026-12-16T18%3A22%3A59Z&per_page=30&page=1",
+      "total": 0,
+      "received": 0,
+      "rows": [],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini",
+      "kind": "failure",
+      "page": 1,
+      "endpoint": "actions/runs?status=failure&created=%3C%3D2026-12-16T18%3A22%3A59Z&per_page=30&page=1",
+      "total": 493,
+      "received": 30,
+      "rows": [
+        {
+          "id": 49869185963,
+          "created": "2026-12-16T18:14:15Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "2d5dccf6362e8d3d5d054eb5c79135acc72571c0",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49868472716,
+          "created": "2026-12-16T18:10:56Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "1b67d20436e6f96a7a2d5f7853162f3559317c35",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49866853179,
+          "created": "2026-12-16T18:03:22Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "1785beb113aac8eb235a2c009ecd50a69af9f044",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49865864162,
+          "created": "2026-12-16T17:58:41Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "3ca06ab7741fba73e3c79bd8efb1807700d8ca1d",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49811176049,
+          "created": "2026-12-16T13:45:24Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "0fd83dd3116b547be0da8a231ef03497d1d37e8f",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49761984817,
+          "created": "2026-12-16T09:16:24Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "4f91624f3f76709e668a6b3e86d5db3681aede7c",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49757389053,
+          "created": "2026-12-16T08:50:44Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "cb4aa1784a090c359f1c14312dc8a16690fcf162",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49739450575,
+          "created": "2026-12-16T06:58:07Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "d29acdea1cc458d53d525ff89d7d9b09d03e4d42",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49738672029,
+          "created": "2026-12-16T06:52:37Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "0106a5d3b2dc4f4feaf3b7c7344c1e290f6cdde4",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49726746905,
+          "created": "2026-12-16T05:28:40Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "6bb2ffb9d2876993baffd11932e8e861ecb4a5e8",
+          "workflow": ".github/workflows/economic-earnings-footer-readonly.yml"
+        },
+        {
+          "id": 49726611123,
+          "created": "2026-12-16T05:27:37Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "8d56f9700755194b6fd2c2299426ffa68c0aeb3c",
+          "workflow": ".github/workflows/economic-earnings-footer-readonly.yml"
+        },
+        {
+          "id": 49726611106,
+          "created": "2026-12-16T05:27:37Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "8d56f9700755194b6fd2c2299426ffa68c0aeb3c",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49725993476,
+          "created": "2026-12-16T05:23:09Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "872f46c89603e9af6473ce4a08495c423f450257",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49720196177,
+          "created": "2026-12-16T04:41:00Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "8fc2a7729e5d899827c0cb7884073dacf512d808",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49716921259,
+          "created": "2026-12-16T04:16:41Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "44fa654548e1a16ddd71f1431cf42df9f21ca79f",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49598143912,
+          "created": "2026-12-15T17:06:59Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "30a23cdb77f3066c2c2b94608df8c6910f1079c5",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49588527264,
+          "created": "2026-12-15T16:23:18Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "e535997150ff9836695ed0839551afe6826d0f65",
+          "workflow": ".github/workflows/w06-cnn-production-viewport-readonly.yml"
+        },
+        {
+          "id": 49588320948,
+          "created": "2026-12-15T16:22:22Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "c8132e83d623038b4c7c9697b0058d52258f8c2c",
+          "workflow": ".github/workflows/earnings-ui-viewport-readonly.yml"
+        },
+        {
+          "id": 49587902023,
+          "created": "2026-12-15T16:20:29Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "270bf262d9dcf825bec0530a466766bb1b69dc54",
+          "workflow": ".github/workflows/earnings-ui-viewport-readonly.yml"
+        },
+        {
+          "id": 49572831016,
+          "created": "2026-12-15T15:12:49Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "51f3fac204c426502da56a94129a1f4e2cbb3e40",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49535323675,
+          "created": "2026-12-15T12:01:58Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "0741e449f171ecf5d50acd739aee96ae1ff84d0e",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49468091556,
+          "created": "2026-12-15T05:04:56Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "f4486038c328370686399bea675ed2a706aee9d7",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49329475326,
+          "created": "2026-12-14T16:02:22Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "1dad228a01dffbf7a6596641e6737ef2e56c68cf",
+          "workflow": ".github/workflows/seo-production-health.yml"
+        },
+        {
+          "id": 49326891985,
+          "created": "2026-12-14T15:50:24Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "0a26d100dd37cef79e03a8c6d31a2b5a67834405",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49310290499,
+          "created": "2026-12-14T14:33:22Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "67eedf52d2deeb354cd867cc5cdb50a46e612de8",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49123522755,
+          "created": "2026-12-13T14:46:43Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "ce882f1b49e09315efded0681334b79d1bd26cdd",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49122929199,
+          "created": "2026-12-13T14:40:58Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "f48446a363a576ef155a3ddac0cac92ecf13386f",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49121133932,
+          "created": "2026-12-13T14:23:50Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "8813e418f499f078e3c6d4abf860b0e690a4b02f",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49113533817,
+          "created": "2026-12-13T13:09:15Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "d57766d781896c8cf19fb1e9ba66ecf4517319e3",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49106398736,
+          "created": "2026-12-13T11:55:05Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "70c65d9cbef506de593dc8e5dae634b69aa64b1f",
+          "workflow": ".github/workflows/node.js.yml"
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini",
+      "kind": "failure",
+      "page": 2,
+      "endpoint": "actions/runs?status=failure&created=%3C%3D2026-12-16T18%3A22%3A59Z&per_page=30&page=2",
+      "total": 493,
+      "received": 30,
+      "rows": [
+        {
+          "id": 48988539555,
+          "created": "2026-12-12T14:58:22Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "a7216f2faf7fe25052a320aa0516096d38637484",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48984872726,
+          "created": "2026-12-12T14:20:55Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "c2a7d75e7a2c0cb4ee626832caac4b1ae92f0c0e",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48982895639,
+          "created": "2026-12-12T14:00:48Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "5f0233691c582f698ad77167d3c3fff4c7b0ec12",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48981301601,
+          "created": "2026-12-12T13:43:46Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "233e977a0eb6ec906e59ba403a074b1833dce04e",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48978994221,
+          "created": "2026-12-12T13:19:19Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "a16e32bc3a74c41f8572e122f619c63b39c77109",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48978525713,
+          "created": "2026-12-12T13:14:22Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "d43020baa118dcbc157cc5c53e8705ae86e44aa8",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48977759353,
+          "created": "2026-12-12T13:06:06Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "7cb8bb2e71467f42e75b4d16ffcd3d993a7f25a9",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48809646008,
+          "created": "2026-12-11T15:06:01Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "fdbcf3a209819d13aafaac55bcae3cf64f8335a9",
+          "workflow": ".github/workflows/secret-scan.yml"
+        },
+        {
+          "id": 48736608662,
+          "created": "2026-12-11T07:28:30Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "a2d0dc53a53d647c731f9a3cbd50bba7334df8ba",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48733563677,
+          "created": "2026-12-11T07:06:09Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "6fdddba534060c358d4f0a82417f0d271c24649f",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48731673569,
+          "created": "2026-12-11T06:52:03Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "3d7ec3c4a1251e084e9f09c79bbd1e254c604354",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48728774404,
+          "created": "2026-12-11T06:30:03Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "f0742fffd655197134e78d554d2108381553e2e4",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48721011451,
+          "created": "2026-12-11T05:29:11Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "d1abb5f2381c0e7f84d6aff0f1afff4d529ead71",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48720400893,
+          "created": "2026-12-11T05:24:11Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "3557104d25b4d8570e882480fd86cecd570e7dbd",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48716669992,
+          "created": "2026-12-11T04:54:09Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "d49dc84f147ad649656d57181ec5f5ecd6a348e2",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48706311470,
+          "created": "2026-12-11T03:30:36Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "4477e466edd69858154dfeebaa420863a77a4e51",
+          "workflow": ".github/workflows/community-chat-browser.yml"
+        },
+        {
+          "id": 48705682472,
+          "created": "2026-12-11T03:25:32Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "b4d6cdbb9f652c30a225947d9b3b95195f5bad3e",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48705061964,
+          "created": "2026-12-11T03:20:36Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "5c3de881faed3fd243baf044401dda731b04c9b1",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48704611619,
+          "created": "2026-12-11T03:17:03Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "213d6d346fb7968550b93822b280e95f8b114e52",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48638879300,
+          "created": "2026-12-10T20:20:59Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "855e546efab4d49d37a5ba569652fb886a2ffef7",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48603979073,
+          "created": "2026-12-10T17:25:34Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "f292205108e7954b32c1d3666f3afbc4d79fbb80",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48603167839,
+          "created": "2026-12-10T17:22:13Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "6d5b33f16cffeb3ac5974620066ce59d7d93ec22",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48538634984,
+          "created": "2026-12-10T11:45:40Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "ba0fb88f9a5de6e826142b2c298f59ac6dd48138",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48536539826,
+          "created": "2026-12-10T11:33:12Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "c0bf98b1cd8788f77644d63bdbdbe37201e6767d",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48535372544,
+          "created": "2026-12-10T11:26:20Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "0edd333d5640e089ba216be14b0101883762afa7",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48487676639,
+          "created": "2026-12-10T06:28:51Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "635467ada176e093f442dc4a5136e44218b52177",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48487676584,
+          "created": "2026-12-10T06:28:51Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "635467ada176e093f442dc4a5136e44218b52177",
+          "workflow": ".github/workflows/community-chat-browser.yml"
+        },
+        {
+          "id": 48473557544,
+          "created": "2026-12-10T04:39:11Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "d27566592ecfe9fa86097a19131da08ed73591da",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48229367167,
+          "created": "2026-12-09T04:33:25Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "f8f8a12b7c98c49bcf6de83eedb04a4b1cc1ad38",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 48227365338,
+          "created": "2026-12-09T04:17:37Z",
+          "attempt": 1,
+          "conclusion": "failure",
+          "sha": "bbd7489cbc95ffe35a5b948deef87166c4cb5c8a",
+          "workflow": ".github/workflows/node.js.yml"
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini",
+      "kind": "cancelled",
+      "page": 1,
+      "endpoint": "actions/runs?status=cancelled&created=%3C%3D2026-12-16T18%3A22%3A59Z&per_page=30&page=1",
+      "total": 1093,
+      "received": 30,
+      "rows": [
+        {
+          "id": 49871006359,
+          "created": "2026-12-16T18:22:43Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6b6893e70bccc614d19bc4f3b4ec238d728b449d",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49871006354,
+          "created": "2026-12-16T18:22:43Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6b6893e70bccc614d19bc4f3b4ec238d728b449d",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49871006355,
+          "created": "2026-12-16T18:22:43Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6b6893e70bccc614d19bc4f3b4ec238d728b449d",
+          "workflow": ".github/workflows/secret-scan.yml"
+        },
+        {
+          "id": 49868437114,
+          "created": "2026-12-16T18:10:46Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6aa77605418b8aeb1b190226dadd419a1e297384",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49868437134,
+          "created": "2026-12-16T18:10:46Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6aa77605418b8aeb1b190226dadd419a1e297384",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49868437140,
+          "created": "2026-12-16T18:10:46Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6aa77605418b8aeb1b190226dadd419a1e297384",
+          "workflow": ".github/workflows/secret-scan.yml"
+        },
+        {
+          "id": 49868078905,
+          "created": "2026-12-16T18:09:07Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "67b955b04089f709361d43e577519c049a942ab0",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49868078944,
+          "created": "2026-12-16T18:09:07Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "67b955b04089f709361d43e577519c049a942ab0",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49868054603,
+          "created": "2026-12-16T18:09:00Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "356d5b1d3c08af74805ce2afc5dbf766e8fb5e4c",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49868054605,
+          "created": "2026-12-16T18:09:00Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "356d5b1d3c08af74805ce2afc5dbf766e8fb5e4c",
+          "workflow": ".github/workflows/secret-scan.yml"
+        },
+        {
+          "id": 49868054667,
+          "created": "2026-12-16T18:09:00Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "356d5b1d3c08af74805ce2afc5dbf766e8fb5e4c",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49867695295,
+          "created": "2026-12-16T18:07:19Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "3fe1e42ac8d6e0bcd7f18c5a983d1cdec4ab0a98",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49867695284,
+          "created": "2026-12-16T18:07:19Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "3fe1e42ac8d6e0bcd7f18c5a983d1cdec4ab0a98",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49867632805,
+          "created": "2026-12-16T18:07:01Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "2f28cadba7f6f4ef7cfcc83598b06fc5d82c2cc7",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49867633132,
+          "created": "2026-12-16T18:07:01Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "2f28cadba7f6f4ef7cfcc83598b06fc5d82c2cc7",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49867377376,
+          "created": "2026-12-16T18:05:50Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "aa31f198cca3d57a90f22fc625e14c356bf0b0bf",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49867377391,
+          "created": "2026-12-16T18:05:50Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "aa31f198cca3d57a90f22fc625e14c356bf0b0bf",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49867059366,
+          "created": "2026-12-16T18:04:21Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "0cabf5ce20bc335102090d88caeb8773fd4e8b17",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49867059232,
+          "created": "2026-12-16T18:04:21Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "0cabf5ce20bc335102090d88caeb8773fd4e8b17",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49866853202,
+          "created": "2026-12-16T18:03:22Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "1785beb113aac8eb235a2c009ecd50a69af9f044",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49866731908,
+          "created": "2026-12-16T18:02:48Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "d977818d256a70455b5ed55266dfd1212a1dfe0e",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49866731833,
+          "created": "2026-12-16T18:02:48Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "d977818d256a70455b5ed55266dfd1212a1dfe0e",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49866705853,
+          "created": "2026-12-16T18:02:41Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "931fc10c5cc2e6f64a6227415dffad9dd802b2e0",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49866705782,
+          "created": "2026-12-16T18:02:41Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "931fc10c5cc2e6f64a6227415dffad9dd802b2e0",
+          "workflow": ".github/workflows/secret-scan.yml"
+        },
+        {
+          "id": 49866705736,
+          "created": "2026-12-16T18:02:41Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "931fc10c5cc2e6f64a6227415dffad9dd802b2e0",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49866446703,
+          "created": "2026-12-16T18:01:27Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6ded249f1d64a7ff30b42f0825635bc34021faa2",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49866446851,
+          "created": "2026-12-16T18:01:27Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6ded249f1d64a7ff30b42f0825635bc34021faa2",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49865782571,
+          "created": "2026-12-16T17:58:16Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6c5eb2588024f3ba834a5281724abf6104b1478f",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49865782769,
+          "created": "2026-12-16T17:58:16Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6c5eb2588024f3ba834a5281724abf6104b1478f",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49863041047,
+          "created": "2026-12-16T17:45:02Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "18c19fe209fd1227a68f2a5c837a6bde0807d2e6",
+          "workflow": ".github/workflows/node.js.yml"
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini",
+      "kind": "cancelled",
+      "page": 2,
+      "endpoint": "actions/runs?status=cancelled&created=%3C%3D2026-12-16T18%3A22%3A59Z&per_page=30&page=2",
+      "total": 1093,
+      "received": 30,
+      "rows": [
+        {
+          "id": 49862753404,
+          "created": "2026-12-16T17:43:41Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "f0fcb057023624298e0ec513fa60b692f21780df",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49862753393,
+          "created": "2026-12-16T17:43:41Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "f0fcb057023624298e0ec513fa60b692f21780df",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49862675913,
+          "created": "2026-12-16T17:43:19Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "1ca74c79cb13f1ca574045d768bd94bf115354ae",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49862675863,
+          "created": "2026-12-16T17:43:19Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "1ca74c79cb13f1ca574045d768bd94bf115354ae",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49862635844,
+          "created": "2026-12-16T17:43:07Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "3d04cb89750932a7c1e361bd0723dfde7d8ddd62",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49862635681,
+          "created": "2026-12-16T17:43:07Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "3d04cb89750932a7c1e361bd0723dfde7d8ddd62",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49862635657,
+          "created": "2026-12-16T17:43:07Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "3d04cb89750932a7c1e361bd0723dfde7d8ddd62",
+          "workflow": ".github/workflows/secret-scan.yml"
+        },
+        {
+          "id": 49856688651,
+          "created": "2026-12-16T17:15:25Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6bf978a031e74cda86fb7b471ac4e1a6ca515d88",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49856688625,
+          "created": "2026-12-16T17:15:25Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "6bf978a031e74cda86fb7b471ac4e1a6ca515d88",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49856481328,
+          "created": "2026-12-16T17:14:28Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "144de26f7c5dd3cc1e1210a06f181b42773142af",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49856481277,
+          "created": "2026-12-16T17:14:28Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "144de26f7c5dd3cc1e1210a06f181b42773142af",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49856447219,
+          "created": "2026-12-16T17:14:19Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "f70e11b75e9843120a09f56e04159e1f6b2401e4",
+          "workflow": ".github/workflows/secret-scan.yml"
+        },
+        {
+          "id": 49856447081,
+          "created": "2026-12-16T17:14:18Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "f70e11b75e9843120a09f56e04159e1f6b2401e4",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49856447051,
+          "created": "2026-12-16T17:14:18Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "f70e11b75e9843120a09f56e04159e1f6b2401e4",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49856371334,
+          "created": "2026-12-16T17:13:57Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "3db1dbe66d107f0a160aef12bc5e0d68726ca8d5",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49856371306,
+          "created": "2026-12-16T17:13:57Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "3db1dbe66d107f0a160aef12bc5e0d68726ca8d5",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49856319972,
+          "created": "2026-12-16T17:13:43Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "9a639f5e5657d593df24327454591cebf56daf0a",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49856320412,
+          "created": "2026-12-16T17:13:43Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "9a639f5e5657d593df24327454591cebf56daf0a",
+          "workflow": ".github/workflows/secret-scan.yml"
+        },
+        {
+          "id": 49856320004,
+          "created": "2026-12-16T17:13:43Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "9a639f5e5657d593df24327454591cebf56daf0a",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49856032833,
+          "created": "2026-12-16T17:12:23Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "a96a525b40308bacacd7b0e582f57f93356c337d",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49856032758,
+          "created": "2026-12-16T17:12:23Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "a96a525b40308bacacd7b0e582f57f93356c337d",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49855463234,
+          "created": "2026-12-16T17:09:52Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "ed6c4b074fca73e315329f47f21f89f6eb62a1ff",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49855462680,
+          "created": "2026-12-16T17:09:52Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "ed6c4b074fca73e315329f47f21f89f6eb62a1ff",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49855403863,
+          "created": "2026-12-16T17:09:35Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "760c6963e64527c457d2b7e150fbb2d9594a2c0e",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49855403844,
+          "created": "2026-12-16T17:09:35Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "760c6963e64527c457d2b7e150fbb2d9594a2c0e",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49854941761,
+          "created": "2026-12-16T17:07:28Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "5c6c16c925770a2353fec1b39b77a0d87957ca2d",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49854941378,
+          "created": "2026-12-16T17:07:28Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "5c6c16c925770a2353fec1b39b77a0d87957ca2d",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49854828209,
+          "created": "2026-12-16T17:06:58Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "cba2db38c912a7f26f4a10957d451cf4fffeb42b",
+          "workflow": ".github/workflows/codeql-source.yml"
+        },
+        {
+          "id": 49854828230,
+          "created": "2026-12-16T17:06:58Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "cba2db38c912a7f26f4a10957d451cf4fffeb42b",
+          "workflow": ".github/workflows/node.js.yml"
+        },
+        {
+          "id": 49854408042,
+          "created": "2026-12-16T17:05:07Z",
+          "attempt": 1,
+          "conclusion": "cancelled",
+          "sha": "bd8e55c557d6ddbda9e677b658c872eb63965501",
+          "workflow": ".github/workflows/codeql-source.yml"
+        }
+      ],
+      "status": "LISTED_NOT_INVESTIGATED"
+    },
+    {
+      "repo": "ansqhd5774-Choi/zgmini",
+      "kind": "timed_out",
+      "page": 1,
+      "endpoint": "actions/runs?status=timed_out&created=%3C%3D2026-12-16T18%3A22%3A59Z&per_page=30&page=1",
+      "total": 0,
+      "received": 0,
+      "rows": [],
+      "status": "LISTED_NOT_INVESTIGATED"
+    }
+  ]
+}
