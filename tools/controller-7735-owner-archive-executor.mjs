@@ -75,7 +75,19 @@ function verifyDesktop(){
   'ARCHIVE_DESKTOP_OWNER_ONLY');
  verifyRecoveryOperator(0,{sourceDesktopAncestry:true});
 }
+function verifyGitHubIdentity(){
+ const user=JSON.parse(execFileSync(GH,['api','user'],{
+  encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:1024*1024}));
+ const repository=JSON.parse(execFileSync(GH,['api','repos/'+REPO],{
+  encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:1024*1024}));
+ need(user?.login===OWNER&&user?.id===327938088&&
+  repository?.full_name===REPO&&repository?.id===1442936296&&
+  repository?.owner?.id===327938088&&!repository?.private,
+  'ARCHIVE_GITHUB_OWNER_IDENTITY_UNVERIFIED');
+ return true;
+}
 function verifyCheckout(){
+ verifyGitHubIdentity();
  const branch=execFileSync(GIT,['-C',REPO_ROOT,'branch','--show-current'],{encoding:'utf8'}).trim();
  const head=execFileSync(GIT,['-C',REPO_ROOT,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
  const remote=ghJson('commits/main').sha;
@@ -102,6 +114,9 @@ function verifyCheckout(){
 function loadApproval(){
  const bytes=fixedFile(path.join(REPO_ROOT,...APPROVAL_PATH.split('/')),65536);
  need(digest(bytes)===MANIFEST_SHA,'ARCHIVE_APPROVAL_BYTES_CHANGED');
+ const remote=execFileSync(GIT,['-C',REPO_ROOT,'show','HEAD:'+APPROVAL_PATH],{
+  encoding:'buffer',windowsHide:true,maxBuffer:65536});
+ need(Buffer.isBuffer(remote)&&remote.equals(bytes),'ARCHIVE_APPROVAL_MAIN_BLOB_MISMATCH');
  const approval=json(bytes);
  need(approval.schema==='ZGMINI_7735_ARCHIVE_APPROVAL_V1'&&
   approval.requestId===ID&&approval.sourceBranch==='main'&&
@@ -324,7 +339,7 @@ export async function execute7735OwnerArchive({
    initial.snapshot.local.installedSha===OLD,
    'ARCHIVE_INITIAL_CAS_UNVERIFIED');
   const plan=prepare7735ArchivePlan(initial.snapshot);
-  need(plan.status==='EVIDENCE_READY','ARCHIVE_PREFLIGHT_BLOCKED');
+  if(plan.status!=='EVIDENCE_READY')return fail(plan.code);
   const dynamicApproval=initial.approval;
   const verifyApproval=x=>{
    const staticKeys=Object.keys(staticApproval);
@@ -451,6 +466,7 @@ export async function prepare7735OwnerArchive({
   const initial=statusEvidence({ownerLockHeld:false});
   need(verifyCheckout()===sourceSha,'ARCHIVE_SOURCE_HEAD_CHANGED');
   const plan=prepare7735ArchivePlan(initial.snapshot);
+  if(plan.status!=='EVIDENCE_READY')return fail(plan.code);
   return Object.freeze({schema:'ZGMINI_7735_OWNER_ARCHIVE_PREPARE_V1',
    status:plan.status,code:plan.code,requestId:ID,issueNumber:ISSUE,
    stageFileCount:initial.stage.stageFileCount,
