@@ -737,14 +737,16 @@ const receiptSuffix=entry=>entry?.continuation?.revision===1?'-continuation-1':'
 // or a cleanly resumed waitForDrain timeout with fresh clean/absent readbacks
 // can qualify; unknown is never false.
 export function verifiedUntouchedControllerSuccessor({previous,current,priorRequest,priorIssueNumber,priorFailureCode,manifest}={}){
- const cleanBase=s=>s&&s.actualControllerSha===manifest?.installedSha&&s.controlSensitiveClean===true&&
+ const preBackupStageKeys=['backupRoot','stageRoot','stagedHost'];
+ const mutatingBackupKeys=['snapshotRoot','originalHost','protectedBefore','previousHost'];
+ const cleanCore=s=>s&&s.actualControllerSha===manifest?.installedSha&&s.controlSensitiveClean===true&&
   s.installLock?.held===false&&!s.installLock.recoveryRequired&&
   !['installedReadbackCode','ledgerReadbackCode','lockReadbackCode','artifactReadbackCode'].some(k=>s[k])&&
   s.artifacts?.status==='OBSERVED'&&s.artifacts.lease?.directory==='ABSENT'&&
-  ['backupRoot','stageRoot','snapshotRoot','stagedHost','originalHost','protectedBefore','previousHost']
-   .every(k=>s.artifacts.artifacts?.[k]==='ABSENT');
+  mutatingBackupKeys.every(k=>s.artifacts.artifacts?.[k]==='ABSENT');
  const l=previous?.ledger;
- const common=Boolean(cleanBase(previous)&&cleanBase(current)&&
+ const common=Boolean(cleanCore(previous)&&cleanCore(current)&&
+  preBackupStageKeys.every(k=>current.artifacts?.artifacts?.[k]==='ABSENT')&&
   current.artifacts?.backlog?.file==='ABSENT'&&current.ledger===null&&
   l?.schema==='ZGMINI_PC_UPDATE_RESULT_V1'&&l.requestId===priorRequest?.requestId&&
   l.issueNumber===priorIssueNumber&&l.status==='BLOCKED'&&l.phase==='BLOCKED'&&
@@ -754,12 +756,14 @@ export function verifiedUntouchedControllerSuccessor({previous,current,priorRequ
   l.fingerprint===sha256(JSON.stringify({issue:priorRequest,manifest,targetSha:manifest.targetSha})));
  if(!common)return false;
  const untouchedValidation=previous.artifacts.backlog?.file==='ABSENT'&&
+  preBackupStageKeys.every(k=>previous.artifacts.artifacts?.[k]==='ABSENT')&&
   l.substate==='PREVALIDATION_UNTOUCHED_VERIFIED'&&l.failureOperation==='validate'&&
   l.mutationStarted===false&&l.affectedScope==='REQUEST_ONLY';
  const previousBacklogClean=previous.artifacts.backlog?.file==='ABSENT'||
   (previous.artifacts.backlog?.file==='PRESENT'&&
    (previous.artifacts.backlog.openWindows==null||previous.artifacts.backlog.openWindows===0));
- const cleanDrainTimeout=previousBacklogClean&&
+ const previousStageBounded=preBackupStageKeys.every(k=>['ABSENT','PRESENT'].includes(previous.artifacts.artifacts?.[k]));
+ const cleanDrainTimeout=previousBacklogClean&&previousStageBounded&&
   l.code==='DRAIN_WAIT_TIMEOUT'&&l.failureOperation==='waitForDrain'&&
   l.mutationStarted===true&&l.affectedScope==='SHARED_INTAKE';
  return untouchedValidation||cleanDrainTimeout;

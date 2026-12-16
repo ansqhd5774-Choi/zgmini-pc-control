@@ -3095,16 +3095,18 @@ test('#6881 another named untouched validation rejection is not permanently pinn
  assert.equal(out.status,'SUCCEEDED',JSON.stringify(out));assert.equal(f.stats.applies,1);assert.deepEqual(fs.readFileSync(seeded.parentFile),before);
 });
 
-function drainTimeout7726(priorRequest,manifest,number,backlog={file:'PRESENT',windows:1,openWindows:0,replayCount:0}){
+function drainTimeout7726(priorRequest,manifest,number,backlog={file:'PRESENT',windows:1,openWindows:0,replayCount:0},stagedPresent=true){
  const ledger={schema:'ZGMINI_PC_UPDATE_RESULT_V1',requestId:priorRequest.requestId,issueNumber:number,status:'BLOCKED',phase:'BLOCKED',code:'DRAIN_WAIT_TIMEOUT',failureOperation:'waitForDrain',mutationStarted:true,affectedScope:'SHARED_INTAKE',intakePaused:false,workflowEnabled:true,installedShaBefore:manifest.installedSha,actualInstalledSha:manifest.installedSha,targetSha:manifest.targetSha,fingerprint:digest(JSON.stringify({issue:priorRequest,manifest,targetSha:manifest.targetSha}))};
  const current={actualControllerSha:manifest.installedSha,controlSensitiveClean:true,installLock:{held:false,recoveryRequired:false},artifacts:absent6881(),ledger:null};
- const previous={...structuredClone(current),artifacts:{...absent6881(),backlog},ledger};
+ const prevArtifacts=absent6881();
+ if(stagedPresent){prevArtifacts.artifacts.backupRoot='PRESENT';prevArtifacts.artifacts.stageRoot='PRESENT';prevArtifacts.artifacts.stagedHost='PRESENT';}
+ const previous={...structuredClone(current),artifacts:{...prevArtifacts,backlog},ledger};
  return {previous,current,priorRequest,priorIssueNumber:number,priorFailureCode:'DRAIN_WAIT_TIMEOUT',manifest};
 }
-test('#7731 cleanly resumed DRAIN_WAIT_TIMEOUT accepts Owner successor proof and rejects dirty/unclosed variants',()=>{
+test('#7731 cleanly resumed DRAIN_WAIT_TIMEOUT accepts Owner successor proof (including pre-backup staging) and rejects mutated/unverified variants',()=>{
  const {issue,manifest}=sampleRequest(),base=drainTimeout7726(issue,manifest,7726);
  assert.equal(verifiedUntouchedControllerSuccessor(base),true);
- assert.equal(verifiedUntouchedControllerSuccessor(drainTimeout7726(issue,manifest,7726,{file:'ABSENT'})),true);
+ assert.equal(verifiedUntouchedControllerSuccessor(drainTimeout7726(issue,manifest,7726,{file:'ABSENT'},false)),true);
  const rejectCases=[
   x=>x.previous.ledger.intakePaused=true,
   x=>x.previous.ledger.workflowEnabled=false,
@@ -3115,7 +3117,13 @@ test('#7731 cleanly resumed DRAIN_WAIT_TIMEOUT accepts Owner successor proof and
   x=>x.previous.artifacts.backlog={file:'PRESENT',windows:1,openWindows:1,replayCount:0},
   x=>x.previous.artifacts.backlog={file:'UNVERIFIED',windows:null,openWindows:null,replayCount:null},
   x=>x.current.artifacts.backlog={file:'PRESENT',windows:1,openWindows:0,replayCount:0},
-  x=>x.previous.artifacts.artifacts.stageRoot='PRESENT',
+  x=>x.current.artifacts.artifacts.stageRoot='PRESENT',
+  x=>x.previous.artifacts.artifacts.stageRoot='UNVERIFIED',
+  x=>delete x.previous.artifacts.artifacts.stagedHost,
+  x=>x.previous.artifacts.artifacts.snapshotRoot='PRESENT',
+  x=>x.previous.artifacts.artifacts.originalHost='PRESENT',
+  x=>x.previous.artifacts.artifacts.protectedBefore='PRESENT',
+  x=>x.previous.artifacts.artifacts.previousHost='PRESENT',
   x=>x.current.controlSensitiveClean=false,
  ];
  for(const mutate of rejectCases){const x=structuredClone(base);mutate(x);assert.equal(verifiedUntouchedControllerSuccessor(x),false,mutate.toString());}
