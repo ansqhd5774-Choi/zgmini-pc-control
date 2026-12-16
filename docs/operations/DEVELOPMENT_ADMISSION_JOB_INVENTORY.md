@@ -160,7 +160,7 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 
 ## 1st-pass Job-level results
 
-The matrix contains **115 Job rows across all 90 current workflow files**.
+The matrix contains **116 Job rows across all 91 current workflow files**.
 
 | Initial group | Jobs | Interpretation |
 |---|---:|---|
@@ -230,7 +230,7 @@ Baseline: `f92d61fc6cb04b95218cd20d8636eef10237316e`.
 - Private-only Jobs: **16**.
 - Mixed Private/Public Jobs: **35**.
 - Public-guard Jobs: **41**.
-- Jobs with no `repository.private == true` predicate: **64** (40 Public-guard plus 24 without either Private predicate).
+- Jobs with no `repository.private == true` predicate: **65** (41 Public-guard plus 24 without either Private predicate).
 
 The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every current Main Job, including the Provider Flags source CI, Public Migration audit workflow, Inflation19 Writer Source A Public Owner source CI, Public Event Negative Contract CI, and the fixed QFR R2 Public Owner one-shot B. PR #4921 removed the retired Wide Scout monitoring suite; its removed workflow/Job rows are not part of this baseline.
 
