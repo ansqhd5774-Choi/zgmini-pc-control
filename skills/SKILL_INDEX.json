@@ -61,7 +61,20 @@
       "verification": {
         "status": "CANDIDATE",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/113#issuecomment-6602437136",
-        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+        "evidenceNote": "Historical JSON/TXT scalar pair matches. Six-line dispatcher branch identical at pinned source; surrounding file differs. Dependency and installed-version compatibility not certified.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/41626464872-1-seat-5.json",
+            "jsonBlob": "91f010abee2629b32f15fc339190d4d2a3c7f967",
+            "txtPath": "results/41626464872-1-seat-5.txt",
+            "txtBlob": "f9d2f511c64c804ff5287e05a9b0edb48bb6f3c6",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "e38c6acd1643e284df157905ce77838298163dbc",
+          "registeredSourceCompatibility": "UNVERIFIED",
+          "status": "HISTORICAL_SCOPE_ONLY"
+        }
       },
       "composition": {
         "canRunInParallel": false,
@@ -128,7 +141,20 @@
       "verification": {
         "status": "CANDIDATE",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6085#issuecomment-7453510380",
-        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+        "evidenceNote": "Historical standalone process-inventory schema; four common scalars match; operation and execution SHA absent. Not proof of registered dispatcher execution.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/pc-process-inventory-47621601964-1-operating.json",
+            "jsonBlob": "b422550229d930e1eb47a4a964061aa2bf559386",
+            "txtPath": "results/pc-process-inventory-47621601964-1-operating.txt",
+            "txtBlob": "fae5e32743115783028e07dfa1451aec4376c575",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": null,
+          "registeredSourceCompatibility": "UNVERIFIED",
+          "status": "HISTORICAL_SCOPE_ONLY"
+        }
       },
       "composition": {
         "canRunInParallel": false,
@@ -195,7 +221,14 @@
       "verification": {
         "status": "CANDIDATE",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6107#issuecomment-7455200877",
-        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+        "evidenceNote": "Historical redacted independent A PASS comment only. Handler blob differs at pinned source; private result pair not recovered.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": null,
+          "actualExecutionSha": "801fdd5c223855b8866f18e113edb4c3d43c9b06",
+          "registeredSourceCompatibility": "UNVERIFIED",
+          "status": "HISTORICAL_SCOPE_ONLY"
+        }
       },
       "composition": {
         "canRunInParallel": false,
@@ -262,7 +295,20 @@
       "verification": {
         "status": "CANDIDATE",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4010#issuecomment-7199127084",
-        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+        "evidenceNote": "Seven scalars match; historical static launcher trace only; handler blob differs.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/45867543323-1-seat-2.json",
+            "jsonBlob": "b169dde97a44900ef4a4da0ec4090e3518a1af56",
+            "txtPath": "results/45867543323-1-seat-2.txt",
+            "txtBlob": "63315dbd85c297bde820499011586426f05ca1f4",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "182bb46f2838306ba40d8b4ec32bac40ab75b69a",
+          "registeredSourceCompatibility": "UNVERIFIED",
+          "status": "HISTORICAL_SCOPE_ONLY"
+        }
       },
       "composition": {
         "canRunInParallel": false,
@@ -329,7 +375,20 @@
       "verification": {
         "status": "CANDIDATE",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4096#issuecomment-7203566263",
-        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+        "evidenceNote": "Seven scalars match; inventoryTruncated=true, zero candidates, no runtime proof; handler blob differs.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/45896972985-1-seat-1.json",
+            "jsonBlob": "5527e05f636c251fd448a26071ba98d385670399",
+            "txtPath": "results/45896972985-1-seat-1.txt",
+            "txtBlob": "affc0cc9746409eaf3ea5638438179a7dd8c6e72",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "3c7d4cfefacf072fd35cb19706b352c64c5e4fd2",
+          "registeredSourceCompatibility": "UNVERIFIED",
+          "status": "HISTORICAL_SCOPE_ONLY"
+        }
       },
       "composition": {
         "canRunInParallel": false,
@@ -398,7 +457,20 @@
       "verification": {
         "status": "CANDIDATE",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6860#issuecomment-7644349411",
-        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+        "evidenceNote": "Seven scalars match; scoped preimage only; handler blob differs.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/48930540027-1-seat-5.json",
+            "jsonBlob": "2f24f359ba23af725f221f5a686e2c2c0a114eaf",
+            "txtPath": "results/48930540027-1-seat-5.txt",
+            "txtBlob": "1aa3e9b11760fb82294bf18782259d68f5649c0e",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "fd0b6ddaefcf3399efc9f6322f699216ad353bee",
+          "registeredSourceCompatibility": "UNVERIFIED",
+          "status": "HISTORICAL_SCOPE_ONLY"
+        }
       },
       "composition": {
         "canRunInParallel": false,
@@ -465,7 +537,20 @@
       "verification": {
         "status": "CANDIDATE",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6067#issuecomment-7451001926",
-        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+        "evidenceNote": "Seven public scalars match; result code redacted, historical Native observation is not business publication success; native handler blob differs.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/906067-1-seat-1.json",
+            "jsonBlob": "307c225a758ad0d0f5dc6e464329411238b463b1",
+            "txtPath": "results/906067-1-seat-1.txt",
+            "txtBlob": "384a5bead33e5005ffbeeb36f0c766d458be37fc",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "801fdd5c223855b8866f18e113edb4c3d43c9b06",
+          "registeredSourceCompatibility": "UNVERIFIED",
+          "status": "HISTORICAL_SCOPE_ONLY"
+        }
       },
       "composition": {
         "canRunInParallel": false,
