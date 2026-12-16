@@ -167,6 +167,8 @@ function workflowState(){
 function sourceCheckoutClean(){
  const head=git(['rev-parse','HEAD']).trim();
  need(SHA40.test(head),'ARCHIVE_SOURCE_HEAD_UNVERIFIED');
+ const main=ghJson('commits/main');
+ need(main?.sha===head,'ARCHIVE_SOURCE_NOT_CURRENT_MAIN');
  const approvalFromHead=git(['show','HEAD:'+APPROVAL_REL],null);
  need(approvalFromHead.equals(fs.readFileSync(APPROVAL_FILE)),'ARCHIVE_APPROVAL_HEAD_DRIFT');
  // Only paths consumed by the archive executor are relevant; unrelated local
@@ -207,6 +209,18 @@ function installedControllerVerified(recovery){
   if(digest(bytes)!==expected)return false;
  }
  return true;
+}
+function originalIssueVerified(approval){
+ const pkg=stableJson(path.win32.join(MAINT,'approved',ID+'.json'),MAINT,262144).value;
+ const request=pkg?.issue;
+ const row=ghJson('issues/'+ISSUE);
+ return pkg?.actor==='ansqhd5774-Choi'&&pkg?.issueNumber===ISSUE&&
+  request?.schema==='ZGMINI_PC_MAINTENANCE_REQUEST_V1'&&
+  request.requestId===ID&&request.operation==='controller-update'&&
+  request.controlRepository===REPO&&request.targetControllerSha===TARGET&&
+  row?.number===ISSUE&&row?.state==='open'&&row?.title==='pc-controller-update'&&
+  row?.user?.login==='ansqhd5774-Choi'&&row?.body===JSON.stringify(request)&&
+  Array.isArray(row.labels)&&row.labels.some(x=>x.name==='pc-maintenance');
 }
 function exactCas(cas,approval){
  return cas?.schema==='ZGMINI_7735_ORIGINAL_CAS_CONTENT_A_V1'&&
@@ -280,6 +294,7 @@ function makeArchivePorts({approval,approvalSha}){
   const stage=inspect7735StageArchiveEvidence();
   const backlog=inspect7735BacklogBytesReadonly();
   const cas=inspect7735OriginalCasReadonly();
+  const issueVerified=originalIssueVerified(approval);
   const protection=protectedSnapshot();
   if(initialProtection===null)initialProtection=JSON.stringify(protection);
   const protectionSame=JSON.stringify(protection)===initialProtection;
@@ -313,7 +328,7 @@ function makeArchivePorts({approval,approvalSha}){
     effectClaimMatchesOriginal:cas?.effectClaim?.status==='MATCHED'},
    approval:{requestId:ID,targetSha:TARGET,
     originalPackageAuthentic:exactCas(cas,approval),
-    originalIssueAuthentic:exactCas(cas,approval),
+    originalIssueAuthentic:issueVerified,
     originalManifestSha256:cas?.approvedPackage?.manifestSha256,
     expectedStageTreeSha256:approval.expectedStageTreeSha256,
     expectedStageHostSha256:approval.expectedStageHostSha256,
@@ -415,6 +430,13 @@ function makeArchivePorts({approval,approvalSha}){
    };
   },
   release:async({retain})=>{
+   if(!lock&&retain){
+    // Post-release CAS drift may need a new recovery barrier. Create it only
+    // when the fixed install lease is still absent; never steal a foreign lock.
+    lock=acquireMaintenanceLock(MAINT,'controller-install',{purpose:'controller-update'});
+    lock.holdForRecovery();
+    return;
+   }
    if(!lock)return;
    need(isLockOwned(),'ARCHIVE_RELEASE_OWNER_DRIFT');
    if(retain)lock.holdForRecovery();
