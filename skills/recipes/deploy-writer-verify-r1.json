@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Reuse existing Native Writer scoped activation and publication verification; prevent repeated installation when publication readback is delayed",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "bf9521ae81b45f5a37bc462080c3a084b0d240eb",
+  "indexBlob": "9d4893b32ccc517c6cbe868687dfb78dc0ef5eb1",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
