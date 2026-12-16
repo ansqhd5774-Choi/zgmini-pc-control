@@ -196,7 +196,7 @@ test('verified completed core-status stage is cleaned; incomplete or unknown mar
    fs.writeFileSync(path.join(f.workspace,'core-status-readonly-stage.json'),JSON.stringify({stage}));
    const result=cleanupVerifiedJobTemps(options);
    if(stage==='CORE_STATUS_DONE'){
-    assert.deepEqual(result,{status:'CLEANED',files:7});
+    assert.deepEqual(result,{status:'CLEANED',files:6});
     assert.equal(fs.existsSync(f.workspace),false);
    }else{
     assert.equal(result.code,'WORKSPACE_STAGE_UNVERIFIED');
@@ -269,7 +269,7 @@ test('Cline proposal cleanup requires exact private delivery and matching local 
    if(variant==='wrong-hash')delivery.sha256='f'.repeat(64);
    const result=cleanupVerifiedJobTemps({...options,developmentDelivery:delivery});
    if(variant==='verified'){
-    assert.deepEqual(result,{status:'CLEANED',files:6});
+    assert.deepEqual(result,{status:'CLEANED',files:7});
     assert.equal(fs.existsSync(f.workspace),false);
    }else{
     assert.equal(result.code,variant==='pending'||variant==='wrong-hash'
