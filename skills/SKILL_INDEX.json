@@ -1820,6 +1820,88 @@
         "typicalNext": [],
         "replaces": null
       }
+    },
+    {
+      "id": "GH-WRITER-SOURCE-TEST-R1",
+      "name": "Writer 관련 기존 CI 테스트 증거 확인",
+      "category": "GH",
+      "purpose": "정확한 후보 SHA의 기존 Node CI와 관련 테스트 단계 성공 여부를 확인; 새로운 CI 실행 아님",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini",
+        "path": ".github/workflows/node.js.yml",
+        "entry": "jobs.check / Provider connection regression tests / PC publication recovery tests / Regression tests",
+        "commit": "39ee397f725a2f7e729efcf22624fed114365e9f"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": true,
+      "requiresApproval": false,
+      "inputs": {
+        "repository": "authorized source repository",
+        "targetSha": "exact tested 40hex SHA",
+        "runId": "existing run",
+        "jobId": "existing job",
+        "requiredSteps": "scope-specific exact named steps"
+      },
+      "outputs": {
+        "exactTestedSha": "40hex",
+        "testResults": "named step conclusions and job conclusion",
+        "workflowBlob": "git blob SHA",
+        "scopeVerified": "boolean"
+      },
+      "runCommand": "Existing GitHub GET commit check-runs and fetch_workflow_run_jobs; fetch workflow at exact tested SHA; match check run/job and relevant successful steps. No workflow dispatch.",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authorized GitHub reads"
+        ],
+        "sourceBlob": "5519688ba80313a897426958af7ae59da5131685",
+        "scope": "Existing evidence review only, not local test executor or arbitrary Writer coverage. Historical tested commit and actual scope must match; skipped required step is not PASS. Connector implementation SHA not exposed."
+      },
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Read existing exact result once; never trigger CI automatically; unmatched SHA/scope or missing required step is UNKNOWN."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini/actions/runs/48169278914/job/147842530788",
+        "evidenceNote": "Actual GitHub read confirms exact SHA check-run and matching job, workflow blob and successful provider, regression and PC publication steps. This is verified CI evidence retrieval, not operational Writer test execution.",
+        "historicalReview": {
+          "status": "VERIFIED_EXISTING_CI_EVIDENCE_READ",
+          "testedSha": "39ee397f725a2f7e729efcf22624fed114365e9f",
+          "runId": 48169278914,
+          "jobId": 147842530788,
+          "requiredSteps": [
+            {
+              "name": "Provider connection regression tests",
+              "conclusion": "success"
+            },
+            {
+              "name": "Regression tests",
+              "conclusion": "success"
+            },
+            {
+              "name": "PC publication recovery tests",
+              "conclusion": "success"
+            }
+          ],
+          "jobConclusion": "success",
+          "connectorImplementationSha": "NOT_EXPOSED"
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
     }
   ]
 }
