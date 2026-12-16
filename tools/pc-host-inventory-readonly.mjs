@@ -41,8 +41,9 @@ export function authenticate(event,env,role){
     (Object.hasOwn(body,'c2505HistoricalRecoveryReadonly')&&!historical2505) ||
     (Object.hasOwn(body,'c2094HistoricalStageReadonly')&&!historical2094) ||
     body.schema!==SCHEMA || body.operation!=='host-inventory-readonly' ||
-    body.role!==role || typeof body.requestId!=='string' ||
-    !REQUEST_ID.test(body.requestId)) stop('REQUEST_SCOPE_INVALID');
+    body.role!==role) stop('REQUEST_SCOPE_INVALID');
+ if(typeof body.requestId!=='string'||!REQUEST_ID.test(body.requestId))
+  stop('REQUEST_ID_INVALID');
  if(!/^[1-9][0-9]{0,17}$/.test(env.GITHUB_RUN_ID||'') ||
     !/^[1-9][0-9]{0,4}$/.test(env.GITHUB_RUN_ATTEMPT||'')) stop('RUN_ID_INVALID');
  return {role,requestId:body.requestId,issueNumber:event.issue.number,
