@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Diagnose a missing deployed UI feature without duplicate source fixes or deployment",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "bf9521ae81b45f5a37bc462080c3a084b0d240eb",
+  "indexBlob": "9d4893b32ccc517c6cbe868687dfb78dc0ef5eb1",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
@@ -96,13 +96,13 @@
       "stepId": "S3A",
       "skillId": null,
       "requiredSkill": "CF-W05-VERSION-PARITY-R1",
-      "status": "UNREGISTERED",
+      "status": "REGISTERED_CANDIDATE_DISABLED",
       "dependsOn": [
         "S2"
       ],
       "condition": "symbol absent or bundle identity unresolved",
-      "existingReference": "Existing W05 official build-active parity operation; #7716/#7821 tracked independently; UNKNOWN is not mismatch",
-      "evidence": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7821",
+      "existingReference": "CF-W05-VERSION-PARITY-R1 is indexed CANDIDATE, not eligible for composition. #7821/#7838 STATE_UNKNOWN; #7839 source merge only. Structural MISMATCH is not attested parity mismatch; #7716 owns followup.",
+      "evidence": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7838#issuecomment-7773299420",
       "checkpoint": [
         "stepId",
         "skillId",
@@ -157,8 +157,10 @@
     "metrics": null,
     "missingSkills": [
       "CF-LIVE-BUNDLE-DIFF-R1",
-      "CF-W05-VERSION-PARITY-R1",
       "UI-LIVE-DOM-CHECK-R1"
+    ],
+    "candidateSkills": [
+      "CF-W05-VERSION-PARITY-R1"
     ]
   }
 }
