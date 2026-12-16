@@ -102,16 +102,16 @@ export function cleanupVerifiedJobTemps({
     developmentDelivery.code!=='DEV_PRIVATE_DELIVERY_VERIFIED'||
     developmentDelivery.receiptPersisted!==true||
     developmentDelivery.requestId!==report.requestId||
-    developmentDelivery.sha256!==report.proposal?.sha256||
-    developmentDelivery.bytes!==report.proposal?.bytes||
-    report.proposal?.status!=='PROPOSAL_STORED'||
-    report.proposal.fileName!==proposalName||
-    report.proposal.proposalOnly!==true||
-    !/^[a-f0-9]{64}$/.test(report.proposal.sha256??'')||
-    !Number.isSafeInteger(report.proposal.bytes)||
-    report.proposal.bytes<=0||report.proposal.bytes>1024*1024)
+    developmentDelivery.sha256!==report.result?.proposal?.sha256||
+    developmentDelivery.bytes!==report.result?.proposal?.bytes||
+    report.result?.proposal?.status!=='PROPOSAL_STORED'||
+    report.result?.proposal.fileName!==proposalName||
+    report.result?.proposal.proposalOnly!==true||
+    !/^[a-f0-9]{64}$/.test(report.result?.proposal.sha256??'')||
+    !Number.isSafeInteger(report.result?.proposal.bytes)||
+    report.result?.proposal.bytes<=0||report.result?.proposal.bytes>1024*1024)
     return skipped('DEV_PRIVATE_DELIVERY_UNVERIFIED');
-   expected.push(proposalName);
+   expected.push(proposalName,'CLINE_DELIVERY.json');
   }
   if(entries.length!==expected.length||expected.some(name=>!entries.includes(name)))
    return skipped('WORKSPACE_FILES_UNEXPECTED');
@@ -121,9 +121,22 @@ export function cleanupVerifiedJobTemps({
     return skipped('WORKSPACE_FILE_UNSAFE');
   }
   if(proposalRun){
+   const privateReceipt=loadJsonFile(path.join(workspace,'CLINE_DELIVERY.json'));
+   if(privateReceipt.schema!=='ZGMINI_CLINE_DELIVERY_RECEIPT_V1'||
+    privateReceipt.status!=='DELIVERED'||
+    privateReceipt.code!=='DEV_PRIVATE_DELIVERY_VERIFIED'||
+    privateReceipt.requestId!==report.requestId||
+    privateReceipt.sourceSha!==report.requestedSourceSha||
+    privateReceipt.sha256!==developmentDelivery.sha256||
+    privateReceipt.bytes!==developmentDelivery.bytes||
+    privateReceipt.repository!=='ansqhd5774-Choi/zgmini-private-results'||
+    privateReceipt.proposalOnly!==true||
+    privateReceipt.path!=='cline-development/'+report.requestId+'/'+
+     report.requestedSourceSha+'/'+developmentDelivery.sha256+'.json')
+    return skipped('DEV_PRIVATE_RECEIPT_MISMATCH');
    const proposalBytes=fs.readFileSync(path.join(workspace,proposalName));
-   if(proposalBytes.length!==report.proposal.bytes||
-    createHash('sha256').update(proposalBytes).digest('hex')!==report.proposal.sha256)
+   if(proposalBytes.length!==report.result?.proposal.bytes||
+    createHash('sha256').update(proposalBytes).digest('hex')!==report.result?.proposal.sha256)
     return skipped('DEV_PROPOSAL_LOCAL_MISMATCH');
   }
   const result=loadJsonFile(path.join(workspace,'RESULT.json'));
