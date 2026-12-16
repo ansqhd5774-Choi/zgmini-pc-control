@@ -53,7 +53,7 @@ test('unknown or failed transaction result is not projected as recovery success'
  }
 });
 
-import {isExactMainCheckout} from '../tools/controller-7735-owner-archive-executor.mjs';
+import {isExactMainCheckout,is7735ReleasedOwnerPhase} from '../tools/controller-7735-owner-archive-executor.mjs';
 test('exact remote Main accepts a detached worktree but rejects stale or unrelated branches',()=>{
  const sha='a'.repeat(40);
  assert.equal(isExactMainCheckout({branch:'',head:sha,remote:sha}),true);
@@ -61,4 +61,12 @@ test('exact remote Main accepts a detached worktree but rejects stale or unrelat
  assert.equal(isExactMainCheckout({branch:'feature/test',head:sha,remote:sha}),false);
  assert.equal(isExactMainCheckout({branch:'',head:'b'.repeat(40),remote:sha}),false);
  assert.equal(isExactMainCheckout({branch:'',head:'bad',remote:sha}),false);
+});
+
+test('COMPLETE journal uses the same released-lock state as final readback',()=>{
+ assert.equal(is7735ReleasedOwnerPhase('RELEASED'),true);
+ assert.equal(is7735ReleasedOwnerPhase('JOURNAL_COMPLETE'),true);
+ for(const phase of ['ADMISSION','PREPARED','STAGE_ARCHIVED','BACKLOG_ARCHIVED','FINAL','OWNED']) {
+  assert.equal(is7735ReleasedOwnerPhase(phase),false);
+ }
 });
