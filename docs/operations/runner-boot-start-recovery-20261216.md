@@ -19,3 +19,9 @@
 
 기존 'ZGmini 러너 실행' 바로가기를 한 번 실행한다. 상단의 '부팅 이력 · 현재 승인본 공통 검증 (2026-12-16)' 표시를 확인한다. 연결 대기 중에는 같은 프로그램을 반복 실행하지 않고 최대 4분 관찰한다. 정상은 'GitHub 6개 온라인 확인 완료' 및 6개 online이다. 이미 6개가 정상 실행 중이면 중복 시작 없이 같은 정상 판정이 나와야 한다.
 실패/중단 코드가 나오면 추가 실행·관리자 실행·잠금 삭제를 하지 않고 화면의 코드와 last-start-result.json을 전달한다. 재부팅은 현재 열려 있는 작업을 보존해야 하므로 본 검증의 필수조건으로 요구하지 않는다. 사용자 확인 전 최종 상태는 MANUAL_VALIDATION_PENDING이다.
+## 운영 반영 준비
+
+- Main의 수정은 PR #7698에서 검증했다. Runtime artifact 23b0e16fba0dbfec501cde51addb657adb0b65e0은 현재 설치된 19개 CAS 모듈을 모두 그대로 보존하고 runner-watchdog.mjs만 바꾸는 선별 소스다.
+- Main에만 있는 projection/fixed-readonly-bytes의 별도 변경은 운영에 섞지 않았다. Main의 해당 최신 코드를 되돌리지 않고, 검토된 artifact commit을 Main의 소스 계보에 명시적으로 연결한다.
+- 기존 32파일 current-bundle-refresh 명세, 실제 19모듈 preimage, ACL, 현재 Controller/Receiver manifest, Core Task의 정확한 preimage를 사용한다. 새로운 Installer나 실행 경로를 만들지 않는다.
+- 배포 준비 중 공통 함수로 서비스 시작을 요청했고, 현재 Supervisor 자식 6개/Watchdog HEALTHY를 확인했다. 바탕화면 바로가기를 실행하거나 사용자 최종 검증으로 대신 기록하지 않았다.
