@@ -159,9 +159,9 @@ export function projectTechnicalEvidence(value){
   // pass through URLs, paths, request payloads or arbitrary host labels.
   const providerParts=pointer.split('/');
   const providerIndexValid=/^[0-9]+$/.test(providerParts[2]??'');
-  const providerHost=v=>typeof v==='string'&&/^(?=.{4,180}$)[a-z0-9-]+(?:\\.[a-z0-9-]+)+$/i.test(v)&&
-   !/(?:^|\\.)(?:localhost|local|internal|test|invalid)$/i.test(v)&&
-   !/^\\d+(?:\\.\\d+){3}$/.test(v);
+  const providerHost=v=>typeof v==='string'&&/^(?=.{4,180}$)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(v)&&
+   !/(?:^|\.)(?:localhost|local|internal|test|invalid)$/i.test(v)&&
+   !/^\d+(?:\.\d+){3}$/.test(v);
   const providerCount=v=>Number.isSafeInteger(v)&&v>=0&&v<=1000000000;
   const providerBuckets=['ok2xx','client4xx','server5xx','networkError','quotaGuard','other'];
   const providerCodes=/^(?:[1-5][0-9]{2}|NETWORK_ERROR|PROVIDER_QUOTA_GUARD)$/;
