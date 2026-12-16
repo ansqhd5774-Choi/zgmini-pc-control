@@ -41,7 +41,7 @@ function snapshot(){
    originalStageHostDigest:digests.stageHost,
    originalManifestSha256:digests.originalManifest}};
 }
-function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=true;return x;}){
+function ports(sample=(n)=>{const x=snapshot();if(n===2){x.local.installLockHeld=true;x.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};}return x;}){
  const calls=[];let seen=0;
  return {calls,observe:async()=>{calls.push('observe');return sample(++seen);},
   acquire:async()=>{calls.push('acquire');},
@@ -96,6 +96,7 @@ test('missing or altered backlog proof refuses plan',()=>{
 });
 test('post-lock CAS is validated against the observed held lock, not a rewritten unlocked snapshot',async()=>{
  const x=snapshot();x.local.installLockHeld=true;
+ x.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};
  assert.equal(prepare7735ArchivePlan(x).status,'BLOCKED');
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'EVIDENCE_READY');
  x.local.installLockRecoveryRequired=true;
@@ -271,4 +272,24 @@ test('release uncertainty never retries a non-idempotent lease release',async()=
  assert.equal(p.calls.filter(v=>v==='release:false').length,1);
  assert.equal(p.calls.includes('release:true'),false);
  assert.equal(p.calls.includes('journal:COMPLETE'),false);
+});
+
+test('post-lock preflight rejects unlocked or foreign/unsafe install lease despite held flag',()=>{
+ for(const lease of [
+  {directory:'ABSENT'}, {directory:'PRESENT',ownerFile:'ABSENT',recoveryMarker:'ABSENT'},
+  {directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'PRESENT'},
+  {directory:'UNKNOWN',ownerFile:'UNKNOWN',recoveryMarker:'UNKNOWN'}
+ ]){
+  const x=snapshot();
+  x.local.installLockHeld=true;
+  x.original.artifacts.lease=lease;
+  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'BLOCKED');
+ }
+});
+test('post-acquisition artifact lease CAS rejects missing owned lease before journal',async()=>{
+ const p=ports(n=>{const x=snapshot();if(n===2)x.local.installLockHeld=true;return x;});
+ await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+  /ARCHIVE_POSTLOCK_CAS_CHANGED/);
+ assert.equal(p.calls.includes('journal:PREPARED'),false);
+ assert.equal(p.calls.includes('release:false'),true);
 });
