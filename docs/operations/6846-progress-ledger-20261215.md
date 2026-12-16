@@ -42,7 +42,7 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 - 실제 PC inventory JSON, R20/R21/R22 installed bytes/manifest/lock, R21 append-readback 및 R23 producer receipt 미수신. 설치 상태와 lineage UNKNOWN.
 - BEGIN APPROVED_CONFIG_DRIFT는 Archive SOURCE_SHA_CHANGED와 별개. 신규 SEC collector, forced scan, Task/schedule, legacy config.source 또는 production data 변경 없음.
 
-### 3.4 Runner 06 — 3/5
+### 3.4 Runner 06 — 4/5
 - Source fix PR #6851 MERGED. [PR #6851](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6851)
 - Test-only PR #7631 MERGED as `2199290fe3880b2e3190d304a2f504f6ea52950f`; one test path (+33 lines). Exact-head Windows PowerShell 5.1 regression `PASS: 130 monitoring assertions`; CI Intake #49588212901, Development #49588212735, PC Work Monitor Windows #49588212904, Agent Handoff #49588212850 all SUCCESS.
 - This test evidence is not live Runner 06 connectivity proof. Current live connection remains UNKNOWN.
@@ -128,3 +128,15 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 ### Score unchanged
 - Archive 1/5; R38 1/5. No G2/G3/G4/G5 advancement is claimed from stale branches or read-only packet preparation alone.
 - Integrated status remains **20/35 = 57.1%**. The next advancement requires exact external Owner-PC evidence, not another source-only PR or repeated comment.
+
+
+## 10. 2026-12-16 Runner 06 evidence-return correction
+
+- #7687 A `process-service-task-inventory-readonly`: execution code PASS, but `returnContract=INCOMPLETE` due omitted service/task states. It cannot certify Runner 06.
+- #7688 A `process-inventory-readonly`: `PROCESS_INVENTORY_COLLECTED` PASS and return COMPLETE; totalProcessCount=658, selectedProcessCount=173, processListTruncated=true. Native selected/active/completed lineage PASS, effects 0. However, process names were removed by the public projection, so no Runner.Listener identity can be established. Live Runner 06 remains UNKNOWN.
+- Root cause: Independent A `executeIndependentJob` double-projected a result already shaped as `{value,returnContract}`. The nested path bypassed the fixed service/task projection rules. Process executable names were not in the bounded allowlist and the fixed fingerprint state needed an explicit field rule.
+- PR #7709 MERGED as `813ee3aa8ca92b61a4bc41deb86ac08ff90fbd5e`. Changed exactly four paths: independent A projection, independent A watchdog runtime, Controller embedded generated projection, required return-contract tests. Unknown process names stay redacted; fixed process names only are allowed.
+- Exact-head CI terminal success: Independent CAS source-only + Windows, D05 read-only, Intake, Development, Agent Handoff. This validates source; it does not prove the installed Watchdog has received the update.
+- #7706 actual installed Watchdog source SHA `23b0e16fba0dbfec501cde51addb657adb0b65e0`, manifest `4278658d6111fe6b74c20018b7c720191099ce4e2b5dd655760678d5f878a0d2`, stage `HEALTHY_AFTER_RELEASE`. Its approval basis preserves all 19 installed CAS modules and only replaces Watchdog startup/recovery logic. It cannot be reused to deploy changes to two of those modules.
+- No successor installation B was submitted. Existing approved route must first read back the active 19-file bundle preimage; deployment of the two new module bytes needs its own exact 19-to-19 manifest and approval.
+- Runner 06 remains **4/5**; G5 remains UNKNOWN. Overall remains **20/35 = 57.1%**.

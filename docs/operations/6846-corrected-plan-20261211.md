@@ -1,4 +1,4 @@
-# #6846 정정 계획 R3-10 — 2026-12-16 KST
+# #6846 정정 계획 R3-11 — 2026-12-16 KST
 
 > R3-03을 대체하는 최신 총괄 계획이다. 과거 계획·실행 기록·원자료는 보존한다. 상위 #6846은 2026-12-12 CLOSED이나 후속 #6876, zgmini#2269은 OPEN이다. PR #7630/#7631/#7640은 Main MERGED, #7642 Controller B 및 #7647 postcheck는 PASS, #7649는 Native mode에서 Legacy proof N/A로 분류됐다. 부모 종료를 전체 완료로 해석하지 않는다.
 >
@@ -120,3 +120,25 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - Latest reconciliation record: [zgmini#2269 comment](https://github.com/ansqhd5774-Choi/zgmini/issues/2269#issuecomment-7759072065).
 
 **Decision:** keep Archive and R38 independent. No source/manifest/Task/VBS/XML/schedule/Archive/sidecar/DB/D1/provider/production-data change until the exact external evidence is received and analyzed. The total score stays 20/35 = 57.1%; the score does not award either workstream an operational PASS.
+
+
+## 11. 2026-12-16 Runner 06 evidence-return correction
+
+### Observed A results
+- #7687 `process-service-task-inventory-readonly`: engine operation `SERVICE_TASK_INVENTORY_COLLECTED` PASS; return contract INCOMPLETE because service/task state fields were omitted. It is not a Runner 06 health PASS. [#7687](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7687#issuecomment-7759177338)
+- #7688 `process-inventory-readonly`: operation PASS / return contract COMPLETE; 658 total processes, 173 selected, detail list truncated. Native Core selected/active/completed lineage PASS. Public projection omitted process names, so Runner.Listener/Worker could not be identified and live Runner 06 remains UNKNOWN. [#7688](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7688#issuecomment-7759194563)
+- Both returned zero operational writes, provider calls and D1 writes. Original A requests are preserved; do not replay.
+
+### Root cause and source correction
+- Independent A `executeIndependentJob` treated an existing `{value, returnContract}` technical evidence envelope as a raw result and projected it again. The extra `/value` path depth bypassed bounded service/task name/state projection. Process executable names also lacked an explicit allowlist, and the fixed task fingerprint state was not explicitly exposed.
+- PR #7709 merged Main as `813ee3aa8ca92b61a4bc41deb86ac08ff90fbd5e`.
+- Updated the independent projection, A receipt runtime, Controller's embedded generated projection block and regression tests. Process names are exposed only from the fixed executable allowlist; unknown names remain omitted and mark evidence incomplete.
+- Exact-head CI: Independent CAS source-only SUCCESS, Independent CAS Windows SUCCESS, D05 read-only SUCCESS, Intake SUCCESS, Development SUCCESS, Agent Handoff SUCCESS (**5 workflows / 6 jobs as configured; all terminal success**).
+
+### Installation boundary
+- #7706 last successful Watchdog install: source SHA `23b0e16fba0dbfec501cde51addb657adb0b65e0`, manifest `4278658d6111fe6b74c20018b7c720191099ce4e2b5dd655760678d5f878a0d2`, `SUCCEEDED / INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED`, `HEALTHY_AFTER_RELEASE`. [#7706](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7706)
+- #7706 approval explicitly preserved all 19 installed CAS modules and replaced only Watchdog startup/recovery code. It does not authorize changing `tools/independent-cas-watchdog-runtime.mjs` or `tools/independent-cas-projection.mjs` in the installed 19-module bundle.
+- Thus PR #7709 is Main source + CI complete, but the installed Watchdog still reflects pre-#7709 module bytes. No new 19-to-19 installation request has been submitted.
+- Next: use the existing read-only current-bundle preimage path to independently re-read installed manifest/source and all 19 module hashes. A new exact 19-to-19 manifest/approval is required for the two-module change; do not reuse #7706 approval or submit B without that authorization.
+
+**Progress:** remains 20/35 = 57.1%. Runner 06 remains 4/5 with G5 UNKNOWN. Source CI does not establish installed delivery or current Runner connectivity.
