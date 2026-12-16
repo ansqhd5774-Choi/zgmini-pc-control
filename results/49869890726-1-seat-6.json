@@ -1,0 +1,135 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "93027e758fd7233266a2ea4b0fd821c54e6c7f7f",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "a802aac56b4e189217addd334581d090da7e2dcc",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-16T18:17:38.248Z",
+  "finishedAt": "2026-12-16T18:17:45.271Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49869890726-1-seat-6",
+  "requestId": "pc-6846-receiver-service-task-inventory-20261217-01",
+  "operation": "process-service-task-inventory-readonly",
+  "seat": 6,
+  "status": "PASS",
+  "code": "SERVICE_TASK_INVENTORY_COLLECTED",
+  "result": {
+    "status": "PASS",
+    "code": "SERVICE_TASK_INVENTORY_COLLECTED",
+    "snapshot": {
+      "services": [
+        {
+          "name": "actions.runner.ansqhd5774-Choi-akkigo-boja.akkigo-boja-runner",
+          "state": "Running"
+        }
+      ],
+      "tasks": [
+        {
+          "name": "ZGMINI-Migrate-Resume-20261015",
+          "state": "Disabled"
+        },
+        {
+          "name": "ZGMINI-Migrate-To-E-20261015",
+          "state": "Disabled"
+        },
+        {
+          "name": "ZGMINI-PC-Breadth-R10V9-Publication",
+          "state": "Disabled"
+        },
+        {
+          "name": "ZGMINI-PC-Breadth-R10V9-Shadow",
+          "state": "Disabled"
+        },
+        {
+          "name": "ZGMINI-PC-CNN-Minute",
+          "state": "Ready"
+        },
+        {
+          "name": "ZGMINI-PC-Configured-Themes",
+          "state": "Ready"
+        },
+        {
+          "name": "ZGMINI-PC-GetMarketHistory-ETF",
+          "state": "Disabled"
+        },
+        {
+          "name": "ZGMINI-PC-Local-Core",
+          "state": "Ready"
+        },
+        {
+          "name": "ZGMINI-PC-Local-Korea",
+          "state": "Ready"
+        },
+        {
+          "name": "ZGMINI-PC-MarketParquet-ETF",
+          "state": "Disabled"
+        },
+        {
+          "name": "ZGMINI-PC-Theme-Biotech",
+          "state": "Disabled"
+        },
+        {
+          "name": "ZGMINI-PC-Theme-Data-Center-Power",
+          "state": "Disabled"
+        },
+        {
+          "name": "ZGMINI-PC-Theme-Nine-R47-Private",
+          "state": "Disabled"
+        },
+        {
+          "name": "ZGMINI-PC-Theme-Nine-R54-Public",
+          "state": "Disabled"
+        },
+        {
+          "name": "ZGMINI-PC-US-Breadth-R1",
+          "state": "Ready"
+        },
+        {
+          "name": "ZGMINI-PC-Writer",
+          "state": "Disabled"
+        }
+      ],
+      "taskFingerprints": [
+        {
+          "name": "ZGMINI-PC-GetMarketHistory-ETF",
+          "enabled": false,
+          "state": "Disabled",
+          "xmlSha256": "2b0adf993f86e67c5ccdebbd652ca26c968fd266e9788c390d096a17f993e0da",
+          "actionSha256": "4bdbfeaa9dff719ba6e8c48a4b0c94c8deef70e3b8e849de73c4a73fd18965fe",
+          "actionCount": 1,
+          "triggerCount": 1,
+          "principalSha256": "59d7f60d6a374987e726f2f2b09eb8a696e8161e9775c156f5634bdb8767749a",
+          "runningInstances": 0,
+          "sourceProcesses": 0
+        }
+      ],
+      "startup": []
+    },
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 8,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "93027e758fd7233266a2ea4b0fd821c54e6c7f7f",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "a892d389cef361d6fafe162f187ffeff3acb28d98a132ca394af67625f0a10e4",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
