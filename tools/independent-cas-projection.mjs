@@ -9,44 +9,12 @@ export function publicTechnicalCode(value){
 }
 const secretKey=key=>/(?:secret|token|password|credential|authorization|cookie|api.?key|private.?key)/i.test(key);
 const hashKey=key=>/(?:sha(?:1|256)?|hash|digest|oid)$/i.test(key);
-const enumKey=key=>/^(?:schema|kind|status|code|reason|lastPass|firstFail|guardCheck|preimageCheck|evidenceLevel|mode|phase|stage|state|sourceKind|source|expectedEffect|fileState|reportUploadStatus|reportUploadCode|commentUploadStatus|commentUploadCode|workflowState|operationalRecovery|writerStatus|coreReleaseMode|hashRepresentation|filesHashRepresentation|lastStage)$/i.test(key);
+const enumKey=key=>/^(?:schema|kind|status|code|reason|lastPass|firstFail|guardCheck|preimageCheck|evidenceLevel|mode|phase|stage|state|sourceKind|source|expectedEffect|fileState|reportUploadStatus|reportUploadCode|commentUploadStatus|commentUploadCode|workflowState|operationalRecovery|writerStatus|coreReleaseMode|hashRepresentation|filesHashRepresentation)$/i.test(key);
 const numericKey=key=>/(?:count|bytes|size|length|offset|index|attempt|seat|pid|exit|ms|samples|streak|writes|calls|instances|processes|lines|insertions|version|seconds|minutes|files|state|^at$|AtMs$)/i.test(key)||key==='totalMiB'||key==='freeMiB';
 const identifierKey=key=>/^(?:requestId|chatId|jobId|runId|nativeRunId|coreCycleId|activationId|operation|id|scope|sourceRepository|controlRepository|repository|sourceBranch|preimageRequestId)$/i.test(key);
 const pathKey=key=>/(?:path|file|module|manifestPath)$/i.test(key);
 const relative=value=>typeof value==='string'&&value.length<=240&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(value)&&!value.split('/').some(p=>p==='.'||p==='..');
 const privateField=key=>secretKey(key)||/^(?:config|rawConfig|environment|env|raw|command|commandLine|stdout|stderr|message|stack|error|args|headers|sourceRootAbsolute)$/i.test(key);
-const CORE_BINDING_FIELDS=Object.freeze([
- 'laneCore','cycleIdMatches','checkoutSourceMatches','releaseSchemaMatches',
- 'nativeOriginVerified','releaseSourceMatches','nativeRunIdMatches','lineageVerified',
- 'lineageCycleIdMatches','collectionCycleIdMatches','writerCycleIdMatches','writerSourceMatches'
-]);
-function projectCoreBindingEvidence(value,pointer,missing){
- if(!value||typeof value!=='object'||Array.isArray(value)){
-  missing.push(pointer);return undefined;
- }
- const out={};let valid=true;
- for(const group of ['cycle','completed']){
-  const row=value[group];
-  if(!row||typeof row!=='object'||Array.isArray(row)){
-   missing.push(pointer+'/'+group);valid=false;continue;
-  }
-  const keys=Object.keys(row);
-  for(const key of keys)if(!CORE_BINDING_FIELDS.includes(key)){
-   missing.push(pointer+'/'+group+'/UNAPPROVED_FIELD');valid=false;
-  }
-  const projected={};
-  for(const key of CORE_BINDING_FIELDS){
-   if(typeof row[key]!=='boolean'){
-    missing.push(pointer+'/'+group+'/'+key);valid=false;
-   }else projected[key]=row[key];
-  }
-  out[group]=projected;
- }
- for(const key of Object.keys(value))if(!['cycle','completed'].includes(key)){
-  missing.push(pointer+'/UNAPPROVED_FIELD');valid=false;
- }
- return valid?out:undefined;
-}
 export function projectTechnicalEvidence(value){
  const missing=[],omitted=[];let nodes=0;
  const walk=(v,key,pointer,depth)=>{
@@ -57,11 +25,6 @@ export function projectTechnicalEvidence(value){
   if(v&&typeof v==='object'){
    const out={};for(const [k,x]of Object.entries(v)){
     if(['__proto__','constructor','prototype'].includes(k)||!relative(k)){omitted.push(pointer);continue;}
-    if(k==='bindingEvidence'){
-     const projected=projectCoreBindingEvidence(x,pointer+'/'+k,missing);
-     if(projected!==undefined)out[k]=projected;
-     continue;
-    }
     const y=walk(x,k,pointer+'/'+k,depth+1);if(y!==undefined)out[k]=y;
    }return out;
   }
@@ -73,23 +36,6 @@ export function projectTechnicalEvidence(value){
       (pointer.endsWith('/historyMode')&&v==='STORED_DAILY_R65'))return v;
    missing.push(pointer);return undefined;
   }
-  // Explicitly expose only the bounded name/state fields of the fixed
-  // service/task inventory. Generic identifiers and free-form strings remain
-  // redacted; this lets the owner verify retired-task absence without exposing
-  // actions, arguments, command lines, credentials, or arbitrary scheduler data.
-  const pointerParts=pointer.split('/');
-  const inventoryGroup=pointerParts[2],inventoryIndex=pointerParts[3],inventoryField=pointerParts[4];
-  const inventoryIndexValid=/^[0-9]+$/.test(inventoryIndex??'');
-  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryGroup==='services'&&inventoryIndexValid&&inventoryField==='name')
-   return typeof v==='string'&&/^[a-z0-9_.-]{1,120}$/i.test(v)?v:(missing.push(pointer),undefined);
-  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryGroup==='tasks'&&inventoryIndexValid&&inventoryField==='name')
-   return typeof v==='string'&&/^ZGMINI[-_ ][a-z0-9_. -]{1,120}$/i.test(v)?v:(missing.push(pointer),undefined);
-  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&['services','tasks'].includes(inventoryGroup)&&inventoryIndexValid&&inventoryField==='state'){
-   const allowed=inventoryGroup==='services'
-    ?['Running','Stopped','Start Pending','Stop Pending','Paused','Unknown']
-    :['Ready','Running','Disabled','Queued','Unknown'];
-   return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
-  }
   if(typeof v==='boolean')return v;
   if(typeof v==='number'&&Number.isFinite(v)&&numericKey(key))return v;
   if(typeof v==='string'){
@@ -97,11 +43,6 @@ export function projectTechnicalEvidence(value){
    if(key==='markerPrefix'&&/^zgmini-operation-evidence:[1-9][0-9]*:[a-f0-9]{64}:$/.test(v))return v;
    if(/^(?:source|head|sourceHead|approvedConfigSource|checkpointSource)$/i.test(key)&&/^[a-f0-9]{40}$/.test(v))return v;
    if(hashKey(key)||key.includes('/')){if(/^(?:[a-f0-9]{40}|[a-f0-9]{64}|sha1:[a-f0-9]{40}|sha256:[a-f0-9]{64})$/.test(v))return v;if(hashKey(key)){missing.push(pointer);return undefined;}}
-   if(key==='stage'){
-    if(publicTechnicalCode(v))return v;
-    if(typeof v==='string'&&v.length<=100&&/^[a-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*(?::[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)?$/.test(v))return v;
-    missing.push(pointer);return undefined;
-   }
    if(enumKey(key)){const code=publicTechnicalCode(v);if(code)return code;missing.push(pointer);return undefined;}
    if(identifierKey(key)&&v.length<=160&&/^[A-Za-z0-9][A-Za-z0-9_./-]*$/.test(v)&&!v.includes('..'))return v;
    if(pathKey(key)&&relative(v))return v;
