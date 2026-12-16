@@ -79,7 +79,7 @@ test('QFR approval manifest binds the exact raw ZIP, SQLite snapshot SHA, source
   x=>x.qfrSource.rawZipSha256='not-a-sha',
   x=>x.qfrSource.sourceVersion='not-a-sha',
   x=>x.qfrSource.sourceStoredAt='0',
-  x=>x.qfrSource.observedThrough='2026-Q2',
+  x=>x.qfrSource.observedThrough='NOT_A_QUARTER',
  ]){
   const next=fixture('census-qfr-margin-once');edit(next.approval);repin(next);
   assert.throws(()=>admitted(next),/PUBLICATION_(QFR|MANIFEST)_/);
