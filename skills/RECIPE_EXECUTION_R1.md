@@ -16,3 +16,6 @@
 
 ## Writer 소스 증거 조합
 `auditWriterSource` connects GH-PR-FILES-SHA-R1 then GH-WRITER-SOURCE-TEST-R1 via the coordinator. Exact same-repository PR head and CI run/job/check identities must match; merge SHA is separate. Reuse only validated PR checkpoint, re-read CI evidence; no workflow dispatch or Writer installation. This verifies existing source evidence, not runtime deployment or general Writer tests. Fixture tests are not real operational execution.
+
+## Cline A급 연계
+`advanceClineVerification` is an explicit serial bridge, outside the read-only coordinator. It reuses canonical request validation and existing `submitPcJob`, binds source-audit evidence, persists submission intent before POST and never auto-replays. The caller supplies an authenticated exact receipt recovery adapter and private single-writer store. Existing manual/direct development remains available; this is not a gate. Fixture tests do not establish real PC execution. Exact recovery adapter integration is still required for unattended composition.
