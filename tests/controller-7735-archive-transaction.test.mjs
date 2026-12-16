@@ -20,11 +20,11 @@ function snapshot(){
   artifacts:{status:'OBSERVED',artifacts:{backupRoot:'PRESENT',
    stageRoot:'PRESENT',stagedHost:'PRESENT',snapshotRoot:'ABSENT',
    originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
-   backlog:{file:'PRESENT',openWindows:0},lease:{directory:'ABSENT'}}},
+   backlog:{file:'PRESENT',openWindows:0},lease:{directory:'ABSENT',ownerFile:'ABSENT',recoveryMarker:'ABSENT'}}},
   local:{installedSha:PRE,controllerFilesVerified:true,
    protectedStateUnchanged:true,supervisorIdentityVerified:true,
    maintenanceFilesVerified:true,sourceClean:true,workflowState:'active',
-   installLockHeld:false,installLockRecoveryRequired:false},
+   installLockHeld:false,ownerReservationHeld:false,installLockRecoveryRequired:false},
   runner:{originalOwnerAlive:false,controllerInstallerActive:false,
    originalRequestReplaying:false,effectClaimMatchesOriginal:true},
   approval:{requestId:ID,targetSha:TARGET,originalPackageAuthentic:true,
@@ -41,7 +41,7 @@ function snapshot(){
    originalStageHostDigest:digests.stageHost,
    originalManifestSha256:digests.originalManifest}};
 }
-function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=true;return x;}){
+function ports(sample=(n)=>{const x=snapshot();if(n===2){x.local.installLockHeld=true;x.local.ownerReservationHeld=true;x.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};}return x;}){
  const calls=[];let seen=0;
  return {calls,observe:async()=>{calls.push('observe');return sample(++seen);},
   acquire:async()=>{calls.push('acquire');},
@@ -56,12 +56,22 @@ function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=
    originalArtifacts:{status:'OBSERVED',artifacts:{backupRoot:'ABSENT',
     stageRoot:'ABSENT',snapshotRoot:'ABSENT',stagedHost:'ABSENT',
     originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
-    backlog:{file:'ABSENT'},lease:{directory:'ABSENT'}},
+    backlog:{file:'ABSENT'},lease:{directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'}},
    originalStageAbsent:true,originalBackupRootAbsent:true,originalBacklogAbsent:true,
    archivedStageAndHostVerified:true,archivedBacklogVerified:true,
    installedControllerUnchanged:true,protectedStateUnchanged:true,
    originalLedgerUnchanged:true,effectClaimUnchanged:true,
-   intakeActive:true,installLeaseAbsent:true};},
+   intakeActive:true,installLeaseOwned:true};},
+  verifyReleased:async()=>{calls.push('verifyReleased');return {
+   installLockHeld:false,installLockRecoveryRequired:false,
+   originalArtifacts:{status:'OBSERVED',artifacts:{backupRoot:'ABSENT',
+    stageRoot:'ABSENT',snapshotRoot:'ABSENT',stagedHost:'ABSENT',
+    originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
+    backlog:{file:'ABSENT'},lease:{directory:'ABSENT'}},
+   archivedStageAndHostVerified:true,archivedBacklogVerified:true,
+   installedControllerUnchanged:true,protectedStateUnchanged:true,
+   originalLedgerUnchanged:true,effectClaimUnchanged:true,
+   intakeActive:true,ownerRecoveryReservationRetained:true};},
   release:async({retain})=>{calls.push('release:'+retain);}};
 }
 test('preflight is only evidence-ready, never permission to move real files',()=>{
@@ -100,8 +110,8 @@ test('an injected Owner adapter can only progress through journal and two CAS re
  assert.equal(out.controllerInstalled,false);
  assert.deepEqual(p.calls,['observe','acquire','assertOwned','observe','journal:PREPARED',
   'archiveStage','journal:STAGE_ARCHIVED','archiveBacklog',
-  'journal:BACKLOG_ARCHIVED','verifyPost','journal:COMPLETE',
-  'release:false']);
+  'journal:BACKLOG_ARCHIVED','verifyPost','release:false',
+  'verifyReleased','journal:COMPLETE']);
 });
 test('rejects missing ports before lock acquisition or mutations',async()=>{
  const plan=prepare7735ArchivePlan(snapshot());
@@ -118,7 +128,7 @@ test('pre-lock drift rejects before any acquisition',async()=>{
 });
 test('post-lock drift releases lock with no staging',async()=>{
  let n=0;
- const p=ports(()=>{n++;const s=snapshot();if(n===2){s.runner.originalOwnerAlive=true;s.local.installLockHeld=true;}return s;});
+ const p=ports(()=>{n++;const s=snapshot();if(n===2){s.runner.originalOwnerAlive=true;s.local.installLockHeld=true;s.local.ownerReservationHeld=true;s.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};}return s;});
  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
   /ARCHIVE_POSTLOCK_CAS_CHANGED/);
  assert.deepEqual(p.calls,['observe','acquire','assertOwned','observe','release:false']);
@@ -214,7 +224,7 @@ test('unknown, omitted, nonterminal backlog or lease blocks recovery SUCCESS',as
   x=>{delete x.originalArtifacts;},
   x=>{x.originalArtifacts.status='UNVERIFIED';},
   x=>{x.originalArtifacts.backlog.file='PRESENT';},
-  x=>{x.originalArtifacts.lease.directory='PRESENT';},
+  x=>{x.originalArtifacts.lease.directory='ABSENT';},
   x=>{delete x.originalArtifacts.artifacts.originalHost;},
  ]){
   const p=ports(),old=p.verifyPost;
@@ -226,4 +236,39 @@ test('unknown, omitted, nonterminal backlog or lease blocks recovery SUCCESS',as
   assert.equal(p.calls.includes('journal:COMPLETE'),false);
   assert.equal(p.calls.includes('release:true'),true);
  }
+});
+
+test('under-lock final CAS requires the actual install lease, not absence',async()=>{
+ const p=ports(),old=p.verifyPost;
+ p.verifyPost=async()=>{const x=await old();x.originalArtifacts.lease.directory='ABSENT';return x;};
+ await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+  /ARCHIVE_SUCCESSOR_ARTIFACT_GATE_UNVERIFIED/);
+ assert.equal(p.calls.includes('verifyReleased'),false);
+ assert.equal(p.calls.includes('release:true'),true);
+});
+test('post-release proof requires install lease ABSENT before COMPLETE',async()=>{
+ for(const mutate of [
+  x=>{x.installLockHeld=true;},
+  x=>{x.originalArtifacts.lease.directory='PRESENT';},
+  x=>{x.ownerRecoveryReservationRetained=false;},
+  x=>{x.effectClaimUnchanged=false;},
+  x=>{x.originalArtifacts.backlog.file='PRESENT';}
+ ]){
+  const p=ports(),old=p.verifyReleased;
+  p.verifyReleased=async()=>{const x=await old();mutate(x);return x;};
+  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+   /ARCHIVE_RELEASE_READBACK_UNVERIFIED/);
+  assert.equal(p.calls.includes('release:false'),true);
+  assert.equal(p.calls.includes('release:true'),false);
+  assert.equal(p.calls.includes('journal:COMPLETE'),false);
+ }
+});
+test('release uncertainty never retries a non-idempotent lease release',async()=>{
+ const p=ports();p.release=async({retain})=>{p.calls.push('release:'+retain);
+  throw Error('UNKNOWN_RESULT');};
+ await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+  /ARCHIVE_UNVERIFIED/);
+ assert.equal(p.calls.filter(v=>v==='release:false').length,1);
+ assert.equal(p.calls.includes('release:true'),false);
+ assert.equal(p.calls.includes('journal:COMPLETE'),false);
 });
