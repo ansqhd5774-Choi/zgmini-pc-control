@@ -92,3 +92,51 @@ test('untrusted SHA and absent readers never perform requests',async()=>{
  assert.equal((await observeW05BuildActiveCandidate({expectedSha:sha,githubFetch:reader,cloudflareRead:null})).status,'UNKNOWN');
  assert.equal(called,0);
 });
+
+
+import {inspectW05BuildActiveParity} from '../controller/w05-build-active-version-parity.mjs';
+import {readFileSync} from 'node:fs';
+test('independent A operation is registered with existing W05 unchanged',()=>{
+ const ops=JSON.parse(readFileSync(new URL('../config/operations.json',import.meta.url)));
+ assert.deepEqual(ops.operations['w05-cloudflare-build-active-parity-readonly'],
+  {grade:'A',timeoutSeconds:90,resource:'light'});
+ assert.equal(ops.operations['w05-cloudflare-deployment-readonly'].grade,'A');
+ const dispatch=readFileSync(new URL('../controller/operations.mjs',import.meta.url),'utf8');
+ assert.match(dispatch,/inspectW05BuildActiveParity\(dataRoot,request\.sourceSha\)/);
+ assert.doesNotMatch(dispatch,/request\.cloudflare|request\.checkVersionId/);
+});
+test('actual A result returns only safe boolean and status for matching fixture',async()=>{
+ const x=await inspectW05BuildActiveParity('/not-read',{toString(){return 'wrong';}},{
+  githubFetch:async()=>{throw Error('should-not-run');},
+  cloudflareRead:async()=>{throw Error('should-not-run');}
+ });
+ assert.equal(x.status,'STATE_UNKNOWN');
+ assert.equal(x.buildActiveVersionMatch,false);
+ const r=await inspectW05BuildActiveParity('/not-read',sha,{
+  githubFetch:async()=>({status:200,json:async()=>raw}),
+  cloudflareRead:async()=>active
+ });
+ assert.equal(r.status,'PASS');
+ assert.equal(r.buildActiveVersionMatch,true);
+ assert.equal(r.sourceShaVerified,false);
+ assert.equal(r.operationalWrites,0);
+ for(const secret of [sha,one,two,'secret-token','account-id'])
+  assert.equal(JSON.stringify(r).includes(secret),false);
+});
+test('mismatching Cloudflare version does not become operational PASS',async()=>{
+ const r=await inspectW05BuildActiveParity('/not-read',sha,{
+  githubFetch:async()=>({status:200,json:async()=>raw}),
+  cloudflareRead:async()=>({...active,activeVersions:[{versionId:two,percentage:100}]})
+ });
+ assert.equal(r.status,'STATE_UNKNOWN');
+ assert.equal(r.comparisonOutcome,'MISMATCH');
+ assert.equal(r.buildActiveVersionMatch,false);
+});
+test('Cloudflare failure stays unknown, no fabricated Cloudflare attestation',async()=>{
+ const r=await inspectW05BuildActiveParity('/not-read',sha,{
+  githubFetch:async()=>({status:200,json:async()=>raw}),
+  cloudflareRead:async()=>{throw Error('fail');}
+ });
+ assert.equal(r.status,'STATE_UNKNOWN');
+ assert.equal(r.sourceShaVerified,false);
+});
