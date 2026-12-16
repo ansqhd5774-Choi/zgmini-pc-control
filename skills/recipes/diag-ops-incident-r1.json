@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Controller local health, execution route, and shared resource evidence: bounded initial triage",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "03585fe69f48f7b6ba7fa650b729885f669f2218",
+  "indexBlob": "e632eb5891aff8d53952c8dda76942f9c346d9e0",
   "scope": {
     "includes": [
       "local watchdog and supervisor audit",
