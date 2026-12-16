@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Diagnose a missing deployed UI feature without duplicate source fixes or deployment",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "caa552fc6aa551c797146fa678bc39170d6cb1c8",
+  "indexBlob": "bf9521ae81b45f5a37bc462080c3a084b0d240eb",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
@@ -21,17 +21,24 @@
   "steps": [
     {
       "stepId": "S1",
-      "skillId": null,
-      "requiredSkill": "GH-PR-FILES-SHA-R1",
-      "status": "UNREGISTERED",
+      "skillId": "GH-PR-FILES-SHA-R1",
+      "status": "REGISTERED_VERIFIED_BOUNDED",
       "dependsOn": [],
-      "existingReference": "GET existing PR files with pagination; confirm merge SHA and actual route component, not a different route",
+      "existingReference": "Single-page added/modified PR files and fixed merge Blob comparison verified; if count mismatch or unsupported status, preserve UNKNOWN.",
       "evidence": "https://github.com/ansqhd5774-Choi/zgmini/pull/2366",
       "checkpoint": [
         "stepId",
         "skillId",
         "status",
         "keyOutput"
+      ],
+      "effectClass": "READ_ONLY",
+      "keyOutput": [
+        "merged",
+        "mergeCommitSha",
+        "changedFiles",
+        "files",
+        "complete"
       ]
     },
     {
@@ -114,7 +121,6 @@
     "partialRecoveryVerified": false,
     "metrics": null,
     "missingSkills": [
-      "GH-PR-FILES-SHA-R1",
       "CF-LIVE-BUNDLE-DIFF-R1",
       "CF-W05-VERSION-PARITY-R1",
       "UI-LIVE-DOM-CHECK-R1"
