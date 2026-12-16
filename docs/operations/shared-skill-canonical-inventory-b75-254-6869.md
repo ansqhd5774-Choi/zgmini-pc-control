@@ -3101,3 +3101,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1172/1309.
 - [Batch550 상세 원장](./shared-skill-new-paths-batch550-6869.md).
 - W03 D1 seed report/preflight, manual collection and private score execution/preflight/report. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch551
+
+- 전체 3372, MJS 3356, 비-MJS 16, Controller 1180, Product 2192.
+- MJS 3356/3,485 = 96.30%, 잔여 129. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1180/1309.
+- [Batch551 상세 원장](./shared-skill-new-paths-batch551-6869.md).
+- W03 public compatibility, saved score, paid private/source coverage, R179 guard shape/report and B transaction. Prior import findings retained; tests executed 0.
