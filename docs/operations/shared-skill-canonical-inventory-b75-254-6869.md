@@ -2893,3 +2893,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 964/1309.
 - [Batch524 상세 원장](./shared-skill-new-paths-batch524-6869.md).
 - Task create, theme runtime/raw coverage/shadow/R54 evidence and score, US breadth R17 fixtures. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch525
+
+- 전체 3164, MJS 3148, 비-MJS 16, Controller 972, Product 2192.
+- MJS 3148/3,485 = 90.33%, 잔여 337. 신규 8개, 중복 0, two source SHA checks against fixed tree and direct returned-content equality 8/8.
+- Product 2176/2176, Controller 972/1309.
+- [Batch525 상세 원장](./shared-skill-new-paths-batch525-6869.md).
+- US breadth source/private diagnostics, W01 inflation selective approval/local/D1/ledger, W03 GMH collection time and D1 seed fixtures. Prior import findings retained; tests executed 0.
