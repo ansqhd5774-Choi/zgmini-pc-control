@@ -186,3 +186,13 @@ Overall progress remains **20/35 = 57.1%**; Runner and Provider each remain 4/5,
 - PR #7752 added the known installed V3 hash to static attribution only; CI 4/4 SUCCESS; Main merge `915d1d9999fb0c58a310a0330e12648384e6dc93`. No execution/approval gate was relaxed.
 - Prepared current installed-preimage candidate `c892133bde10ffa3e0e1201b2f7f5df4ba26ec65`, direct child of installed SHA and one path only (`controller/core-source-context.mjs` +62). Candidate Blob equals Main `80246875a7d5236eca60672dd46d92aed0d809e8` (source file content identical); no B submitted.
 - Shared update path still has original #7726 `DRAIN_WAIT_TIMEOUT`, #7731 QUEUED and #7735 active recovery. Do not resubmit or bypass. Runner 06 remains 4/5, Provider 4/5, Archive/R38 G5 not passed. Integrated progress remains **20/35 = 57.1%**.
+
+## 15. 2026-12-16 #7735 post-lock CAS evidence-preservation fix
+
+- Found a concrete source defect in the archive transaction: after Owner lock acquisition and `assertOwned()===true`, the code observed the lock held but rewrote `installLockHeld` to false before post-lock preflight. This concealed the real lock state in the second CAS input.
+- PR #7773 merged Main `d35e410cc90fcbb1aef3044038d2cb14a398c62f` (head `442535ff6a712a0c182a610624fc5f82d70e7211`), with explicit `ownerLockVerified` context and actual post-lock snapshot preserved.
+- Exact-head CI: Intake 49775859786 SUCCESS; Development lifecycle 49775859863 SUCCESS; Agent Handoff 49775859849 SUCCESS. Regression covers default lock-held rejection, verified held-lock acceptance, and recovery-required held-lock rejection.
+- No Owner archive adapter/effect permission was added; no Stage/Backlog movement, deletion, Claim/lease modification or Controller install occurred. This is source/CI only.
+- #7735 still requires a fresh Windows Desktop Owner `--prepare` using the current Main with exact normalized Effect Claim proof, followed by further approved archive contract work. The old #7766 receipt predates #7770 and is not a substitute.
+
+Overall integrated progress remains **20/35 = 57.1%**; no operational G5 changed.
