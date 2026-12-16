@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {inspect7735StageContentReadonly} from '../tools/controller-7735-stage-content-readonly.mjs';
+import {inspect7735StageContentReadonly,inspect7735StageArchiveEvidence} from '../tools/controller-7735-stage-content-readonly.mjs';
 const W=path.win32;
 const id='pc-update-77160000-0000-4000-8000-202612160001';
 const before='0d335722bb1d86dafeea886ff951df2236ec5c2b';
@@ -83,4 +83,16 @@ test('no local directory or valid approval fails closed',()=>{
  const r=inspect7735StageContentReadonly({io:{lstatSync:()=>{throw Error('missing');}}});
  assert.equal(r.status,'UNVERIFIED');
  assert.equal(r.stageTreeSha256,null);
+});
+
+test('Owner archive inventory exposes only verified path and digest rows',()=>{
+ const x=inspect7735StageArchiveEvidence({io:scenario().io});
+ assert.equal(x.status,'OBSERVED');
+ assert.equal(x.files.length,3);
+ assert.ok(x.files.every(row=>/^(controller\\/[a-z0-9-]+\\.mjs|config\\/operations\\.json)$/.test(row.path)&&
+  /^[a-f0-9]{64}$/.test(row.sha256)&&row.exactPinnedBytes===true&&
+  row.safeFile===true&&row.nonHardlinked===true));
+ assert.doesNotMatch(JSON.stringify(x),/PRIVATE|owner/);
+ assert.equal(x.archiveAuthorized,false);
+ assert.equal(x.operationalWrites,0);
 });
