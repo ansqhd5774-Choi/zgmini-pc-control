@@ -2060,6 +2060,61 @@
           "runtimeVerified": false,
           "automaticRetryAllowed": false,
           "decision": "CANDIDATE_RETAINED_EXACT_INSTALLER_UNVERIFIED"
+        },
+        "latestFollowup": {
+          "checkedDate": "2026-12-17",
+          "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7837#issuecomment-7773350654",
+          "preimageIssue": 7829,
+          "receiptPair": {
+            "jsonPath": "results/maintenance-884cb320-e9ee-4582-bd9e-3906a62d6b34.json",
+            "jsonBlob": "7389182efa184218e3e004277439b391dfa98776",
+            "txtPath": "results/maintenance-884cb320-e9ee-4582-bd9e-3906a62d6b34.txt",
+            "txtBlob": "ee987faaea6d634568500a26e2c41a44a1a1be81",
+            "scalarComparison": "MATCH",
+            "fields": [
+              "requestId",
+              "status",
+              "code",
+              "lastPass",
+              "firstFail",
+              "writerEffectSha256",
+              "writerStatus",
+              "writerManifestSha256",
+              "writerSourceSha",
+              "writerCandidateSourceSha",
+              "writerFileCount",
+              "automaticRetryAllowed"
+            ]
+          },
+          "requestId": "884cb320-e9ee-4582-bd9e-3906a62d6b34",
+          "status": "SUCCEEDED",
+          "code": "WRITER_NATIVE_CORE_REGISTERED",
+          "actualInstallerSha": null,
+          "effectSha256": "7e5cf961f4cd9e4a5896d3e1177697ecd078305f0824c59886a084c1f713f940",
+          "writerSourceSha": "df58f832cdfb1296cfd7d9166a9a3d007ba09e17",
+          "writerCandidateSourceSha": "6411b87f9c3054d89f26b9bdbb79ab4c48f91a7a",
+          "writerManifestSha256": "26dde4cde04a0450e4d804b6d58031131d944e1ae45fd1904a532baa991acde5",
+          "nativeRegistrationVerified": true,
+          "runtimeVerifiedAtRegistration": false,
+          "protectedStateUnchanged": null,
+          "automaticRetryAllowed": false,
+          "subsequentRuntime": {
+            "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7860#issuecomment-7776634952",
+            "jsonPath": "results/49836634122-1-seat-2.json",
+            "jsonBlob": "a09a61285d6f958fc45cd5e312416ea676e92dba",
+            "diagnosticExecutionSha": "a2f3b148942564da663e41aa8e0eab514c4b8179",
+            "selectedRequestAndManifestMatch": true,
+            "completedSourceAndManifestMatch": true,
+            "coreCycleId": "6064d9e8-dc78-4a26-b18d-cdade84020cf",
+            "lineageVerified": true,
+            "writerStatus": "VERIFIED",
+            "collectionExit": 0,
+            "publicationExit": 0,
+            "allBusinessDataVerified": true,
+            "processExitTimeVerified": false,
+            "scope": "Specific completed Native cycle only; later checkpoint PUBLICATION_NOT_VERIFIED is distinct; diagnostic Controller SHA is not installer SHA."
+          },
+          "decision": "CANDIDATE_RETAINED_EXACT_INSTALLER_UNVERIFIED; registration and subsequent runtime lineage confirmed separately; no production composition or replay."
         }
       },
       "composition": {
