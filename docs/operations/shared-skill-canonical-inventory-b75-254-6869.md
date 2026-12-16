@@ -2997,3 +2997,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1068/1309.
 - [Batch537 상세 원장](./shared-skill-new-paths-batch537-6869.md).
 - Oxlint fixtures, Zizmor, SEC archive coverage, installed proof and incident-specific Controller recovery/operator paths. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch538
+
+- 전체 3268, MJS 3252, 비-MJS 16, Controller 1076, Product 2192.
+- MJS 3252/3,485 = 93.31%, 잔여 233. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1076/1309.
+- [Batch538 상세 원장](./shared-skill-new-paths-batch538-6869.md).
+- Controller recovery/operator paths, Core lineage, job inventory and development lifecycle. Prior import findings retained; tests executed 0.
