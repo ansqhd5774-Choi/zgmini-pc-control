@@ -212,7 +212,7 @@ if(process.argv[1]&&fileURLToPath(import.meta.url).toLowerCase()===path.resolve(
    const request=validateQfrR4Request(event());
    if(typeof process.env.GITHUB_OUTPUT!=='string'||!path.isAbsolute(process.env.GITHUB_OUTPUT))
     fail('QFR_R4_OUTPUT_CONTEXT_MISSING');
-   fs.appendFileSync(process.env.GITHUB_OUTPUT,'requestId='+request.requestId+'\\nsourceSha='+request.sourceSha+'\\n',{encoding:'utf8',flag:'a'});
+   fs.appendFileSync(process.env.GITHUB_OUTPUT,'requestId='+request.requestId+String.fromCharCode(10)+'sourceSha='+request.sourceSha+String.fromCharCode(10),{encoding:'utf8',flag:'a'});
    console.log(JSON.stringify({status:'REQUEST_VERIFIED',issueNumber:request.issueNumber,sourceSha:request.sourceSha}));
   }else if(process.argv.length!==2)fail('QFR_R4_ARGUMENTS_INVALID');
   else{
