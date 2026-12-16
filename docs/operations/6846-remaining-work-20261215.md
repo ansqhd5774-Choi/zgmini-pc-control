@@ -101,7 +101,7 @@
 - #7634 terminal BLOCKED / UPDATE_FILE_SHA256_INVALID. Manifest file SHA used a 40-char Git blob ID instead of 64-char raw SHA-256. Preserve, do not replay.
 - #7640 corrected approval manifest + selective pin and merged Main. PR approval preflight, 98-module import closure, Intake/Development/Agent Handoff CI and post-merge CAS/source tests passed.
 - Fresh read-only A #7641 confirms actual installed Controller SHA is still `bf85f35fa76b058d800231666ef71f74defa2289`.
-- New corrected B request #7642 / requestId `pc-update-68460000-0000-4000-8000-202612160002` is pending first progress/result comment. It is the only active Legacy B request for this target; do not create duplicates.
+- Superseded pending note: #7642 later reached terminal SUCCEEDED, actual target installed, protected state unchanged and report uploaded; #7647 post-install core-status PASS. See final classification below. Do not duplicate the B request.
 - Overall score remains 20/35 = 57.1%. Legacy G5 remains open until B/postcheck/new A proof complete.
 
 ## 2026-12-16 설치·접수 상태 정정
