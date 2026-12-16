@@ -24,7 +24,7 @@ function snapshot(){
   local:{installedSha:PRE,controllerFilesVerified:true,
    protectedStateUnchanged:true,supervisorIdentityVerified:true,
    maintenanceFilesVerified:true,sourceClean:true,workflowState:'active',
-   installLockHeld:false,installLockRecoveryRequired:false},
+   installLockHeld:false,ownerReservationHeld:false,installLockRecoveryRequired:false},
   runner:{originalOwnerAlive:false,controllerInstallerActive:false,
    originalRequestReplaying:false,effectClaimMatchesOriginal:true},
   approval:{requestId:ID,targetSha:TARGET,originalPackageAuthentic:true,
@@ -41,7 +41,7 @@ function snapshot(){
    originalStageHostDigest:digests.stageHost,
    originalManifestSha256:digests.originalManifest}};
 }
-function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=true;return x;}){
+function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.ownerReservationHeld=true;return x;}){
  const calls=[];let seen=0;
  return {calls,observe:async()=>{calls.push('observe');return sample(++seen);},
   acquire:async()=>{calls.push('acquire');},
@@ -88,6 +88,9 @@ test('post-lock CAS is validated against the observed held lock, not a rewritten
  const x=snapshot();x.local.installLockHeld=true;
  assert.equal(prepare7735ArchivePlan(x).status,'BLOCKED');
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'EVIDENCE_READY');
+ x.local.installLockHeld=true;
+ assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'BLOCKED');
+ x.local.installLockHeld=false;
  x.local.installLockRecoveryRequired=true;
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'BLOCKED');
 });
