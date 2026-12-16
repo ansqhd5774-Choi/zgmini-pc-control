@@ -3109,3 +3109,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1180/1309.
 - [Batch551 상세 원장](./shared-skill-new-paths-batch551-6869.md).
 - W03 public compatibility, saved score, paid private/source coverage, R179 guard shape/report and B transaction. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch552
+
+- 전체 3380, MJS 3364, 비-MJS 16, Controller 1188, Product 2192.
+- MJS 3364/3,485 = 96.53%, 잔여 121. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1188/1309.
+- [Batch552 상세 원장](./shared-skill-new-paths-batch552-6869.md).
+- W03 R179 protected entry/report/Windows IO, stored handoff, R47/R48 private readback/report. Prior import findings retained; tests executed 0.
