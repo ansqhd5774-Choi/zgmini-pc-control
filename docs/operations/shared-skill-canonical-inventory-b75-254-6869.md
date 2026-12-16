@@ -2485,3 +2485,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 556/1309.
 - [Batch473 상세 원장](./shared-skill-new-paths-batch473-6869.md).
 - Sidecar contract, entry, passive idle, protected observation and pinned candidate. Late-ready deadline, post-effect reporting and path/read race limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch474
+
+- 전체 2756, MJS 2740, 비-MJS 16, Controller 564, Product 2192.
+- MJS 2740/3,485 = 78.62%, 잔여 745. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 564/1309.
+- [Batch474 상세 원장](./shared-skill-new-paths-batch474-6869.md).
+- Sidecar pinned preflight, independent source/effect consent, readonly assessment and receiver. Mock provenance, delegated observer trust and historical approval limitations recorded. Tests executed 0.
