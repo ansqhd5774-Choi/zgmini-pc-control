@@ -109,6 +109,29 @@ test('sidecar status is sanitized, not mistaken for authenticated process eviden
  assert.equal(digest(fs.readFileSync(f.dbFile)),before);
 });
 
+test('V3 Archive terminal states remain visible as unauthenticated ledger claims',()=>{
+ const f=fixture(),before=digest(fs.readFileSync(f.dbFile));
+ const directory=path.join(f.dataRoot,'pc-writer','archive-sidecar-r7');fs.mkdirSync(directory);
+ const statuses=['LOCAL_STORED','LOCAL_STORED_REMOTE_FAILED','SKIPPED_ACTIVE_CYCLE'];
+ for(let i=0;i<statuses.length;i++){
+  fs.writeFileSync(path.join(directory,`archive-result-${i}.json`),JSON.stringify({
+   status:statuses[i],token:'SIDE_CAR_SECRET_NEVER_RETURNED'}));
+ }
+ const r=inspectFearGreedArchive(f.dataRoot,{queryTask:f.queryTask});
+ const byName=new Map(r.archiveTrace.sidecar.candidates.map(x=>[x.name,x]));
+ assert.equal(r.archiveTrace.sidecar.evidence,'OBSERVED_UNATTESTED');
+ for(let i=0;i<statuses.length;i++){
+  const candidate=byName.get(`archive-result-${i}.json`);
+  assert.equal(candidate.evidence,'UNATTESTED_LEDGER');
+  assert.equal(candidate.reportedStatus,statuses[i]);
+  assert.equal(candidate.reportedShaRelation.relation,'UNKNOWN');
+ }
+ assert.equal(r.archiveTrace.alignment.cause,'UNKNOWN');
+ assert.equal(r.operationalWrites,0);assert.equal(r.providerCalls,0);assert.equal(r.d1Writes,0);
+ assert.equal(digest(fs.readFileSync(f.dbFile)),before);
+ assert.doesNotMatch(JSON.stringify(r),/SIDE_CAR_SECRET_NEVER_RETURNED/);
+});
+
 test('fixed Sidecar scripts map an exact error literal to an unverified location without exposing code',()=>{
  const f=fixture(),dir=path.join(f.dataRoot,'pc-writer','archive-sidecar-r7');fs.mkdirSync(dir);
  const source="const s=config.source;\nthrow new Error('PC_SOURCE_GATE_BLOCKED');\n";
