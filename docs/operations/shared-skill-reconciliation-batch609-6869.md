@@ -1,4 +1,7 @@
 # #6869 Batch609 — skill discovery/lifecycle proposal and app evidence
+
+> **DEPRECATED / 구형 실행 지침 폐기 — 2026-12-16 KST.** 이 문서는 과거 조사·검증 증거 전용이다. 작업 순서, 스킬 스키마·ID, 색인 위치, 완료 기준 및 Next 항목은 현행 [R2.0 단일 지침](ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md)으로 대체한다. 기존 원본 해시·증거는 유지하며, 이 문서로 잔여 TSX 전수 조사 또는 별도 색인 구축을 재개하지 않는다. R2.0은 기존 공통 운영·보안 계약을 대체하지 않는다.
+
 Product fixed commit 584c3aec41edb91ca0b3a51c467fcddc9efa9022, tree ddf902ad35713fd876843f0aacd2e61fb542e91d. B601/B603–608 sequential inventory reconciled to 56 distinct app paths excluding historical panel and comparison-only paths. Eight new bodies retrieved, fixed SHA matches 8/8; selected excerpts reviewed.
 | Path | Blob | Classification |
 |---|---|---|
