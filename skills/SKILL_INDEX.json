@@ -2428,6 +2428,67 @@
         "typicalNext": [],
         "replaces": null
       }
+    },
+    {
+      "id": "CF-W05-LOCAL-ATTESTATION-R1",
+      "name": "Cloudflare 활성 배포 출처 대조 (기존 인증)",
+      "category": "CF",
+      "purpose": "기존 보호 W05 조회와 공식 GitHub Cloudflare Check를 대조하여 활성 Version의 Git commit 귀속 확인",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "tools/w05-live-source-attestation.mjs",
+        "entry": "attestLiveSource",
+        "commit": "b48bb4291034adab20c354ca540f877541a89354"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "sourceSha": "exact 40hex zgmini commit; existing authenticated local PC route"
+      },
+      "outputs": {
+        "status": "PASS/UNKNOWN/MISMATCH",
+        "reason": "fixed reason",
+        "sourceShaAttested": "boolean",
+        "activeVersionSha256": "non-sensitive digest on PASS",
+        "trafficPercentage": "100 on PASS",
+        "domainVerified": "true on PASS",
+        "operationalWrites": 0,
+        "d1Writes": 0
+      },
+      "runCommand": "Existing authorized local PC path: node tools/w05-live-source-attestation.mjs <exact-source-sha>; follow #7879 canonical guidance and reuse valid result first.",
+      "constraints": {
+        "sourceBlob": "37821b82e42bef12cb64986227f6d18d6f4d60a6",
+        "dependencies": [
+          "existing guarded W05 active read",
+          "existing authenticated github.com gh CLI",
+          "authorized local operating context"
+        ],
+        "scope": "Fixed zgmini GitHub check, active deployment before/after readback; no Builds API, credential changes, deployment, installation or D1 write. PASS is observed source/version only, not arbitrary route DOM or future deploy."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Retain successful evidence; resolve only actual missing source/active proof. Do not repeat Builds auth failure or redeploy on UNKNOWN."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/7716-live-source-attestation-20261217.json",
+        "evidenceNote": "#7716 CLOSED/COMPLETED; #7879 merged; actual PC PASS at 2026-12-17 01:15 KST, exact source 44cbcfa1447472f6c2e5adf320d78f293465d443, stable active deployment/version, 100% traffic and domain verified. 54/54 regression per PR, existing result accepted for reuse. No new verification gate.",
+        "receiptBlob": "f2e8f7f869d6e91f9d6d1a8ac524a94af2d98034"
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [
+          "GH-PR-FILES-SHA-R1"
+        ],
+        "typicalNext": [],
+        "replaces": null
+      }
     }
   ]
 }
