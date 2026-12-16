@@ -392,6 +392,7 @@ function makeArchivePorts({approval,approvalSha}){
    const archived=archivedEvidence(approval);
    const recovery=readMaintenanceRecoveryStatus(ID);
    const cas=inspect7735OriginalCasReadonly({backlogContent:archived.backlog});
+   const casSame=exactCas(cas,approval);
    const protectedSame=JSON.stringify(protectedSnapshot())===initialProtection;
    const ledgerSame=digest(Buffer.from(JSON.stringify(recovery.ledger??null)))===originalLedgerDigest;
    const installedSame=installedControllerVerified(recovery);
@@ -426,6 +427,7 @@ function makeArchivePorts({approval,approvalSha}){
    const archived=archivedEvidence(approval);
    const recovery=readMaintenanceRecoveryStatus(ID);
    const cas=inspect7735OriginalCasReadonly({backlogContent:archived.backlog});
+   const casSame=exactCas(cas,approval);
    const protectionSame=JSON.stringify(protectedSnapshot())===initialProtection;
    return fixedPathsAbsent()&&recovery.actualControllerSha===BEFORE&&
     installedControllerVerified(recovery)&&protectionSame&&
