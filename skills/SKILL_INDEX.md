@@ -1,6 +1,6 @@
 # ZGMINI 공통 스킬 색인 R2.0
 
-현행 [R2.0 지침](../docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md) · 단일 정본 [SKILL_INDEX.json](SKILL_INDEX.json). 이 표는 JSON의 빠른 열람용 요약이며 독립 실행 정책이 아니다. 현재 브랜치 전용 등록 21개; 기존 운영 경로를 바꾸지 않는다. 기존 증거와 원본은 재사용하고 새 실행 또는 조합 승격으로 해석하지 않는다.
+현행 [R2.0 지침](../docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md) · 단일 정본 [SKILL_INDEX.json](SKILL_INDEX.json). 이 표는 JSON의 빠른 열람용 요약이며 독립 실행 정책이 아니다. main 공식 등록 21개; 기존 운영 경로를 바꾸지 않는다. 기존 증거와 원본은 재사용하고 새 실행 또는 조합 승격으로 해석하지 않는다.
 
 | 스킬 ID | 목적 | 기존 operation | 효과 | 검증 |
 |---|---|---|---|---|
