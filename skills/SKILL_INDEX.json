@@ -1997,6 +1997,109 @@
         ],
         "replaces": null
       }
+    },
+    {
+      "id": "WR-LAST-RUN-INSPECT-R1",
+      "name": "Writer 최근 저장 결과 및 게시 영수증 관측",
+      "category": "WR",
+      "purpose": "기존 ER1 고정 읽기 경로로 최근 Writer source/cycle/status, 로컬 출력과 저장된 D1 readback 메타데이터를 관측",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/writer-publication-evidence-readonly.mjs",
+        "entry": "inspectWriterPublicationEvidence",
+        "commit": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "ZGMINI_PC_JOB_V1",
+        "requestId": "unique existing authorized request",
+        "chatId": "validated chat identity",
+        "operation": "writer-publication-evidence-readonly",
+        "sourceRepository": "ansqhd5774-Choi/zgmini",
+        "sourceBranch": "validated branch",
+        "sourceSha": "exact requested source SHA; not necessarily observed Writer source"
+      },
+      "outputs": {
+        "status": "PASS or existing diagnostic state",
+        "code": "ER1_WRITER_METADATA_READONLY or existing code",
+        "writer": "at,source,coreCycleId,nativeRunId,mode,status",
+        "ledger": "state,status,at,sourceMatchesWriter",
+        "output": "state,bodySha256",
+        "d1": "matchedToLocal,observedAt,d1BodySha256,productionVerified,publicApiUiVerified",
+        "localOutputVerified": "boolean",
+        "w05Sidecars": "saved report only",
+        "sqliteOpened": "boolean"
+      },
+      "runCommand": "Existing authorized pc-job writer-publication-evidence-readonly; reuse matching existing receipt first; no submission under design scope",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "compatible installed Controller",
+          "existing fixed file/SQLite read-only scope"
+        ],
+        "resource": "light",
+        "sourceBlob": "5a83812b2b2bf81e35ecae4d3004b29143608b4a",
+        "scope": "Historical exact execution only; local read-only SQLite and saved D1 metadata, no fresh D1/API or full Native cycle proof. Latest Writer may be another lane; compare actual source/cycle to S5, never substitute requested source. No replay or historical source installation."
+      },
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "LOGIC_OR_ENV_ERROR",
+          "POLICY_BLOCKED"
+        ],
+        "fallback": "Reread exact original receipt once, no effect resubmission. If source/cycle mismatch or return incomplete preserve UNKNOWN, do not treat saved matchedToLocal as fresh publication."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7576#issuecomment-7727691691",
+        "evidenceNote": "Historical #7576 PASS with COMPLETE receipt and seven scalar fields matched. Writer VERIFIED_WITH_GAPS, ledger PARTIAL, local output verified and saved D1 hash match; fresh production/API verification false. nativeRunId null. #7549/#7645 PASS but INCOMPLETE preserved separately.",
+        "historicalReview": {
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "dispatcherBlob": "164d3211491d5b0c4f6607019486d510bc5f90c0",
+          "dispatcherLine": 745,
+          "receiptPair": {
+            "jsonBlob": "7eceeb206bfeb57f86546ce2f2380e86731d86b9",
+            "txtBlob": "a6f64ffbdf10a0bc5d0f40a4bb2e2e92a57986a5",
+            "scalarComparison": "7/7 MATCH"
+          },
+          "result": {
+            "writerSource": "72e78ff9fa311840b573973198db2a48fdda76ad",
+            "coreCycleId": "700d75df-14d3-4855-a61b-91a964e19bbe",
+            "nativeRunId": null,
+            "writerStatus": "VERIFIED_WITH_GAPS",
+            "ledgerStatus": "PARTIAL",
+            "localOutputVerified": true,
+            "savedD1Matched": true,
+            "productionVerified": false,
+            "publicApiUiVerified": false,
+            "returnContract": "COMPLETE",
+            "operationalWrites": 0,
+            "providerCalls": 0,
+            "d1Writes": 0
+          },
+          "limitations": [
+            "Not all business publication success",
+            "Not current deployed source or same Native Core cycle",
+            "Other historical returns INCOMPLETE"
+          ]
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [
+          "WR-CORE-STATUS-R1"
+        ],
+        "typicalNext": [],
+        "replaces": null
+      }
     }
   ]
 }
