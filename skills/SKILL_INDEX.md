@@ -36,7 +36,7 @@
 - 장애 진단 추가 기술 3개는 기존 원장/공개 API 조회만 참조한다. Runner REST 직접 조회는 현재 연결 도구에서 지원되지 않으므로 기존 maintenance-full-status-readonly 영수증을 사용한다. 공급자 집계는 과거 관측이며 현재 상태가 아니다. Runner 상태 조회는 역사적 workflow checkout 및 영수증 범위에 한해 PROD_VERIFIED. 나머지 두 후보는 정확한 실행 계약 검증 전 자동 조합에 투입하지 않는다. 나머지 예시 스킬은 원본·실증 확인 후 등록한다.
 - R2.0 1단계 기준: 21개 등록, 2개 색인 브랜치 작성; main 반영 0, PROD_VERIFIED 16 (각 증거 범위 한정), 독립 세션 재사용 실증 0/2. 2단계 운영 레시피 및 실측은 미완료.
 
-- W05 parity: #7821/#7838 실제 판정 STATE_UNKNOWN, #7839 소스 수정은 병합만 확인. STRUCTURAL_CANDIDATE_ONLY의 MISMATCH는 실제 불일치 증명이 아니다. 부모 #7716의 기존 범위를 중복하지 않는다.
+- W05 parity: #7821/#7838 실제 판정 STATE_UNKNOWN, #7839 소스 수정은 병합만 확인. STRUCTURAL_CANDIDATE_ONLY의 MISMATCH는 실제 불일치 증명이 아니다. 부모 #7716의 기존 범위를 중복하지 않는다. 2026-12-17 #7854 추가 독립 실행(`79971cd5`)도 STATE_UNKNOWN / CLOUDFLARE_READ_UNVERIFIED, 원본 JSON/TXT 핵심 7개 필드 일치 및 반환 COMPLETE; 재사용 영수증 제외. #7859 설치 SUCCEEDED 및 #7860 Core 사후검사 PASS는 W05 동일성 증명이 아니므로 CANDIDATE 유지, #7716에서 후속 관리.
 
 - UI DOM: 공급자 팝업 고정 홈 경로, PC 1440×900 및 모바일 390×844, 역사적 script SHA256 직접 일치. 임의 페이지·순환매·배포 identity 증명이 아니다. 결과 파일 및 스크린샷 생성으로 WRITE_LOCAL 분류. 전체 실행 checkout SHA나 현재 Worker 버전은 미확정.
 
