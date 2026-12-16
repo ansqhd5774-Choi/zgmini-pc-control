@@ -74,7 +74,12 @@ test('rejects mismatched original phase, stage, backlog, and live lock',()=>{
   const y=project7735OwnerPrepare(x);assert.equal(y.status,'BLOCKED');
   assert.equal(y.archiveAuthorized,false);}
 });
-test('missing or unverified original Effect Claim blocks Owner prepare',()=>{\n const x=sample();x.originalCas.effectClaim.status='UNVERIFIED';\n const y=project7735OwnerPrepare(x);assert.equal(y.status,'BLOCKED');\n assert.equal(y.code,'ORIGINAL_EFFECT_CLAIM_OR_CAS_UNVERIFIED');\n assert.equal(y.archiveAuthorized,false);assert.equal(y.executeAuthorized,false);\n});
+test('missing or unverified original Effect Claim blocks Owner prepare',()=>{
+ const x=sample();x.originalCas.effectClaim.status='UNVERIFIED';
+ const y=project7735OwnerPrepare(x);assert.equal(y.status,'BLOCKED');
+ assert.equal(y.code,'ORIGINAL_EFFECT_CLAIM_OR_CAS_UNVERIFIED');
+ assert.equal(y.archiveAuthorized,false);assert.equal(y.executeAuthorized,false);
+});
 
 test('GitHub Actions and non-Windows / wrong host cannot call protected Owner readers',async()=>{
  for(const spec of [
