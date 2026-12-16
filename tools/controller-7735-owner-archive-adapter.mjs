@@ -231,6 +231,9 @@ function installedControllerVerified(recovery){
  return true;
 }
 function originalIssueVerified(approval){
+ const repo=ghJson('repos/'+REPO);
+ need(repo?.id===1442936296&&repo?.owner?.id===327938088&&
+  repo?.full_name===REPO&&repo?.private===false,'ARCHIVE_CONTROL_REPOSITORY_UNVERIFIED');
  const pkg=stableJson(path.win32.join(MAINT,'approved',ID+'.json'),MAINT,262144).value;
  const request=pkg?.issue;
  const row=ghJson('issues/'+ISSUE);
@@ -238,9 +241,12 @@ function originalIssueVerified(approval){
   request?.schema==='ZGMINI_PC_MAINTENANCE_REQUEST_V1'&&
   request.requestId===ID&&request.operation==='controller-update'&&
   request.controlRepository===REPO&&request.targetControllerSha===TARGET&&
+  request.approvalManifestSha256===approval.originalManifestSha256&&
   row?.number===ISSUE&&row?.state==='open'&&row?.title==='pc-controller-update'&&
-  row?.user?.login==='ansqhd5774-Choi'&&row?.body===JSON.stringify(request)&&
-  Array.isArray(row.labels)&&row.labels.some(x=>x.name==='pc-maintenance');
+  row?.user?.login==='ansqhd5774-Choi'&&row?.user?.id===327938088&&
+  row?.body===JSON.stringify(request)&&Array.isArray(row.labels)&&
+  row.labels.some(x=>x.name==='pc-maintenance')&&
+  row.labels.some(x=>x.name==='pc-independent');
 }
 function exactCas(cas,approval){
  return cas?.schema==='ZGMINI_7735_ORIGINAL_CAS_CONTENT_A_V1'&&
