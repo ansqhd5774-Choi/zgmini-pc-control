@@ -41,7 +41,7 @@ function mocks({commit=sha,buildStatus=200,wrongOwner=false,drift=false,checkSta
    name:'Workers Builds: zgmini-migration-candidate-r5',head_sha:commit,
    app:{id:85455,slug:'cloudflare-workers-and-pages'},
    status:'completed',conclusion:'success',
-   output:{summary:'Build ID: '+buildId+'\\nVersion ID: '+checkVersion+'\\n'}
+   output:{summary:'Build ID: '+buildId+'\nVersion ID: '+checkVersion+'\n'}
   }]})};
  };
  return {calls,fetchImpl,githubFetch};
