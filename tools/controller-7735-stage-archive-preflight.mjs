@@ -36,7 +36,8 @@ export function assess7735ArchivePreflight({
   local.controllerFilesVerified!==true||local.protectedStateUnchanged!==true||
   local.supervisorIdentityVerified!==true||local.maintenanceFilesVerified!==true||
   local.sourceClean!==true||local.workflowState!=='active'||
-  (ownerLockVerified===true?local.installLockHeld!==true:local.installLockHeld!==false)||
+  local.installLockHeld!==false||
+  (ownerLockVerified===true?local.ownerReservationHeld!==true:local.ownerReservationHeld!==false)||
   local.installLockRecoveryRequired!==false)
   return blocked('CONTROLLER_OR_PROTECTION_UNVERIFIED');
  // No archiving while another updater owns the same scope. 6 idle Runners
