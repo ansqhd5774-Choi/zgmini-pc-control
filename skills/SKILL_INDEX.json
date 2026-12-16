@@ -2100,6 +2100,107 @@
         "typicalNext": [],
         "replaces": null
       }
+    },
+    {
+      "id": "UI-MARKET-SCORE-CHECK-R1",
+      "name": "고용 R54 저장 이벤트·D1·공개 시장 점수 대조",
+      "category": "UI",
+      "purpose": "기존 고정 W04 R54 경로로 로컬 저장 이벤트와 D1 current/day, 공개 market-score의 고용 점수 및 평가시각 일치 확인",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/market-r54-d1-api-readback-readonly.mjs",
+        "entry": "inspectR54PublicReadback",
+        "commit": "2f3ebcf3518a5e9b694bafbb7e6331840a6a4a25"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "ZGMINI_PC_JOB_V1",
+        "requestId": "unique authorized request",
+        "chatId": "validated chat identity",
+        "operation": "market-r54-d1-api-readback-readonly",
+        "sourceRepository": "ansqhd5774-Choi/zgmini",
+        "sourceBranch": "validated branch",
+        "sourceSha": "exact requested source SHA"
+      },
+      "outputs": {
+        "status": "PASS/PARTIAL/STATE_UNKNOWN",
+        "code": "existing diagnostic code",
+        "local": "eventVerified, currentStoredAt, asOfDate, score, methodologyVersion, eventCalculatedAt, trendLastDate",
+        "d1": "currentMatched/dayMatched and stored timestamps",
+        "api": "httpStatus, asOfDate, score, methodologyVersion, trendLastDate, matched"
+      },
+      "runCommand": "Existing authorized pc-job market-r54-d1-api-readback-readonly only; no submission under design scope",
+      "constraints": {
+        "timeoutSec": 90,
+        "githubApiCalls": null,
+        "dependencies": [
+          "compatible installed Controller",
+          "existing approved D1 client and fixed local event evidence"
+        ],
+        "resource": "light",
+        "sourceBlob": "06ab7000a9f3cae8bd8529e314869f4d0f3e31d2",
+        "scope": "Historical fixed employment R54 only; two fixed D1 SELECT queries and one public GET at inspected handler level, not total transport requests. Legacy checkout/config.source dependency requires current compatibility; historical pin not installation instruction. No generic domain, Native compatibility, byte equality of full response, actual DOM, or same Core cycle proof."
+      },
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "LOGIC_OR_ENV_ERROR",
+          "POLICY_BLOCKED"
+        ],
+        "fallback": "Read original result once; no new submission. Preserve PARTIAL/UNKNOWN and compare exact event scope; do not replay installation."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2808#issuecomment-7090172582",
+        "evidenceNote": "Historical actual execution #2808 PASS; exact controller source and seven receipt scalars match. Local R54 event, D1 current/day and public API score/date/method/event/trend projection match. No whole payload byte equivalence or DOM proof.",
+        "historicalReview": {
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "actualExecutionSha": "2f3ebcf3518a5e9b694bafbb7e6331840a6a4a25",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "dispatcherBlob": "d4317c7a7ab06bd08cca67da676c056137747c7d",
+          "dispatcherLine": 206,
+          "receiptPair": {
+            "jsonBlob": "e2f18a22957a454566d5cba2992ae68524924bba",
+            "txtBlob": "6489ceba988dcdc444987f5faac275276772748c",
+            "scalarComparison": "7/7 MATCH"
+          },
+          "result": {
+            "asOfDate": "2026-11-23",
+            "score": 43.159125188536954,
+            "methodologyVersion": "EMPLOYMENT_R54_STORED_4FACTOR_R1",
+            "eventCalculatedAt": "2026-11-23T02:35:44.189Z",
+            "localEventVerified": true,
+            "d1CurrentMatched": true,
+            "d1DayMatched": true,
+            "apiHttpStatus": 200,
+            "apiMatched": true,
+            "protectedStateUnchanged": true,
+            "operationalWrites": 0,
+            "providerCalls": 0,
+            "d1Writes": 0,
+            "durationMs": 38145
+          },
+          "limitations": [
+            "Not all 12 market domains",
+            "Current installed Native compatibility unverified",
+            "No browser interaction",
+            "No exact same-cycle proof with S6"
+          ]
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [
+          "WR-LAST-RUN-INSPECT-R1"
+        ],
+        "typicalNext": [],
+        "replaces": null
+      }
     }
   ]
 }
