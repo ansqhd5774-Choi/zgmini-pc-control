@@ -1,0 +1,27 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "29e4c7bb418c8e424b5738afb431c0df91f011e9",
+  "targetSha": "79971cd55e068f66f2dba11dfdf3d9f05038bfc4",
+  "sourceMainSha": "61f9ca903cbd10228dc558207756e37f2ba6ecbd",
+  "targetBranch": "codex/7716-live-build-source-selective-b-20261217",
+  "customPaths": [
+    "controller/w05-active-build-source-candidate.mjs",
+    "controller/w05-build-active-version-parity.mjs",
+    "controller/w05-build-source-readonly.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/w05-active-build-source-candidate.mjs",
+      "sha256": "3594a2b12c88b3644ef27faeea53bc1c045c85bbc9f473dcca8c5eae15189822"
+    },
+    {
+      "path": "controller/w05-build-active-version-parity.mjs",
+      "sha256": "f878e0ac9b8c790a1d129e2efb82515f824b4e3987c7f1a88e958e6f0b1ec503"
+    },
+    {
+      "path": "controller/w05-build-source-readonly.mjs",
+      "sha256": "e937cacd2fc88e52f75debefd4e2fff67f040fc8058c351d20b4a0c19c040ed5"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/61f9ca903cbd10228dc558207756e37f2ba6ecbd"
+}
