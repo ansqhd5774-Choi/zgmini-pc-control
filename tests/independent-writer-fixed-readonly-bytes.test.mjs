@@ -80,19 +80,19 @@ test('rejects short read and changed inode before exposing bytes',t=>{
  const f=fixture(t);fs.writeFileSync(f.file,'{"safe":true}');
  const truncated={...fs,readSync:()=>0};
  assert.deepEqual(f.read({fileSystem:truncated}),{ok:false,reason:'SHORT_READ'});
- const swapped={...fs,fstatSync:fd=>{
-  const s=fs.fstatSync(fd);
-  return Object.assign(Object.create(s),{ino:Number(s.ino)+1});
+ const swapped={...fs,fstatSync:(fd,options)=>{
+  const s=fs.fstatSync(fd,options);
+  return Object.assign(Object.create(s),{ino:typeof s.ino==='bigint'?s.ino+1n:s.ino+1});
  }};
  assert.deepEqual(f.read({fileSystem:swapped}),{ok:false,reason:'CHANGED_DURING_READ'});
 });
 test('rejects mutation detected after the file was read',t=>{
  const f=fixture(t);fs.writeFileSync(f.file,'{"safe":true}');
  let calls=0;
- const changed={...fs,fstatSync:fd=>{
-  const s=fs.fstatSync(fd);
+ const changed={...fs,fstatSync:(fd,options)=>{
+  const s=fs.fstatSync(fd,options);
   calls++;
-  return calls===1?s:Object.assign(Object.create(s),{size:s.size+1});
+  return calls===1?s:Object.assign(Object.create(s),{size:typeof s.size==='bigint'?s.size+1n:s.size+1});
  }};
  assert.deepEqual(f.read({fileSystem:changed}),{ok:false,reason:'CHANGED_DURING_READ'});
 });
