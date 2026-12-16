@@ -1400,7 +1400,7 @@
         "repo": "ansqhd5774-Choi/zgmini-pc-control",
         "path": "tools/pc-process-inventory-readonly.mjs",
         "entry": "sanitizeDedicatedRunnerEvidence / sanitizeMaintenanceStatus",
-        "commit": "acbae5bb9cb4031c332446d16eccf4e911d4ad10"
+        "commit": "8535b43e342b7520c538fa438d85f5ce606e8b52"
       },
       "inputs": {
         "resultPath": "existing approved operating inventory result path",
@@ -1421,13 +1421,32 @@
           "existing authorized GitHub result read",
           "existing maintenance-full-status-readonly result"
         ],
-        "sourceBlob": "8b3e2c4b5791adecdecdf39bc005849768b2f397",
-        "scope": "Receipt read only; source pin is inspected reader/projection reference, not exact historical producer certification. Direct actions/runners endpoint unsupported in current connector; no new PC request authorized."
+        "sourceBlob": "55faef11382c309fb5297d499659e4d73530fe55",
+        "scope": "Existing receipt read only; exact historical workflow checkout and projection source verified, installed maintenance producer version separate; no new PC request. Current direct Runner API unavailable."
       },
       "verification": {
-        "status": "CANDIDATE",
-        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/acbae5bb9cb4031c332446d16eccf4e911d4ad10/results/pc-process-inventory-49749810859-1-operating.json",
-        "evidenceNote": "Existing actual receipt directly read: 6 online, 2 busy at 08:06:38Z; producer exact version not yet reconciled, no fresh query."
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49749810859",
+        "evidenceNote": "Historical workflow checkout and bounded receipt projection verified, exact run head SHA; JSON/TXT identity and status match. Six online, two busy; TXT does not carry individual Runner rows. No current connection claim.",
+        "historicalReview": {
+          "actualExecutionSha": "8535b43e342b7520c538fa438d85f5ce606e8b52",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_WORKFLOW_VERSION",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_WORKFLOW_HEAD",
+          "receiptPair": {
+            "jsonPath": "results/pc-process-inventory-49749810859-1-operating.json",
+            "jsonBlob": "d6084752404bc60a12f417ca224cb9b74bf16364",
+            "txtPath": "results/pc-process-inventory-49749810859-1-operating.txt",
+            "txtBlob": "ff9c6b3bb1901337d3678527055d8fb61ee6946d",
+            "scalarComparison": "MATCH_IDENTITY_STATUS; individual runner rows JSON only"
+          },
+          "historicalResult": {
+            "observedAtUtc": "2026-12-16T08:06:38.300Z",
+            "online": 6,
+            "busy": 2,
+            "maintenanceSourceSha": "23e4b9d41c450a7769ca71e8ced905f1c6cd96c8"
+          },
+          "workflowBlob": "6a48971ef4a1c61263b704bfdc5c28ebb21586a6"
+        }
       }
     },
     {
@@ -1488,7 +1507,14 @@
       "verification": {
         "status": "CANDIDATE",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7726#issuecomment-7763337638",
-        "evidenceNote": "Original BLOCKED/DRAIN_WAIT_TIMEOUT JSON directly read; subsequent #7807 installation and #7813 postcheck succeeded per existing closure. Exact producer/source and TXT comparison pending."
+        "evidenceNote": "JSON/TXT and issue terminal fields match BLOCKED/DRAIN_WAIT_TIMEOUT; exact maintenance producer not established, candidate retained. Later #7807 success does not rewrite historical failure.",
+        "receiptReview": {
+          "txtBlob": "420ac90b14eb9c60d97e90cd98d1c954d437842b",
+          "status": "BLOCKED",
+          "code": "DRAIN_WAIT_TIMEOUT",
+          "protectedStateUnchanged": null,
+          "followupIssue": 7807
+        }
       }
     },
     {
@@ -1541,7 +1567,15 @@
       "verification": {
         "status": "CANDIDATE",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/acbae5bb9cb4031c332446d16eccf4e911d4ad10/results/provider-health-regression-recovery-20261209.json",
-        "evidenceNote": "Historical actual aggregate 14/14 and 22/22, PC/mobile PASS; exact Worker active version not established; no current GET performed."
+        "evidenceNote": "Historical actual aggregate 14/14 and 22/22, PC/mobile PASS; exact Worker active version not established; no current GET performed.",
+        "receiptReview": {
+          "blob": "7e139ef450ace6d15ecdf16dfd766fce77060eef",
+          "observedAt": "2026-12-08T22:07:44.235Z",
+          "apiNormal": 14,
+          "httpNormal": 22,
+          "activeWorkerVersion": "UNVERIFIED",
+          "decision": "CANDIDATE_RETAINED"
+        }
       }
     }
   ]
