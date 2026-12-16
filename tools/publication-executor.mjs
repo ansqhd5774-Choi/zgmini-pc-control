@@ -70,7 +70,8 @@ export function validateQfrStoredPreflight(text,expectedKey){
     ||!Number.isSafeInteger(Number(storedAt)))
     throw Error('PUBLICATION_QFR_PREFLIGHT_SOURCE_MISMATCH');
   return Object.freeze({sourceVersion:rows.SOURCE_VERSION,
-    rawZipSha256:rows.RAW_ZIP_SHA256,sourceStoredAt:Number(storedAt)});
+    rawZipSha256:rows.RAW_ZIP_SHA256,sourceStoredAt:Number(storedAt),
+    observedThrough:rows.OBSERVED_THROUGH});
 }
 
 export function validateQfrApplySource(preflight,evidence){
