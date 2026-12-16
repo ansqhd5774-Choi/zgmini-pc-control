@@ -1,0 +1,746 @@
+{
+  "schema": "ZGMINI_SHARED_SKILL_INDEX_R2",
+  "guideline": "docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md",
+  "scope": "Branch-only candidate index; not execution policy or runtime authorization",
+  "skills": [
+    {
+      "id": "GH-SOURCE-AUDIT-R1",
+      "name": "소스 커밋·브랜치 확인",
+      "category": "GH",
+      "purpose": "GitHub 원격 커밋과 브랜치 HEAD 일치 검증",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'source-audit' (L670–675)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "source-audit",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "existing operation result status; not submission receipt",
+        "code": "SOURCE_COMMIT_READONLY_VERIFIED",
+        "detail": "sourceSha: string; changedFileCount: number|null; executedCandidateCode: false"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "source-audit",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/113#issuecomment-6602437136",
+        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-PROCESS-INVENTORY-R1",
+      "name": "PC 프로세스 조회",
+      "category": "PC",
+      "purpose": "고정 Windows 프로세스 조사",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'process-inventory-readonly' (L332)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "process-inventory-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "existing operation result status; not submission receipt",
+        "code": "PROCESS_INVENTORY_COLLECTED / STATE_UNKNOWN",
+        "detail": "nativeCore: optional; sanitized process snapshot"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "process-inventory-readonly",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6085#issuecomment-7453510380",
+        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-SERVICE-TASK-INVENTORY-R1",
+      "name": "서비스·예약 작업 조회",
+      "category": "PC",
+      "purpose": "고정 Windows 서비스·예약 작업 조사",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'process-service-task-inventory-readonly' (L333)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "process-service-task-inventory-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "existing operation result status; not submission receipt",
+        "code": "SERVICE_TASK_INVENTORY_COLLECTED / STATE_UNKNOWN",
+        "detail": "sanitized service/task/startup projection"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "process-service-task-inventory-readonly",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6107#issuecomment-7455200877",
+        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-SOURCE-PREFLIGHT-R1",
+      "name": "PC 소스 사전 확인",
+      "category": "PC",
+      "purpose": "선택 소스와 실행 원본 증거 구분",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'pc-source-preflight' (L593)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "pc-source-preflight",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "existing operation result status; not submission receipt",
+        "code": "PC_NATIVE_SOURCE_PREFLIGHT_VERIFIED / PC_NATIVE_SOURCE_OBSERVATION_PARTIAL / legacy result",
+        "detail": "runtimeSourceVerified: boolean; sourceHead: conditional; nativeCore: optional"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "pc-source-preflight",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4010#issuecomment-7199127084",
+        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-SOURCE-ORIGIN-R1",
+      "name": "PC 소스 위치 확인",
+      "category": "PC",
+      "purpose": "승인된 범위의 후보 소스와 설정 식별",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'pc-source-origin-readonly' (L615)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "pc-source-origin-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "existing operation result status; not submission receipt",
+        "code": "existing handler status/code",
+        "detail": "candidate inventory; config identity; runtimeSourceVerified: false"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "pc-source-origin-readonly",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4096#issuecomment-7203566263",
+        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "WR-INSTALL-PREIMAGE-R1",
+      "name": "Writer 설치 전 원본 검증",
+      "category": "WR",
+      "purpose": "승인 manifest 범위의 설치 전 원본 해시 검증",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'writer-install-preimage-readonly' (L594)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": true,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "writer-install-preimage-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity",
+        "preimageManifestPath": "approved scoped manifest path; existing contract",
+        "preimageManifestSha256": "64 lowercase hex; exact manifest bytes"
+      },
+      "outputs": {
+        "status": "existing operation result status; not submission receipt",
+        "code": "existing handler status/code",
+        "detail": "scoped preimage hashes; not installation authorization"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "writer-install-preimage-readonly",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "Existing scoped manifest required; no additional Owner gate.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6860#issuecomment-7644349411",
+        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "WR-CORE-STATUS-R1",
+      "name": "Core 상태 확인",
+      "category": "WR",
+      "purpose": "Core 선택·실행·완료 상태 구분",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'core-status' (L548–573)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "WRITE_LOCAL",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "core-status",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "existing operation result status; not submission receipt",
+        "code": "existing handler status/code; STATE_UNKNOWN possible",
+        "detail": "core/native evidence; private workspace stage marker possible"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "core-status",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6067#issuecomment-7451001926",
+        "evidenceNote": "Historical reference; exact runtime version/result scope not independently reverified in this registration."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-SHARED-RESOURCE-OBSERVE-R1",
+      "name": "공유 자원 상태 관측",
+      "category": "PC",
+      "purpose": "두 번의 고정 Windows 표본으로 공유 자원 관측",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'shared-resource-release-readonly' (L587)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "shared-resource-release-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "existing operation result status; not submission receipt",
+        "code": "SHARED_RESOURCE_READONLY_SNAPSHOT / STATE_UNKNOWN",
+        "detail": "resources: object; releaseVerified: false; approvalVerified: false"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "shared-resource-release-readonly",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": null,
+        "evidenceNote": "Pinned source only; historical result not established in this registration."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-CONTROLLER-AUDIT-R1",
+      "name": "Controller 운영 증거 조회",
+      "category": "PC",
+      "purpose": "Watchdog·Supervisor·6좌석과 고정 역사 원장 확인",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'controller-operating-audit-readonly' (L543; helper 73+)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "controller-operating-audit-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "existing operation result status; not submission receipt",
+        "code": "OPERATING_AUDIT_READONLY_VERIFIED / OPERATING_AUDIT_EVIDENCE_INCOMPLETE",
+        "detail": "watchdogReady: boolean; standbyPairReady: boolean; supervisorVerified: boolean; localPostcheckLedgerVerified: boolean"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "controller-operating-audit-readonly",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": null,
+        "evidenceNote": "Pinned source only; historical result not established in this registration."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "WR-CORE-RUNTIME-SOURCE-R1",
+      "name": "Core 실제 실행 소스 확인",
+      "category": "WR",
+      "purpose": "고정 Windows Task·프로세스 체인으로 소스 관측; 현재 Native 호환 별도 확인",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'core-runtime-source-readonly' (L582)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "core-runtime-source-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "existing operation result status; not submission receipt",
+        "code": "CORE_RUNTIME_SOURCE_VERIFIED / STATE_UNKNOWN (legacy classifier)",
+        "detail": "runtimeSourceVerified: boolean; activeCoreSourceVerified: conditional"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "core-runtime-source-readonly",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": null,
+        "evidenceNote": "Pinned source only; historical result not established in this registration."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-RUNNER-SMOKE-R1",
+      "name": "Runner 실행 경로 확인",
+      "category": "PC",
+      "purpose": "고정 실행 경로 영수증 확인; 전체 Runner online 상태와 다름",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'runner-smoke' (L547)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "runner-smoke",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "existing operation result status; not submission receipt",
+        "code": "RUNNER_COMMAND_EXECUTED",
+        "detail": "seat: number; resource: object; execution: CMD_TO_PINNED_NODE"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "runner-smoke",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": null,
+        "evidenceNote": "Pinned source only; historical result not established in this registration."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    }
+  ]
+}
