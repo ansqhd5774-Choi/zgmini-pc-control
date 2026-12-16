@@ -121,7 +121,7 @@ test('pre-lock drift rejects before any acquisition',async()=>{
 });
 test('post-lock drift releases lock with no staging',async()=>{
  let n=0;
- const p=ports(()=>{n++;const s=snapshot();if(n===2){s.runner.originalOwnerAlive=true;s.local.installLockHeld=true;}return s;});
+ const p=ports(()=>{n++;const s=snapshot();if(n===2){s.runner.originalOwnerAlive=true;s.local.ownerReservationHeld=true;}return s;});
  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
   /ARCHIVE_POSTLOCK_CAS_CHANGED/);
  assert.deepEqual(p.calls,['observe','acquire','assertOwned','observe','release:false']);
