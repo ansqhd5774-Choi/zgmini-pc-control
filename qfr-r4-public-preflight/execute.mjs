@@ -101,6 +101,8 @@ export function validateQfrR4Preflight(rows,expected={}){
   fail('QFR_R4_READONLY_PREFLIGHT_NOT_VERIFIED');
  if(expected.zipSha256&&rows.RAW_ZIP_SHA256!==expected.zipSha256)
   fail('QFR_R4_RAW_ZIP_SOURCE_DRIFT');
+ if(expected.snapshotSha256&&rows.SOURCE_VERSION!==expected.snapshotSha256)
+  fail('QFR_R4_SNAPSHOT_SOURCE_DRIFT');
  if(expected.sourceStoredAt&&storedAt!==expected.sourceStoredAt)
   fail('QFR_R4_SOURCE_STORED_AT_DRIFT');
  return Object.freeze({
@@ -189,7 +191,8 @@ export async function runQfrR4Preflight({eventData=event(),env=process.env,works
   const run=runPreflight(scriptDir,env);
   if(run.exitCode!==0)fail(safeCode(run.rows?.ERROR)?run.rows.ERROR:'QFR_R4_PREFLIGHT_EXIT_NONZERO');
   const readback=validateQfrR4Preflight(run.rows,{
-   zipSha256:request.expectedZipSha256,sourceStoredAt:request.expectedSourceStoredAt
+   zipSha256:request.expectedZipSha256,snapshotSha256:request.expectedSnapshotSha256,
+  sourceStoredAt:request.expectedSourceStoredAt
   });
   const result={schema:'ZGMINI_QFR_R4_PREFLIGHT_RESULT_V1',
    issueNumber:request.issueNumber,requestId:request.requestId,status:'PASS',
