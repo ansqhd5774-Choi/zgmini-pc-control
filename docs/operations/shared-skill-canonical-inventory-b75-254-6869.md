@@ -2413,3 +2413,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 484/1309.
 - [Batch464 상세 원장](./shared-skill-new-paths-batch464-6869.md).
 - ACL backup, target-specific source installation, rollback and paired readback. Candidate SHA equality, report binding and delivery classification limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch465
+
+- 전체 2684, MJS 2668, 비-MJS 16, Controller 492, Product 2192.
+- MJS 2668/3,485 = 76.56%, 잔여 817. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 492/1309.
+- [Batch465 상세 원장](./shared-skill-new-paths-batch465-6869.md).
+- Historical probe, scoped one-file install, retirement fixture and paired receipt. Repeated candidate/run identity and delivery limitations recorded. Tests executed 0.
