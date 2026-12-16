@@ -3125,3 +3125,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1196/1309.
 - [Batch553 상세 원장](./shared-skill-new-paths-batch553-6869.md).
 - W03 R48/R51 stored readback/report, W04 archive receipt and source preparation/preflight/file safety. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch554
+
+- 전체 3396, MJS 3380, 비-MJS 16, Controller 1204, Product 2192.
+- MJS 3380/3,485 = 96.99%, 잔여 105. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1204/1309.
+- [Batch554 상세 원장](./shared-skill-new-paths-batch554-6869.md).
+- W05/W06 receipt, watchdog discovery, workflow runtime inventory, WP06 evidence and W05 R304 approval contract/test. Prior import findings retained; tests executed 0.
