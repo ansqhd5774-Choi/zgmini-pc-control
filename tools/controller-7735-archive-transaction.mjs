@@ -47,7 +47,7 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   Object.values(plan.pinned??{}).length===4&&
   Object.values(plan.pinned).every(x=>SHA.test(x)),
   'ARCHIVE_PLAN_UNVERIFIED');
- for(const name of ['observe','acquire','assertOwned','journal','archiveStage','archiveBacklog','verifyPost','release'])
+ for(const name of ['observe','acquire','assertOwned','journal','archiveStage','archiveBacklog','verifyPost','release','verifyRelease'])
   need(typeof ports[name]==='function','ARCHIVE_PORT_NOT_CONFIGURED');
  let held=false,ownerAttested=false,lockReadbackVerified=false,started=false;
  try{
@@ -111,9 +111,12 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
    result?.originalLedgerUnchanged===true&&
    result?.effectClaimUnchanged===true&&
    result?.intakeActive===true&&
-   result?.installLeaseAbsent===true,
+   result?.installLeaseHeld===true,
    'ARCHIVE_FINAL_CAS_UNVERIFIED');
   await ports.journal('COMPLETE');
+  await ports.release({retain:false});
+  held=false;
+  need(await ports.verifyRelease(plan.pinned)===true,'ARCHIVE_RELEASE_READBACK_UNVERIFIED');
   started=false;
   return Object.freeze({
    schema:'ZGMINI_7735_ARCHIVE_TRANSACTION_RESULT_V1',status:'PASS',
