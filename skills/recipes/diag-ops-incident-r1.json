@@ -189,6 +189,14 @@
     "actualOperationalRuns": 0,
     "parallelVerified": false,
     "partialRecoveryVerified": false,
-    "metrics": null
+    "metrics": null,
+    "candidateSkills": [
+      "MON-BLOCKED-CHECK-R1",
+      "MON-PROVIDER-HEALTH-R1"
+    ],
+    "missingSkills": [],
+    "scopeLimitations": [
+      "Four historical registered observations only; two diagnostic tracks are registered CANDIDATE and not executable in composition. No fresh incident diagnosis proved."
+    ]
   }
 }
