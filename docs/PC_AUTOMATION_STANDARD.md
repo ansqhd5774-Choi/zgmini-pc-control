@@ -407,6 +407,27 @@ Cline을 실제로 사용하는 코드 작업에 적용한다. 일반챗/담당�
 
 Cline은 담당 GPT가 분석한 제한된 작업을 기존 승인된 GitHub→Controller→Cline/Ollama 경로로 전달하고 반환된 Proposal을 GPT가 검토한다. Proposal 검증·전달 성공은 내용 품질, 실제 적용, PR 병합 또는 자동 채팅 재개 성공을 뜻하지 않는다. 무리한 복합 작업은 분해하고 GPT가 나머지를 처리한다. 기존 감시는 유지하되 새 감시나 인위적 재실행을 종료 조건으로 만들지 않는다. 실제 사례: [#6568 완료 원장](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6568#issuecomment-7654134229), [#7033 비차단 경고](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7033).
 
+## Cline 격리 적용·테스트 검증 (cline-development-isolated-verify) — 2026-12-17
+
+`cline-development-proposal`의 1단계 한계(제안 생성 전용·건별 `main` 승인 PR 선행)를 보완하기 위해 운영 Controller `8dc976e7`([#7889 SUCCEEDED](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7889) / [#7890 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7890), [PR #7866](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7866)·[#7870](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7870)·[#7887](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7887))에 2단계 A급 operation `cline-development-isolated-verify`(`heavy`, `timeoutSeconds: 240`, `minimumFreeMiB: 1536`)가 설치돼 있다.
+
+### 권장 작업 순서
+1. **색인 확인**: 새 스크립트·패치 작성 전 `#6869` `skills/SKILL_INDEX.json`에서 재사용 가능한 검증 스킬을 1회 확인한다.
+2. **최소 패치 준비**: 담당 GPT가 원본 소스·해시를 확인하고 `ZGMINI_CLINE_PATCH_V2`(또는 `V1`) 패치를 구성한다(또는 `cline-development-proposal`로 초안을 받는다).
+3. **격리 적용·테스트 검증 (`cline-development-isolated-verify`)**: PR 생성 전 실PC 환경에서 `node --test` 회귀를 먼저 검증하려면 `pc-job`(제목/라벨 `pc-job`, 한 줄 compact JSON)으로 제출한다. **건별 `main` 승인 매니페스트 PR은 필요하지 않다.**
+4. **결과 해석 및 후속 진행**: `ISOLATED_APPLY_AND_TEST_PASS` 및 `cleanupVerified: true` 확인 후에만 소스 PR·CI를 진행한다. `developmentStages.commitOrPr` 및 `deployment`는 `NOT_EXECUTED`로 남으며, 운영 PC 반영·게시는 별도 정규 절차로 구분한다.
+
+### 요청 형식 (`ZGMINI_PC_JOB_V1`)
+```json
+{"schema":"ZGMINI_PC_JOB_V1","requestId":"cline-iso-<고유소문자ID>","chatId":"<chatId>","operation":"cline-development-isolated-verify","sourceRepository":"ansqhd5774-Choi/zgmini","sourceBranch":"fix/<branch>","sourceSha":"<40자SHA>","allowedFiles":["lib/example.mjs"],"testFiles":["tests/example.test.mjs"],"proposal":{"schema":"ZGMINI_CLINE_PATCH_V2","requestId":"cline-iso-<고유소문자ID>","sourceSha":"<40자SHA>","changes":[{"path":"lib/example.mjs","beforeSha256":"<64자SHA256>","edits":[{"oldText":"...","newText":"..."}]}]}}
+```
+
+### 보호 계약 및 주의사항
+- `requestId`는 소문자·숫자·하이픈 8~80자(`/^[a-z0-9][a-z0-9-]{7,79}$/`), `sourceBranch`는 `codex/...` 또는 `fix/...`만 허용하며 `main`/`master`/잘못된 ref/경로 이탈은 거부한다.
+- `testFiles`는 `tests/*.test.mjs` 최대 16개만 허용하고, 테스트 서브프로세스는 토큰·비밀키를 제거한 환경(`buildSanitizedTestEnv`)에서 실행한다.
+- `core.autocrlf=false` detached 임시 worktree에서만 적용·실행하며 `finally`에서 완전 제거한다(`operationalWrites: 0`, `providerCalls: 0`, `d1Writes: 0`).
+- 기존 직접 개발·시험이 가능한 작업에 본 절차를 강제 Gate로 붙이지 않는다.
+
 ## 예약 자동화 조회 오류의 범위와 대체 조회
 
 ChatGPT 예약 작업, Codex 자동화, GitHub Actions는 서로 다른 대상이다. 현재 제공되는 공식 도구와 정확한 기존 ID를 사용한다. 호출 전 `404: Action not found`는 조회 도구 연결 실패 증거이며 예약 실행 실패 증거가 아니다. 같은 실패 호출을 반복하거나 새 예약을 만들지 않는다. 현재 이용 가능한 동일 대상의 공식 읽기 전용 조회로 전환하고, 없으면 조회만 AUTOMATION_BLOCKED로 한정해 독립적인 본 작업을 계속한다. 조회가 본 작업에 반드시 필요할 때만 그 의존 단계가 차단된다. 실제 실행 기록의 completed·결과 전달·업무 성공은 각각 구분한다. [대체 실행 정본의 상세 절차](FREE_TOOL_FALLBACK_RUNBOOK.md#예약-자동화-조회의-action-not-found-처리)를 적용하며 새 승인·전역 사전점검을 추가하지 않는다.
