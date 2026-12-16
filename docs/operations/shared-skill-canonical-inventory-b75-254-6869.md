@@ -2973,3 +2973,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1044/1309.
 - [Batch534 상세 원장](./shared-skill-new-paths-batch534-6869.md).
 - Watchdog drift, WP06 recovery evidence, Writer recovery, Git isolation, shared overlay, insertion parity and publication fixtures. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch535
+
+- 전체 3244, MJS 3228, 비-MJS 16, Controller 1052, Product 2192.
+- MJS 3228/3,485 = 92.63%, 잔여 257. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1052/1309.
+- [Batch535 상세 원장](./shared-skill-new-paths-batch535-6869.md).
+- Writer request, generic inventory, one-shot registration, host overlay, automation status, bootstrap and scoped CI. Prior import findings retained; tests executed 0.
