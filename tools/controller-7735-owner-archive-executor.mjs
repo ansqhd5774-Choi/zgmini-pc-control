@@ -45,6 +45,9 @@ const SHA=/^[a-f0-9]{64}$/;
 export function isExactMainCheckout({branch,head,remote}={}){
  return (branch==='main'||branch==='')&&/^[a-f0-9]{40}$/.test(head??'')&&head===remote;
 }
+export function is7735ReleasedOwnerPhase(phase){
+ return phase==='RELEASED'||phase==='JOURNAL_COMPLETE';
+}
 const fail=code=>Object.freeze({schema:'ZGMINI_7735_OWNER_ARCHIVE_EXECUTION_V1',
  status:'BLOCKED',code,requestId:ID,issueNumber:ISSUE,
  archiveAuthorized:false,executionAuthorized:false,controllerInstalled:false,
@@ -376,9 +379,9 @@ export async function execute7735OwnerArchive({
     need(status?.status==='STATUS'&&!status.installedReadbackCode&&
      !status.ledgerReadbackCode&&!status.lockReadbackCode&&!status.artifactReadbackCode&&
      status.actualControllerSha===OLD&&
-     status.installLock?.held===!(phase==='ADMISSION'||phase==='RELEASED'||phase==='JOURNAL_COMPLETE')&&
+     status.installLock?.held===!(phase==='ADMISSION'||is7735ReleasedOwnerPhase(phase))&&
      status.installLock?.recoveryRequired===false&&
-     ((phase==='ADMISSION'||phase==='RELEASED')||
+     ((phase==='ADMISSION'||is7735ReleasedOwnerPhase(phase))||
       status.installLock?.ownerPid===process.pid)&&
      status.ledger?.requestId===ID&&status.ledger?.status==='BLOCKED'&&
      status.ledger?.phase==='BLOCKED'&&status.ledger?.code==='DRAIN_WAIT_TIMEOUT'&&
@@ -398,7 +401,7 @@ export async function execute7735OwnerArchive({
      'ARCHIVE_ORIGINAL_EFFECT_CAS_CHANGED');
     const lockPath=safeExists(RESERVATION);
     const lockOwned=reservation?.isHeld?.()===true;
-    const admission=phase==='ADMISSION',released=phase==='RELEASED'||phase==='JOURNAL_COMPLETE';
+    const admission=phase==='ADMISSION',released=is7735ReleasedOwnerPhase(phase);
     if(admission)need(!lockPath.exists&&!lockOwned,
       'ARCHIVE_RESERVATION_ALREADY_PRESENT');
     else need(lockPath.exists&&lockOwned,'ARCHIVE_RECOVERY_RESERVATION_NOT_OWNED');
