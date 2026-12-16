@@ -10,7 +10,7 @@ const SUCCESSOR='pc-update-77160000-0000-4000-8000-202612160002';
 const MAINT='E:\\ZGmini\\automation\\pc-maintenance';
 const CONTROL='E:\\ZGmini\\automation\\pc-control';
 const digest=value=>createHash('sha256').update(value).digest('hex');
-const json=value=>Buffer.from(JSON.stringify(value,null,2)+'\n');
+const json=value=>Buffer.from(JSON.stringify(value,null,2)+'\\n');
 function fixture(){
  const manifest={installedSha:'0d335722bb1d86dafeea886ff951df2236ec5c2b',
   targetSha:'9e5e8f419a95cc72c088cf48ff709626cca69e6c',
@@ -35,34 +35,34 @@ function fixture(){
   result:{status:'BLOCKED',code:'DRAIN_WAIT_TIMEOUT'}};
  const effectClaim={schema:'ZGMINI_PC_MAINTENANCE_EFFECT_V1',key,requestId:ORIGINAL,
   issueNumber:7726,actor:'ansqhd5774-Choi',createdAt:'2026-12-16T07:40:00.000Z'};
- const backlog={schema:'ZGMINI_PC_BACKLOG_V1',requestId:ORIGINAL,
-  pausedAt:'2026-12-16T07:40:00.000Z',resumedAt:'2026-12-16T07:45:00.000Z',
-  windows:[{pausedAt:'2026-12-16T07:40:00.000Z',resumedAt:'2026-12-16T07:45:00.000Z'}],replays:{}};
  const host={controllerSourceSha:manifest.installedSha,
   controllerFiles:{'controller/operations.mjs':'e'.repeat(64),
    'controller/engine.mjs':'f'.repeat(64)}};
- const p={
+ const paths={
   [W.join(MAINT,'approved',ORIGINAL+'.json')]:json(packageData),
   [W.join(MAINT,'requests',digest(Buffer.from(ORIGINAL))+'.json')]:json(requestLedger),
   [W.join(MAINT,'requests','effect-'+key+'.json')]:json(effectClaim),
-  [W.join(MAINT,'backlog',ORIGINAL+'.json')]:json(backlog),
   [W.join(CONTROL,'host.json')]:json(host)
  };
  const reads=new Map();
+ let mutate=null;
  const readBytes=(file,options)=>{
   const keyPath=W.normalize(file),count=(reads.get(keyPath)??0)+1;reads.set(keyPath,count);
-  const bytes=p[keyPath];
+  const bytes=paths[keyPath];
   if(!bytes)return {ok:false,reason:'MISSING'};
   const replacement=mutate?.(keyPath,count,Buffer.from(bytes));
   return {ok:true,bytes:replacement??Buffer.from(bytes),options};
  };
- let mutate=null;
- return {p,reads,readBytes,packageData,manifest,key,requestLedger,effectClaim,backlog,host,
-  setMutate(fn){mutate=fn;}};
+ const backlogContent={schema:'ZGMINI_7735_BACKLOG_BYTE_A_V1',
+  status:'OBSERVED',code:'ORIGINAL_CLOSED_BACKLOG_SHA256_VERIFIED',
+  backlogSha256:'1'.repeat(64),closedWindows:1,replayCount:0,
+  archiveAuthorized:false,executionAuthorized:false,operationalWrites:0};
+ return {paths,reads,readBytes,packageData,manifest,key,requestLedger,effectClaim,host,
+  backlogContent,setMutate(fn){mutate=fn;}};
 }
-test('fixed #7735 original CAS probe attests approved package, request/effect claim, backlog and installed host',()=>{
+test('fixed original CAS probe matches approved package, request/effect claim, Backlog proof and installed Host',()=>{
  const f=fixture();
- const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes});
+ const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes,backlogContent:f.backlogContent});
  assert.equal(result.status,'OBSERVED');
  assert.equal(result.code,'ORIGINAL_B_EFFECT_AND_BACKLOG_BYTES_READONLY_VERIFIED');
  assert.equal(result.approvedPackage.status,'MATCHED');
@@ -71,8 +71,8 @@ test('fixed #7735 original CAS probe attests approved package, request/effect cl
  assert.equal(result.requestLedger.issueNumber,7726);
  assert.equal(result.effectClaim.status,'MATCHED');
  assert.equal(result.backlog.status,'OBSERVED');
- assert.equal(result.backlog.openWindows,0);
- assert.equal(result.backlog.replaysTerminal,true);
+ assert.equal(result.backlog.closedWindows,1);
+ assert.equal(result.backlog.replayCount,0);
  assert.equal(result.host.installedShaMatchesOriginal,true);
  assert.equal(result.successor.requestLedger,'ABSENT');
  assert.equal(result.successor.effectClaim,'ABSENT');
@@ -80,70 +80,65 @@ test('fixed #7735 original CAS probe attests approved package, request/effect cl
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.recoveryEligible,false);
  assert.deepEqual([result.operationalWrites,result.providerCalls,result.d1Writes],[0,0,0]);
- assert.ok([...f.reads.values()].every(n=>n===2));
+ const required=[W.join(MAINT,'approved',ORIGINAL+'.json'),
+  W.join(MAINT,'requests',digest(Buffer.from(ORIGINAL))+'.json'),
+  W.join(MAINT,'requests','effect-'+f.key+'.json'),W.join(CONTROL,'host.json')];
+ assert.ok(required.every(p=>f.reads.get(W.normalize(p))===2));
  assert.doesNotMatch(JSON.stringify(result),/manifestRawBase64|chat-7716|private|nonce|token/);
 });
-test('Backlog with an open pause remains observed but cannot imply archive readiness',()=>{
+test('unverified or open Backlog proof cannot be promoted to an observed original CAS',()=>{
  const f=fixture();
- const file=W.join(MAINT,'backlog',ORIGINAL+'.json');
- const open={...f.backlog,windows:[{pausedAt:'2026-12-16T07:40:00.000Z',resumedAt:null}]};
- f.p[file]=json(open);
- const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes});
- assert.equal(result.status,'OBSERVED');
- assert.equal(result.backlog.openWindows,1);
- assert.equal(result.archiveAuthorized,false);
- assert.equal(result.executionAuthorized,false);
-});
-test('POSTING and unknown replay entries are never reported terminal',()=>{
- for(const replay of [{status:'POSTING',originalRequestId:'pc-example-12345678'},
-  {status:'UNKNOWN'},{status:'REJECTED_INVALID_ORIGINAL',originalBodySha256:'bad'}]){
-  const f=fixture(),file=W.join(MAINT,'backlog',ORIGINAL+'.json');
-  f.p[file]=json({...f.backlog,replays:{'1234':replay}});
-  const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes});
-  assert.equal(result.status,'OBSERVED');
-  assert.equal(result.backlog.replaysTerminal,false);
+ for(const backlogContent of [null,{...f.backlogContent,status:'UNVERIFIED'},
+  {...f.backlogContent,closedWindows:0},{...f.backlogContent,executionAuthorized:true}]){
+  const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes,backlogContent});
+  assert.equal(result.status,'UNVERIFIED');
+  assert.equal(result.backlog.status,'UNVERIFIED');
+  assert.equal(result.archiveAuthorized,false);
+  assert.equal(result.executionAuthorized,false);
  }
 });
-test('wrong request identity, approval bytes, effect claim or installed host fails closed',()=>{
+test('wrong request identity, approval bytes, effect claim or installed Host fails closed',()=>{
  const cases=[
-  f=>{f.p[W.join(MAINT,'approved',ORIGINAL+'.json')]=json({...f.packageData,issue:{...f.packageData.issue,targetControllerSha:'0'.repeat(40)}});},
-  f=>{f.p[W.join(MAINT,'requests',digest(Buffer.from(ORIGINAL))+'.json')]=json({...f.requestLedger,issueNumber:7727});},
-  f=>{f.p[W.join(MAINT,'requests','effect-'+f.key+'.json')]=json({...f.effectClaim,requestId:SUCCESSOR});},
-  f=>{f.p[W.join(CONTROL,'host.json')]=json({...f.host,controllerSourceSha:'0'.repeat(40)});}
+  f=>{f.paths[W.join(MAINT,'approved',ORIGINAL+'.json')]=json({...f.packageData,
+   issue:{...f.packageData.issue,targetControllerSha:'0'.repeat(40)}});},
+  f=>{f.paths[W.join(MAINT,'requests',digest(Buffer.from(ORIGINAL))+'.json')]=json({...f.requestLedger,issueNumber:7727});},
+  f=>{f.paths[W.join(MAINT,'requests','effect-'+f.key+'.json')]=json({...f.effectClaim,requestId:SUCCESSOR});},
+  f=>{f.paths[W.join(CONTROL,'host.json')]=json({...f.host,controllerSourceSha:'0'.repeat(40)});}
  ];
  for(const change of cases){
   const f=fixture();change(f);
-  const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes});
+  const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes,backlogContent:f.backlogContent});
   assert.equal(result.status,'UNVERIFIED');
   assert.equal(result.archiveAuthorized,false);
   assert.equal(result.executionAuthorized,false);
  }
 });
-test('changed bytes between the two fixed reads fail closed',()=>{
- const f=fixture();const file=W.join(MAINT,'backlog',ORIGINAL+'.json');
- f.setMutate((p,n,bytes)=>p===file&&n===2?Buffer.from('{"changed":true}'):bytes);
- const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes});
+test('changed bytes between fixed reads fail closed',()=>{
+ const f=fixture(),file=W.join(MAINT,'approved',ORIGINAL+'.json');
+ f.setMutate((p,n)=>p===file&&n===2?Buffer.from('{"changed":true}'):null);
+ const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes,backlogContent:f.backlogContent});
  assert.equal(result.status,'UNVERIFIED');
- assert.equal(result.backlog.status,'UNVERIFIED');
+ assert.equal(result.approvedPackage.status,'UNVERIFIED');
  assert.equal(result.operationalWrites,0);
 });
-test('malformed successor request and successor effect records are not trusted',()=>{
+test('successor request/effect entries must bind to the original effect key and parent',()=>{
  const f=fixture(),requestPath=W.join(MAINT,'requests',digest(Buffer.from(SUCCESSOR))+'.json');
- const key=f.key,successorEffectPath=W.join(MAINT,'requests',
-  'effect-'+key+'-successor-'+digest(Buffer.from(ORIGINAL))+'.json');
- f.p[requestPath]=json({schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',requestId:SUCCESSOR,
-  issueNumber:7731,actor:'other',bodyDigest:'f'.repeat(64),fingerprint:'e'.repeat(64)});
- f.p[successorEffectPath]=json({schema:'ZGMINI_PC_EFFECT_SUCCESSOR_V1',key,
+ const effectPath=W.join(MAINT,'requests','effect-'+f.key+'-successor-'+digest(Buffer.from(ORIGINAL))+'.json');
+ f.paths[requestPath]=json({schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',
+  requestId:SUCCESSOR,issueNumber:7731,actor:'other',bodyDigest:'f'.repeat(64),fingerprint:'e'.repeat(64)});
+ f.paths[effectPath]=json({schema:'ZGMINI_PC_EFFECT_SUCCESSOR_V1',key:f.key,
   parentRequestId:ORIGINAL,requestId:SUCCESSOR,issueNumber:7731,actor:'other',
   bodyDigest:'f'.repeat(64),approvalManifestSha256:f.packageData.issue.approvalManifestSha256,
   priorReceiverSha256:'1'.repeat(64),priorUpdaterSha256:'2'.repeat(64)});
- const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes});
+ const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes,backlogContent:f.backlogContent});
  assert.equal(result.status,'UNVERIFIED');
  assert.equal(result.successor.requestLedger,'UNVERIFIED');
  assert.equal(result.successor.effectClaim,'UNVERIFIED');
 });
-test('absence of fixed required source remains UNVERIFIED and never writes',()=>{
- const result=inspect7735OriginalCasReadonly({readBytes:()=>({ok:false,reason:'MISSING'})});
+test('missing fixed required inputs remain UNVERIFIED and read-only',()=>{
+ const result=inspect7735OriginalCasReadonly({readBytes:()=>({ok:false,reason:'MISSING'}),
+  backlogContent:{status:'OBSERVED',backlogSha256:'1'.repeat(64),closedWindows:1,
+   replayCount:0,archiveAuthorized:false,executionAuthorized:false}});
  assert.equal(result.status,'UNVERIFIED');
  assert.equal(result.code,'ORIGINAL_B_EFFECT_OR_BACKLOG_CAS_UNVERIFIED');
  assert.deepEqual([result.operationalWrites,result.providerCalls,result.d1Writes],[0,0,0]);
