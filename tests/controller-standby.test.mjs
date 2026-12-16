@@ -219,10 +219,11 @@ test('Standby never promotes from missing, partial or ambiguous Runner heartbeat
  assert.equal(provenOldRunnerExit({owner,heartbeat:hb,pidAlive:pid=>pid===10014?true:false}),false);
  assert.equal(provenOldRunnerExit({owner,heartbeat:hb,pidAlive:pid=>pid===10014?null:false}),false);
 });
-test('Watchdog promotion must call exact six-seat exit proof, not accept empty heartbeat',()=>{
+test('Watchdog promotion requires six-seat or prior-boot proof plus executable absence',()=>{
  const source=fs.readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
- assert.match(source,/if\(standbyMode&&!verifiedColdStandbyStart\(\{owner,heartbeat:hb\}\)&&\s*!provenOldRunnerExit\(\{owner,heartbeat:hb\}\)\)/);
+ assert.match(source,/if\(standbyMode&&!verifiedColdStandbyStart\(\{owner,heartbeat:hb\}\)&&\s*!provenOldRunnerExit\(\{owner,heartbeat:hb\}\)&&\s*!provenPriorBootRunnerExit\(\{owner,heartbeat:hb,bootStartedAt\}\)\)/);
  assert.match(source,/heartbeat\.children\.length!==6/);
+ assert.match(source,/scanControllerRunnersReadOnly\(\)!=='NO_CONTROLLER_RUNNER_PROCESS'/);
 });
 
 test('promoted Supervisor cannot leak Watchdog IPC nonce to Runner job environments',()=>{
@@ -371,7 +372,7 @@ test('dual mode is separately approved; legacy R4 does not start second candidat
  assert.match(src,/installed\.standby\?\.mode==='ACTIVE_1_STANDBY_2'/);
  assert.match(src,/installed\.standby\?\.mode==='ACTIVE_1_STANDBY_1'/);
  assert.match(src,/standby2Mode\?\[1,2\]:\[1\]/);
- assert.match(src,/if\(!standbyMode\|\|promotionPending\)return/);
+ assert.match(src,/if\(!standbyMode\|\|promotionPending\|\|rotationRequested\(\)\)return/);
  assert.match(src,/selectStandbyCandidate\(standby,secondStandby/);
  assert.match(src,/if\(standbyMode&&promotionPending\)/);
  assert.match(src,/BLOCKED_STANDBY_PROMOTION_OUTCOME_UNKNOWN/);

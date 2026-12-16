@@ -175,6 +175,144 @@ export function provenOldRunnerExit({owner,heartbeat,pidAlive=alive}={}){
  }
  return seen.size===6;
 }
+// A prior boot cannot retain its process tree. Still require a dead recorded
+// owner/children AND the separate complete WMI executable proof at admission.
+// Missing/partial same-boot records and recycled live PIDs do not qualify.
+export function provenPriorBootRunnerExit({owner,heartbeat,bootStartedAt,now=Date.now(),pidAlive=alive}={}){
+ const at=Date.parse(owner?.at),beat=Date.parse(heartbeat?.at);
+ if(!owner||!Number.isSafeInteger(owner.pid)||owner.pid<=0||
+   !/^[a-f0-9-]{36}$/i.test(owner.nonce??'')||heartbeat?.pid!==owner.pid||
+   !Number.isFinite(bootStartedAt)||bootStartedAt<=0||bootStartedAt>now||
+   !Number.isFinite(at)||!Number.isFinite(beat)||at>beat||
+   beat>=bootStartedAt-1000||!Number.isFinite(owner.bootAt)||
+   owner.bootAt>at||owner.bootAt>=bootStartedAt-1000||
+   pidAlive(owner.pid)!==false||!Array.isArray(heartbeat.children)||
+   heartbeat.children.length>6)return false;
+ const seats=new Set(),pids=new Set([owner.pid]);
+ for(const child of heartbeat.children){
+  if(!Number.isInteger(child?.seat)||child.seat<1||child.seat>6||
+    seats.has(child.seat)||!Number.isSafeInteger(child.pid)||child.pid<=0||
+    pids.has(child.pid)||pidAlive(child.pid)!==false)return false;
+  seats.add(child.seat);pids.add(child.pid);
+ }
+ return true;
+}
+export function readWindowsBootStartedAt({run=execFileSync,platform=process.platform}={}){
+ if(platform!=='win32')return null;
+ try{
+  const text=run('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',
+   ['-NoLogo','-NoProfile','-NonInteractive','-Command',
+    "$ErrorActionPreference='Stop';(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime().ToString('o')"],
+   {windowsHide:true,timeout:15000,maxBuffer:1024,encoding:'utf8'});
+  const n=Date.parse(text.trim());return Number.isFinite(n)?n:null;
+ }catch{return null;}
+}
+
+// Same registered-tree verifier as the independent recovery lane. A historical
+// peer manifest pin must not permanently reject an approved Controller update.
+export async function verifyRunnerStartController({installed,root=control,io=fs,
+ helper=path.join(home,'public-controller-tree-readonly.mjs'),
+ loadHelper=p=>import(pathToFileURL(p).href),
+ readJson=route=>JSON.parse(execFileSync(gh,['api','repos/'+repo+'/'+route],
+  {windowsHide:true,timeout:20000,maxBuffer:2*1024*1024,encoding:'utf8'}))}={}){
+ const stop=code=>{throw Object.assign(Error(code),{code});};
+ const direct=file=>{
+  for(let dir=path.dirname(file);;dir=path.dirname(dir)){
+   const st=io.lstatSync(dir);if(!st.isDirectory()||st.isSymbolicLink())stop('RUNNER_START_PATH_ALIAS');
+   if(path.dirname(dir)===dir)break;
+  }
+  const st=io.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1)stop('RUNNER_START_PATH_ALIAS');
+  return io.readFileSync(file);
+ };
+ const file=path.join(root,'host.json'),bytes=direct(file),host=JSON.parse(bytes);
+ if(host.schema!=='ZGMINI_PC_HOST_V1'||!sha40.test(host.controllerSourceSha??'')||
+   !host.controllerFiles||typeof host.controllerFiles!=='object'||Array.isArray(host.controllerFiles)||
+   !Object.keys(host.controllerFiles).length)stop('RUNNER_START_HOST_INVALID');
+ for(const [rel,digest]of Object.entries(host.controllerFiles)){
+  if(!/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(rel)||
+    !sha64.test(digest??'')||sha(direct(path.join(root,rel)))!==digest)stop('CONTROLLER_HASH_MISMATCH');
+ }
+ const pin=installed?.externalRuntimeManifestPins?.controller;
+ let proof='EXISTING_PIN_VERIFIED';
+ if(pin?.schema!==host.schema||pin.sourceSha!==host.controllerSourceSha||pin.sha256!==sha(bytes)){
+  const digest=installed?.recoveryLane?.runtimeVerifierSha256;
+  if(!sha64.test(digest??'')||sha(direct(helper))!==digest)stop('RUNNER_START_VERIFIER_DRIFT');
+  const verifier=await loadHelper(helper);
+  const result=await verifier.verifyRegisteredPublicAController({host,
+   readLocal:rel=>direct(path.join(root,rel)),readJson});
+  if(result?.status!=='PASS'||result.controllerSourceSha!==host.controllerSourceSha)
+   stop('RUNNER_START_CONTROLLER_NOT_REGISTERED');
+  proof='REGISTERED_SOURCE_VERIFIED';
+ }
+ if(!bytes.equals(direct(file)))stop('RUNNER_START_MANIFEST_CHANGED');
+ return {status:'PASS',code:proof,controllerSourceSha:host.controllerSourceSha,
+  manifestSha256:sha(bytes),operationalWrites:0};
+}
+export function acquireRunnerStartAdmission({root=home,pidAlive=alive}={}){
+ const directory=path.join(root,'runner-start-admission');
+ if(fs.existsSync(directory)){
+  const st=fs.lstatSync(directory);
+  if(!st.isDirectory()||st.isSymbolicLink())throw Error('RUNNER_START_ADMISSION_UNTRUSTED');
+  const file=path.join(directory,'owner.json'),stat=fs.lstatSync(file);
+  if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size>1024)
+   throw Error('RUNNER_START_ADMISSION_UNTRUSTED');
+  const owner=JSON.parse(fs.readFileSync(file,'utf8'));
+  if(!Number.isSafeInteger(owner?.pid)||owner.pid<=0||!/^[a-f0-9-]{36}$/i.test(owner.nonce??''))
+   throw Error('RUNNER_START_ADMISSION_UNTRUSTED');
+  if(pidAlive(owner.pid)!==false)throw Error('RUNNER_START_IN_PROGRESS');
+  archiveDeadLease(directory,pidAlive);
+ }
+ try{fs.mkdirSync(directory);}catch(e){if(e.code==='EEXIST')throw Error('RUNNER_START_IN_PROGRESS');throw e;}
+ const file=path.join(directory,'owner.json'),bytes=Buffer.from(JSON.stringify({pid:process.pid,nonce:randomUUID(),at:new Date().toISOString()}));
+ fs.writeFileSync(file,bytes,{flag:'wx'});
+ return ()=>{if(!fs.readFileSync(file).equals(bytes))throw Error('RUNNER_START_ADMISSION_CHANGED');fs.unlinkSync(file);fs.rmdirSync(directory);};
+}
+export async function prepareRunnerSupervisorStart({installed,root=control,watchdogRoot=home}={}){
+ const proof=await verifyRunnerStartController({installed,root});
+ for(const marker of [path.join(watchdogRoot,'PAUSE'),path.join(watchdogRoot,'GUARDIAN_STOP.txt'),
+  path.join(root,'DRAIN'),path.join(maintenance,'leases/controller-install')])
+  if(fs.existsSync(marker))throw Error('RUNNER_START_PAUSE_OR_RECOVERY_ACTIVE');
+ if(fs.readdirSync(path.join(root,'leases')).some(name=>name!=='supervisor'&&!name.startsWith('supervisor.dead-')))
+  throw Error('RUNNER_START_ACTIVE_JOB_LEASE');
+ const ownerFile=path.join(root,'leases/supervisor/owner.json');
+ const heartbeatFile=path.join(root,'SUPERVISOR_STATUS.json');
+ const owner=fs.existsSync(ownerFile)?read(ownerFile):null;
+ const heartbeat=fs.existsSync(heartbeatFile)?read(heartbeatFile):null;
+ if(owner&&alive(owner.pid)!==false){
+  if(alive(owner.pid)===true&&heartbeat?.pid===owner.pid&&
+    heartbeat.sourceSha===proof.controllerSourceSha&&Date.now()-Date.parse(heartbeat.at)>=0&&
+    Date.now()-Date.parse(heartbeat.at)<45000)return {...proof,code:'RUNNER_SUPERVISOR_ALREADY_RUNNING',startNeeded:false};
+  throw Error('RUNNER_START_OWNER_LIVE_OR_UNKNOWN');
+ }
+ if(!verifiedColdStandbyStart({owner,heartbeat})&&!provenOldRunnerExit({owner,heartbeat})&&
+   !provenPriorBootRunnerExit({owner,heartbeat,bootStartedAt:readWindowsBootStartedAt()}))
+  throw Error('RUNNER_START_OLD_OWNER_EXIT_UNVERIFIED');
+ const processProof=scanControllerRunnersReadOnly({controllerRoot:root});
+ if(processProof!=='NO_CONTROLLER_RUNNER_PROCESS')throw Error(processProof==='ACTIVE_RUNNER_PROCESS'?
+  'RUNNER_START_EXISTING_RUNNER_ACTIVE':'RUNNER_START_PROCESS_INVENTORY_UNVERIFIED');
+ return {...proof,startNeeded:true,owner,heartbeat,processProof};
+}
+export async function startVerifiedRunnerSupervisor({installed,root=control,watchdogRoot=home}={}){
+ const release=acquireRunnerStartAdmission({root:watchdogRoot});
+ try{
+  const proof=await prepareRunnerSupervisorStart({installed,root,watchdogRoot});
+  if(!proof.startNeeded)return proof;
+  const ownerFile=path.join(root,'leases/supervisor/owner.json');
+  const current=fs.existsSync(ownerFile)?read(ownerFile):null;
+  if(JSON.stringify(current)!==JSON.stringify(proof.owner)||
+    sha(fs.readFileSync(path.join(root,'host.json')))!==proof.manifestSha256)
+   throw Error('RUNNER_START_PREIMAGE_CHANGED');
+  const archived=archiveDeadLease(path.join(root,'leases/supervisor'));
+  const out=fs.openSync(path.join(watchdogRoot,'SUPERVISOR_OUTPUT.log'),'a');
+  try{
+   const child=spawn(node,[path.join(root,'controller/supervisor.mjs')],
+    {cwd:root,windowsHide:true,detached:true,stdio:['ignore',out,out]});
+   await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();
+   return {status:'STARTING',code:'VERIFIED_RUNNER_SUPERVISOR_START_REQUESTED',
+    controllerSourceSha:proof.controllerSourceSha,supervisorPid:child.pid,archivedPriorLease:archived!==null};
+  }finally{fs.closeSync(out);}
+ }finally{release();}
+}
 // The Supervisor's six child PIDs can be cmd.exe wrappers, not the actual
 // Runner.Listener/Worker executables. Dead wrappers alone do not prove the
 // child process tree was stopped. This bounded, read-only WMI result is a
@@ -833,6 +971,7 @@ export function validateInstalledRecoveryCompletion({record,ownerBytes,markerByt
 // Read-only status projection: never expose approval material or grant authority.
 export async function main(){
  const installed=read(path.join(home,'INSTALL.json'));
+ const bootStartedAt=readWindowsBootStartedAt();
  if(sha(fs.readFileSync(new URL(import.meta.url)))!==installed.sha256)throw Error('WATCHDOG_SOURCE_DRIFT');
  fs.mkdirSync(home,{recursive:true});
  const lease=path.join(home,'receiver');
@@ -915,7 +1054,9 @@ export async function main(){
    }catch{status('BLOCKED_STANDBY_SETUP');}
   }
  }
+ let tickActive=false;
  async function tick(){
+  if(tickActive)return;tickActive=true;let releaseStart=null;
   try{
    const ownerFile=path.join(control,'leases/supervisor/owner.json');
    const owner=fs.existsSync(ownerFile)?read(ownerFile):null;
@@ -968,7 +1109,8 @@ export async function main(){
     status('BLOCKED_STANDBY_NOT_READY');return;
    }
    if(standbyMode&&!verifiedColdStandbyStart({owner,heartbeat:hb})&&
-     !provenOldRunnerExit({owner,heartbeat:hb})){
+     !provenOldRunnerExit({owner,heartbeat:hb})&&
+     !provenPriorBootRunnerExit({owner,heartbeat:hb,bootStartedAt})){
     // A partial/ambiguous past owner needs full six-seat exit evidence.
     // A verified first start (no owner AND no historical heartbeat) is
     // handled separately, still requiring the independent WMI check below.
@@ -982,7 +1124,10 @@ export async function main(){
    if(!workflowActive()){status('PAUSED_WORKFLOW');return;}
    history=history.filter(x=>Date.now()-x<3600000);
    if(history.length>=3){status('BLOCKED_RESTART_LIMIT');return;}
-   const sourceSha=verifyController();
+   const sourceSha=(await verifyRunnerStartController({installed})).controllerSourceSha;
+   releaseStart=acquireRunnerStartAdmission();
+   const ownerNow=fs.existsSync(ownerFile)?read(ownerFile):null;
+   if(JSON.stringify(ownerNow)!==JSON.stringify(owner))throw Error('RUNNER_START_PREIMAGE_CHANGED');
    // Recheck update and owner immediately before recovery; no process is killed.
    if(fs.existsSync(path.join(maintenance,'leases/controller-install'))){status('PAUSED');return;}
    fs.mkdirSync(path.join(home,'archives'),{recursive:true});
@@ -1007,6 +1152,7 @@ export async function main(){
     child.unref();status('STARTING',{supervisorPid:child.pid??null,sourceSha,archivedLease:archived});
    }finally{fs.closeSync(out);}
   }catch(e){status('BLOCKED',{code:/^[A-Z_]+$/.test(e.message)?e.message:'WATCHDOG_CHECK_FAILED'});}
+  finally{try{releaseStart?.();}finally{tickActive=false;}}
  }
  // This optional capability is activated only by a separately verified,
  // approved watchdog install; historical RUNNER_RECOVERY_ONLY installations
