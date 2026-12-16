@@ -90,3 +90,13 @@ test('read-only inspector reports PASS only for eight exact single-action finger
  assert.equal(partial.status,'PARTIAL');
  assert.equal(partial.code,'ACTIVE_TASK_ACTIONS_PARTIAL');
 });
+
+test('bounded launcher candidate strips outside-root hash and rejects invalid state',()=>{
+ const input=raw();
+ Object.assign(input.tasks[0].sourceFingerprint,{extension:'.vbs',nextEntryState:'OUTSIDE_ROOT',nextEntryPathClass:'OUTSIDE',nextEntrySha256:sha});
+ assert.equal(sanitizeActiveTaskActionFingerprints(input).tasks[0].sourceFingerprint.nextEntrySha256,null);
+ input.tasks[0].sourceFingerprint.nextEntryState='INVALID';
+ assert.equal(sanitizeActiveTaskActionFingerprints(input),null);
+});
+
+test('unresolved wrapper remains partial',async()=>{const fixture=raw();fixture.tasks[0].sourceFingerprint.extension='.vbs';const result=await inspectActiveTaskActionFingerprintsReadonly({platform:'win32',systemRoot:'C:/Windows',spawnImpl:()=>({status:0,stdout:JSON.stringify(fixture)})});assert.equal(result.status,'PARTIAL');});
