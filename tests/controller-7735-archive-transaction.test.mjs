@@ -53,6 +53,10 @@ function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=
   archiveBacklog:async()=>{calls.push('archiveBacklog');return {
    sourceAbsent:true,originalBackupRootAbsent:true,archiveByteVerified:true,archiveSha256:digests.backlog};},
   verifyPost:async()=>{calls.push('verifyPost');return {
+   originalArtifacts:{status:'OBSERVED',artifacts:{backupRoot:'ABSENT',
+    stageRoot:'ABSENT',snapshotRoot:'ABSENT',stagedHost:'ABSENT',
+    originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
+    backlog:{file:'ABSENT'},lease:{directory:'ABSENT'}},
    originalStageAbsent:true,originalBackupRootAbsent:true,originalBacklogAbsent:true,
    archivedStageAndHostVerified:true,archivedBacklogVerified:true,
    installedControllerUnchanged:true,protectedStateUnchanged:true,
@@ -189,4 +193,37 @@ test('final CAS rejects leftover original backup root even when stage/backlog ab
  );
  assert.equal(p.calls.includes('journal:COMPLETE'),false);
  assert.equal(p.calls.includes('release:true'),true);
+});
+
+test('all seven original successor artifacts require observed ABSENT readback',async()=>{
+ const keys=['backupRoot','stageRoot','snapshotRoot','stagedHost',
+  'originalHost','protectedBefore','previousHost'];
+ for(const key of keys){
+  const p=ports(),old=p.verifyPost;
+  p.verifyPost=async()=>{const x=await old();x.originalArtifacts.artifacts[key]='PRESENT';return x;};
+  await assert.rejects(
+   coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+   /ARCHIVE_SUCCESSOR_ARTIFACT_GATE_UNVERIFIED/
+  );
+  assert.equal(p.calls.includes('journal:COMPLETE'),false);
+  assert.equal(p.calls.includes('release:true'),true);
+ }
+});
+test('unknown, omitted, nonterminal backlog or lease blocks recovery SUCCESS',async()=>{
+ for(const mutate of [
+  x=>{delete x.originalArtifacts;},
+  x=>{x.originalArtifacts.status='UNVERIFIED';},
+  x=>{x.originalArtifacts.backlog.file='PRESENT';},
+  x=>{x.originalArtifacts.lease.directory='PRESENT';},
+  x=>{delete x.originalArtifacts.artifacts.originalHost;},
+ ]){
+  const p=ports(),old=p.verifyPost;
+  p.verifyPost=async()=>{const x=await old();mutate(x);return x;};
+  await assert.rejects(
+   coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+   /ARCHIVE_SUCCESSOR_ARTIFACT_GATE_UNVERIFIED/
+  );
+  assert.equal(p.calls.includes('journal:COMPLETE'),false);
+  assert.equal(p.calls.includes('release:true'),true);
+ }
 });
