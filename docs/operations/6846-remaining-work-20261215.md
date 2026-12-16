@@ -227,3 +227,43 @@
 - [ ] Obtain a fresh Windows Desktop Owner read-only CAS receipt on current Main before any effect request. No move/delete until the distinct archive approval and adapter preflight both pass.
 
 **No Stage/Backlog move, deletion, Claim/lease mutation, Controller install, Runner stop, Task/schedule, DB/D1/Provider or production-data effect.** #7735 remains OPEN; overall 20/35 = 57.1%.
+
+## 2026-12-17 — successor recovery correction after #7807/#7813
+
+The earlier checklist sections below are historical snapshots. The following status supersedes their stale #7726/#7731/#7735 shared-recovery blocker:
+
+- [x] PR #7802 merged the source correction for the specific untouched `DRAIN_WAIT_TIMEOUT` successor eligibility case; original #7726 remains preserved and was not replayed.
+- [x] Successor #7807 request `pc-update-77160000-0000-4000-8000-202612160004` completed `SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`; target=actual Controller SHA `32ffa23f39c49a369be5e2569b01229cb75264b7`, protected state unchanged, Workflow enabled, report upload verified.
+- [x] #7813 postcheck returned `PASS / CORE_READONLY_DIAGNOSIS`; it is a successful Core readonly postcheck, not a separate Runner06 Listener proof.
+- [x] Related receiver/source corrections #7732/#7802/#7805/#7808 and receiver update #7809 completed. #7735's proposed Owner archive workaround is superseded; it did not move/delete Stage/Backlog and must not be resumed.
+- [ ] Do not create/replay #7726/#7731/#7807, repeat Owner `--prepare`, move Stage/Backlog or remove claims/leases for this resolved shared-recovery incident.
+
+### New exact preimage status for Runner/Provider projection
+- Installed Controller commit from #7807/#7813: `32ffa23f39c49a369be5e2569b01229cb75264b7`.
+- At `controller/core-source-context.mjs`, installed-commit tree blob `5186a74c6724f77833c4fcc65e623eacfbd88604` differs from current Main blob `80246875a7d5236eca60672dd46d92aed0d809e8`. The previous candidate based on `0d335722...` is obsolete; no Windows on-disk byte proof is implied.
+- [ ] Where Runner/Provider evidence remains necessary, prepare a fresh one-file direct-child candidate from exact installed SHA `32ffa23...`; preserve exact manifest, source/file hashes, original CAS, maintenance lease, backup/rollback and postcheck. No B request or install has been created for this projection update.
+- [ ] After any separately authorized update only, use new unique bounded A requests for Runner process/service/task fields and Provider host/status/count projection. Do not replay #7687, #7688, #7714 or #7745.
+
+### Remaining independent work (unchanged)
+- [ ] Archive #6876: establish same-run Task→VBS→Core→Archive invocation identity and attributable sidecar ledger result; resolve checked-history `HISTORY_DIVERGENCE` without discarding the existing 11/30 checked-history or 12/16 current/composite data. Preserve V3/Task/VBS and all historical rows.
+- [ ] R38 zgmini#2269: obtain exact installed R20/R21/R22 source bodies, hashes, manifest/lock and same-run R23 dispatch/append/readback receipt. Keep separate from Archive and confirmed E1-R5 #2258.
+- [ ] Runner06: bind exact Runner.Listener/Worker identity, current connection and lifetime/heartbeat from complete bounded result; do not infer PASS from aggregate 6/6 or #7813 Core status.
+- [ ] Provider 404: retain four historical route failures; establish request/time/owner and recovery evidence from an existing route-level record. Current 32-host activity reader alone has no URL path/route identity; no provider retries or alert deletion.
+- [ ] A-grade: validate meaning and coverage of 71 modules / 1,376 ledger records; classify PASS/FAILED/UNKNOWN/NOT_OBSERVED and avoid bulk execution.
+- [x] Cline #6568: previously verified designated GPT↔GitHub↔Cline round-trip remains complete; no replay.
+
+**Integrated index remains 20/35 = 57.1%.** The completed W05 successor installation resolves the shared Controller blocker but does not close the independent Archive, R38, Runner06, Provider or A-grade gates.
+
+
+## 2026-12-17 — A-grade denominator: distinct populations, no promotion
+
+- Historical #6850 monitor snapshot: 71 modules / 1,376 records; 178 valid rows at the observed time. The original registry and cursor/page/window semantics are still missing.
+- #6737 R2 closed-scope evidence: 84/84 registration/state entries and 1,325/1,325 ledger rows. Its own completion record states this is not per-module execution PASS. Keep separate.
+- Current Main operation policy at `133f21bd6ef8089e7beecc26be092602fb914ff1`: 85 A-grade registered operations. Parent inspected source `3e59305f73a16c6eb9036e07e89b35b11eb5ef10`: 84. New #7870 registration `cline-development-isolated-verify` has exact-head Independent CAS Source Tests SUCCESS, run `49841802566`. Operation count is not the historic 71-module denominator.
+- [ ] Recover authoritative #6850 source population and unique module identities; compare against each historical snapshot without substituting other registries.
+- [ ] Recover the 1,376-row ledger source and verify page count, cursor, time window, duplicates, exclusions, valid-row rule and unique row IDs.
+- [ ] Classify each module with current PASS / historical PASS / observed / FAILED / BLOCKED / UNKNOWN / NOT_OBSERVED and bind timestamps, requestId and evidence references.
+- No bulk execution or synthetic data. Keep A-grade at 1/5 until these source populations and counts reconcile.
+
+
+Exact historic values to preserve while reconciling: #6850 current PASS **4/71**, prior-inclusive PASS **13/71**, observed **15/71**, ledger valid **178/1,376**. Do not convert the remaining 1,198 rows into FAILED/NOT_OBSERVED without retrieving the original row-state and query contract. The #6737 R2 84/84 / 1,325/1,325 scope and current 85 A-operation registry are distinct populations.

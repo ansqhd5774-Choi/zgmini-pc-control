@@ -12,6 +12,8 @@ import {
   runIsolatedClineVerify,
   validateIsolatedVerifyRequest
 } from '../controller/cline-development-isolated-verify.mjs';
+import { validateRequest } from '../controller/common.mjs';
+import { runOperation } from '../controller/operations.mjs';
 
 const sha256 = text => createHash('sha256').update(text, 'utf8').digest('hex');
 
@@ -249,4 +251,59 @@ test('buildSanitizedTestEnv strips secrets while preserving NODE_ENV and parseNo
   assert.equal(tap.failed, 1);
   assert.equal(tap.durationMs, 15);
   assert.deepEqual(tap.failedTests, ['sample failure']);
+});
+
+test('E2E validateRequest and runOperation execute cline-development-isolated-verify as A-grade operation', async () => {
+  const policy = JSON.parse(
+    fs.readFileSync(new URL('../config/operations.json', import.meta.url), 'utf8')
+  );
+  assert.deepEqual(policy.operations['cline-development-isolated-verify'], {
+    grade: 'A',
+    timeoutSeconds: 180,
+    resource: 'heavy',
+    minimumFreeMiB: 1536
+  });
+
+  const repo = createFixtureRepo();
+  try {
+    const req = {
+      schema: 'ZGMINI_PC_JOB_V1',
+      requestId: 'cline-iso-e2e-01',
+      chatId: 'chat-iso-e2e-01',
+      operation: 'cline-development-isolated-verify',
+      sourceRepository: 'ansqhd5774-Choi/zgmini',
+      sourceBranch: 'fix/calc-e2e-r1',
+      sourceSha: repo.head,
+      allowedFiles: ['lib/calc.mjs'],
+      testFiles: ['tests/calc.test.mjs'],
+      proposal: {
+        schema: 'ZGMINI_CLINE_PATCH_V2',
+        requestId: 'cline-iso-e2e-01',
+        sourceSha: repo.head,
+        changes: [{
+          path: 'lib/calc.mjs',
+          beforeSha256: sha256(repo.libContent),
+          edits: [{ oldText: 'return a - b;', newText: 'return a + b;' }]
+        }]
+      }
+    };
+
+    const validated = validateRequest(req, policy);
+    assert.equal(validated.operation, 'cline-development-isolated-verify');
+
+    assert.throws(() => validateRequest({ ...req, sourceBranch: 'main' }, policy), /MAIN_BRANCH_DENIED/);
+    assert.throws(() => validateRequest({ ...req, testFiles: ['controller/evil.mjs'] }, policy), /UNAPPROVED_TEST_FILE/);
+
+    const res = await runOperation(validated, {
+      workspace: repo.dir,
+      dataRoot: repo.dir,
+      policy
+    });
+    assert.equal(res.status, 'PASS');
+    assert.equal(res.code, 'ISOLATED_APPLY_AND_TEST_PASS');
+    assert.equal(res.cleanupVerified, true);
+    assert.equal(res.operationalWrites, 0);
+  } finally {
+    repo.cleanup();
+  }
 });

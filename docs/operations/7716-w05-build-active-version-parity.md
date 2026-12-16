@@ -1,5 +1,26 @@
 # #7716 W05 Build ↔ Active Version 내부 비교 — 설계·검증 원장 (2026-12-16)
 
+## 최종 실PC 증거 — 2026-12-17 01:15 KST (현재 판정 정본)
+
+**SOURCE_ATTESTATION_PASS**. 아래 과거 `BUILDS_AUTH_BLOCKED / OPERATIONAL_PARITY_UNVERIFIED`는 Builds API 전용 경로의 당시 기록이다. Builds API 권한 확대를 출처 검증의 필수 Gate로 재사용하지 않는다.
+
+- 기존 W05의 source 검증·Wrangler OAuth·고정 GET으로 활성 Deployment/Version/100% 트래픽/도메인 조회 성공.
+- 인증된 `gh api --hostname github.com`으로 정확 커밋 `44cbcfa1447472f6c2e5adf320d78f293465d443`의 공식 Cloudflare Check를 조회. 고정 저장소·Worker 이름·App ID/slug·정확 head SHA·completed/success·유일한 Version ID 검증.
+- 동일 Version과 비교한 뒤 W05를 다시 읽어 Deployment ID와 전체 Version 집합 불변 확인. **현재 활성 코드 ↔ 해당 Git 커밋 연결 PASS**. 날짜가 가깝다는 이유나 최신 빌드라는 이유로 일치시킨 것이 아니다.
+- [실측 JSON](../../results/7716-live-source-attestation-20261217.json), 관련 회귀검사 54/54 PASS. 운영 설치·재배포·토큰 변경·D1 쓰기 없음.
+
+### 재사용 실행 경로
+
+운영 PC의 인증된 Codex/터미널에서 검증한 이 저장소 checkout을 작업 폴더로 사용한다. 기존 Node·GitHub CLI·Wrangler OAuth를 재사용한다.
+
+```powershell
+& 'E:\ZGmini\runtime\node.exe' tools/w05-live-source-attestation.mjs 44cbcfa1447472f6c2e5adf320d78f293465d443
+```
+
+새 배포 검증에는 대상의 정확한 40자리 커밋 SHA를 전달한다. 성공은 `PASS / OFFICIAL_CHECK_AND_STABLE_ACTIVE_VERSION_MATCH`, `sourceShaAttested=true`, `trafficPercentage=100`이다. 잘못된 SHA·불완전 Check·신뢰되지 않은 App·분할 트래픽·조회 실패·중간 배포 전환은 UNKNOWN, 다른 Version은 MISMATCH이며 **사이트 기능 장애와 구분**한다. 실패 시 재배포·토큰 변경·무조건 반복 실행하지 않는다. 인증정보와 원본 API 응답은 출력하지 않는다.
+
+**한계:** 이 증거는 기록된 시각의 운영 배포에 대한 것이다. 이후 배포까지 보장하지 않는다. 기존 원격 `w05-cloudflare-build-active-parity-readonly`의 Builds API 전용 구현·401/403과 공개 projection은 변경하지 않았으며, 그 경로 자체의 복구를 선언하지 않는다. 별도의 인증된 로컬 대조 경로로 #7716의 출처 검증 목표를 충족했다. 신규 Controller 설치나 동일 실패 A 재접수는 필요 없다.
+
 ## 목적·범위
 - 원본 기능 이슈: [zgmini #2335](https://github.com/ansqhd5774-Choi/zgmini/issues/2335) **CLOSED**, 핵심 기능 및 사용자의 PC/모바일 전구간 확인 완료.
 - 별도 검증 이슈: [zgmini-pc-control #7716](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7716).
@@ -64,3 +85,42 @@
 - **운영 상태:** 구성/테스트 코드는 후보. 결과의 `STRUCTURAL_CANDIDATE_ONLY`를 생산 배포 동일성 PASS로 승격 금지. 실제 PC 설치·호출 및 같은 시점 활성 Version 증거 없음.
 - **단계:** 1~5 DONE, 6 PARTIAL(격리 소스·테스트 추가, 최신 정확 HEAD CI 별도 회수), 7 NOT_STARTED(정규 B 적용 및 실PC 비교). 완료 기준이 아닌 단계별 현황.
 - **다음:** GitHub CI 최신 HEAD 회수, 설치 파일 해시/기존 CAS 계약 확인, 필요시 최소 정규 B 적용과 비식별 실PC readback. 실패·정보 부재는 `UNKNOWN` 유지.
+
+
+---
+
+## 2026-12-17 운영 실측 확정 원장 (이 절을 최우선으로 해석)
+
+**상태:** `SOURCE_MERGED / CONTROLLER_INSTALLED / A_EXECUTED / BUILDS_AUTH_BLOCKED / OPERATIONAL_PARITY_UNVERIFIED`.
+
+이 문서 위쪽의 `PENDING`, `NOT_STARTED`, PR Draft 등은 2026-12-16 당시의 **역사 스냅샷**이다. 현재 상태를 설명하지 않으며 해당 작업을 다시 생성하거나 실행해서는 안 된다.
+
+### 완료된 증거 (중복 실행 금지)
+
+| 단계 | 공식 증거 | 최종 판정 |
+| --- | --- | --- |
+| 소스 비교기·출처 소유자·활성 SHA 결속 | [#7840](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7840), [#7844](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7844), [#7845](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7845) | MERGED |
+| W05 운영 A 진입점·기존 OAuth 읽기 | [#7846](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7846) | MERGED, 소스 CI PASS |
+| 실제 PC Controller 3파일 선택 설치 | [#7850](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7850), 사후 [#7853](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7853) | 설치 PASS, 보호 상태 유지 |
+| 활성 Deployment·100% Version·도메인 | [#7855](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7855) | PASS, **source SHA 인증 아님** |
+| Builds 오류 코드 분리 소스·2파일 승인 | [#7856](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7856), [#7857](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7857) | MERGED |
+| 설치된 Controller 진단 선택 B·사후 A | [#7859](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7859), [#7860](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7860) | `actualControllerSha=a2f3b148942564da663e41aa8e0eab514c4b8179`, `SUCCEEDED`, postcheck PASS |
+| 추가 실PC W05 A (정확 1회) | [#7867](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7867), [Run 49840271552](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49840271552), [원본 결과](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/49840271552-1-seat-5.json) | `STATE_UNKNOWN / CF_BUILD_ACTIVE_VERSION_UNVERIFIED`; `comparisonOutcome=UNKNOWN`; `verificationReason=BUILDS_OAUTH_PERMISSION_UNVERIFIED`, 출처 인증 false, 운영 쓰기 0 |
+
+주의: #7867의 GitHub Actions `success`는 **정상 실행·결과 반환**을 의미하며 활성 Worker 버전 동일성 PASS가 아니다. 현재 공개 enum은 Cloudflare Builds GET에서 **401 또는 403을 묶어** 표시한다. 어느 상태 코드였는지, 토큰이 user-owned인지 account-owned인지, 정확한 권한 부재인지까지는 판정되지 않는다. 이 근거를 배포 불일치, 실제 장애 또는 잘못된 버전의 증거로 확대 해석하지 않는다.
+
+### Cloudflare 공식 문서로 재확인한 권한·대체 조회의 한계
+
+- [Builds API reference](https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/): Builds API는 Cloudflare **사용자 신원으로 동작해야** 하며 account-owned token은 권한 설정이 있어도 `Invalid token`을 반환할 수 있다. 가이드의 user-owned token 권한에는 `Workers Builds Configuration: Edit`와 `Workers Scripts: Read`가 명시되어 있다.
+- [Get builds by Worker version](https://developers.cloudflare.com/api/builds/versions/methods/get/): 공식 endpoint `GET /accounts/{account_id}/builds/builds?version_ids={version_ids}`, 허용 권한 표에는 `Workers Metadata Read-Only`, `Workers CI Read`, `Workers CI Write` 등이 별도로 표기된다. **문서 간 명칭 차이를 근거로 임의 권한 추가 또는 사용 중인 OAuth의 호환성을 가정하지 않는다.**
+- [Get Worker Version](https://developers.cloudflare.com/api/workers/versions/methods/get/): 기존 Scripts/Workers 읽기 권한으로 Version을 볼 수 있으나 일반적인 `source`는 **버전을 생성한 클라이언트**를 뜻한다. Version ID·생성 시간·`source=wrangler`·annotation만으로 Git commit SHA를 독립적으로 증명할 수 없다.
+- [Cloudflare API token troubleshooting](https://developers.cloudflare.com/fundamentals/api/troubleshooting/): token 활성 상태 확인은 별도 표준 GET을 제공하지만 활성 여부만으로 Builds endpoint의 사용자 신원·scope를 증명하지 않는다.
+
+### 다음 작업 (외부 승인/권한 선결)
+
+1. **원본 인증 정보를 외부에 전송하지 않고** Cloudflare 계정 소유자가 현재 자격증명의 *사용자/계정 토큰 구분*과 Builds API 권한·리소스 범위를 정식 확인한다. 필요한 범위는 먼저 Cloudflare 공식 최소 읽기 권한 계약으로 검토한다. **채팅·GitHub 이슈/PR·CI 로그로 토큰 자체를 제출하지 않는다.**
+2. 승인·설정이 완료된 경우에만 기존 PC의 **승인된 자격증명 조회 체인**으로 같은 활성 Deployment를 조회하고, Version→Build commit→GitHub Check를 동일 시점에 확인한다. 새 credential/token 발급·승인 없는 권한 확대·운영 UI/DB/Cloudflare 배포 작업을 이 문서가 허가하지 않는다.
+3. 원본 Controller 설치·Core PASS·A 실행은 **완료된 영수증을 재사용**, 재요청 금지. 별도 승인 후 필요할 때에만 새로운 고유 단회 A를 실시하고, `STATE_UNKNOWN`이면 원인만 기록한다.
+4. 독립성이 확보된 권한·버전·소스 attestation이 없으면 공개 결과의 `sourceShaAttested=false`와 `operationalVersionParityAttested=false`를 계속 유지한다. #7716 종료 조건을 충족하지 못했으므로 **OPEN 유지**. 제품 #2335는 **CLOSED 유지**.
+
+**미해결 1개:** Cloudflare Builds API를 통한 실제 활성 Version→GitHub 커밋의 승인된 신원·권한 하 출처 인증. 재실행 대상 기존 PC 영수증 0개. 현재 버전의 실제 배포 장애로 확정된 건수 0건.

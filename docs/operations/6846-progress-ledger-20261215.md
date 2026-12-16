@@ -205,3 +205,43 @@ Overall integrated progress remains **20/35 = 57.1%**; no operational G5 changed
 - No Owner archive port, Stage/Backlog movement, Claim/lease change, Controller install, Runner stop or production effect. #7735 remains OPEN.
 
 Overall progress unchanged: **20/35 = 57.1%**.
+
+## 17. 2026-12-17 KST — shared Controller recovery successor completed; operational score unchanged
+
+### Confirmed completion
+- Original #7726 `DRAIN_WAIT_TIMEOUT` remains preserved as a failed historical request. It was not rerun.
+- PR #7802 merged the precise successor eligibility fix for an untouched pre-switch drain timeout: when intake has recovered and only pre-staging artifacts/closed Backlog remain with real backup/transition/lease artifacts absent, the normal successor can proceed. This removed the specific false duplicate-effect block without deleting Stage/Backlog or weakening the six-seat drain.
+- Existing successor #7807, request `pc-update-77160000-0000-4000-8000-202612160004`, completed `SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`; target=actual Controller SHA `32ffa23f39c49a369be5e2569b01229cb75264b7`; protected state unchanged; Workflow enabled; report upload verified.
+- #7813 post-install read-only `core-status` A returned `PASS / CORE_READONLY_DIAGNOSIS`, with protected state unchanged and provider/operational/D1 writes 0. Its reused second-seat result is not counted as a second execution.
+- PRs #7732, #7802, #7805, #7808 and receiver update #7809 completed the related source/receiver correction. #7735 was closed after the normal successor completed; its abandoned Owner archive workaround did not move/delete Stage or Backlog.
+
+### Current Controller source-tree comparison
+- Installed execution/source commit recorded by #7807/#7813: `32ffa23f39c49a369be5e2569b01229cb75264b7`.
+- Git tree blob for `controller/core-source-context.mjs` at that commit: `5186a74c6724f77833c4fcc65e623eacfbd88604`; current Main blob: `80246875a7d5236eca60672dd46d92aed0d809e8`. This source-tree comparison shows the installed commit predates the latest merged Runner/Provider projection fix. It is not a live on-disk byte readback.
+- The former candidate based on installed SHA `0d335722...` is stale and must not be reused. Any follow-on selective candidate must start from the new exact preimage `32ffa23...`; no B request was created or installation performed for the projection file.
+
+### Score remains 20/35 (57.1%)
+- Legacy 4/5; Archive #6876 1/5; R38 #2269 1/5; Runner06 4/5; Provider/HTTP 4/5; Cline #6568 5/5; A-grade 71/1376 1/5.
+- No G5 was added by the #7807 W05 Controller install. #7813 is `core-status` and does not by itself provide Runner06 Listener identity/process name/lifetime/heartbeat proof. Do not promote Runner06 from aggregate online counts.
+- Provider remains 4/5: #7714 was host-level and cannot attribute SEC 2 / Federal Reserve 2 historical route failures; #7717 is source/Main only, and the installed Controller source tree has not yet received its updated projection blob. No provider retry, failure deletion or schedule change.
+- Archive and R38 are independent and remain OPEN. Their prior statuses are unchanged; no Core/sidecar/Task or provider calls were made.
+
+### Corrected next steps
+1. Stop treating #7726/#7731 shared recovery as a current installation blocker; do not repeat #7735 Owner prepare/archive steps or replay terminal requests.
+2. Archive: recover exact same-run Task→VBS→Core→Archive linkage and ledger consumer evidence via #6876; preserve existing data and V3 assets.
+3. R38: obtain exact installed sidecar source/manifest/lock and same-run R23 receipt/append readback through #2269's existing readonly packet; no execution inferred from Native Core COMPLETE.
+4. Runner/Provider: if still required, build a new exact-preimage one-file candidate from #7807's installed SHA, then follow separate effect-specific approval/manifest/CAS/backup/rollback/postcheck; only afterward use a new bounded A. No old candidate or stale A replay.
+5. A-grade: verify 71 module and 1,376 record denominators/sample freshness/coverage; no forced execution. Cline remains done.
+
+No production data, Task/schedule, Provider, DB/D1, Cloudflare or archive/sidecar effects were performed in this update.
+
+
+## 18. 2026-12-17 KST — A-grade denominator cross-scope mismatch retained
+
+- #6850 historical PC monitor observation: 71 modules / 1,376 ledger rows; current PASS 4/71, historical-inclusive PASS 13/71, observed 15/71, ledger valid 178/1376 at that snapshot. The original source population and paging/window definition have not been recovered.
+- #6737 R2 is a distinct closed scope: 84/84 registration/state rows and 1,325/1,325 ledger rows; its own final record explicitly says these are not proof of per-module execution PASS. It is not a correction or continuation of the 71/1,376 denominator.
+- Current Main `config/operations.json` has 85 A-grade operation registrations at `133f21bd6ef8089e7beecc26be092602fb914ff1`; the prior inspected commit `3e59305f73a16c6eb9036e07e89b35b11eb5ef10` has 84. Commit #7870 adds the new `cline-development-isolated-verify` A operation; Independent CAS Source Tests run `49841802566` SUCCESS. This registry population is a third distinct set and must not be substituted for the historic module count.
+- **A-grade stays 1/5.** No evidence justifies adding the 14/85 registry delta, reconciling 1,325 and 1,376, or promoting observed/historical PASS to current PASS. No new PC job, bulk run, ledger write or operating effect.
+
+
+Exact #6850 snapshot recovered from the prior Main ledger: current PASS **4/71**; prior-inclusive PASS **13/71**; observed **15/71**; valid ledger rows **178/1,376**. The difference between total and valid rows is not classified as failure or exclusion without the original query/page/cursor and row-state schema. #6737 R2's 84/84 and 1,325/1,325 are a separate population, and current 85 operation registrations are a third.
