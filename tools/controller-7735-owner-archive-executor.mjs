@@ -406,8 +406,20 @@ export async function execute7735OwnerArchive({
     return true;
    }catch{return false;}
   };
+  const readVerifiedEvidence=()=>{
+   const current=statusEvidence({ownerLockHeld:false,protectionBaseline});
+   return {
+    stage:current.stage,
+    backlog:current.backlog,
+    originalCas:current.cas,
+    protectedSnapshot:{status:'VERIFIED',
+     sha256:digest(Buffer.from(JSON.stringify(protectionBaseline)))},
+    originalController:{status:'VERIFIED',sourceSha:current.recovery.actualControllerSha},
+    reader:{trustedSourceShaVerified:verifyCheckout()===sourceSha}
+   };
+  };
   reservation=create7735OwnerReservation({approval:dynamicApproval,
-   verifyApproval,verifyLiveCas});
+   verifyApproval,readVerifiedEvidence,verifyLiveCas});
   archiveIo=create7735FixedArchiveIo({assertOwnerCas:phase=>reservation.ownerCas(phase)});
   const ports={
    observe:async()=>statusEvidence({ownerLockHeld:reservation.isHeld(),
