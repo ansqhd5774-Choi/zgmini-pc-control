@@ -2741,3 +2741,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 812/1309.
 - [Batch505 상세 원장](./shared-skill-new-paths-batch505-6869.md).
 - Batch504 follow-up at observed main commit 103aaecfc5825175f148344e91e09b5f7d07e493: BLS8 test same blob d56e166c4785acc1dab61d3063aaa3b848e20a61 with ./inflation-bls8-b-once.mjs; tests/ target returned HTTP 404; root module returned blob ea0070a5b2ae65a82cb758527650829a84551743. Relative resolution defect remains at observed main; actual test/CI impact not executed or verified. Prior duplicate import finding retained. No source fix in inventory scope.
+
+## 최신 집계 — Batch506
+
+- 전체 3012, MJS 2996, 비-MJS 16, Controller 820, Product 2192.
+- MJS 2996/3,485 = 85.97%, 잔여 489. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA verified.
+- Product 2176/2176, Controller 820/1309.
+- [Batch506 상세 원장](./shared-skill-new-paths-batch506-6869.md).
+- Maintenance backlog/recovery/contract/drain/failure/independence/postcheck fixtures. Historical and actual execution authority distinguished. Prior import findings retained; tests executed 0.
