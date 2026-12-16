@@ -15,6 +15,17 @@ const HOST='a2f0bb5a9e4d105a552b47ee6cd23d211afe43ac1d32d9098358cf3a9b91533e';
 const BACKLOG='1597797972c493bc06452a099b1593442a1eef4b17ccb1b97bcf7b17d4a367a9';
 const MANIFEST='93cfc22e4bc7685045854a4b501361bdd602da4c231d2d44c62490bab111a2d2';
 const SHA=/^[a-f0-9]{64}$/;
+const OWNER_ATTESTATION_CODES=new Set([
+ 'RECOVERY_OPERATOR_REQUIRED',
+ 'MAINTENANCE_SELF_DRIFT',
+ 'RECOVERY_OPERATOR_PROOF_TIMEOUT',
+ 'RECOVERY_OPERATOR_PROOF_TOOL_UNAVAILABLE',
+ 'RECOVERY_OPERATOR_ATTESTATION_UNVERIFIED'
+]);
+export function ownerAttestationFailureCode(error){
+ const code=error?.code;
+ return OWNER_ATTESTATION_CODES.has(code)?'OWNER_'+code:'OWNER_ATTESTATION_UNVERIFIED';
+}
 const fail=code=>Object.freeze({schema:'ZGMINI_7735_OWNER_PREPARE_V1',
  status:'BLOCKED',code,originalRequestId:ID,
  stagePinned:false,backlogPinned:false,originalInstalledShaPinned:false,
@@ -96,7 +107,7 @@ export async function inspect7735OwnerPrepare({
   environment.GITHUB_ACTIONS||environment.RUNNER_NAME)
   return fail('OWNER_ONLY');
  try{verifyOwner(0,{sourceDesktopAncestry:true});}
- catch{return fail('OWNER_ATTESTATION_UNVERIFIED');}
+ catch(error){return fail(ownerAttestationFailureCode(error));}
  try{
   return project7735OwnerPrepare({
    recovery:readRecovery(ID),stage:readStage(),backlog:readBacklog(),
