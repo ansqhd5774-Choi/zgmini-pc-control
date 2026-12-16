@@ -254,14 +254,14 @@
     },
     {
       "id": "PC-SOURCE-PREFLIGHT-R1",
-      "name": "PC 소스 사전 확인",
+      "name": "PC 정적 소스 사전 진단",
       "category": "PC",
-      "purpose": "선택 소스와 실행 원본 증거 구분",
+      "purpose": "고정 Task launcher 경로 추적, 설정·저장 체크포인트·과거 checkout 후보의 구분; 실제 실행 원본 인증 아님",
       "source": {
         "repo": "ansqhd5774-Choi/zgmini-pc-control",
         "path": "controller/operations.mjs",
-        "entry": "request.operation === 'pc-source-preflight' (L593)",
-        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        "entry": "request.operation === 'pc-source-preflight' (L229); inspectPcSource in controller/pc-source-readonly.mjs L190–367",
+        "commit": "182bb46f2838306ba40d8b4ec32bac40ab75b69a"
       },
       "effectClass": "READ_ONLY",
       "idempotent": false,
@@ -276,9 +276,14 @@
         "sourceSha": "40 lowercase hex; exact source identity"
       },
       "outputs": {
-        "status": "existing operation result status; not submission receipt",
-        "code": "PC_NATIVE_SOURCE_PREFLIGHT_VERIFIED / PC_NATIVE_SOURCE_OBSERVATION_PARTIAL / legacy result",
-        "detail": "runtimeSourceVerified: boolean; sourceHead: conditional; nativeCore: optional"
+        "status": "PASS for historical static diagnosis only",
+        "code": "PC_SOURCE_READONLY_DIAGNOSIS (historical receipt); other codes possible",
+        "evidenceLevel": "STATIC_LAUNCHER_TRACE_ONLY",
+        "runtimeSourceVerified": "false",
+        "sourceResolved": "boolean; false in verified receipt",
+        "sourceHead": "string|null",
+        "tracedLaunchers": "array of path/hash observations",
+        "historicalCheckoutCandidate": "conditional historical candidate; not live runtime"
       },
       "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
       "constraints": {
@@ -291,12 +296,13 @@
         ],
         "resource": "light",
         "operationId": "pc-source-preflight",
-        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "sourceBlob": "63a5135ce67d5339b70e6509e44974ccf480b3ba",
         "installedCompatibility": "UNKNOWN",
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
-        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
-        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+        "executionNote": "Historical source reference only. Use existing currently compatible authorized route, never install old Controller to match evidence.",
+        "outputNote": "Historical result traced 11 launchers but sourceResolved=false and sourceHead=null. No resolved current source, Native selected/active verification or publication success established.",
+        "handlerBlob": "0ada3d48e4d0f83a57ee82d44eb82733b163deaf"
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -308,9 +314,9 @@
         "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
       },
       "verification": {
-        "status": "CANDIDATE",
+        "status": "PROD_VERIFIED",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4010#issuecomment-7199127084",
-        "evidenceNote": "Seven scalars match; historical static launcher trace only; handler blob differs.",
+        "evidenceNote": "Historical operational static diagnosis only, exact actualExecutionSha #4010, 4.421s. Original request identity matched receipt; JSON/TXT scalar pair matched; firstFail null, protected state unchanged, operationalWrites=0. Current Native branch not certified by this evidence.",
         "historicalReview": {
           "checkedDate": "2026-12-16",
           "receiptPair": {
@@ -321,8 +327,21 @@
             "scalarComparison": "MATCH"
           },
           "actualExecutionSha": "182bb46f2838306ba40d8b4ec32bac40ab75b69a",
-          "registeredSourceCompatibility": "UNVERIFIED",
-          "status": "HISTORICAL_SCOPE_ONLY"
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION"
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": false,
+          "handlerBlobEqual": false,
+          "registryEntryEqual": true,
+          "scope": "Newer dispatcher adds nativeCoreForDataRoot selected/active branch; handler adds inventory options and fixed credit source probe. Native behavior requires separate evidence.",
+          "historicalResult": {
+            "sourceResolved": false,
+            "runtimeSourceVerified": false,
+            "tracedLauncherCount": 11,
+            "durationMs": 4421
+          }
         }
       },
       "composition": {
