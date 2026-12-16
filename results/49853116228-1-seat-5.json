@@ -1,0 +1,353 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "8dc976e76bc8f62a1389ee5d6cfed7ede81ae0c6",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "a802aac56b4e189217addd334581d090da7e2dcc",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "8d59ea98c18c0b9acd2dcbebcdd17182bf55c1f316d4bd6ade6f647063e6ef1e",
+  "protectedAfterSha256": "8d59ea98c18c0b9acd2dcbebcdd17182bf55c1f316d4bd6ade6f647063e6ef1e",
+  "startedAt": "2026-12-16T16:59:26.506Z",
+  "finishedAt": "2026-12-16T16:59:26.985Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49853116228-1-seat-5",
+  "requestId": "pc-6846-archive-status-after-core-complete-20261217-01",
+  "operation": "fear-greed-archive-status",
+  "seat": 5,
+  "status": "PASS",
+  "code": "FEAR_GREED_ARCHIVE_READONLY_DIAGNOSIS",
+  "result": {
+    "status": "PASS",
+    "code": "FEAR_GREED_ARCHIVE_READONLY_DIAGNOSIS",
+    "task": {
+      "hasExecAction": true,
+      "actionSha256": "c80e02f58b1e118189cd7d2c63df56a3d0b1fb94a793f6dfe62041714fab0f3a",
+      "referencedScripts": [
+        {
+          "relativePath": "ZGmini/data/pc-writer/archive-sidecar-r7/run-original-then-archive.vbs",
+          "exists": true,
+          "sha256": "9d5bc3429cd74813207cfc393eb04eff11a78106096964b80bf7833440385b7c",
+          "references": {
+            "archiveRun": true,
+            "archiveCore": false,
+            "verifiedChecksR9": false,
+            "quotaRunner": false,
+            "localCycle": false
+          }
+        },
+        {
+          "relativePath": "ZGmini/data/pc-writer/cutover-evidence/inflation-r37-2026-10-20T19-39-19-549Z/run-local-core.vbs",
+          "exists": true,
+          "sha256": "bb3e11c0b5c8da07162b1c824e7b52e7a7c2f987c079f29713211a2413932b01",
+          "references": {
+            "archiveRun": false,
+            "archiveCore": false,
+            "verifiedChecksR9": false,
+            "quotaRunner": false,
+            "localCycle": false
+          }
+        },
+        {
+          "relativePath": "ZGmini/data/pc-writer/archive-sidecar-r7/archive-run.mjs",
+          "exists": true,
+          "sha256": "894411dea16462c4ee305f7ec80102d81662063f5f76c8a8384f04977e860ac3",
+          "references": {
+            "archiveRun": false,
+            "archiveCore": false,
+            "verifiedChecksR9": false,
+            "quotaRunner": false,
+            "localCycle": false
+          }
+        },
+        {
+          "relativePath": "ZGmini/data/pc-writer/earnings-risk-provisional-r23/ZGMINI_EARNINGS_R38_AUTO_DISPATCH.mjs",
+          "exists": true,
+          "sha256": "4346e5e4406f893ede75e994e3a1e7253bde2bb8eacd7656b365e3a82e3704f1",
+          "references": {
+            "archiveRun": false,
+            "archiveCore": false,
+            "verifiedChecksR9": false,
+            "quotaRunner": false,
+            "localCycle": false
+          }
+        }
+      ]
+    },
+    "local": {
+      "sqliteOpened": true,
+      "status": "READ",
+      "currentPublic": {
+        "observedAt": "2026-12-16T16:56:54.000Z"
+      },
+      "original": {
+        "status": "READ",
+        "pointCount": 2610,
+        "latest": {
+          "date": "2026-12-16",
+          "count": 101,
+          "lastAt": "2026-12-16T16:56:54.000Z"
+        },
+        "recentDates": [
+          {
+            "date": "2026-12-16",
+            "count": 101,
+            "lastAt": "2026-12-16T16:56:54.000Z"
+          },
+          {
+            "date": "2026-12-15",
+            "count": 190,
+            "lastAt": "2026-12-15T23:59:59.000Z"
+          },
+          {
+            "date": "2026-12-14",
+            "count": 185,
+            "lastAt": "2026-12-14T23:59:49.000Z"
+          },
+          {
+            "date": "2026-12-11",
+            "count": 190,
+            "lastAt": "2026-12-11T23:59:50.000Z"
+          },
+          {
+            "date": "2026-12-10",
+            "count": 185,
+            "lastAt": "2026-12-10T23:59:49.000Z"
+          },
+          {
+            "date": "2026-12-09",
+            "count": 190,
+            "lastAt": "2026-12-09T23:59:43.000Z"
+          },
+          {
+            "date": "2026-12-08",
+            "count": 187,
+            "lastAt": "2026-12-08T23:59:59.000Z"
+          }
+        ]
+      },
+      "checks": {
+        "status": "READ",
+        "pointCount": 161,
+        "latest": {
+          "date": "2026-11-30",
+          "count": 30,
+          "lastAt": "2026-11-30T17:11:24.280Z"
+        },
+        "recentDates": [
+          {
+            "date": "2026-11-30",
+            "count": 30,
+            "lastAt": "2026-11-30T17:11:24.280Z"
+          },
+          {
+            "date": "2026-11-28",
+            "count": 2,
+            "lastAt": "2026-11-28T00:21:09.377Z"
+          },
+          {
+            "date": "2026-11-27",
+            "count": 9,
+            "lastAt": "2026-11-27T23:44:13.854Z"
+          },
+          {
+            "date": "2026-11-26",
+            "count": 1,
+            "lastAt": "2026-11-26T11:45:35.868Z"
+          },
+          {
+            "date": "2026-11-24",
+            "count": 11,
+            "lastAt": "2026-11-24T13:35:44.576Z"
+          },
+          {
+            "date": "2026-11-07",
+            "count": 2,
+            "lastAt": "2026-11-07T00:30:02.951Z"
+          },
+          {
+            "date": "2026-11-06",
+            "count": 12,
+            "lastAt": "2026-11-06T23:50:04.862Z"
+          }
+        ]
+      },
+      "composite": {
+        "status": "READ",
+        "pointCount": 205,
+        "latest": {
+          "date": "2026-12-16",
+          "count": 5,
+          "lastAt": "2026-12-16T14:53:57.605Z"
+        },
+        "recentDates": [
+          {
+            "date": "2026-12-16",
+            "count": 5,
+            "lastAt": "2026-12-16T14:53:57.605Z"
+          },
+          {
+            "date": "2026-12-15",
+            "count": 5,
+            "lastAt": "2026-12-15T22:21:35.615Z"
+          },
+          {
+            "date": "2026-12-14",
+            "count": 4,
+            "lastAt": "2026-12-14T22:22:20.553Z"
+          },
+          {
+            "date": "2026-12-13",
+            "count": 1,
+            "lastAt": "2026-12-13T00:21:31.925Z"
+          },
+          {
+            "date": "2026-12-12",
+            "count": 6,
+            "lastAt": "2026-12-12T11:21:33.671Z"
+          },
+          {
+            "date": "2026-12-11",
+            "count": 7,
+            "lastAt": "2026-12-11T21:51:42.120Z"
+          },
+          {
+            "date": "2026-12-10",
+            "count": 9,
+            "lastAt": "2026-12-10T22:21:01.295Z"
+          }
+        ]
+      },
+      "localCompositeKeys": {
+        "current": {
+          "bodySha256": "5e5954c249d704de668095ebdf25f2f1dd19ae4053ee48a74965b74fb54ce21d"
+        },
+        "latestArchive": {
+          "bodySha256": "282f5b13df4aedf5d44ecaa54359bd47dcfde74c4f13a579e68fc78d2e40c1c7"
+        }
+      }
+    },
+    "writerComposite": {
+      "state": "READ",
+      "checkpointSha256": "3a7a2d087c425ab48058ab154251ba63780a5e20d641136bf1ebf50b1c242ec0",
+      "at": "2026-12-16T16:52:10.161Z",
+      "mode": "PUBLISH",
+      "writerStatus": "VERIFIED",
+      "market": {
+        "status": "VERIFIED",
+        "storedDays": null,
+        "publishedDays": null,
+        "deferredDays": null,
+        "points": null
+      },
+      "compositeArchiveLocal": {
+        "status": "UNCHANGED",
+        "storedDays": null,
+        "publishedDays": null,
+        "deferredDays": null
+      },
+      "compositePublication": {
+        "status": "VERIFIED",
+        "points": null
+      },
+      "failedStages": []
+    },
+    "archiveTrace": {
+      "alignment": {
+        "status": "HISTORY_DIVERGENCE",
+        "currentObservedNewerThanOriginal": false,
+        "currentStoredNewerThanCheck": true
+      },
+      "sidecar": {
+        "candidates": [
+          {
+            "sha256": "4430249d4f7d4a99e7c909b200a807b03bd90393f6ded376f7b70bf201d5eee4",
+            "modifiedAt": "2026-12-16T16:53:43.646Z",
+            "code": null,
+            "lastPass": null,
+            "firstFail": null,
+            "reason": null,
+            "at": "2026-12-16T16:53:43.557Z",
+            "failureHints": {
+              "hasStage": false,
+              "hasError": false,
+              "hasReason": true,
+              "categories": []
+            },
+            "reportedShaRelation": {
+              "actualPresent": false,
+              "approvedPresent": false
+            }
+          }
+        ]
+      },
+      "sidecarSourceGate": {
+        "scriptStatus": [
+          {
+            "file": "archive-run.mjs",
+            "status": "CHANGED",
+            "modifiedAfterLedger": false
+          },
+          {
+            "file": "run-original-then-archive.vbs",
+            "status": "MATCH",
+            "modifiedAfterLedger": false
+          },
+          {
+            "file": "archive-core-r10.mjs",
+            "status": "MATCH",
+            "modifiedAfterLedger": false
+          },
+          {
+            "file": "verified-checks-r10.mjs",
+            "status": "MATCH",
+            "modifiedAfterLedger": false
+          }
+        ],
+        "sameLedgerSnapshot": true,
+        "reasonConcepts": [],
+        "matchedScript": null,
+        "siteLine": null,
+        "gatePatternCategories": [],
+        "matchedGateCategories": [],
+        "ledgerOriginCandidates": [],
+        "sourceGuardCandidates": [],
+        "operationalWrites": 0,
+        "providerCalls": 0,
+        "d1Writes": 0
+      },
+      "publicationLedger": {
+        "at": "2026-12-16T16:53:32.624Z",
+        "modifiedAt": "2026-12-16T16:53:32.626Z",
+        "sha256": "d4c955304855fbe969ca8950fae176127a2083db42ccd5b368804020e899222b",
+        "scope": "GLOBAL_PUBLICATION_ONLY"
+      }
+    },
+    "sqliteOpened": true,
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "scope": "READ_ONLY_NO_PROVIDER_NO_PUBLICATION"
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "INCOMPLETE",
+    "missingFields": [
+      "/local/currentPublic/status"
+    ],
+    "protectedFieldCount": 58,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "8dc976e76bc8f62a1389ee5d6cfed7ede81ae0c6",
+  "reportTransfer": {
+    "status": "INCOMPLETE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "b98f76a32868707d622932822a08717a8aae8808a41e4c86fa664131be49f2be",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
