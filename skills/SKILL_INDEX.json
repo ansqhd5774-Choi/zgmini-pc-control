@@ -2345,6 +2345,89 @@
         "typicalNext": [],
         "replaces": null
       }
+    },
+    {
+      "id": "PC-CLINE-ISOLATED-VERIFY-R1",
+      "name": "Cline 격리 패치 적용·회귀시험",
+      "category": "PC",
+      "purpose": "PR 전 V1/V2 패치 적용 가능성과 지정 Node 회귀시험을 운영 PC의 임시 worktree에서 검증",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/cline-development-isolated-verify.mjs",
+        "entry": "runIsolatedClineVerify",
+        "commit": "8dc976e76bc8f62a1389ee5d6cfed7ede81ae0c6"
+      },
+      "effectClass": "WRITE_LOCAL",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "ZGMINI_PC_JOB_V1",
+        "requestId": "unique lowercase alphanumeric/hyphen 8–80 chars; same proposal requestId",
+        "chatId": "existing chat identity",
+        "operation": "cline-development-isolated-verify",
+        "sourceRepository": "ansqhd5774-Choi/zgmini",
+        "sourceBranch": "codex/... or fix/...",
+        "sourceSha": "exact 40hex; proposal sourceSha identical",
+        "allowedFiles": "exact permitted patch files",
+        "testFiles": "1–16 tests/*.test.mjs",
+        "proposal": "ZGMINI_CLINE_PATCH_V1 or V2; exact preimages and scoped edits per canonical contract"
+      },
+      "outputs": {
+        "status": "actual isolated result status",
+        "code": "ISOLATED_APPLY_AND_TEST_PASS or actual failure code",
+        "cleanupVerified": "boolean",
+        "developmentStages": "commitOrPr and deployment NOT_EXECUTED",
+        "operationalWrites": 0,
+        "providerCalls": 0,
+        "d1Writes": 0
+      },
+      "runCommand": "Existing authorized pc-job intake: title/label pc-job, one-line compact JSON following PC_AUTOMATION_STANDARD.md. No per-request main approval manifest PR.",
+      "constraints": {
+        "operationId": "cline-development-isolated-verify",
+        "grade": "A",
+        "timeoutSec": 240,
+        "resource": "heavy",
+        "minimumFreeMiB": 1536,
+        "maxTestFiles": 16,
+        "sourceBlob": "93a976ed23b88c0432160c17d0db5e9521d446eb",
+        "dependencies": [
+          "installed Controller 8dc976e7 or compatible successor",
+          "existing authenticated pc-job route",
+          "exact source and patch preimages"
+        ],
+        "scope": "Detached temporary worktree core.autocrlf=false, sanitized test environment, cleanup in finally. No operational writes, provider calls or D1 writes. No commit/PR/deployment. Existing direct development remains allowed; not a new gate.",
+        "readiness": "INSTALLED_AND_AUTHORIZED_FOR_EXISTING_A_ROUTE"
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Recover original Actions/JSON/TXT; retain valid completed steps. Fix only actual failed patch/test or cleanup condition, use new request only for changed input after reconciliation; no blind replay."
+      },
+      "verification": {
+        "status": "TEST_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7891",
+        "evidenceNote": "Officially installed and ready for use: #7889 SUCCEEDED, exact target=actual 8dc976e7, protected state unchanged; #7890 PASS. #7866/#7870/#7887 implementation and #7891 canonical guidance merged. Installed capability is accepted; no repeat installation or readiness gate. First actual scoped patch/test receipt is recorded when a real task uses it; no invented isolated execution PASS.",
+        "installationEvidence": {
+          "issue": 7889,
+          "postcheckIssue": 7890,
+          "controllerSha": "8dc976e76bc8f62a1389ee5d6cfed7ede81ae0c6",
+          "guidanceMerge": "8500cce53f86fbe6a0aab3462d0cbf28d8669ed3",
+          "status": "SUCCEEDED",
+          "protectedStateUnchanged": true
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [
+          "GH-SOURCE-AUDIT-R1"
+        ],
+        "typicalNext": [],
+        "replaces": null
+      }
     }
   ]
 }
