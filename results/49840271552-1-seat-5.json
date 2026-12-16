@@ -1,0 +1,56 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "a2f3b148942564da663e41aa8e0eab514c4b8179",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "44cbcfa1447472f6c2e5adf320d78f293465d443",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-16T16:01:06.740Z",
+  "finishedAt": "2026-12-16T16:01:10.157Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49840271552-1-seat-5",
+  "requestId": "pc-7716-a2f3b148-builds-stage-20261217-01",
+  "operation": "w05-cloudflare-build-active-parity-readonly",
+  "seat": 5,
+  "status": "STATE_UNKNOWN",
+  "code": "CF_BUILD_ACTIVE_VERSION_UNVERIFIED",
+  "result": {
+    "status": "STATE_UNKNOWN",
+    "code": "CF_BUILD_ACTIVE_VERSION_UNVERIFIED",
+    "buildActiveVersionMatch": false,
+    "sourceShaVerified": false,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 2,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "a2f3b148942564da663e41aa8e0eab514c4b8179",
+  "cloudflareBuildActive": {
+    "status": "UNVERIFIED",
+    "comparisonOutcome": "UNKNOWN",
+    "verificationReason": "BUILDS_OAUTH_PERMISSION_UNVERIFIED",
+    "sourceShaAttested": false,
+    "operationalVersionParityAttested": false
+  },
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "c46bde67c65c9bd5df929f798cf9b574d29c6186bd79c39928df5330f8a01ca4",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
