@@ -48,6 +48,9 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      - name: Verify manual Runner startup is fail-closed (source only)
+        shell: powershell
+        run: ./tests/start-runners.test.ps1
       - name: Resolve existing handoff source test scope
         id: handoff-scope
         continue-on-error: true
