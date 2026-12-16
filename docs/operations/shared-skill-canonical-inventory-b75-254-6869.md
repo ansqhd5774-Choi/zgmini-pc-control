@@ -2397,3 +2397,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 468/1309.
 - [Batch462 상세 원장](./shared-skill-new-paths-batch462-6869.md).
 - Receipt, fixed-key publication, payload diff and partial preview. SHA length mismatch, run binding and comment dedup limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch463
+
+- 전체 2668, MJS 2652, 비-MJS 16, Controller 476, Product 2192.
+- MJS 2652/3,485 = 76.10%, 잔여 833. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 476/1309.
+- [Batch463 상세 원장](./shared-skill-new-paths-batch463-6869.md).
+- Bounded response, configuration profiles and byte patch, parent reservation and paired receipt. Quote ambiguity, mutable authorization, control/run binding and changed-key semantics recorded. Tests executed 0.
