@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Reuse existing Native Writer scoped activation and publication verification; prevent repeated installation when publication readback is delayed",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "9cbd3508c3d533312266b0f5de54a9d5970c80d3",
+  "indexBlob": "7a7b5aa570e61919da122da0d92537cee860cfd3",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
@@ -233,5 +233,10 @@
     "scopeLimitations": [
       "S6 saved ER1/Writer metadata and S7 fixed employment R54 readback are individually verified, not a proven same-cycle chain. Generic target-domain verification unavailable."
     ]
+  },
+  "indexPinReview": {
+    "previousIndexBlob": "9cbd3508c3d533312266b0f5de54a9d5970c80d3",
+    "reviewedIndexBlob": "7a7b5aa570e61919da122da0d92537cee860cfd3",
+    "scope": "#7875 follow-up evidence and index scope metadata only; all 21 skill contracts and verification grades unchanged. Historical simulation pins preserved; no runtime verification or execution authorization."
   }
 }
