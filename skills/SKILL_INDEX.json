@@ -1604,6 +1604,24 @@
           "httpNormal": 22,
           "activeWorkerVersion": "UNVERIFIED",
           "decision": "CANDIDATE_RETAINED"
+        },
+        "latestFollowup": {
+          "checkedDate": "2026-12-17",
+          "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini/issues/1980#issuecomment-7672833588",
+          "evidenceType": "Historical issue ledger summarizing operator-returned PowerShell evidence; not independently recovered raw log",
+          "observedAt": "2026-12-13T12:57:16.645Z",
+          "apiNormal": 14,
+          "apiTotal": 14,
+          "httpNormal": 22,
+          "httpTotal": 22,
+          "failed": 0,
+          "partial": 0,
+          "unknown": 0,
+          "inventoryComplete": true,
+          "writerSourceSha": "477ef911035099844d1524ea223adaef9bb7ba1b",
+          "activeWorkerVersion": "UNVERIFIED",
+          "currentGet": "UNAVAILABLE_IN_WEB_READER",
+          "decision": "CANDIDATE_RETAINED; historical public GET reported successful, exact active Worker identity and current response not independently verified; no provider refresh or operational write."
         }
       }
     },
