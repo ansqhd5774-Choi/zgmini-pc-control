@@ -90,10 +90,12 @@ test('acquire creates a durable and exact Owner record, with no raw private outp
  assert.equal(JSON.parse(bytes).requestId,ID);
  assert.doesNotMatch(bytes,/privateToken|sourcePath/);
  p.release({retain:false});
+ assert.equal(p.isHeld(),false);
  assert.equal(io.dirs.has(reservation),false);
 });
 test('journal MUST be durable, sequential and cannot be replayed',()=>{
  const {p,io}=setup();p.acquire();
+ assert.equal(p.isHeld(),true);
  assert.throws(()=>p.journal('BACKLOG_ARCHIVED'),/ARCHIVE_JOURNAL_PHASE_SEQUENCE/);
  p.journal('PREPARED');
  assert.ok(io.calls.includes('fsync'));
@@ -108,6 +110,7 @@ test('journal MUST be durable, sequential and cannot be replayed',()=>{
  }
  p.release({retain:false});
  assert.equal(io.dirs.has(reservation),true);
+ assert.equal(p.isHeld(),true);
  assert.equal(io.files.has(W.join(reservation,'owner.json')),true);
  assert.equal(io.calls.includes('unlink'),false);
 });
