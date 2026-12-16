@@ -207,3 +207,6 @@ import './controller-7735-archive-transaction.test.mjs';
 
 // #7735 Windows Owner-only fixed original Drain prepare; no mutations.
 import './controller-7735-owner-prepare-readonly.test.mjs';
+
+// #7735 pinned source backup and backlog archive IO: Owner-CAS fail closed.
+import './controller-7735-fixed-archive-io.test.mjs';
