@@ -36,12 +36,19 @@ const approval={schema:'ZGMINI_7735_ARCHIVE_APPROVAL_V1',requestId:ID,
 const platform='win32',host='PC',environment={};
 function memoryIO(){
  const dirs=new Set([root,W.join(root,'leases'),jr]),files=new Map();
- const calls=[],fds=new Map();let fd=10;
+ const symlinks=new Set(),calls=[],fds=new Map();let fd=10;
  const norm=p=>W.normalize(p);
  const absent=()=>{let e=Error('missing');e.code='ENOENT';throw e;};
- return {dirs,files,calls,
+ return {dirs,files,symlinks,calls,
   lstatSync(p){p=norm(p);if(!dirs.has(p)&&!files.has(p))absent();
-   return {isDirectory:()=>dirs.has(p),isSymbolicLink:()=>false};},
+   const isDir=dirs.has(p),bytes=files.get(p);
+   return {isDirectory:()=>isDir,isFile:()=>!isDir&&!symlinks.has(p),
+    isSymbolicLink:()=>symlinks.has(p),nlink:1,dev:1,
+    ino:isDir?2:3,size:bytes?.length??0,mtimeMs:1,ctimeMs:1};},
+  readdirSync(p){p=norm(p);if(!dirs.has(p))throw Error('not directory');
+   return [...files.keys()].filter(k=>W.dirname(k)===p).map(k=>W.basename(k))
+    .concat([...dirs].filter(k=>W.dirname(k)===p).map(k=>W.basename(k)))
+    .sort();},
   mkdirSync(p){p=norm(p);calls.push('mkdir');if(dirs.has(p))throw Error('exists');dirs.add(p);},
   openSync(p,flags,mode){p=norm(p);calls.push('open');
    if(flags!=='wx'||mode!==0o600||files.has(p))throw Error('unsafe open');
@@ -110,6 +117,24 @@ test('acquire creates a durable and exact Owner record, with no raw private outp
  assert.doesNotMatch(bytes,/privateToken|sourcePath/);
  p.release({retain:false});
  assert.equal(io.dirs.has(reservation),false);
+});
+test('Owner readback rejects a linked owner file and foreign reservation entries without cleanup',()=>{
+ const linked=setup();linked.p.acquire();
+ const ownerFile=W.join(reservation,'owner.json');
+ linked.io.symlinks.add(ownerFile);
+ assert.throws(()=>linked.p.assertOwned(),/ARCHIVE_RECOVERY_OWNER_FILE_UNSAFE/);
+ assert.throws(()=>linked.p.release({retain:false}),/ARCHIVE_RECOVERY_OWNER_FILE_UNSAFE/);
+ assert.equal(linked.io.files.has(ownerFile),true);
+ assert.equal(linked.io.calls.includes('unlink'),false);
+
+ const extra=setup();extra.p.acquire();
+ const foreign=W.join(reservation,'foreign.json');
+ extra.io.files.set(foreign,Buffer.from('foreign'));
+ assert.throws(()=>extra.p.assertOwned(),/ARCHIVE_RECOVERY_RESERVATION_CONTENT_CHANGED/);
+ assert.throws(()=>extra.p.release({retain:false}),/ARCHIVE_RECOVERY_RESERVATION_CONTENT_CHANGED/);
+ assert.equal(extra.io.files.has(W.join(reservation,'owner.json')),true);
+ assert.equal(extra.io.files.has(foreign),true);
+ assert.equal(extra.io.calls.includes('unlink'),false);
 });
 test('journal MUST be durable, sequential and cannot be replayed',()=>{
  const {p,io}=setup();p.acquire();
