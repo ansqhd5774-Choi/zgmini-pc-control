@@ -193,7 +193,6 @@ export async function publishQfrR4Report(result,env=process.env,fetchImpl=fetch)
 if(process.argv[1]&&fileURLToPath(import.meta.url).toLowerCase()===path.resolve(process.argv[1]).toLowerCase()){
  try{
   const result=await runQfrR4Preflight();
-  writeResult(result);
   console.log(JSON.stringify({status:result.status,code:result.code,issueNumber:result.issueNumber,
    applyExecuted:false,d1Writes:0}));
   await publishQfrR4Report(result);
