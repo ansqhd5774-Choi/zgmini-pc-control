@@ -335,3 +335,19 @@ test('10 repository substitution is rejected',async()=>{
  blocked(await f.run(),
   'DEV_WORKER_APPROVAL_BINDING_MISMATCH');
 });
+
+test('7057 early approval refusal preserves bounded timing evidence',async()=>{
+ const f=fixture();
+ const result=await runOperation(f.request,{...f.context,approvedDevelopmentScope:{status:'BLOCKED'}});
+ blocked(result,'DEV_APPROVAL_STAGE_UNVERIFIED');
+ assert.deepEqual(result.hostTiming,{});
+ assert.deepEqual(result.timing,{});
+});
+
+test('7057 early approval binding mismatch records only numeric timing',async()=>{
+ const f=fixture();
+ const result=await runOperation(f.request,{...f.context,approvedDevelopmentScope:{...f.scope,provenance:{...f.scope.provenance,manifestSha256:'0'.repeat(64)}}});
+ blocked(result,'DEV_WORKER_APPROVAL_BINDING_MISMATCH');
+ assert.deepEqual(result.hostTiming,{});
+ assert.deepEqual(result.timing,{});
+});
