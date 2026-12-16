@@ -28,6 +28,9 @@ test('different recorded active build commit is only structural candidate',()=>{
  const data=structuredClone(response);
  data.result.builds[version].build_trigger_metadata.commit_hash=other;
  assert.deepEqual(run({cloudflareBuildResponse:data}),
+ {status:'UNKNOWN',reason:'GITHUB_CHECK_VERSION_BINDING_UNVERIFIED'});
+ assert.deepEqual(run({cloudflareBuildResponse:data,
+  normalizedGithubChecks:[{...check,head_sha:other}]}),
  {status:'ACTIVE_DIFFERENT_COMMIT',reason:'STRUCTURAL_CANDIDATE_ONLY'});
 });
 for(const [name,report] of [
@@ -126,4 +129,17 @@ for(const [name,owner] of [
  assert.deepEqual(run({cloudflareBuildResponse:data}),{
   status:'UNKNOWN',reason:'ACTIVE_BUILD_REPOSITORY_UNVERIFIED'
  });
+});
+
+test('GitHub Check pinned to historical expected SHA cannot attest a different live commit',()=>{
+ const data=structuredClone(response);
+ data.result.builds[version].build_trigger_metadata.commit_hash=other;
+ assert.equal(run({cloudflareBuildResponse:data}).status,'UNKNOWN');
+});
+test('active build source cannot be inferred from latest successful historical Check',()=>{
+ const data=structuredClone(response);
+ data.result.builds[version].build_trigger_metadata.commit_hash=other;
+ const candidate=run({cloudflareBuildResponse:data,normalizedGithubChecks:[
+  {...check,head_sha:other,versionIds:[version]}]});
+ assert.deepEqual(candidate,{status:'ACTIVE_DIFFERENT_COMMIT',reason:'STRUCTURAL_CANDIDATE_ONLY'});
 });

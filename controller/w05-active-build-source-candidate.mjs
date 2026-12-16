@@ -40,7 +40,7 @@ export function compareW05ActiveBuildSourceCandidate({
   return unknown('GITHUB_CHECK_UNVERIFIED');
  const check=checks[0];
  if(check?.repository!=='ansqhd5774-Choi/zgmini'||
-    check.head_sha!==expectedSha||
+    check.head_sha!==meta.commit_hash||
     check.name!=='Workers Builds: zgmini-migration-candidate-r5'||
     check.status!=='completed'||check.conclusion!=='success'||
     !Array.isArray(check.versionIds)||check.versionIds.length!==1||
