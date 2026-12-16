@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canArchivePriorAdmission} from '../tools/independent-cas-install.mjs';
+import {canArchivePriorAdmission,canonicalAdmissionSpecBytes} from '../tools/independent-cas-install.mjs';
 const id='71380000-0000-4000-8000-202612130001',source='a'.repeat(40),digest='b'.repeat(64);
+test('Windows checkout EOL conversion never changes the authoritative approval digest',()=>{
+ const main=Buffer.from('{\n "scope": "PINNED"\n}\n');
+ const local=Buffer.from(main.toString().replace(/\n/g,'\r\n'));
+ assert.equal(canonicalAdmissionSpecBytes(local,main),main);
+ assert.throws(()=>canonicalAdmissionSpecBytes(Buffer.from(local.toString().replace('PINNED','OTHER')),main),
+  /INSTALL_ADMISSION_CHECKOUT_SPEC_DRIFT/);
+});
 function proof(){return {
  owner:{schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_V1',requestId:id,targetSourceSha:source,approvalSha256:digest},
  prior:{mode:'REFRESH_19_TO_19_CAS',requestId:id,sourceSha:source},

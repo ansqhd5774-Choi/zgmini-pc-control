@@ -892,10 +892,18 @@ export function canArchivePriorAdmission({owner,journal,checkpoint,prior,success
   [oldOwnerDead,mainApprovalVerified,currentPreimageVerified,originalSnapshotVerified,
    bundleVerified,guardianVerified,protectedStateVerified,leaseAbsent].every(v=>v===true));
 }
+export function canonicalAdmissionSpecBytes(localBytes,mainBytes){
+ need(Buffer.isBuffer(localBytes)&&Buffer.isBuffer(mainBytes)&&
+  localBytes.toString('utf8').replace(/\r\n/g,'\n')===mainBytes.toString('utf8').replace(/\r\n/g,'\n'),
+  'INSTALL_ADMISSION_CHECKOUT_SPEC_DRIFT');
+ return mainBytes;
+}
 async function archiveCompletedPriorAdmission(id){
  const file=path.join(repo,'approvals/independent-cas-activations',id+'.json');direct(file);
- const bytes=fs.readFileSync(file),a=validateInstallApproval(JSON.parse(bytes));
- need(a.requestId===id&&git(['show','refs/remotes/origin/main:approvals/independent-cas-activations/'+id+'.json']).equals(bytes),
+ const bytes=canonicalAdmissionSpecBytes(fs.readFileSync(file),
+  git(['show','refs/remotes/origin/main:approvals/independent-cas-activations/'+id+'.json']));
+ const a=validateInstallApproval(JSON.parse(bytes));
+ need(a.requestId===id,
   'INSTALL_ADMISSION_SUCCESSOR_NOT_ON_MAIN');
  const p=a.admissionPredecessor;
  need(p?.scope==='ARCHIVE_COMPLETED_PRIOR_ADMISSION_ONLY'&&/^[a-f0-9-]{36}$/.test(p.requestId??''),
@@ -910,7 +918,9 @@ async function archiveCompletedPriorAdmission(id){
  const ownerFile=path.join(home,'recovery-lane-install/active/owner.json');direct(ownerFile);
  const raw=fs.readFileSync(ownerFile),owner=JSON.parse(raw);
  const oldFile=path.join(repo,'approvals/independent-cas-activations',p.requestId+'.json');direct(oldFile);
- const oldBytes=fs.readFileSync(oldFile),prior=validateInstallApproval(JSON.parse(oldBytes));
+ const oldBytes=canonicalAdmissionSpecBytes(fs.readFileSync(oldFile),
+  git(['show','refs/remotes/origin/main:approvals/independent-cas-activations/'+p.requestId+'.json']));
+ const prior=validateInstallApproval(JSON.parse(oldBytes));
  const base=path.join(home,'backups/independent-cas-'+p.requestId);
  const snapshotFile=path.join(base,'SNAPSHOT.json'),checkpointFile=path.join(base,'POSTCHECK.json');
  const journalFile=path.join(home,'independent-cas-install-'+p.requestId+'.json');
