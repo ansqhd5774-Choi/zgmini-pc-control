@@ -2789,3 +2789,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 860/1309.
 - [Batch511 상세 원장](./shared-skill-new-paths-batch511-6869.md).
 - CAS, PR risk, preimage, timeout, unstarted receipt, provider activity and selective source fixtures. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch512
+
+- 전체 3060, MJS 3044, 비-MJS 16, Controller 868, Product 2192.
+- MJS 3044/3,485 = 87.35%, 잔여 441. 신규 8개, 중복 0, initial source SHA against fixed tree 8/8; second-fetch exception documented.
+- Product 2176/2176, Controller 868/1309.
+- [Batch512 상세 원장](./shared-skill-new-paths-batch512-6869.md).
+- Public pin receipt, tree, migration inventory, native writer observation, PC failure/candidate and CI guard/parity fixtures. Prior import findings retained; tests executed 0.
