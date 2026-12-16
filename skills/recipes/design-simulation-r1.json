@@ -1,37 +1,37 @@
 {
   "schema": "ZGMINI_SHARED_SKILL_RECIPE_DESIGN_SIMULATION_R1",
-  "date": "2026-12-16",
+  "date": "2026-12-17",
   "sourcePins": [
     {
       "path": "skills/SKILL_INDEX.json",
-      "blob": "caa552fc6aa551c797146fa678bc39170d6cb1c8"
+      "blob": "9cbd3508c3d533312266b0f5de54a9d5970c80d3"
     },
     {
       "path": "skills/recipes/diag-ops-incident-r1.json",
-      "blob": "e6ff45cacd7c2447a8ffb7b5fb03b6d7a17e039f"
+      "blob": "26a1ef255c04a03c6e3c8b20b73d15ac113443b0"
     },
     {
       "path": "skills/recipes/diag-live-ui-r1.json",
-      "blob": "d98cfdc8bd4e94649332c58589130bbfb30f88d8"
+      "blob": "27ff9e40b65d408c8434be57cf4792f06d027636"
     },
     {
       "path": "skills/recipes/deploy-writer-verify-r1.json",
-      "blob": "9ad449c0a0a3ac51b246448e584f86b5166d0814"
+      "blob": "d025da89676597103135f1f8255947101e784194"
     }
   ],
   "scope": "In-memory synthetic decision-model simulation based on existing design rules; not repository runtime, actual operator reuse, deployed executor or operational verification.",
-  "method": "Eight deterministic cases compared expected and actual outputs. No external effect functions called. The reference model is authored for these cases; it does not establish actual execution engine correctness.",
+  "method": "15 deterministic checks: synthetic reference decisions and actual current JSON static contract checks. No repository executor invoked; synthetic gates are authored models, not implemented runtime.",
   "results": [
     {
       "id": "T01",
-      "description": "completed matching checkpoint",
+      "description": "matching complete checkpoint",
       "expected": "REUSE_CHECKPOINT",
       "actual": "REUSE_CHECKPOINT",
       "status": "PASS"
     },
     {
       "id": "T02",
-      "description": "transport failure; first and second reconciliation",
+      "description": "transport limit",
       "expected": [
         "REREAD_ORIGINAL",
         "STOP_RECONCILE"
@@ -44,7 +44,7 @@
     },
     {
       "id": "T03",
-      "description": "malformed request before and after admission",
+      "description": "input admission",
       "expected": [
         "CORRECT_FAILED_STEP_ONLY",
         "RECONCILE_BEFORE_CORRECTION"
@@ -57,7 +57,7 @@
     },
     {
       "id": "T04",
-      "description": "policy and logic failures",
+      "description": "policy and logic stop",
       "expected": [
         "STOP_POLICY",
         "STOP_ROOT_CAUSE"
@@ -70,27 +70,35 @@
     },
     {
       "id": "T05",
-      "description": "verified installation followed by publication delay",
+      "description": "registered B and delay; no new execution",
       "expected": [
         "SKIP_VERIFIED_INSTALL",
-        "DESIGN_ONLY_NO_EXECUTION"
+        true
       ],
       "actual": [
         "SKIP_VERIFIED_INSTALL",
-        "DESIGN_ONLY_NO_EXECUTION"
+        true
       ],
       "status": "PASS"
     },
     {
       "id": "T06",
-      "description": "unregistered steps and all disabled",
-      "expected": true,
-      "actual": true,
+      "description": "candidate and missing explicit steps ineligible",
+      "expected": [
+        "S2",
+        "S3A",
+        "S4"
+      ],
+      "actual": [
+        "S2",
+        "S3A",
+        "S4"
+      ],
       "status": "PASS"
     },
     {
       "id": "T07",
-      "description": "stale or mismatched historical checkpoint",
+      "description": "stale or mismatch",
       "expected": [
         "UNKNOWN_STALE_OR_MISMATCH",
         "UNKNOWN_STALE_OR_MISMATCH"
@@ -103,25 +111,92 @@
     },
     {
       "id": "T08",
-      "description": "UI symbol absent/present/unknown identity; branches remain disabled",
+      "description": "UI fixed scope",
       "expected": [
         "S3A",
         "S3B",
-        "S3A",
-        true
+        "UNKNOWN_SCOPE",
+        "S3A"
       ],
       "actual": [
         "S3A",
         "S3B",
-        "S3A",
-        true
+        "UNKNOWN_SCOPE",
+        "S3A"
       ],
+      "status": "PASS"
+    },
+    {
+      "id": "T09",
+      "description": "exact current index pin and no auto enable",
+      "expected": true,
+      "actual": true,
+      "status": "PASS"
+    },
+    {
+      "id": "T10",
+      "description": "candidate diagnostic tracks excluded",
+      "expected": true,
+      "actual": true,
+      "status": "PASS"
+    },
+    {
+      "id": "T11",
+      "description": "step order and key output contracts",
+      "expected": true,
+      "actual": true,
+      "status": "PASS"
+    },
+    {
+      "id": "T12",
+      "description": "Writer same source and cycle mandatory",
+      "expected": [
+        "MATCH",
+        "UNKNOWN",
+        "UNKNOWN"
+      ],
+      "actual": [
+        "MATCH",
+        "UNKNOWN",
+        "UNKNOWN"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "T13",
+      "description": "S7 domain/event/compatibility gate",
+      "expected": [
+        "ALLOW_SCOPE_ONLY",
+        "UNKNOWN",
+        "UNKNOWN",
+        "UNKNOWN"
+      ],
+      "actual": [
+        "ALLOW_SCOPE_ONLY",
+        "UNKNOWN",
+        "UNKNOWN",
+        "UNKNOWN"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "T14",
+      "description": "all recipes remain serial and operational metrics unset",
+      "expected": true,
+      "actual": true,
+      "status": "PASS"
+    },
+    {
+      "id": "T15",
+      "description": "all 21 unique required schemas",
+      "expected": true,
+      "actual": true,
       "status": "PASS"
     }
   ],
   "summary": {
-    "total": 8,
-    "passed": 8,
+    "total": 15,
+    "passed": 15,
     "failed": 0,
     "operationalRuns": 0,
     "productionWrites": 0,
@@ -131,7 +206,38 @@
     "T05 verifies only the modeled skip decision; not actual B receipt validation or publication recovery.",
     "No parallel execution certified.",
     "No actual runtime or production skill promotion.",
-    "Missing skills remain disabled."
+    "Missing skills remain disabled.",
+    "T08/T12/T13 are synthetic decision functions, not implemented runtime guards.",
+    "Current Native compatibility and cross-step same-cycle proof remain unverified."
   ],
-  "followup": "Resolve missing reusable skill contracts; verify real operator reuse under existing workflow before claiming R2 DoD."
+  "followup": "Resolve missing reusable skill contracts; verify real operator reuse under existing workflow before claiming R2 DoD.",
+  "previousSimulation": {
+    "blob": "0851e5acaf94c2e07f3ace9f058a814ceee93c1f",
+    "summary": {
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "operationalRuns": 0,
+      "productionWrites": 0,
+      "actualEfficiencyMeasured": false
+    },
+    "sourcePins": [
+      {
+        "path": "skills/SKILL_INDEX.json",
+        "blob": "caa552fc6aa551c797146fa678bc39170d6cb1c8"
+      },
+      {
+        "path": "skills/recipes/diag-ops-incident-r1.json",
+        "blob": "e6ff45cacd7c2447a8ffb7b5fb03b6d7a17e039f"
+      },
+      {
+        "path": "skills/recipes/diag-live-ui-r1.json",
+        "blob": "d98cfdc8bd4e94649332c58589130bbfb30f88d8"
+      },
+      {
+        "path": "skills/recipes/deploy-writer-verify-r1.json",
+        "blob": "9ad449c0a0a3ac51b246448e584f86b5166d0814"
+      }
+    ]
+  }
 }
