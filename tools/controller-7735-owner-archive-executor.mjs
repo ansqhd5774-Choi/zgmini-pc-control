@@ -274,9 +274,16 @@ function statusEvidence({ownerLockHeld=false,protectionBaseline}={}){
   protectedStateUnchanged:protectedMatches,
   supervisorIdentityVerified:supervisorVerified,
   maintenanceFilesVerified:maintenanceVerified,sourceClean:/^[a-f0-9]{40}$/.test(sourceHead),
-  workflowState,installLockHeld:ownerLockHeld,installLockRecoveryRequired:
+  workflowState,installLockHeld:recovery.installLock?.held===true,
+  ownerReservationHeld:ownerLockHeld,installLockRecoveryRequired:
    recovery.installLock?.recoveryRequired===true||lockRecovery};
- const runner={originalOwnerAlive:false,
+ let originalOwnerAlive=null;
+ if(recovery.installLock?.held===false)originalOwnerAlive=false;
+ else if(recovery.installLock?.held===true&&Number.isSafeInteger(recovery.installLock.ownerPid)){
+  try{process.kill(recovery.installLock.ownerPid,0);originalOwnerAlive=true;}
+  catch(error){originalOwnerAlive=error?.code==='ESRCH'?false:null;}
+ }
+ const runner={originalOwnerAlive,
   controllerInstallerActive:recovery.installLock?.held===true,
   originalRequestReplaying:recovery.ledger?.status==='RUNNING',
   effectClaimMatchesOriginal:cas?.status==='OBSERVED'&&cas.effectClaim?.status==='MATCHED'};
