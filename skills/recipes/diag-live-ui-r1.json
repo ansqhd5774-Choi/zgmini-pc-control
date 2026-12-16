@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Diagnose a missing deployed UI feature without duplicate source fixes or deployment",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "7a7b5aa570e61919da122da0d92537cee860cfd3",
+  "indexBlob": "fe7684386ebff66e816b6469b280c5cabb036e1c",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
@@ -132,6 +132,28 @@
         "results",
         "artifacts"
       ]
+    },
+    {
+      "stepId": "S3C",
+      "skillId": "CF-W05-LOCAL-ATTESTATION-R1",
+      "dependsOn": [
+        "S1"
+      ],
+      "effectClass": "READ_ONLY",
+      "condition": "Exact source attribution is required and existing authenticated local route is available; independent of generic bundle inspector",
+      "keyOutput": [
+        "status",
+        "sourceShaAttested",
+        "activeVersionSha256",
+        "domainVerified"
+      ],
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput"
+      ],
+      "note": "Existing #7716 completed path preferred over remote Builds failure. Source attestation does not substitute for route-specific asset or DOM evidence; reuse valid existing receipt first."
     }
   ],
   "historicalCase": {
@@ -167,7 +189,8 @@
       "CF-W05-VERSION-PARITY-R1"
     ],
     "scopeLimitations": [
-      "UI-LIVE-DOM-CHECK-R1 only verified for fixed home provider popup; generic route coverage remains unverified."
+      "UI-LIVE-DOM-CHECK-R1 only verified for fixed home provider popup; generic route coverage remains unverified.",
+      "S3C is an operationally verified individual skill, not proof of entire UI recipe; no new gate."
     ]
   },
   "indexPinReview": {
