@@ -5600,7 +5600,7 @@ export function project7716DrainLedgerReadonly({original,successor,updater}={}){
  });
 }
 export function inspect7716DrainLedgerReadonly({
- readBytes=readFixedReadonlyBytes
+ readBytes=readFixedReadonlyBytes,readRecovery=readMaintenanceRecoveryStatus
 }={}){
  const root='E:/ZGmini/automation/pc-maintenance';
  const read=relative=>{
@@ -5611,9 +5611,44 @@ export function inspect7716DrainLedgerReadonly({
   }catch{return null;}
  };
  const key=x=>createHash('sha256').update(x).digest('hex');
- return project7716DrainLedgerReadonly({
+ const base=project7716DrainLedgerReadonly({
   original:read('requests/'+key(REQUEST7716_DRAIN)+'.json'),
   successor:read('requests/'+key(REQUEST7716_SUCCESSOR)+'.json'),
   updater:read('ledger/'+REQUEST7716_DRAIN+'.json')
+ });
+ const recovery=id=>{
+  try{return project7716RecoveryArtifactsReadonly(readRecovery(id));}
+  catch{return project7716RecoveryArtifactsReadonly(null);}
+ };
+ return Object.freeze({...base,
+  originalArtifacts:recovery(REQUEST7716_DRAIN),
+  successorArtifacts:recovery(REQUEST7716_SUCCESSOR)});
+
+}
+
+
+export function project7716RecoveryArtifactsReadonly(raw){
+ const x=raw?.status==='STATUS'&&raw?.artifacts?.status==='OBSERVED'?raw:null;
+ const validStatus=v=>['ABSENT','PRESENT'].includes(v)?v:'UNVERIFIED';
+ const objects=['backupRoot','stageRoot','snapshotRoot','stagedHost',
+  'originalHost','protectedBefore','previousHost'];
+ const files=Object.fromEntries(objects.map(k=>[k,validStatus(x?.artifacts?.artifacts?.[k])]));
+ const file=validStatus(x?.artifacts?.backlog?.file),
+  lease=validStatus(x?.artifacts?.lease?.directory);
+ const open=x&&Number.isSafeInteger(x.artifacts.backlog?.openWindows)&&
+  x.artifacts.backlog.openWindows>=0&&x.artifacts.backlog.openWindows<=1000
+  ?x.artifacts.backlog.openWindows:null;
+ const clean=x!==null&&Object.values(files).every(v=>v==='ABSENT')&&
+  file==='ABSENT'&&lease==='ABSENT';
+ return Object.freeze({
+  status:x?'OBSERVED':'UNVERIFIED',
+  installedShaMatchesOriginal:x?.actualControllerSha==='0d335722bb1d86dafeea886ff951df2236ec5c2b',
+  controlSensitiveClean:typeof x?.controlSensitiveClean==='boolean'?x.controlSensitiveClean:null,
+  installLockHeld:typeof x?.installLock?.held==='boolean'?x.installLock.held:null,
+  installLockRecoveryRequired:typeof x?.installLock?.recoveryRequired==='boolean'?x.installLock.recoveryRequired:null,
+  artifacts:files,backlogFile:file,backlogOpenWindows:open,leaseDirectory:lease,
+  noResidualArtifactsObserved:x?clean:null,
+  executionAuthorized:false,recoveryEligible:false,
+  operationalWrites:0
  });
 }

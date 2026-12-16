@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {project7716DrainLedgerReadonly,inspect7716DrainLedgerReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+import {project7716DrainLedgerReadonly,inspect7716DrainLedgerReadonly,project7716RecoveryArtifactsReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 
 const originalId='pc-update-77160000-0000-4000-8000-202612160001';
 const successorId='pc-update-77160000-0000-4000-8000-202612160002';
@@ -40,7 +40,7 @@ test('reads exactly fixed ledger and hashed receiver paths, never arbitrary user
   ['requests/'+key(successorId)+'.json']:successor,
   ['ledger/'+originalId+'.json']:updater
  };
- const x=inspect7716DrainLedgerReadonly({readBytes:(p,options)=>{
+ const x=inspect7716DrainLedgerReadonly({readRecovery:()=>null,readBytes:(p,options)=>{
   const rel=p.replace(/\\/g,'/').split('/pc-maintenance/')[1];
   calls.push({rel,opts:options});
   const payload=state[rel];
@@ -52,4 +52,38 @@ test('reads exactly fixed ledger and hashed receiver paths, never arbitrary user
   assert.equal(c.opts.maxBytes,131072);
   assert.equal(c.opts.verifiedRoot,'E:/ZGmini/automation/pc-maintenance');
  }
+});
+
+test('read-only original/successor artifact projection is bounded',()=>{
+ const items=['backupRoot','stageRoot','snapshotRoot','stagedHost',
+  'originalHost','protectedBefore','previousHost'];
+ const empty={status:'STATUS',actualControllerSha:'0d335722bb1d86dafeea886ff951df2236ec5c2b',
+  controlSensitiveClean:true,installLock:{held:false,recoveryRequired:false},
+  artifacts:{status:'OBSERVED',artifacts:Object.fromEntries(items.map(k=>[k,'ABSENT'])),
+   backlog:{file:'ABSENT',openWindows:0},lease:{directory:'ABSENT'}}};
+ const observed=project7716RecoveryArtifactsReadonly(empty);
+ assert.equal(observed.status,'OBSERVED');
+ assert.equal(observed.noResidualArtifactsObserved,true);
+ assert.equal(observed.executionAuthorized,false);
+ assert.equal(observed.recoveryEligible,false);
+ assert.equal(observed.operationalWrites,0);
+ const withStaged=structuredClone(empty);withStaged.artifacts.artifacts.stageRoot='PRESENT';
+ assert.equal(project7716RecoveryArtifactsReadonly(withStaged).noResidualArtifactsObserved,false);
+ assert.equal(project7716RecoveryArtifactsReadonly(null).status,'UNVERIFIED');
+});
+test('fixed probe reads only exact two recovery ids and reports no secrets',()=>{
+ const ids=[];const x=inspect7716DrainLedgerReadonly({
+  readBytes:()=>({ok:false}),
+  readRecovery:id=>{ids.push(id);return {
+   status:'STATUS',controlSensitiveClean:true,
+   actualControllerSha:'0d335722bb1d86dafeea886ff951df2236ec5c2b',
+   installLock:{held:false,recoveryRequired:false},
+   artifacts:{status:'OBSERVED',artifacts:{stageRoot:'PRESENT',token:'PRIVATE'},
+    backlog:{file:'ABSENT',openWindows:0},lease:{directory:'ABSENT'}}
+  };}});
+ assert.deepEqual(ids,[originalId,successorId]);
+ assert.equal(x.status,'UNVERIFIED');
+ assert.equal(x.originalArtifacts.artifacts.stageRoot,'PRESENT');
+ assert.equal(x.originalArtifacts.noResidualArtifactsObserved,false);
+ assert.doesNotMatch(JSON.stringify(x),/PRIVATE|token/);
 });
