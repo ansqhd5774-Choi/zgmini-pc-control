@@ -47,7 +47,7 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   Object.values(plan.pinned??{}).length===4&&
   Object.values(plan.pinned).every(x=>SHA.test(x)),
   'ARCHIVE_PLAN_UNVERIFIED');
- for(const name of ['observe','acquire','assertOwned','journal','archiveStage','archiveBacklog','verifyPost','release'])
+ for(const name of ['observe','acquire','assertOwned','journal','archiveStage','archiveBacklog','verifyPost','release','verifyReleased'])
   need(typeof ports[name]==='function','ARCHIVE_PORT_NOT_CONFIGURED');
  let held=false,ownerAttested=false,lockReadbackVerified=false,started=false;
  try{
@@ -95,10 +95,14 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   // eligibility gate. A partial or synthetic PASS cannot unblock the next B.
   const originalKeys=['backupRoot','stageRoot','snapshotRoot','stagedHost',
    'originalHost','protectedBefore','previousHost'];
+  // The shared controller-install lease MUST remain held here. Check its
+  // exact owned presence now; prove ABSENT only AFTER release completes.
   need(result?.originalArtifacts?.status==='OBSERVED'&&
    originalKeys.every(key=>result.originalArtifacts.artifacts?.[key]==='ABSENT')&&
    result.originalArtifacts.backlog?.file==='ABSENT'&&
-   result.originalArtifacts.lease?.directory==='ABSENT',
+   result.originalArtifacts.lease?.directory==='PRESENT'&&
+   result.originalArtifacts.lease?.ownerFile==='PRESENT'&&
+   result.originalArtifacts.lease?.recoveryMarker==='ABSENT',
    'ARCHIVE_SUCCESSOR_ARTIFACT_GATE_UNVERIFIED');
   need(result?.originalStageAbsent===true&&
    result?.originalBackupRootAbsent===true&&
@@ -110,8 +114,30 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
    result?.originalLedgerUnchanged===true&&
    result?.effectClaimUnchanged===true&&
    result?.intakeActive===true&&
-   result?.installLeaseAbsent===true,
+   result?.installLeaseOwned===true,
    'ARCHIVE_FINAL_CAS_UNVERIFIED');
+  // A single atomic transaction cannot observe the same shared lease as
+  // held AND absent. Drop the nonce-attested install lease after the under-
+  // lock byte CAS, and independently prove the release before COMPLETE.
+  // The Owner recovery reservation remains durable after this release.
+  held=false; // Never call release twice if its outcome is uncertain.
+  await ports.release({retain:false});
+  const unlocked=await ports.verifyReleased(plan.pinned);
+  need(unlocked?.installLockHeld===false&&
+   unlocked?.installLockRecoveryRequired===false&&
+   unlocked?.originalArtifacts?.status==='OBSERVED'&&
+   originalKeys.every(key=>unlocked.originalArtifacts.artifacts?.[key]==='ABSENT')&&
+   unlocked.originalArtifacts.backlog?.file==='ABSENT'&&
+   unlocked.originalArtifacts.lease?.directory==='ABSENT'&&
+   unlocked?.archivedStageAndHostVerified===true&&
+   unlocked?.archivedBacklogVerified===true&&
+   unlocked?.installedControllerUnchanged===true&&
+   unlocked?.protectedStateUnchanged===true&&
+   unlocked?.originalLedgerUnchanged===true&&
+   unlocked?.effectClaimUnchanged===true&&
+   unlocked?.intakeActive===true&&
+   unlocked?.ownerRecoveryReservationRetained===true,
+   'ARCHIVE_RELEASE_READBACK_UNVERIFIED');
   await ports.journal('COMPLETE');
   started=false;
   return Object.freeze({
