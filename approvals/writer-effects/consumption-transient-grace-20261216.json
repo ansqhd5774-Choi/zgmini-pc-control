@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "6411b87f9c3054d89f26b9bdbb79ab4c48f91a7a",
+  "preimageIssueNumber": 7829,
+  "preimageRequestId": "pc-consumption-grace-preimage-20261216-01",
+  "preimageManifestPath": "approvals/writer-preimage/consumption-transient-grace-20261216.json",
+  "preimageManifestSha256": "fb3d9a4f4e9996855b9eabe4c4369dd7abf6de6973a6183b6595198bfa1287a5",
+  "preimageExecutionSha": "32ffa23f39c49a369be5e2569b01229cb75264b7",
+  "files": [
+    {
+      "path": "scripts/pc-writer/functional-provider-stored-proofs.mjs",
+      "change": "M",
+      "afterSha256": "845ba5b93e38149eace4d559c761455591d9f6c835feea8d70b4fd875305eba3"
+    }
+  ]
+}
