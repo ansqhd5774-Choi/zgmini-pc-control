@@ -21,5 +21,7 @@
 - 검증: 10개 PROD_VERIFIED는 각각 실제 운영 성공의 정확한 실행 SHA 및 관측 범위에 한정한다. #7543은 제한된 프로세스 수·PID/PPID만, #7420은 서비스 1개·Task 16개 이름/상태만, #7560은 두 표본 관측만, #7574는 Watchdog·Supervisor 로컬 6 child 및 고정 원장 2개와 별도 파일 핀 2개만 입증한다. #7560은 자원 해제·승인 권한이 아니며 #7574는 GitHub Runner 연결/Drain 또는 전체 보호 상태 검증이 아니다. #7577 probe unavailable, #7387 감사 불완전, #7545/#7687 반환 INCOMPLETE 및 #7709 소스 병합 이력을 보존한다. 최신 설치본 호환은 UNKNOWN; 구형 Controller 설치·롤백을 지시하지 않는다. 나머지 1개 CANDIDATE. core-status의 private workspace stage 쓰기를 WRITE_LOCAL로 보수 분류했다. 병렬·멱등성은 확인 전 비허용으로 기록했다.
 - Runner smoke: #7243 독립 Watchdog A의 실행 성공 및 메모리 수치 반환만 입증. #7122 반환 누락과 #7123 병합 이력을 보존하며 GitHub Runner 전체 연결·CMD 실행 추적·현재 메모리 admission으로 확대하지 않는다.
 - 092 제한: #7561의 역사적 Native 관측 PASS와 현행 [GENERAL_CHAT_START](../docs/GENERAL_CHAT_START.md)의 실행 지침을 분리한다. 092를 Native Runtime 검증으로 제출하지 않는다. Native 지원 설치본의 `core-status` 및 불변 Core 운영 정본을 우선 적용한다. #7561의 3402개 manifest 검증 보고는 28개 반환 파일의 제한된 증거이며 전체 원격 파일 대조나 동일 cycle 게시 성공이 아니다.
+- PC-SOURCE-ORIGIN-R1: 과거 15개 결과가 후보 0·설정 일치 0·탐색 잘림으로 확인되어 CANDIDATE 유지. #2738 소스 수정 병합은 확인했으나 완전한 운영 결과는 미확보. 기존 #7370의 Native 비교 개발과 중복하지 않는다.
+- 실행 명령은 공개 pc-job 제출 템플릿으로만 해석하며 독립 Watchdog A의 실제 실행 경로와 구분한다. 역사적 실행 SHA는 설치·롤백 지시가 아니다.
 - 지침의 예시 CF/UI/WR/MON 스킬은 원본·실증 확인 후 등록하며 가상의 명령이나 증거를 만들지 않는다.
 - R2.0 1단계 기준: 11개 등록, 2개 색인 브랜치 작성; main 반영 0, PROD_VERIFIED 10 (정확한 역사적 실행 버전 한정), 독립 세션 재사용 실증 0/2. 2단계 운영 레시피 및 실측은 미완료.
