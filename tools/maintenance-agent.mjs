@@ -1410,9 +1410,13 @@ export function createMaintenanceAgent({
              priorRequest.requestId!==other.requestId||priorRequest.targetControllerSha!==request.targetControllerSha||
              priorRequest.approvalManifestSha256!==request.approvalManifestSha256||
              sha256(raw)!==request.approvalManifestSha256||JSON.stringify(JSON.parse(raw))!==JSON.stringify(pkg.manifest))break;
+          const priorValidated=validateUpdateRequest(priorRequest,raw,{actor:CONTROL_ACTOR,
+            installedSha:approved.manifest.installedSha,controlRepository:repo});
           const previous=await updaterStatus(other.requestId);
-          if(!verifiedUntouchedControllerSuccessor({previous,current:preflight,priorRequest,
-             priorIssueNumber:other.issueNumber,priorFailureCode:original.result.code,manifest:pkg.manifest}))break;
+          const successorArgs={previous,current:preflight,priorRequest,
+            priorIssueNumber:other.issueNumber,priorFailureCode:original.result.code};
+          if(!verifiedUntouchedControllerSuccessor({...successorArgs,manifest:priorValidated.manifest})&&
+             !verifiedUntouchedControllerSuccessor({...successorArgs,manifest:pkg.manifest}))break;
           const record={schema:'ZGMINI_PC_EFFECT_SUCCESSOR_V1',key,
             requestId:request.requestId,issueNumber:issue.number,actor:CONTROL_ACTOR,
             parentRequestId:other.requestId,parentIssueNumber:other.issueNumber,
