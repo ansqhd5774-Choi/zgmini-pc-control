@@ -93,6 +93,7 @@ test('missing original backup or backlog cannot be treated as success',async()=>
 
 test('archive destination readback is readonly and never treats original files as archived',()=>{
  const io=source();
+ io.files.set(W.normalize(K),Buffer.from('{"schema":"FIXTURE_ONLY_BACKLOG"}'));
  const before=inspect7735FixedArchiveReadback({io});
  assert.equal(before.status,'OBSERVED');
  assert.equal(before.originalBackupAbsent,false);
