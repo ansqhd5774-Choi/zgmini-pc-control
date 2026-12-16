@@ -48,12 +48,12 @@ function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=
   assertOwned:async()=>{calls.push('assertOwned');return true;},
   journal:async step=>{calls.push('journal:'+step);},
   archiveStage:async()=>{calls.push('archiveStage');return {
-   sourceAbsent:true,archiveByteVerified:true,
+   sourceAbsent:true,originalBackupRootAbsent:true,archiveByteVerified:true,
    archiveTreeSha256:digests.stageTree,archiveHostSha256:digests.stageHost};},
   archiveBacklog:async()=>{calls.push('archiveBacklog');return {
-   sourceAbsent:true,archiveByteVerified:true,archiveSha256:digests.backlog};},
+   sourceAbsent:true,originalBackupRootAbsent:true,archiveByteVerified:true,archiveSha256:digests.backlog};},
   verifyPost:async()=>{calls.push('verifyPost');return {
-   originalStageAbsent:true,originalBacklogAbsent:true,
+   originalStageAbsent:true,originalBackupRootAbsent:true,originalBacklogAbsent:true,
    archivedStageAndHostVerified:true,archivedBacklogVerified:true,
    installedControllerUnchanged:true,protectedStateUnchanged:true,
    originalLedgerUnchanged:true,effectClaimUnchanged:true,
@@ -166,4 +166,27 @@ test('post-acquisition lock MUST be observable as held',async()=>{
   /ARCHIVE_POSTLOCK_OWNER_READBACK_UNVERIFIED/);
  assert.ok(!p.calls.includes('journal:PREPARED'));
  assert.ok(p.calls.includes('release:true'));
+});
+
+test('archiveStage must remove original backup root, not merely its stage child',async()=>{
+ const p=ports();
+ const old=p.archiveStage;
+ p.archiveStage=async()=>({...await old(),originalBackupRootAbsent:false});
+ await assert.rejects(
+  coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+  /ARCHIVE_STAGE_READBACK_UNVERIFIED/
+ );
+ assert.equal(p.calls.includes('archiveBacklog'),false);
+ assert.equal(p.calls.includes('release:true'),true);
+});
+test('final CAS rejects leftover original backup root even when stage/backlog absent',async()=>{
+ const p=ports();
+ const old=p.verifyPost;
+ p.verifyPost=async()=>({...await old(),originalBackupRootAbsent:false});
+ await assert.rejects(
+  coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+  /ARCHIVE_FINAL_CAS_UNVERIFIED/
+ );
+ assert.equal(p.calls.includes('journal:COMPLETE'),false);
+ assert.equal(p.calls.includes('release:true'),true);
 });
