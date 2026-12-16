@@ -48,10 +48,11 @@ export function assess7735ArchivePreflight({
  if(approval?.requestId!==ORIGINAL||approval?.targetSha!==TARGET_SHA||
   approval?.originalPackageAuthentic!==true||
   approval?.originalIssueAuthentic!==true||
-  approval?.stageExpectedManifestSha256===undefined||
-  !HAS_SHA.test(approval.stageExpectedManifestSha256))
+  !HAS_SHA.test(approval.originalManifestSha256)||
+  !HAS_SHA.test(approval.expectedStageTreeSha256)||
+  !HAS_SHA.test(approval.expectedStageHostSha256))
   return blocked('ORIGINAL_APPROVAL_UNVERIFIED');
- // Exact allowlist from the pinned install manifest is independently verified.
+ // The raw manifest digest, stage-tree digest and stage-host digest are\n // different objects. Never compare them to each other. Each must match\n // its independently pinned expected value.\n // Exact allowlist from the pinned install manifest is independently verified.
  // No arbitrary user-supplied archive path, file list, shell or PID.
  const files=stage?.files;
  if(!Array.isArray(files)||files.length!==approval.expectedFileCount||
@@ -65,7 +66,9 @@ export function assess7735ArchivePreflight({
   stage.exactRequestNamespace!==true||stage.noSymlinksOrReparsePoints!==true||
   stage.onlyAllowlistedFiles!==true||stage.stageHostVerified!==true||
   stage.originalBacklogBytesVerified!==true||
-  stage.originalStageTreeDigest!==approval.stageExpectedManifestSha256)
+  stage.originalManifestSha256!==approval.originalManifestSha256||
+  stage.originalStageTreeDigest!==approval.expectedStageTreeSha256||
+  stage.originalStageHostDigest!==approval.expectedStageHostSha256)
   return blocked('STAGED_BYTES_OR_ARCHIVE_SCOPE_UNVERIFIED');
  return Object.freeze({schema:'ZGMINI_7735_STAGE_ARCHIVE_PREFLIGHT_V1',
   status:'EVIDENCE_READY',code:'ORIGINAL_STAGED_BYTES_READONLY_ATTESTED',
