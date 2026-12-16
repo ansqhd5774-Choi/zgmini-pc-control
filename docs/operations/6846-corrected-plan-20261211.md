@@ -216,3 +216,22 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - No B request for this candidate was submitted. Existing #7726 failed with `DRAIN_WAIT_TIMEOUT`; successor #7731 remained QUEUED at last observed receipt; #7735 is carrying the shared-intake recovery investigation. Do not reuse those request IDs, bypass six-seat drain, stop Runner/Supervisor, remove leases or submit an overlapping Controller B. [#7735 latest recovery evidence](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7735#issuecomment-7766112072)
 
 **Progress remains 20/35 = 57.1%.** These are source/CI and read-only diagnostic advances only; no operational G5 was newly satisfied.
+## 16. 2026-12-16 Archive post-lock CAS integrity correction
+
+### Source defect and correction
+- In the previous `coordinate7735ArchivePlan()` post-acquire path, `ports.assertOwned()` and a fresh `installLockHeld=true` readback were followed by rewriting the snapshot to `installLockHeld=false` before reusing `prepare7735ArchivePlan()`. That made the second CAS evaluate a synthetic unlocked snapshot instead of the actual held-lock observation.
+- PR [#7773](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7773) corrected this in Main merge `d35e410cc90fcbb1aef3044038d2cb14a398c62f` (source HEAD `442535ff6a712a0c182a610624fc5f82d70e7211`).
+- Preflight now accepts a held-lock snapshot only with explicit `ownerLockVerified=true`; the transaction sets it only after `ports.assertOwned()===true`. The actual `installLockHeld=true` readback is preserved. `installLockRecoveryRequired` must remain false. Default preflight still requires no lock.
+- Added focused regression for default reject / Owner-attested held-lock pass / recovery-required held-lock reject.
+
+### Exact-head source validation
+- Intake focused regression [Run 49775859786](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49775859786): SUCCESS.
+- Development lifecycle [Run 49775859863](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49775859863): SUCCESS.
+- Agent Handoff PR Evidence [Run 49775859849](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49775859849): SUCCESS.
+
+### Operational boundary
+- This resolves a source-level false CAS input, not the #7726 shared-intake drain or Stage/Backlog recovery itself.
+- No Owner archive adapter, archive authorization or execution grant was added. No Stage/Backlog rename, deletion, Claim/lease change, Controller installation, Runner stop, Task/schedule, DB/D1/Provider or production-data effect occurred.
+- #7735 remains OPEN. Latest Owner `--prepare` after #7770 and original Effect Claim CAS readback remains required; even `EVIDENCE_READY` is read-only readiness and not permission to archive.
+
+**Integrated score remains 20/35 = 57.1%; no operational G5 was newly satisfied.**
