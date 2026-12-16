@@ -2725,3 +2725,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 796/1309.
 - [Batch503 상세 원장](./shared-skill-new-paths-batch503-6869.md).
 - Independent CAS transitive closure/discovery/successor, identity collection, Controller B observation, Writer receiver and inflation inventory fixtures. Historical and live authority distinguished. Prior duplicate import finding retained; no runtime changes or tests executed.
+
+## 최신 집계 — Batch504
+
+- 전체 2996, MJS 2980, 비-MJS 16, Controller 804, Product 2192.
+- MJS 2980/3,485 = 85.51%, 잔여 505. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA verified.
+- Product 2176/2176, Controller 804/1309.
+- [Batch504 상세 원장](./shared-skill-new-paths-batch504-6869.md).
+- BLS8 test relative import ./inflation-bls8-b-once.mjs: fixed tree target present=false; repository root counterpart present=true. Missing relative module in fixed tree; potential module resolution failure; current main and CI not verified. No source fix in inventory scope.
