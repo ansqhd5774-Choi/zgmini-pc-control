@@ -32,6 +32,7 @@ on:
       - 'tests/controller-audit-source-workflow.test.mjs'
       - 'tests/controller-cline-development-child-failure-diagnostic.test.mjs'
       - 'controller/cline-development-host.mjs'
+      - 'tests/controller-cline-development-route.test.mjs'
       - 'tests/controller-cline-development-host.test.mjs'
       - 'tools/7057-monitor-*.mjs'
       - 'tests/controller-7057-monitor-cycle.test.mjs'
@@ -105,6 +106,8 @@ jobs:
         run: node --test tests/controller-cline-development-child-failure-diagnostic.test.mjs
       - name: Run Cline Host milestone and termination regression
         run: node --test tests/controller-cline-development-host.test.mjs
+      - name: Run Cline Controller operation return and timing regression
+        run: node --test tests/controller-cline-development-route.test.mjs
       - name: Run Cline monitor cycle and delivery evidence regression
         run: node --test tests/controller-7057-monitor-cycle.test.mjs tests/controller-7057-monitor-integrity.test.mjs
       - name: Run Core collection checkpoint projection regression
