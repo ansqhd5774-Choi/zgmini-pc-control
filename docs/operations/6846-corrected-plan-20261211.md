@@ -273,3 +273,14 @@ This update supersedes only the stale shared-intake recovery blockers in R3-13. 
 4. Keep A-grade 71/1376 as an evidence-definition/sample task, not a bulk execution request. Cline #6568 remains complete.
 
 No production data, Task/schedule, Provider, DB/D1, Cloudflare, Archive or R38 execution/write was performed by this update.
+
+
+## R3-15 — 2026-12-17 KST: A-grade denominator reconciliation
+
+The earlier `71 modules / 1,376 ledger entries` remains a historical monitor observation from #6850; its authoritative source population, paging, retention window and request/evidence schema have not yet been recovered. Do not reinterpret it as the current Controller operation registry.
+
+- #6737 R2 independently records a different snapshot: 84/84 registered entries and 1,325/1,325 ledger rows, explicitly described as installed/state-row checks rather than per-module execution PASS. This does not validate or replace #6850's 71/1,376 population.
+- Current Main `config/operations.json` at commit `133f21bd6ef8089e7beecc26be092602fb914ff1` contains 85 A-grade operation registrations. At the parent source snapshot `3e59305f73a16c6eb9036e07e89b35b11eb5ef10`, the file contained 84 entries. The latest commit adds `cline-development-isolated-verify`; its exact-head Independent CAS Source Tests run `49841802566` succeeded. These are operation registry entries, not proof that the 71 module inventory or 1,376 ledger entries use the same definition.
+- Therefore no denominator conversion, 71→85 substitution, 1,325→1,376 reconciliation, or PASS promotion is justified. Keep A-grade at 1/5 until the exact monitor/original ledger source, scope/version, pagination and row identity can be recovered and compared.
+
+Next evidence must be a bounded read-only original source/ledger definition or an existing A receipt that explicitly exposes the denominator, page/window/cursor and unique row identity. No bulk A execution, new polling, or synthetic records.
