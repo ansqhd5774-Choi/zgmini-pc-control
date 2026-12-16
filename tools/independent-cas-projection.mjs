@@ -90,6 +90,18 @@ export function projectTechnicalEvidence(value){
     :['Ready','Running','Disabled','Queued','Unknown'];
    return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
   }
+  // Process inventory names are a fixed executable allowlist, never arbitrary host strings.
+  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryIndexValid&&inventoryField==='name'&&['processCounts','processes'].includes(inventoryGroup)){
+   const allowed=['Runner.Listener.exe','Runner.Worker.exe','node.exe','wscript.exe','cscript.exe','powershell.exe','pwsh.exe','cmd.exe','conhost.exe','git.exe','gh.exe','python.exe','pythonw.exe','dism.exe','dismhost.exe','oscdimg.exe','wrangler.exe'];
+   return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
+  }
+  // Only the single fixed retired-task fingerprint is eligible for name/state disclosure.
+  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryIndexValid&&inventoryGroup==='taskFingerprints'&&inventoryField==='name')
+   return v==='ZGMINI-PC-GetMarketHistory-ETF'?v:(missing.push(pointer),undefined);
+  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryIndexValid&&inventoryGroup==='taskFingerprints'&&inventoryField==='state'){
+   const allowed=['Ready','Running','Disabled','Queued','Unknown'];
+   return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
+  }
   if(typeof v==='boolean')return v;
   if(typeof v==='number'&&Number.isFinite(v)&&numericKey(key))return v;
   if(typeof v==='string'){

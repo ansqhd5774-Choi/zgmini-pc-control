@@ -35,6 +35,58 @@ test('large result round trips every file, verifies chunks and rejects missing, 
  const bad=JSON.parse(rendered.parts[0]);bad.data=Buffer.from('changed').toString('base64');
  assert.throws(()=>assembleReportParts(envelope,[JSON.stringify(bad),...rendered.parts.slice(1)]),/REPORT_PART_HASH/);
 });
+test('independent A normalizes an already projected inventory envelope without double projection',async()=>{
+ const hash='a'.repeat(64);
+ const envelope={
+  value:{
+   status:'PASS',code:'SERVICE_TASK_INVENTORY_COLLECTED',
+   snapshot:{
+    observedAtUtc:'2026-12-16T04:25:00.000Z',
+    services:[{name:'actions.runner.owner-repo.runner',state:'Running',startMode:'Auto'}],
+    tasks:[{name:'ZGMINI-PC-Local-Core',state:'Running'}],
+    taskFingerprints:[{name:'ZGMINI-PC-GetMarketHistory-ETF',state:'Disabled',enabled:false,
+     xmlSha256:hash,actionSha256:hash,principalSha256:hash,actionCount:1,triggerCount:1,
+     runningInstances:0,sourceProcesses:0,lastRunTimeUtc:null,lastTaskResult:0}],
+    processCounts:[{name:'Runner.Listener.exe',count:1},{name:'node.exe',count:2}],
+    processes:[{name:'Runner.Listener.exe',pid:101,ppid:1,session:0,workingSetMiB:12,privateCommitMiB:16}],
+    totalProcessCount:30,selectedProcessCount:3,processListTruncated:true
+   },
+   operationalWrites:0,providerCalls:0,d1Writes:0
+  },
+  returnContract:{schema:'ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1',status:'COMPLETE',
+   missingFields:[],protectedFieldCount:0,executionStatusUnchanged:true}
+ };
+ const a=await executeIndependentJob({title:'pc-independent-job',body:'{}'},{
+  executeA:async()=>({report:{schema:'ZGMINI_PC_RESULT_V1',status:'PASS',
+   code:'SERVICE_TASK_INVENTORY_COLLECTED',actualExecutionSha:sha,result:envelope}})
+ });
+ const value=a.operationEvidence.value;
+ assert.equal(a.operationEvidence.returnContract.status,'COMPLETE');
+ assert.equal(value.snapshot.services[0].name,'actions.runner.owner-repo.runner');
+ assert.equal(value.snapshot.services[0].state,'Running');
+ assert.equal(value.snapshot.tasks[0].state,'Running');
+ assert.equal(value.snapshot.taskFingerprints[0].name,'ZGMINI-PC-GetMarketHistory-ETF');
+ assert.equal(value.snapshot.taskFingerprints[0].state,'Disabled');
+ assert.deepEqual(value.snapshot.processCounts,[{name:'Runner.Listener.exe',count:1},{name:'node.exe',count:2}]);
+ assert.equal(value.snapshot.processes[0].name,'Runner.Listener.exe');
+ assert.equal(value.snapshot.processes[0].pid,101);
+ const body=independentPublicReceipt({issueNumber:7687,grade:'A',status:a.status,code:a.code,
+  actualExecutionSha:a.actualExecutionSha,operationEvidence:a.operationEvidence});
+ assert.match(body,/Runner\.Listener\.exe/);
+ assert.match(body,/actions\.runner\.owner-repo\.runner/);
+ assert.doesNotMatch(body,/commandLine|sourceRootAbsolute|DO_NOT_PUBLISH/);
+});
+test('process inventory exposes only fixed process names and marks unknown names incomplete',()=>{
+ const sample={status:'PASS',snapshot:{
+  processCounts:[{name:'Runner.Listener.exe',count:1},{name:'secret.exe',count:1}],
+  processes:[{name:'Runner.Listener.exe',pid:2,ppid:1,session:0,workingSetMiB:1,privateCommitMiB:2}]
+ }};
+ const out=projectTechnicalEvidence(sample);
+ assert.equal(out.value.snapshot.processCounts[0].name,'Runner.Listener.exe');
+ assert.equal(out.value.snapshot.processCounts[1].name,undefined);
+ assert.equal(out.returnContract.status,'INCOMPLETE');
+ assert.ok(out.returnContract.missingFields.includes('/snapshot/processCounts/1/name'));
+});
 test('general A retains structured result and B keeps hashes, waits, timing and original failure state',async()=>{
  const a=await executeIndependentJob({title:'pc-independent-job',body:'{}'},{executeA:async()=>({report:report()})});
  assert.equal(a.operationEvidence.value.scopedPreimage.files[0].sha256,h);
