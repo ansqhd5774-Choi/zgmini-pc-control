@@ -1,5 +1,9 @@
 # Cloudflare 운영 조회 공식 표준 — 기존 PC Runner·Wrangler OAuth (2026-11-24)
 
+## 2026-12-17 출처 검증 대체 경로 (#7716)
+
+Builds API의 인증 실패만으로 활성 코드↔커밋 검증을 전체 차단하지 않는다. 기존 W05의 보호된 활성 조회와 인증된 GitHub 공식 Cloudflare Check의 정확 SHA·Version을 대조하고, 활성 배포를 재조회해 중간 전환 여부를 확인하는 [실PC 성공 경로](operations/7716-w05-build-active-version-parity.md#최종-실pc-증거--2026-12-17-0115-kst-현재-판정-정본)를 재사용한다. `tools/w05-live-source-attestation.mjs <40자리 SHA>`는 운영 PC의 기존 인증만 사용하며 배포·토큰·Controller를 변경하지 않는다. 로컬 대조의 PASS와 기존 원격 Builds 전용 operation의 상태는 구분한다. 과거 유효한 검증은 새 배포가 없으면 같은 목적으로 반복하지 않는다.
+
 > 적용 범위: **ZGMINI가 이미 승인·등록한 Cloudflare 운영 상태의 읽기 전용 검증**. 이 문서는 웹 디버그·Cloudflare 대시보드 수동 조작을 필수 경로로 삼지 않는다. Cloudflare 변경·배포 실행을 허가하는 문서가 아니다.
 
 ## 1. 정본과 적용 경계

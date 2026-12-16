@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_W05_LOCAL_SOURCE_ATTESTATION_V1",
+  "at": "2026-12-16T16:15:18.882Z",
+  "status": "PASS",
+  "reason": "OFFICIAL_CHECK_AND_STABLE_ACTIVE_VERSION_MATCH",
+  "sourceSha": "44cbcfa1447472f6c2e5adf320d78f293465d443",
+  "sourceShaAttested": true,
+  "operationalWrites": 0,
+  "d1Writes": 0,
+  "evidenceMethod": "GUARDED_W05_AND_AUTHENTICATED_GITHUB_CHECK",
+  "activeVersionSha256": "d9c550faaa944ab86dda994d04586db7cb08c63cb55d6bdff4d0104ace0e30b0",
+  "trafficPercentage": 100,
+  "domainVerified": true
+}
