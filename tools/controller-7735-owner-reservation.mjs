@@ -91,7 +91,25 @@ export function create7735OwnerReservation({
  };
  const owned=()=>{
   need(held&&nonce,'ARCHIVE_RECOVERY_RESERVATION_REQUIRED');
-  const bytes=io.readFileSync(fixed(W.join(RESERVATION,'owner.json')));
+  const directory=fixed(RESERVATION);
+  strictDir(io,directory);
+  const names=io.readdirSync(directory);
+  need(Array.isArray(names)&&names.length===1&&names[0]==='owner.json',
+   'ARCHIVE_RECOVERY_RESERVATION_CONTENT_CHANGED');
+  const ownerFile=fixed(W.join(directory,'owner.json'));
+  const before=io.lstatSync(ownerFile);
+  need(before.isFile()&&!before.isSymbolicLink()&&before.nlink===1&&
+   Number.isSafeInteger(before.ino)&&before.ino>0&&
+   Number.isSafeInteger(before.dev)&&before.size>0&&before.size<=4096,
+   'ARCHIVE_RECOVERY_OWNER_FILE_UNSAFE');
+  const bytes=io.readFileSync(ownerFile);
+  const after=io.lstatSync(ownerFile);
+  need(Buffer.isBuffer(bytes)&&bytes.length===before.size&&
+   after.isFile()&&!after.isSymbolicLink()&&after.nlink===1&&
+   after.dev===before.dev&&after.ino===before.ino&&
+   after.size===before.size&&after.mtimeMs===before.mtimeMs&&
+   after.ctimeMs===before.ctimeMs,
+   'ARCHIVE_RECOVERY_OWNER_FILE_CHANGED');
   const current=JSON.parse(bytes.toString('utf8'));
   need(current?.schema==='ZGMINI_7735_OWNER_RESERVATION_V1'&&
    current.requestId===ID&&current.pid===process.pid&&
