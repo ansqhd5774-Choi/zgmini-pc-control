@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawn,execFileSync,spawnSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {admitPublication} from './publication-preflight.mjs';
+import {admitPublication,admitPublicQfrPublication} from './publication-preflight.mjs';
 import {parseBeaMfgResult} from './publication-bea-mfg-result.mjs';
 import {CONTROL_REPOSITORY,sha256,validateSourceCheckpoints,
-  validatePublisherFileDigests,validatePublicationReadback,
+  validatePublisherFileDigests,validatePublicationReadback,validateQfrApprovedSource,
   classifyPublicationLedger} from './publication-contract.mjs';
 
 const ROOT='E:\\ZGmini';
@@ -70,7 +70,8 @@ export function validateQfrStoredPreflight(text,expectedKey){
     ||!Number.isSafeInteger(Number(storedAt)))
     throw Error('PUBLICATION_QFR_PREFLIGHT_SOURCE_MISMATCH');
   return Object.freeze({sourceVersion:rows.SOURCE_VERSION,
-    rawZipSha256:rows.RAW_ZIP_SHA256,sourceStoredAt:Number(storedAt)});
+    rawZipSha256:rows.RAW_ZIP_SHA256,sourceStoredAt:Number(storedAt),
+    ...(rows.OBSERVED_THROUGH!==undefined?{observedThrough:rows.OBSERVED_THROUGH}:{})});
 }
 
 export function validateQfrApplySource(preflight,evidence){
@@ -382,7 +383,9 @@ async function uploadReport(issue,report){
 }
 
 async function execute(){
-  const {validated,event}=await admitPublication();
+  const admission=process.env.ZGMINI_PUBLICATION_PUBLIC_QFR_ONLY==='1'
+    ?admitPublicQfrPublication:admitPublication;
+  const {validated,event}=await admission();
   const {request,invocation}=validated;
   let report={schema:'ZGMINI_PC_PUBLICATION_RESULT_V1',requestId:request.requestId,
     operation:request.operation,issueNumber:event.issue.number,
@@ -446,6 +449,7 @@ async function execute(){
     const mfgPin=mfg?parseBeaMfgResult(preflightEvidence,{phase:'PREFLIGHT',
       expectedSha:invocation.sourceSha256}):null;
     const qfrPin=qfr?validateQfrStoredPreflight(preflightEvidence,invocation.snapshotKey):null;
+    if(qfr)validateQfrApprovedSource(validated.approval.qfrSource,qfrPin);
     const servicePin=service?validateWpsfd42ServicePreflight(preflightEvidence,invocation.snapshotKey):null;
     if(bea)validateBeaStoredPreflight(preflightEvidence,invocation.sourceSha256,
       {native,expectedKey:invocation.snapshotKey});

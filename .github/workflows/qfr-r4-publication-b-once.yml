@@ -1,0 +1,76 @@
+name: ZGMINI Public QFR D1 Publication B Once
+run-name: 'QFR D1 one-key publication issue #${{ github.event.issue.number }}'
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+jobs:
+  public-qfr-publication-b:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.repository.owner.login == 'ansqhd5774-Choi' &&
+      github.event.repository.private == false &&
+      github.event_name == 'issues' &&
+      github.event.action == 'opened' &&
+      github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/qfr-r4-publication-b-once.yml@refs/heads/main' &&
+      github.run_attempt == 1 &&
+      github.actor == 'ansqhd5774-Choi' &&
+      github.actor_id == 327938088 &&
+      github.event.sender.login == 'ansqhd5774-Choi' &&
+      github.event.sender.id == 327938088 &&
+      github.event.issue.user.login == 'ansqhd5774-Choi' &&
+      github.event.issue.user.id == 327938088 &&
+      github.event.issue.pull_request == null &&
+      github.event.issue.state == 'open' &&
+      github.event.issue.title == 'qfr-r4-publication-once' &&
+      contains(github.event.issue.labels.*.name, 'pc-publication')
+    concurrency:
+      group: zgmini-pc-publication-b-single-lane
+      cancel-in-progress: false
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: cmd
+    env:
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - name: Pin public QFR control source
+        id: control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: qfr-publication-control
+          clean: false
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify exact manifest and independent Owner B approval
+        id: publication
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ZGMINI_PUBLICATION_PUBLIC_QFR_ONLY: '1'
+        run: '"E:\\ZGmini\\runtime\\node.exe" "%GITHUB_WORKSPACE%\\qfr-publication-control\\tools\\publication-preflight.mjs"'
+      - name: Checkout exact approved Publisher Main-history commit independently
+        if: steps.publication.outcome == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ansqhd5774-Choi/zgmini
+          ref: ${{ steps.publication.outputs.publisherSha }}
+          fetch-depth: 0
+          path: publisher
+          clean: false
+          persist-credentials: false
+      - name: Execute one source-pinned QFR D1 key write and exact readback
+        if: steps.publication.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ZGMINI_PUBLICATION_PUBLIC_QFR_ONLY: '1'
+          ZGMINI_EARNINGS_C_OPERATIONAL_ROOT: ${{ vars.ZGMINI_EARNINGS_C_OPERATIONAL_ROOT }}
+        run: '"E:\\ZGmini\\runtime\\node.exe" "%GITHUB_WORKSPACE%\\qfr-publication-control\\tools\\publication-executor.mjs"'

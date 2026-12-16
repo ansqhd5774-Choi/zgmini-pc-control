@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {sha256,operationSpec,validatePublicationRequest,validatePublicationApproval,
   validateBApprovalComment,validateSourceCheckpoints,classifyPublicationLedger,
-  validatePublicationReadback,validatePublisherFileDigests,CONTROL_REPOSITORY,SOURCE_REPOSITORY,
+  validatePublicationReadback,validatePublisherFileDigests,validateQfrApprovedSource,CONTROL_REPOSITORY,SOURCE_REPOSITORY,
   ACTOR,REQUEST_SCHEMA,APPROVAL_SCHEMA} from '../tools/publication-contract.mjs';
 
 const UUID='4d352dc8-7cf5-4b49-bb8f-39398dc9be51';
@@ -17,7 +17,9 @@ const fixture=(operation='census-qfr-margin-once')=>{
    publisherFiles:Object.fromEntries(spec.sourceFiles.map(name=>[name,'c'.repeat(64)])),
    approval:{grade:'B',scope:spec.approvalScope,actor:ACTOR,issueNumber:84},
    execution:{mode:'ONCE',maxAutomaticRetries:0,maxD1Keys:1,provider:spec.provider},
-   ...(['bea-unit-profit-once','bea-unit-nipa-json-once','bea-manufacturing-profit-once'].includes(operation)?{sourceSha256:'f'.repeat(64)}:{})};
+   ...(['bea-unit-profit-once','bea-unit-nipa-json-once','bea-manufacturing-profit-once'].includes(operation)?{sourceSha256:'f'.repeat(64)}:{}),
+   ...(operation==='census-qfr-margin-once'?{qfrSource:{rawZipSha256:'e'.repeat(64),
+     sourceVersion:'f'.repeat(64),sourceStoredAt:'1797362659837',observedThrough:'2026-Q3'}}:{})};
  const bytes=JSON.stringify(approval);
  const request={schema:REQUEST_SCHEMA,requestId:REQUEST_ID,
    chatId:'chat-12f7e7d2-2ed8-4efe-baca-e3624a84097c',operation,
@@ -56,6 +58,32 @@ test('wrong actor, public repository, label, event or extra request fields are b
   assert.throws(()=>validate(fixture(),env),/PUBLICATION_EVENT_NOT_AUTHORIZED/);
  const f=fixture();f.request.shell='cmd /c whoami';
  assert.throws(()=>validate(f),/PUBLICATION_REQUEST_FIELDS_INVALID/);
+});
+test('public repository exception is admitted only for the exact QFR one-key operation',()=>{
+ const f=fixture('census-qfr-margin-once');
+ assert.equal(validate(f,{...context,privateRepository:false,publicQfrOnly:true}).operation,
+  'census-qfr-margin-once');
+ assert.throws(()=>validate(f,{...context,privateRepository:false}),
+  /PUBLICATION_EVENT_NOT_AUTHORIZED/);
+ for(const operation of ['bea-unit-profit-once','bls-wpsfd42-service-once']){
+  const other=fixture(operation);
+  assert.throws(()=>validate(other,{...context,privateRepository:false,publicQfrOnly:true}),
+   /PUBLICATION_EVENT_NOT_AUTHORIZED/);
+ }
+});
+test('QFR approval manifest binds the exact raw ZIP, SQLite snapshot SHA, sourceStoredAt and quarter',()=>{
+ const f=fixture('census-qfr-margin-once');
+ const valid=admitted(f);
+ assert.equal(valid.approval.qfrSource.observedThrough,'2026-Q3');
+ for(const edit of [
+  x=>x.qfrSource.rawZipSha256='not-a-sha',
+  x=>x.qfrSource.sourceVersion='not-a-sha',
+  x=>x.qfrSource.sourceStoredAt='0',
+  x=>x.qfrSource.observedThrough='NOT_A_QUARTER',
+ ]){
+  const next=fixture('census-qfr-margin-once');edit(next.approval);repin(next);
+  assert.throws(()=>admitted(next),/PUBLICATION_(QFR|MANIFEST)_/);
+ }
 });
 test('unique UUID, approval hash and operations are strictly validated',()=>{
  const f=fixture();f.request.requestId='pc-publication-not-a-uuid';
@@ -155,6 +183,24 @@ test('only exact single-key D1 readback (or identical prior stored) can pass',()
   assert.throws(()=>validatePublicationReadback(v,d),/PUBLICATION_D1_READBACK_NOT_VERIFIED/);}
 });
 
+test('QFR Owner B manifest must match the exact live SQLite source preflight before APPLY',()=>{
+ const approved={rawZipSha256:'e'.repeat(64),sourceVersion:'f'.repeat(64),
+  sourceStoredAt:'1797362659837',observedThrough:'2026-Q3'};
+ const preflight={rawZipSha256:'e'.repeat(64),sourceVersion:'f'.repeat(64),
+  sourceStoredAt:1797362659837,observedThrough:'2026-Q3'};
+ assert.equal(validateQfrApprovedSource(approved,preflight),true);
+ for(const edit of [
+  x=>x.rawZipSha256='d'.repeat(64),
+  x=>x.sourceVersion='d'.repeat(64),
+  x=>x.sourceStoredAt='1797362659838',
+  x=>x.observedThrough='2026-Q2',
+  x=>delete x.sourceStoredAt
+ ]){
+  const wrong={...approved};edit(wrong);
+  assert.throws(()=>validateQfrApprovedSource(wrong,preflight),
+   /PUBLICATION_QFR_APPROVED_SOURCE_(INVALID|MISMATCH)/);
+ }
+});
 test('BEA source SHA is immutable manifest-pinned while QFR rejects unexpected source pin',()=>{
  const missing=fixture('bea-unit-profit-once');
  delete missing.approval.sourceSha256;repin(missing);

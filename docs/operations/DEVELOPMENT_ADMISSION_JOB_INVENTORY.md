@@ -21,7 +21,7 @@ This is a **source-level Job inventory**, not permission to execute operational 
 
 ## Current measured baseline
 
-- Recursive Git tree: 78 active `.github/workflows/*.yml` files and 104 top-level Jobs, verified by the Main-hosted inventory regression.
+- Recursive Git tree: 91 active `.github/workflows/*.yml` files and 116 top-level Jobs, verified by the Main-hosted inventory regression.
 - The canonical Main-hosted inventory test confirms 39 files with `private == true`, 55 occurrences, and 51 affected Jobs: 16 Private-only and 35 mixed Private/Public. Search hits across tests and retired fixtures are not counted as blocked Jobs.
 - Main's earlier P0 ACL contract remains in force: ordinary source/Intake CI does not require a live operating-PC ACL receipt; maintenance handoff, Watchdog receipt-path and Native Writer host-proof checks remain scoped.
 - Existing remediation batches #4875–#4890 are already merged. This inventory audits current Main and must not repeat their changes.
@@ -104,6 +104,7 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `pc-publication-b.yml` | `approved-publication-b` | `[self-hosted, Windows, X64, zgmini-pc-control]` | true-only | see validator/dependency | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `qfr-r2-public-b-once.yml` | `qfr-r2-public-sqlite-once` | `[self-hosted, Windows, X64, zgmini-pc-control]` | false-only | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `qfr-r4-public-preflight-once.yml` | `qfr-r4-public-preflight` | `[self-hosted, Windows, X64, zgmini-pc-control]` | false-only | marker present | read-only preflight | Exact Owner/Main/source pin; R4 `--dry-run` only, no D1 queries/writes |
+| `qfr-r4-publication-b-once.yml` | `public-qfr-publication-b` | `[self-hosted, Windows, X64, zgmini-pc-control]` | false-only | exact Owner/Issue/manifest/B comment | QFR-only one-key D1 B effect | Exact Q3 snapshot pin, one attempt, serialized with private publication lane, existing R4 source gate and exact remote readback |
 | `agent-handoff-pc-failure-intake.yml` | `report-public-controller-guard` | `ubuntu-24.04` | false-only | marker present | public diagnostic receipt | Exact completed Owner-origin PC run only; hosted metadata/report path |
 | `consumption-r5-readback-tests.yml` | `consumption-readback` | `ubuntu-latest` | none | no private predicate | hosted test | Source/readback contract tests only |
 | `controller-update-approval-preflight.yml` | `preflight` | `ubuntu-latest` | none | no private predicate | hosted preflight | Non-operating approval/source analysis |
@@ -159,16 +160,16 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 
 ## 1st-pass Job-level results
 
-The matrix contains **115 Job rows across all 90 current workflow files**.
+The matrix contains **116 Job rows across all 91 current workflow files**.
 
 | Initial group | Jobs | Interpretation |
 |---|---:|---|
 | No `repository.private` predicate | 17 | Neither `repository.private == true` nor `repository.private == false` appears in the Job block; trigger/dependency admission still applies. |
 | Private-only | 16 | Specific host/effect paths; keep restricted unless separately approved. |
 | Mixed Private/Public | 35 | Public path exists in addition to legacy Private route; verify validator parity and effect scope. |
-| Public guard | 40 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
+| Public guard | 41 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
 
-| **Total** | **115** | Canonical Main inventory snapshot; 115 rows are listed. Hosted-row drift remains advisory. |
+| **Total** | **116** | Canonical Main inventory snapshot; 116 rows are listed. Hosted-row drift remains advisory. |
 
 ### Private-only self-hosted review queue (16 Jobs)
 
@@ -221,15 +222,15 @@ Baseline: `f92d61fc6cb04b95218cd20d8636eef10237316e`.
 
 #4890 moved `pc-inflation19-writer-source-a.yml / read-only-source-identity` from Private-only to mixed Public/Private. Its Public Owner branch is mirrored by `infl19-writer-source-a-public-owner-source-ci.yml / source-contract`.
 
-- Active Workflow files: **90**.
-- Top-level Jobs: **115**.
+- Active Workflow files: **91**.
+- Top-level Jobs: **116**.
 - Files containing `github.event.repository.private == true`: **39**.
 - Exact predicate occurrences: **55**.
 - Jobs with a Private predicate: **51**.
 - Private-only Jobs: **16**.
 - Mixed Private/Public Jobs: **35**.
-- Public-guard Jobs: **40**.
-- Jobs with no `repository.private == true` predicate: **64** (40 Public-guard plus 24 without either Private predicate).
+- Public-guard Jobs: **41**.
+- Jobs with no `repository.private == true` predicate: **65** (41 Public-guard plus 24 without either Private predicate).
 
 The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every current Main Job, including the Provider Flags source CI, Public Migration audit workflow, Inflation19 Writer Source A Public Owner source CI, Public Event Negative Contract CI, and the fixed QFR R2 Public Owner one-shot B. PR #4921 removed the retired Wide Scout monitoring suite; its removed workflow/Job rows are not part of this baseline.
 
@@ -255,3 +256,8 @@ This inventory and its CI parity assertion improve drift detection but do not ye
 ### 2026-12-16 QFR R4 public read-only preflight
 
 `qfr-r4-public-preflight-once.yml / qfr-r4-public-preflight` is a separate Public-guard self-hosted Job on the same PC Runner. It accepts only an Owner-created `issues.opened` request with the exact QFR R4 preflight title/label and pinned product Main SHA. It invokes only `EARNINGS_CENSUS_QFR_R4_D1_ONCE.mjs --dry-run`, requires the current R2 ZIP SHA, R3 snapshot SHA and `sourceStoredAt`, validates the clean dual-source publisher/operational checkpoints and the local QFR SQLite projection, and asserts zero provider HTTP, SQLite writes, D1 queries/writes, score changes, Worker deployment and config writes. It is not a publication request and confers no D1 authorization. The existing Private-only Publication B workflow and the one-use approval/manifest in #2089/#2768 remain unchanged.
+
+
+### 2026-12-16 QFR public one-shot D1 publisher
+
+`qfr-r4-publication-b-once.yml / public-qfr-publication-b` is a QFR-only Public-guard B effect. It deliberately does not relax the generic `pc-publication-b.yml` Private-only / proposal-only contract. The new route admits only an Owner-created Main `issues.opened` request with the fixed public control repository/Owner IDs, exact title, `pc-publication` label, and first attempt. It uses the existing PC publication executor, lease/ledger, dual-source Publisher/Operational verification and one-key D1 readback. The separate B approval issue/comment is mandatory. Its new manifest additionally pins the exact QFR ZIP SHA, SQLite snapshot SHA, `sourceStoredAt` and observed quarter, which are compared against the executor's live read-only R4 preflight before APPLY. D1 writes are capped at one; retries are zero; any ambiguous result remains `STATE_UNKNOWN` and is never replayed. No score/cache, other D1 key, SQLite source, Worker/site, page UI or Task cadence changes are in scope.
