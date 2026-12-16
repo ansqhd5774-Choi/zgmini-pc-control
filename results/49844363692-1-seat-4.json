@@ -1,0 +1,113 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "a2f3b148942564da663e41aa8e0eab514c4b8179",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "44cbcfa1447472f6c2e5adf320d78f293465d443",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-16T16:19:13.198Z",
+  "finishedAt": "2026-12-16T16:19:16.728Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49844363692-1-seat-4",
+  "requestId": "pc-6846-event129-archive-20261217-01",
+  "operation": "inflation-event129-evidence-readonly",
+  "seat": 4,
+  "status": "STATE_UNKNOWN",
+  "code": "CORE_NATIVE_LOCK_OWNER_UNVERIFIED",
+  "result": {
+    "status": "STATE_UNKNOWN",
+    "code": "CORE_NATIVE_LOCK_OWNER_UNVERIFIED",
+    "scope": "CORE_OWNER_NATIVE_READONLY_ONLY",
+    "authorizesB": false,
+    "providerCalls": 0,
+    "operationalWrites": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false,
+    "stage": "START",
+    "firstFailCode": null,
+    "logConfig": {
+      "enabled": null
+    },
+    "readerShape": {
+      "status": "NOT_EVALUATED",
+      "bEventRoots": null,
+      "auxEventRoots": null,
+      "xmlDeclaration": null
+    },
+    "rawBDirect": {
+      "ok": null,
+      "code": "NOT_EVALUATED"
+    },
+    "rawBVbs": {
+      "ok": null,
+      "code": "NOT_EVALUATED",
+      "candidates": []
+    },
+    "supplemental": {
+      "parsed": null,
+      "coreCandidates": null,
+      "onlySupplemental": false
+    },
+    "task": {},
+    "wmi": {
+      "status": "NOT_EVALUATED",
+      "ownerFound": null,
+      "coreMatched": null,
+      "taskRunning": null,
+      "linked": null,
+      "koreaMatched": null
+    },
+    "event": {
+      "total": null,
+      "systemMatch": null,
+      "taskMatch": null,
+      "fieldsPresent": null,
+      "fieldCounts": {
+        "TaskName": null,
+        "Path": null,
+        "ProcessID": null,
+        "TimeCreated": null
+      },
+      "pidMatch": null,
+      "timeParsed": null,
+      "withinTime": null,
+      "timeDeltaMs": null,
+      "candidateCount": null
+    },
+    "lock": {
+      "same": null
+    },
+    "snapshots": [],
+    "probeCounts": {},
+    "runtimeSourceVerified": false,
+    "runningTaskInstances": 0,
+    "sourceIdentity": null,
+    "lockOwner": {
+      "status": "UNVERIFIED"
+    },
+    "event129Verified": false,
+    "nativeSourceSha": null
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 16,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "a2f3b148942564da663e41aa8e0eab514c4b8179",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "be9fa49471dbac4237ed6756bac2e3c97efd951d5599a770701e00df293e7726",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
