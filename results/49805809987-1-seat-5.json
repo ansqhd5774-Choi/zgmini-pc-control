@@ -1,0 +1,49 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "32ffa23f39c49a369be5e2569b01229cb75264b7",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "50511618c76fc1da69ade646e0226ad169bbe025",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-16T13:18:00.007Z",
+  "finishedAt": "2026-12-16T13:18:04.602Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-49805809987-1-seat-5",
+  "requestId": "pc-7716-build-active-parity-50511618-20261216-01",
+  "operation": "w05-cloudflare-build-active-parity-readonly",
+  "seat": 5,
+  "status": "STATE_UNKNOWN",
+  "code": "CF_BUILD_ACTIVE_VERSION_UNVERIFIED",
+  "result": {
+    "status": "STATE_UNKNOWN",
+    "code": "CF_BUILD_ACTIVE_VERSION_UNVERIFIED",
+    "buildActiveVersionMatch": false,
+    "sourceShaVerified": false,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 2,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "32ffa23f39c49a369be5e2569b01229cb75264b7",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "13fc5aba80d52d43c6bb8fee72ea3f6ed784b576887f1ae8c58e1fe810fdd1e5",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
