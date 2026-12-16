@@ -240,7 +240,7 @@ test('Cline proposal cleanup requires exact private delivery and matching local 
   try{
    const bytes=Buffer.from('verified proposal fixture\\n','utf8');
    const sha256=createHash('sha256').update(bytes).digest('hex');
-   const proposal={status:'PROPOSAL_STORED',fileName:'CLINE_PROPOSAL.json',
+   const proposal={status:'PROPOSAL_STORED',
     proposalOnly:true,sha256,bytes:bytes.length};
    const report={...f.report,operation:'cline-development-proposal',
     requestedSourceSha:'a'.repeat(40),result:{...f.report.result,proposal}};
