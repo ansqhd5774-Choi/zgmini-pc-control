@@ -2253,3 +2253,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 324/1309.
 - [Batch444 상세 원장](./shared-skill-new-paths-batch444-6869.md).
 - Historical installer and test patterns, exact-byte result delivery, calendar parser and collector interfaces; authority boundaries preserved. Tests executed 0.
+
+## 최신 집계 — Batch445
+
+- 전체 2524, MJS 2508, 비-MJS 16, Controller 332, Product 2192.
+- MJS 2508/3,485 = 71.97%, 잔여 977. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 332/1309.
+- [Batch445 상세 원장](./shared-skill-new-paths-batch445-6869.md).
+- Exact-byte delivery, source pointer contract, observed-state recovery and isolated Git fixtures. Historical authority and missing-blob equality limitations recorded. Tests executed 0.
