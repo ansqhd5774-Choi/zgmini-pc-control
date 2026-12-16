@@ -39,3 +39,20 @@ Controller historical body retrieval 14/19 (8 CMD, 6 PS1); remaining five VBS no
 | ZGMINI_EARNINGS_R5_FORWARD_READINESS_R4.cmd | d70c5b852d7721a25cdc17a8ecd94accb096b504 | domain readiness candidate; compare R3 before deduplication |
 
 No runtime tests, no operations, no install. Next: reconcile twelve existing CMD records, then inspect outstanding fixed shell bodies and five Controller VBS files. MJS denominator remains 3485/3485. Overall six workstreams not closed.
+
+## Batch569 — canonical CMD overlap and eight new Product files
+
+Prior canonical Product CMD records 12/12 match fixed tree by path and blob SHA; three overlap Batch568 (FORWARD_AUDIT, FORWARD_READINESS_R3, FORWARD_READINESS_R4), nine incremental historical records. The nine are EARNINGS_CENSUS_QFR_R4_D1_APPLY, EARNINGS_CENSUS_QFR_R4_D1_PREFLIGHT, scripts/resolve-local-node.cmd, FORWARD_SHADOW_SNAPSHOT_R1, SEC_CROSS_FILING_AUDIT, SEC_HISTORY_BACKFILL, SEC_MATCHING_SAMPLE_R1, SEC_MATCHING_SOURCE_REVIEW_R1, SEC_TOPOLOGY_AUDIT. Canonical original paths are retained in JSON. No new execution credit.
+
+| Product path | Fixed blob SHA | Static preliminary classification |
+|---|---|---|
+| ZGMINI_QUOTA_RUNNER.cmd | d53c8159e8a89f601f66987c6971bc71459518e1 | quota runner wrapper; Node/exit checking signals |
+| scripts/iran-progress/IRAN_NEWS_ANALYSIS_R1_INSTALL.cmd | 4d96268a8107c32ec4d8788641458a4cd282d22d | restricted independent task install |
+| scripts/iran-progress/IRAN_NEWS_ANALYSIS_R1_RUN_NOW.cmd | b90d5493c668585d05f4057188032fca41482ab2 | domain-specific manual cycle |
+| scripts/iran-progress/IRAN_NEWS_R1_READONLY_CHECK.cmd | 0f33477ebf6e81841bc573ea1752d8b125852782 | read-only declared verification, download/filesystem signals |
+| scripts/iran-progress/IRAN_NEWS_R2_PREFLIGHT.cmd | 2117bcdd5fb932e8d7ceadb5ea9a9d74d1d1caba | domain-specific preflight; network/filesystem/task signals |
+| scripts/iran-progress/IRAN_NEWS_R3_APPLY.cmd | 17cc70a987e36f4e1c6bfe69833601719e01f672 | restricted news cache write |
+| scripts/iran-progress/IRAN_NEWS_R42_D1_ONE_SHOT.cmd | 0ebc36ee583070aed8befaad5a1ef10427f2f69c | domain-specific D1 one-shot wrapper; actual effects unverified |
+| scripts/iran-progress/IRAN_NEWS_R4B_D1_PUBLISH.cmd | 6bbec8ae1ab420131175d3acb3a2289f281cb86e | restricted single-item D1 publication |
+
+New fixed blob matches 8/8, full bodies retrieved, selected comments and keyword signals inspected; no full semantic effect proof. Product unique recorded CMD 25/57; Controller historical 14/19; shell evidence coverage 39/76 (51.32%), remaining 37 (32 Product CMD, 5 Controller VBS). MJS remains 3485/3485. No runtime tests or operational changes. Next: remaining Product CMD in fixed order and Controller VBS. Preserve retired Iran schedule policy; inventory does not authorize restoration.
