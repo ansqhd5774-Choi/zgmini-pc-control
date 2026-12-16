@@ -206,3 +206,13 @@
 - [ ] Archive remains OPEN until same-run Task→VBS→Core/sidecar identity, actual ledger consumer and history divergence cause are resolved. Preserve V3/Task/VBS and all original/checked-history data.
 
 **Progress remains 20/35 = 57.1%.** Source merges and CI do not satisfy installed Runtime G5.
+
+## 2026-12-16 — #7735 post-lock CAS correction
+
+- [x] Identify false preflight input: actual `installLockHeld=true` after Owner lock acquisition had been rewritten to false before the second CAS check.
+- [x] Merge [PR #7773](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7773) Main `d35e410cc90fcbb1aef3044038d2cb14a398c62f`; preserve actual post-lock snapshot and require explicit Owner lock attestation context.
+- [x] Exact-head Intake / Development / Agent Handoff CI: 3/3 SUCCESS; focused regression verifies unverified held lock rejected, Owner-attested held lock accepted, recovery-required lock rejected.
+- [ ] Run latest Main `tools/controller-7735-owner-prepare-readonly.mjs --prepare` once on actual Windows Desktop Owner. It now binds the normalized original Effect Claim CAS from #7766/#7770. Do not run from GitHub Actions or PC Runner.
+- [ ] Use the new read-only Owner receipt and current fixed-byte CAS to determine eligibility; do not move files or alter Claim/lease until the separately reviewed archive adapter/transaction/authorization contract is established.
+
+**No Stage/Backlog move, deletion, Claim/lease mutation, Controller install, Runner stop, Task/schedule, DB/D1/Provider or production-data effect.** #7735 remains OPEN; overall 20/35 = 57.1%.
