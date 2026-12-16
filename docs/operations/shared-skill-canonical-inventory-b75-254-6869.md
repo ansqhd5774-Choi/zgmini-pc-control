@@ -2237,3 +2237,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 308/1309.
 - [Batch442 상세 원장](./shared-skill-new-paths-batch442-6869.md).
 - Bounded diagnostic inventory, run identity, scoped GET ports, artifact admission, historical fixture distinction and structured observer output. Authority boundaries preserved. Tests executed 0.
+
+## 최신 집계 — Batch443
+
+- 전체 2508, MJS 2492, 비-MJS 16, Controller 316, Product 2192.
+- MJS 2492/3,485 = 71.51%, 잔여 993. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 316/1309.
+- [Batch443 상세 원장](./shared-skill-new-paths-batch443-6869.md).
+- Scoped observation, receipt checks, bounded GET/event admission, ACL/log evidence patterns. Incident-specific paths separated; reporting write paths not wholly read-only. Authority boundaries preserved. Tests executed 0.
