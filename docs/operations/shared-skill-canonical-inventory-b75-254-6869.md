@@ -2549,3 +2549,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 620/1309.
 - [Batch481 상세 원장](./shared-skill-new-paths-batch481-6869.md).
 - Registration, retired provider, host overlay, publication/source, automation status and ACL fixtures. Historical scopes and mock/live evidence boundaries recorded. Tests executed 0.
+
+## 최신 집계 — Batch482
+
+- 전체 2820, MJS 2804, 비-MJS 16, Controller 628, Product 2192.
+- MJS 2804/3,485 = 80.46%, 잔여 681. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 628/1309.
+- [Batch482 상세 원장](./shared-skill-new-paths-batch482-6869.md).
+- C996 evidence/CI discovery and Calendar D30 source/install/preflight fixtures. Partial evidence, historical scope and mock/live boundaries recorded. Tests executed 0.
