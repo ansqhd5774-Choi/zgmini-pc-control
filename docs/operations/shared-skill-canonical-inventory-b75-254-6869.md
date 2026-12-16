@@ -3005,3 +3005,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1076/1309.
 - [Batch538 상세 원장](./shared-skill-new-paths-batch538-6869.md).
 - Controller recovery/operator paths, Core lineage, job inventory and development lifecycle. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch539
+
+- 전체 3276, MJS 3260, 비-MJS 16, Controller 1084, Product 2192.
+- MJS 3260/3,485 = 93.54%, 잔여 225. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1084/1309.
+- [Batch539 상세 원장](./shared-skill-new-paths-batch539-6869.md).
+- GMH retirement/report, handoff context, Census HTTP probe, independent CAS admission/report and source observation. Prior import findings retained; tests executed 0.
