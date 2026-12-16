@@ -2277,3 +2277,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 348/1309.
 - [Batch447 상세 원장](./shared-skill-new-paths-batch447-6869.md).
 - Static launcher analysis, write-once evidence, registered/live identity and host transaction patterns. Host enforcement and telemetry limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch448
+
+- 전체 2548, MJS 2532, 비-MJS 16, Controller 356, Product 2192.
+- MJS 2532/3,485 = 72.65%, 잔여 953. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 356/1309.
+- [Batch448 상세 원장](./shared-skill-new-paths-batch448-6869.md).
+- Source provenance, scoped reads, scratch merge and simulation patterns; disclosure screening and read-only enforcement limitations recorded. Tests executed 0.
