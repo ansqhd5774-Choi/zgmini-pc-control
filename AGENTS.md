@@ -4,6 +4,10 @@
 
 새 스크립트·조회기를 작성하기 전에 해당 업무에 적합한 기존 스킬을 최대 1회 빠르게 찾는다. 적합한 스킬이 없거나 조회할 수 없으면 기존 허용 경로로 본업을 계속한다. PROD_VERIFIED는 해당 증거의 고정 범위에 한정하며 현행 설치 호환성·입력·권한·효과를 구분한다. 과거 실행 ID 재사용·후보 자동 실행·DESIGN_ONLY 레시피 자동 조합·새 승인 Gate는 금지한다. 기존 유효 결과를 재사용하고 실패 단계만 기존 정책에 따라 처리한다. 실제 본업에서 재사용한 경우 #6869의 기존 실증 기록에 스킬 ID·원 업무 증거·실측 지표를 남긴다. 색인 등록은 다른 GPT 자동 학습 또는 운영 실행을 의미하지 않는다.
 
+## 2026-12-17 격리 패치 적용·테스트 검증 (cline-development-isolated-verify)
+
+운영 Controller `8dc976e7` ([#7889 SUCCEEDED](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7889) / [#7890 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7890))에 `cline-development-isolated-verify`(A급, `heavy`, `240s`, `minimumFreeMiB: 1536`)가 정식 설치됐다. 건별 `main` 승인 매니페스트 PR 없이 `pc-job` 요청(`ZGMINI_PC_JOB_V1` + `allowedFiles`, `testFiles`, `proposal` V1/V2)만으로 임시 detached worktree(`core.autocrlf=false`)에 패치를 적용하고 `tests/*.test.mjs` 허용목록만 시크릿 차단 환경에서 실행해 `ISOLATED_APPLY_AND_TEST_PASS` / `ISOLATED_TEST_FAILED` 및 `cleanupVerified`를 반환한다(`operationalWrites: 0`). 기존 `cline-development-proposal`(제안 생성 전용)과 구분하며, `commitOrPr`/`deployment` 완료를 의미하지 않는다. 새 전역 실행 Gate가 아니며 [작업 순서 및 요청 규격 정본](docs/PC_AUTOMATION_STANDARD.md#cline-격리-적용테스트-검증-cline-development-isolated-verify--2026-12-17)을 따른다.
+
 ## 예약 자동화 조회 오류와 업무 실행 분리
 
 예약 작업 조회에서 `HTTP error prior to action invocation` / `404: Action not found`가 발생하면 동일 도구·인자 호출을 반복하지 않는다. 현재 제공되는 공식 도구의 기능·입력 규격을 확인하고, 동일 예약 작업 ID를 지원하는 읽기 전용 대체 조회가 있을 때 그 경로를 사용한다. 도구 이름이나 ID 형식을 추측해 호출하지 않는다. 대체 조회가 없으면 해당 대화의 조회 단계만 `AUTOMATION_BLOCKED`로 처리하고 독립적인 개발을 계속한다. 예약 작업·Cline·Controller·서버 전체 장애로 확대하지 않는다. 조회 실패만으로 예약 삭제·재생성·설정 변경·업무 재실행·사용자 수동 실행을 요구하지 않는다. `completed` 기록과 실제 업무 성공을 구분한다. [정확한 분류·대체 조회·기존 증거 재사용](docs/FREE_TOOL_FALLBACK_RUNBOOK.md#예약-자동화-조회의-action-not-found-처리)을 따른다. 이 규칙은 신규 Gate가 아니다.
