@@ -47,3 +47,5 @@
 - Writer 최근 결과: #7576 역사적 COMPLETE, 실제 Writer VERIFIED_WITH_GAPS·ledger PARTIAL, 로컬과 저장 D1 해시 일치만 입증. 새 D1/API 조회 및 동일 Native cycle 증명이 아니다. #7549/#7645 INCOMPLETE 보존. 요청 source와 실제 Writer source를 구분한다.
 
 - 시장 점수 대조: #2808 고용 R54 고정 도메인 역사적 PASS, 로컬 이벤트·D1 current/day·공개 API projection 일치. 전체 도메인·본문 바이트 동치·DOM·현재 Native 호환 및 S6 동일 cycle 증명 아님.
+
+- MON-BLOCKED 후속: #7859 유지보수 SUCCEEDED 원본 JSON/TXT 핵심 9개 필드 일치, 실제/목표 Controller SHA 동일. 기존 #7726 BLOCKED 원인·생성기 버전과 별개이며 현재 Drain 정상 증명이 아니다. CANDIDATE 유지.
