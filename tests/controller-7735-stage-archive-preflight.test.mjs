@@ -4,7 +4,9 @@ import {assess7735ArchivePreflight} from '../tools/controller-7735-stage-archive
 const id='pc-update-77160000-0000-4000-8000-202612160001';
 const old='0d335722bb1d86dafeea886ff951df2236ec5c2b';
 const next='9e5e8f419a95cc72c088cf48ff709626cca69e6c';
-const digest='a'.repeat(64);
+const manifestDigest='9'.repeat(64);
+const stageDigest='a'.repeat(64);
+const hostDigest='b'.repeat(64);
 const files=[{path:'controller/operations.mjs',sha256:'b'.repeat(64),exactPinnedBytes:true,safeFile:true,nonHardlinked:true},
  {path:'config/operations.json',sha256:'c'.repeat(64),exactPinnedBytes:true,safeFile:true,nonHardlinked:true}];
 function clean(){
@@ -25,12 +27,14 @@ function clean(){
   runner:{originalOwnerAlive:false,controllerInstallerActive:false,
    originalRequestReplaying:false,effectClaimMatchesOriginal:true},
   approval:{requestId:id,targetSha:next,originalPackageAuthentic:true,
-   originalIssueAuthentic:true,stageExpectedManifestSha256:digest,
+   originalIssueAuthentic:true,originalManifestSha256:manifestDigest,
+   expectedStageTreeSha256:stageDigest,expectedStageHostSha256:hostDigest,
    expectedFileCount:2},
   stage:{files:structuredClone(files),exactRequestNamespace:true,
    noSymlinksOrReparsePoints:true,onlyAllowlistedFiles:true,
    stageHostVerified:true,originalBacklogBytesVerified:true,
-   originalStageTreeDigest:digest}};
+   originalStageTreeDigest:stageDigest,
+   originalStageHostDigest:hostDigest,originalManifestSha256:manifestDigest}};
 }
 test('exact pinned evidence only reaches non-authorizing plan',()=>{
  const result=assess7735ArchivePreflight(clean());
@@ -84,11 +88,24 @@ test('stage alias, hardlink, duplicate and unexpected file fail closed',()=>{
   f=>f.stage.noSymlinksOrReparsePoints=false,
   f=>f.stage.stageHostVerified=false,
   f=>f.stage.originalBacklogBytesVerified=false,
-  f=>f.stage.originalStageTreeDigest='0'.repeat(64)
+  f=>f.stage.originalStageTreeDigest='0'.repeat(64),
+  f=>f.stage.originalStageHostDigest='0'.repeat(64),
+  f=>f.stage.originalManifestSha256='0'.repeat(64)
  ]){const f=clean();fn(f);assert.equal(assess7735ArchivePreflight(f).status,'BLOCKED');}
 });
 test('no input or private values are ever disclosed',()=>{
  const result=assess7735ArchivePreflight({...clean(),privateOwnerToken:'SECRET'});
  assert.doesNotMatch(JSON.stringify(result),/SECRET|sha256|privateOwnerToken/);
  assert.equal(assess7735ArchivePreflight().archiveAuthorized,false);
+});
+
+test('independent manifest, Stage tree, and host digests must match their own pins',()=>{
+ const x=clean();
+ assert.notEqual(x.approval.originalManifestSha256,x.approval.expectedStageTreeSha256);
+ assert.notEqual(x.approval.expectedStageHostSha256,x.approval.expectedStageTreeSha256);
+ assert.equal(assess7735ArchivePreflight(x).status,'EVIDENCE_READY');
+ for(const key of ['originalManifestSha256','expectedStageTreeSha256','expectedStageHostSha256']){
+  const c=clean();c.approval[key]='0'.repeat(64);
+  assert.equal(assess7735ArchivePreflight(c).status,'BLOCKED');
+ }
 });
