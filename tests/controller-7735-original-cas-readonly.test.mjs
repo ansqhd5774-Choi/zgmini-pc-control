@@ -10,7 +10,7 @@ const SUCCESSOR='pc-update-77160000-0000-4000-8000-202612160002';
 const MAINT='E:\\ZGmini\\automation\\pc-maintenance';
 const CONTROL='E:\\ZGmini\\automation\\pc-control';
 const digest=value=>createHash('sha256').update(value).digest('hex');
-const json=value=>Buffer.from(JSON.stringify(value,null,2)+'\\n');
+const json=value=>Buffer.from(JSON.stringify(value,null,2)+'\n');
 function fixture(){
  const manifest={installedSha:'0d335722bb1d86dafeea886ff951df2236ec5c2b',
   targetSha:'9e5e8f419a95cc72c088cf48ff709626cca69e6c',
