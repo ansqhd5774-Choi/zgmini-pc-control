@@ -204,6 +204,19 @@ function sourceCheckoutClean(){
   '.github/workflows/intake-focused-regression.yml']).trim();
  return status==='';
 }
+function verifiedProtectedSnapshot(){
+ const value=protectedSnapshot();
+ const files=value?.files,tasks=value?.tasks;
+ need(files&&typeof files==='object'&&!Array.isArray(files)&&
+  ['config.json','quota-runner.cmd','run-local.cmd'].every(k=>SHA.test(files[k]??'')),
+  'ARCHIVE_PROTECTED_WRITER_STATE_UNVERIFIED');
+ need(tasks&&typeof tasks==='object'&&
+  SHA.test(tasks['ZGMINI-PC-Local-Core']??'')&&
+  SHA.test(tasks['ZGMINI-PC-Local-Korea']??'')&&
+  tasks['ZGMINI-PC-Iran-Progress-R13']==='APPROVED_RETIRED_ABSENT',
+  'ARCHIVE_PROTECTED_TASK_STATE_UNVERIFIED');
+ return value;
+}
 function supervisorIdentityVerified(){
  const owner=stableJson(path.win32.join(CONTROL,'leases','supervisor','owner.json'),CONTROL,32768).value;
  const status=stableJson(path.win32.join(CONTROL,'SUPERVISOR_STATUS.json'),CONTROL,65536).value;
@@ -326,7 +339,7 @@ function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecord
   const backlog=inspect7735BacklogBytesReadonly();
   const cas=inspect7735OriginalCasReadonly();
   const issueVerified=originalIssueVerified(approval);
-  const protection=protectedSnapshot();
+  const protection=verifiedProtectedSnapshot();
   if(initialProtection===null)initialProtection=JSON.stringify(protection);
   const protectionSame=JSON.stringify(protection)===initialProtection;
   const controllerVerified=installedControllerVerified(recovery);
@@ -451,7 +464,7 @@ function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecord
    const recovery=readMaintenanceRecoveryStatus(ID);
    const cas=inspect7735OriginalCasReadonly({backlogContent:archived.backlog});
    const casSame=exactCas(cas,approval);
-   const protectedSame=JSON.stringify(protectedSnapshot())===initialProtection;
+   const protectedSame=JSON.stringify(verifiedProtectedSnapshot())===initialProtection;
    const ledgerSame=digest(Buffer.from(JSON.stringify(recovery.ledger??null)))===originalLedgerDigest;
    const installedSame=installedControllerVerified(recovery);
    const workflow=workflowState();
@@ -494,7 +507,7 @@ function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecord
    const recovery=readMaintenanceRecoveryStatus(ID);
    const cas=inspect7735OriginalCasReadonly({backlogContent:archived.backlog});
    const casSame=exactCas(cas,approval);
-   const protectionSame=JSON.stringify(protectedSnapshot())===initialProtection;
+   const protectionSame=JSON.stringify(verifiedProtectedSnapshot())===initialProtection;
    return fixedPathsAbsent()&&!fs.existsSync(BACKUP)&&
     recovery.actualControllerSha===BEFORE&&
     installedControllerVerified(recovery)&&protectionSame&&
