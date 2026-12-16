@@ -375,9 +375,15 @@
         "sourceSha": "40 lowercase hex; exact source identity"
       },
       "outputs": {
-        "status": "existing operation result status; not submission receipt",
-        "code": "existing handler status/code",
-        "detail": "candidate inventory; config identity; runtimeSourceVerified: false"
+        "status": "existing result status; PASS alone is insufficient",
+        "code": "PC_SOURCE_ORIGIN_CANDIDATE_INVENTORY or existing diagnostic code",
+        "runtimeSourceVerified": "false for static inventory; current Native projection separate",
+        "configApprovedSha": "string|null",
+        "candidates": "array",
+        "candidateCount": "number",
+        "configMatchCount": "number",
+        "configMatchingCandidate": "string|null",
+        "inventoryTruncated": "boolean"
       },
       "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
       "constraints": {
@@ -395,7 +401,7 @@
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
         "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
-        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+        "outputNote": "Do not use PASS as proof of source location. Require relevant nontruncated inventory and unique config match for candidate identity; active runtime needs independent evidence. Historical receipt returned zero candidates and truncation."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -409,7 +415,7 @@
       "verification": {
         "status": "CANDIDATE",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4096#issuecomment-7203566263",
-        "evidenceNote": "Seven scalars match; inventoryTruncated=true, zero candidates, no runtime proof; handler blob differs.",
+        "evidenceNote": "Historical execution PASS, but intended candidate identity not demonstrated. #4096 original request identity and JSON/TXT scalars match; 5 additional bot receipts (#3999, #3024, #2725, #2128, #1790) all show zero candidates, zero matches and truncation. No promotion. #2725 records prior source-only improvement; newer handler differs, deployment/current behavior not established. Do not repeat old requests or infer current incident.",
         "historicalReview": {
           "checkedDate": "2026-12-16",
           "receiptPair": {
@@ -422,6 +428,61 @@
           "actualExecutionSha": "3c7d4cfefacf072fd35cb19706b352c64c5e4fd2",
           "registeredSourceCompatibility": "UNVERIFIED",
           "status": "HISTORICAL_SCOPE_ONLY"
+        },
+        "compatibilityReview": {
+          "historicalCommit": "3c7d4cfefacf072fd35cb19706b352c64c5e4fd2",
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "registryEntryEqual": true,
+          "handlerBlobEqual": false,
+          "historicalHandlerBlob": "75522f10f27f97c8453fa9ed7a4fa0b97e2a543b",
+          "registeredHandlerBlob": "9a571c299837ef07ce0b71f775055a9bbc48ec14",
+          "historicalResult": {
+            "candidateCount": 0,
+            "configMatchCount": 0,
+            "inventoryTruncated": true,
+            "runtimeSourceVerified": false,
+            "durationMs": 4777
+          },
+          "additionalReceipts": [
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/3999#issuecomment-7198657113",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true,
+              "scope": "bot comment result; not independent file pair reverified"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/3024#issuecomment-7105167524",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true,
+              "scope": "bot comment result; not independent file pair reverified"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2725#issuecomment-7078440665",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true,
+              "scope": "bot comment result; not independent file pair reverified"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2128#issuecomment-6970971063",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true,
+              "scope": "bot comment result; not independent file pair reverified"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1790#issuecomment-6921504340",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true,
+              "scope": "bot comment result; not independent file pair reverified"
+            }
+          ],
+          "priorCorrection": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2725#issuecomment-7095426274",
+          "decision": "CANDIDATE_RETAINED_INCOMPLETE_FUNCTIONAL_EVIDENCE"
         }
       },
       "composition": {
