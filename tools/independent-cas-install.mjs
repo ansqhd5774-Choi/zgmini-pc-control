@@ -976,7 +976,7 @@ export function verifyCasPostreleaseCheckpoint({checkpoint,ownerSha256,approval,
   journal.requestId===approval.requestId&&journal.sourceSha===approval.sourceSha&&
   journal.stage==='READY2_AND_POSTCHECK_VERIFIED'&&
   ((journal.status==='RUNNING'&&journal.code==='INSTALL_POSTCHECK_VERIFIED_BEFORE_RELEASE')||
-   journal.status==='STATE_UNKNOWN');
+   (journal.status==='STATE_UNKNOWN'&&journal.code==='INSTALL_POSTRELEASE_HEALTH_UNVERIFIED'));
 }
 export function selectWatchdogCasTransitionRecovery({owner,approval,approvalSha256,ownerAlive,leaseAbsent,journal,backupAbsent,preimageVerified,postimageVerified,reconciled,checkpointVerified}={}){
  if(owner?.schema!=='ZGMINI_WATCHDOG_CAS_TRANSITION_V1'||Object.hasOwn(owner,'sourceSha')||
