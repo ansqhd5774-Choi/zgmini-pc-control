@@ -125,6 +125,15 @@ export function projectTechnicalEvidence(value){
       (pointer.endsWith('/historyMode')&&v==='STORED_DAILY_R65'))return v;
    missing.push(pointer);return undefined;
   }
+  // Exact local CNN current-feed fields needed by fear-greed-archive-status.
+  // Keep this scoped to one fixed evidence path; never broaden generic status,
+  // score, or storedAt disclosure for unrelated operations.
+  if(pointer==='/local/currentPublic/status')
+   return v==='verified'?v:(missing.push(pointer),undefined);
+  if(pointer==='/local/currentPublic/score')
+   return typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100?v:(missing.push(pointer),undefined);
+  if(pointer==='/local/currentPublic/storedAt')
+   return Number.isSafeInteger(v)&&v>0?v:(missing.push(pointer),undefined);
   // Explicitly expose only the bounded name/state fields of the fixed
   // service/task inventory. Generic identifiers and free-form strings remain
   // redacted; this lets the owner verify retired-task absence without exposing
