@@ -50,7 +50,9 @@
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
         "executionNote": "Existing current authorized route only; historical source reference is not a request to install or execute old Controller. Verify relevant installed compatibility before applying to current environment; no new gate.",
         "outputNote": "Exact successful result payload: status PASS, code SOURCE_COMMIT_READONLY_VERIFIED, sourceSha, changedFileCount number|null (response page only; not total PR files), executedCandidateCode false. Transport envelope separate.",
-        "githubApiCallsScope": "Operation body only; request intake, transport and result readback excluded."
+        "githubApiCallsScope": "Operation body only; request intake, transport and result readback excluded.",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -144,7 +146,9 @@
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
         "executionNote": "Use existing compatible authorized route only; historical source is not installation/rollback instruction.",
         "outputNote": "Historical public snapshot contains counts and PID/PPID, not executable names; list truncated. Not proof of all processes, Runner identity/connectivity, six-seat Drain or protected state equality (null).",
-        "handlerBlob": "c51f23c49f4ef534c44f8d504ee023ff8bbdf55c"
+        "handlerBlob": "c51f23c49f4ef534c44f8d504ee023ff8bbdf55c",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -255,7 +259,9 @@
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
         "executionNote": "Historical source reference only; existing currently compatible authorized route; never install or restore old Controller to match evidence.",
         "outputNote": "Verified #7420 scope: one service and 16 tasks with names/states; no taskFingerprints in this historical schema. Not proof of Runner connectivity, current task state, later fingerprint projection or independent Watchdog delivery.",
-        "handlerBlob": "25c105aadd5d86c8e5f05cf38cfd19ac57badc44"
+        "handlerBlob": "25c105aadd5d86c8e5f05cf38cfd19ac57badc44",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -407,7 +413,9 @@
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
         "executionNote": "Historical source reference only. Use existing currently compatible authorized route, never install old Controller to match evidence.",
         "outputNote": "Historical result traced 11 launchers but sourceResolved=false and sourceHead=null. No resolved current source, Native selected/active verification or publication success established.",
-        "handlerBlob": "0ada3d48e4d0f83a57ee82d44eb82733b163deaf"
+        "handlerBlob": "0ada3d48e4d0f83a57ee82d44eb82733b163deaf",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -506,7 +514,9 @@
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
         "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
-        "outputNote": "Do not use PASS as proof of source location. Require relevant nontruncated inventory and unique config match for candidate identity; active runtime needs independent evidence. Historical receipt returned zero candidates and truncation."
+        "outputNote": "Do not use PASS as proof of source location. Require relevant nontruncated inventory and unique config match for candidate identity; active runtime needs independent evidence. Historical receipt returned zero candidates and truncation.",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -520,7 +530,7 @@
       "verification": {
         "status": "CANDIDATE",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4096#issuecomment-7203566263",
-        "evidenceNote": "Historical execution PASS, but intended candidate identity not demonstrated. #4096 original request identity and JSON/TXT scalars match; 5 additional bot receipts (#3999, #3024, #2725, #2128, #1790) all show zero candidates, zero matches and truncation. No promotion. #2725 records prior source-only improvement; newer handler differs, deployment/current behavior not established. Do not repeat old requests or infer current incident.",
+        "evidenceNote": "Fifteen historical result receipts show zero candidates, zero config matches and truncation. One other request cancelled. #2738 merged source correction, but no complete functional operational receipt found. Candidate retained; no current incident inferred.",
         "historicalReview": {
           "checkedDate": "2026-12-16",
           "receiptPair": {
@@ -588,6 +598,76 @@
           ],
           "priorCorrection": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2725#issuecomment-7095426274",
           "decision": "CANDIDATE_RETAINED_INCOMPLETE_FUNCTIONAL_EVIDENCE"
+        },
+        "followupReview": {
+          "checkedDate": "2026-12-16",
+          "searchScope": "19 issue search matches; 17 direct operation request issues, 2 related design/issues; earlier six receipts plus nine additional result comments and one cancelled request checked",
+          "additionalIncompleteReceipts": [
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1332#issuecomment-6831375053",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/819#issuecomment-6714219623",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/678#issuecomment-6708959882",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/634#issuecomment-6699881317",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/530#issuecomment-6690721523",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/400#issuecomment-6643819841",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/190#issuecomment-6613302570",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/150#issuecomment-6611913932",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/86#issuecomment-6598288161",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            }
+          ],
+          "cancelled": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2200#issuecomment-6986169943",
+          "correction": {
+            "pr": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/2738",
+            "merged": true,
+            "mergeCommit": "05f42a94ee9e0dca12c57a7255b8de7020bfcd13",
+            "mainHandlerBlob": "9a571c299837ef07ce0b71f775055a9bbc48ec14",
+            "installedFunctionalEvidence": "NOT_FOUND"
+          },
+          "relatedNativeComparison": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7370",
+          "decision": "CANDIDATE_RETAINED; no duplicate development or replay; existing Native comparison work remains independently owned"
         }
       },
       "composition": {
@@ -645,7 +725,9 @@
         "approvalNote": "Existing scoped manifest required; no additional Owner gate.",
         "executionNote": "Historical source reference only; use existing currently authorized compatible route, never install old Controller to match evidence.",
         "outputNote": "Historical receipt verifies one scoped M file PRESENT and clean, not all files, native AFTER preview, installation or publication. PASS is observation, not permission or proof of source consistency.",
-        "handlerBlob": "9af4a568e6e67521fe90e6476b02c734db703ef0"
+        "handlerBlob": "9af4a568e6e67521fe90e6476b02c734db703ef0",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -749,7 +831,9 @@
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
         "executionNote": "Historical source reference only; existing independent Controller A route was used, not proof of general pc-job route. Use current compatible authorized route; no rollback or installation.",
         "outputNote": "Historical public projection confirms selected, active and completed lineage; no exact OS exit timestamp or business publication success. Private raw result not recovered here. Stage-marker writes confined to existing private workspace.",
-        "handlerBlob": "fb168d3cc88363772c8de45715696acef1bb9b95"
+        "handlerBlob": "fb168d3cc88363772c8de45715696acef1bb9b95",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -868,7 +952,9 @@
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
         "executionNote": "Historical source reference only; use existing current compatible authorized route, never install old Controller to match evidence.",
         "outputNote": "PASS validates observation only, not all resources idle or release/admission permission. Historical writer-source busy; other three resources UNVERIFIED. Fresh observations required for current resource decisions under existing policy.",
-        "handlerBlob": "94e46e9328697fb076cd397011498161d5427f3e"
+        "handlerBlob": "94e46e9328697fb076cd397011498161d5427f3e",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -986,7 +1072,9 @@
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
         "executionNote": "Historical exact source reference; use existing currently compatible authorized route only; no old Controller install or rollback.",
-        "outputNote": "Historical #7574 verifies local Watchdog, two standbys, Supervisor six children, two fixed old ledgers and separately two pinned files. Not live GitHub Runner connectivity, Drain, current install authorization or full protected-state equality (null)."
+        "outputNote": "Historical #7574 verifies local Watchdog, two standbys, Supervisor six children, two fixed old ledgers and separately two pinned files. Not live GitHub Runner connectivity, Drain, current install authorization or full protected-state equality (null).",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -1102,7 +1190,9 @@
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
         "executionNote": "Historical source reference only. Current main GENERAL_CHAT_START.md explicitly forbids submitting 092/core-runtime-source-readonly as Native Runtime verification. Use approved Native-capable core-status and immutable-core-release runbook instead. No rollback, new gate or operational policy override.",
         "outputNote": "Historical #7561 returned Native identity and bounded manifest projection despite current guidance restriction. 3402 manifest entries reported verified, only 28 projected; same-cycle linkage false. Not full file-by-file remote evidence or current Native certification.",
-        "handlerBlob": "2f2b6c883561cb773441e56e56d455e9f03a1e19"
+        "handlerBlob": "2f2b6c883561cb773441e56e56d455e9f03a1e19",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -1210,7 +1300,9 @@
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
         "executionNote": "Historical reference only; #7243 uses independent Watchdog A route, not proof of GitHub Runner online. Use existing current compatible authorized route; no rollback or installation.",
-        "outputNote": "Public independent receipt confirms handler invocation and bounded RAM snapshot, not actual CMD launch trace, all six Runner connectivity, free memory admission or full protected-state equality."
+        "outputNote": "Public independent receipt confirms handler invocation and bounded RAM snapshot, not actual CMD launch trace, all six Runner connectivity, free memory admission or full protected-state equality.",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
       },
       "failureRecovery": {
         "retryableErrors": [],
