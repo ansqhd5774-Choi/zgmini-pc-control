@@ -73,7 +73,7 @@ function verifyDesktop(){
  need(process.platform==='win32'&&os.hostname().toUpperCase()==='PC'&&
   !process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME&&!process.env.GITHUB_RUN_ID,
   'ARCHIVE_DESKTOP_OWNER_ONLY');
- verifyRecoveryOperator(0,{sourceDesktopAncestry:true});
+ verifyDesktopOwner();
 }
 function verifyGitHubIdentity(){
  const user=JSON.parse(execFileSync(GH,['api','user'],{
@@ -85,6 +85,10 @@ function verifyGitHubIdentity(){
   repository?.owner?.id===327938088&&!repository?.private,
   'ARCHIVE_GITHUB_OWNER_IDENTITY_UNVERIFIED');
  return true;
+}
+function verifyDesktopOwner(){
+ const proof=verifyRecoveryOperator(0,{sourceDesktopAncestry:true});
+ need(proof===undefined||proof===true,'ARCHIVE_OWNER_ATTESTATION_DENIED');
 }
 function verifyCheckout(){
  verifyGitHubIdentity();
