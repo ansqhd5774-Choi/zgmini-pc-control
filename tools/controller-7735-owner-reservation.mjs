@@ -119,6 +119,7 @@ export function create7735OwnerReservation({
    catch(error){mutated=true;throw error;} // no unsafe cleanup on ambiguity
    owned();
   },
+  isHeld(){return held&&owned();},
   assertOwned(){return owned()&&verifyLiveCas('OWNED')===true;},
   journal(phase){
    owned();need(verifyLiveCas('JOURNAL_'+phase)===true,
