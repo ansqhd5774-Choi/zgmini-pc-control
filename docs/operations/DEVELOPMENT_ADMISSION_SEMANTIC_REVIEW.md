@@ -170,3 +170,12 @@ A new Public-guard self-hosted Job, `qfr-r2-public-b-once.yml / qfr-r2-public-sq
 The effect reuses the existing R2 CLI: read-only all-snapshot/chunk preflight first, exact fresh ZIP SHA pin, append-only transaction to the fixed local QFR SQLite database, and R3 read-only stored ZIP/parser/history readback. A failed/uncertain apply is never retried automatically. It cannot publish to D1, alter the score/cache, deploy Worker/site assets or alter Task cadence. The existing generic Writer B and Publication B workflows retain their Private-only conditions unchanged.
 
 This is a purpose-specific Public-guard exception to the prior blanket absence of public self-hosted write effects; source CI verifies the exact request and effect scope before any execution. The Main merge itself is not an operating receipt. Actual PC SQLite append and R3 readback require the unique issue request and its first-attempt run result.
+
+
+## 2026-12-16 — QFR R4 Public Owner read-only preflight
+
+A separate Public-guard self-hosted Job, `qfr-r4-public-preflight-once.yml / qfr-r4-public-preflight`, validates the current QFR local source before any D1 publication discussion. It is restricted to the exact Owner, public control repository identity, Main workflow ref, first attempt, exact Issue title/label and fixed product Main SHA.
+
+The executor calls only `EARNINGS_CENSUS_QFR_R4_D1_ONCE.mjs --dry-run`. It verifies the exact QFR R2 official ZIP SHA, R3 stored snapshot SHA and sourceStoredAt, a clean product publisher checkout, the currently configured operational checkout and its config.source match, current SQLite read-only projection, and source freshness. Its required receipt has zero provider HTTP calls, PC SQLite writes, D1 queries/writes, score changes, Worker deployment and config writes. This workflow does not publish, activate or grant D1 authority.
+
+The historic QFR Owner B approval in #2089 and publication #2768 was bound to one requestId and an older Q2 source checkpoint, and its one-shot publication was already completed. It is not reused for the newly appended Q3 snapshot. Any later QFR D1 write needs a fresh current source/dual-checkout preflight, a new manifest bound to the current Publisher/Operational SHA and source files, and a new exact Owner approval for a unique request. The existing Private-only Publication B workflow remains unchanged; this public read-only lane does not relax it.
