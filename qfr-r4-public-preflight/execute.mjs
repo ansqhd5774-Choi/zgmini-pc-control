@@ -188,7 +188,8 @@ export async function runQfrR4Preflight({eventData=event(),env=process.env,works
   if(typeof env.ZGMINI_EARNINGS_C_OPERATIONAL_ROOT!=='string'||
     !path.isAbsolute(env.ZGMINI_EARNINGS_C_OPERATIONAL_ROOT))fail('QFR_R4_OPERATIONAL_ROOT_NOT_CONFIGURED');
   const {scriptDir}=fixedScriptDir(workspace,request);
-  const run=runPreflight(scriptDir,env);
+  const run=runPreflight(scriptDir,{...env,
+   ZGMINI_PUBLICATION_APPROVED_PUBLISHER_SHA:request.sourceSha});
   if(run.exitCode!==0)fail(safeCode(run.rows?.ERROR)?run.rows.ERROR:'QFR_R4_PREFLIGHT_EXIT_NONZERO');
   const readback=validateQfrR4Preflight(run.rows,{
    zipSha256:request.expectedZipSha256,snapshotSha256:request.expectedSnapshotSha256,
