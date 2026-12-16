@@ -1902,6 +1902,101 @@
         "typicalNext": [],
         "replaces": null
       }
+    },
+    {
+      "id": "PC-WRITER-INSTALL-R1",
+      "name": "기존 독립 B Native Writer 선택 설치",
+      "category": "PC",
+      "purpose": "기존 승인 범위의 불변 Core 선택 설치 계약 재사용",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "docs/operations/immutable-core-release.md",
+        "entry": "일반 ChatGPT의 실제 검증된 요청 경로 / Native effect",
+        "commit": "55b0ed04606a8ddae86189cb182868a60e04f33e"
+      },
+      "effectClass": "WRITE_PROD",
+      "idempotent": false,
+      "requiresApproval": true,
+      "inputs": {
+        "schema": "ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1",
+        "requestId": "new authorized UUID",
+        "chatId": "UUID",
+        "operation": "pc-writer-source-install",
+        "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+        "preimageIssueNumber": "exact authorized A",
+        "effectSha256": "exact effect Git blob bytes SHA256"
+      },
+      "outputs": {
+        "requestId": "UUID",
+        "status": "SUCCEEDED or existing terminal state",
+        "code": "existing result code",
+        "writerSourceSha": "actual overlay SHA",
+        "writerCandidateSourceSha": "candidate SHA",
+        "nativeRegistrationVerified": "boolean",
+        "runtimeVerified": "boolean; separate from registration",
+        "automaticRetryAllowed": "false"
+      },
+      "runCommand": "Existing authorized independent B issue contract only; three existing labels pc-maintenance, pc-independent, pc-writer-b-install; do not submit under design scope",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing A and immutable effect approval",
+          "existing installed compatible maintenance receiver",
+          "existing CAS/Claim/journal and protection contracts"
+        ],
+        "sourceBlob": "518e6d3c3cfbbe2500eee7aee1167f1ffa559e5b",
+        "scope": "Runbook reference pin only; actual historical installer/receiver source SHA not established. Never replay successful request or use historical pin as installation instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile exact original Claim/journal and receipts; no duplicate B, no forced restart. Registration success does not prove business publication."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6498#issuecomment-7532824873",
+        "evidenceNote": "Actual historical registration SUCCEEDED and approved manifests/hash matched. Exact B installer execution SHA absent (actualControllerSha=null); A execution SHA is not B SHA. Candidate retained, no production composition.",
+        "historicalReview": {
+          "requestId": "19800000-6496-4db6-9c31-202612090001",
+          "preimageIssue": 6496,
+          "installIssue": 6498,
+          "actualInstallerSha": null,
+          "preimageExecutionSha": "ab9cf2d5acab3d6601627214627616047ed91cf8",
+          "receiptPair": {
+            "jsonBlob": "0084cad29046c8fa70313d1b9440942f385cdcad",
+            "txtBlob": "7fa1d74ffbce0c628e7e3e5a27bac13b6dd7873e"
+          },
+          "effectSha256": "aa7bc359c87232503a6bc80b65e863db7d3e8f6e87cff47abd03c10b80d4fd6e",
+          "preimageSha256": "ac044a79e5a0f3a01849f5690eeec995767182b1898cbb6cdb08ed1b13cc1c78",
+          "candidateAfterMatches": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "writerSourceSha": "4eccbd2aaee6da90c81dd7ba62a66a0511279620",
+          "writerCandidateSourceSha": "39ee397f725a2f7e729efcf22624fed114365e9f",
+          "nativeRegistrationVerified": true,
+          "runtimeVerified": false,
+          "automaticRetryAllowed": false,
+          "decision": "CANDIDATE_RETAINED_EXACT_INSTALLER_UNVERIFIED"
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [
+          "WR-INSTALL-PREIMAGE-R1"
+        ],
+        "typicalNext": [
+          "WR-CORE-STATUS-R1"
+        ],
+        "replaces": null
+      }
     }
   ]
 }
