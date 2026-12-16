@@ -2709,3 +2709,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 780/1309.
 - [Batch501 상세 원장](./shared-skill-new-paths-batch501-6869.md).
 - Independent CAS Engine authority, install, installed bytes, intake, late recovery, local observation and fixed operation dispatch/handlers. Prior duplicate import finding retained; no runtime changes or tests executed.
+
+## 최신 집계 — Batch502
+
+- 전체 2980, MJS 2964, 비-MJS 16, Controller 788, Product 2192.
+- MJS 2964/3,485 = 85.05%, 잔여 521. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA verified.
+- Product 2176/2176, Controller 788/1309.
+- [Batch502 상세 원장](./shared-skill-new-paths-batch502-6869.md).
+- Independent CAS router/projection/dispatch, receipt concurrency/path, receiver policy, remote refresh and research isolation fixtures. Contract versus execution authority distinguished. Prior duplicate import finding retained; no runtime changes or tests executed.
