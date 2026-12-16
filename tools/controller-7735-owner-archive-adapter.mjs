@@ -41,9 +41,13 @@ const GIT='C:/Program Files/Git/cmd/git.exe';
 const GH='C:/Program Files/GitHub CLI/gh.exe';
 const SHA=/^[a-f0-9]{64}$/;
 const SHA40=/^[a-f0-9]{40}$/;
-const fail=code=>Object.freeze({schema:'ZGMINI_7735_OWNER_ARCHIVE_ADAPTER_V1',
+const fail=(code,counts=null)=>Object.freeze({schema:'ZGMINI_7735_OWNER_ARCHIVE_ADAPTER_V1',
  status:'BLOCKED',code,originalRequestId:ID,
- archiveAuthorized:false,executeAuthorized:false,operationalWrites:0});
+ archiveAuthorized:false,executeAuthorized:false,
+ operationalWrites:counts?counts.renames+counts.journalRecords:0,
+ archiveMoves:counts?.renames??0,journalRecords:counts?.journalRecords??0,
+ reconciliationRequired:counts?counts.renames>0||counts.journalRecords>0:false,
+ originalRequestRetried:false});
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
 const codeOf=e=>/^[A-Z][A-Z0-9_]{0,95}$/.test(e?.code??'')?e.code:'OWNER_ARCHIVE_UNVERIFIED';
@@ -276,7 +280,7 @@ function fixedPathsAbsent(){
   artifacts.artifacts?.stagedHost==='ABSENT'&&
   artifacts.backlog?.file==='ABSENT';
 }
-function makeArchivePorts({approval,approvalSha}){
+function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecords:0}}){
  let lock=null,initialProtection=null,originalLedgerDigest=null;
  const isLockOwned=()=>{
   if(!lock)return false;
@@ -373,7 +377,7 @@ function makeArchivePorts({approval,approvalSha}){
     requestId:ID,step,approvalSha256:approvalSha,pinned:planPins(approval),
     at:new Date().toISOString()})+'\n';
    const fd=fs.openSync(JOURNAL,existed?'a':'wx',0o600);
-   try{fs.writeFileSync(fd,row,'utf8');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+   try{fs.writeFileSync(fd,row,'utf8');fs.fsyncSync(fd);effects.journalRecords++;}finally{fs.closeSync(fd);}
   },
   archiveStage:async pinned=>{
    need(lock&&isLockOwned(),'ARCHIVE_STAGE_OWNER_MISSING');
@@ -384,6 +388,7 @@ function makeArchivePorts({approval,approvalSha}){
    need(source.treeSha256===pinned.stageTree&&
     source.hostSha256===pinned.stageHost,'ARCHIVE_STAGE_SOURCE_CHANGED');
    fs.renameSync(STAGE,ARCHIVE_STAGE);
+   effects.renames++;
    need(!fs.existsSync(STAGE),'ARCHIVE_STAGE_SOURCE_STILL_PRESENT');
    const target=inspectStageAt(ARCHIVE_STAGE);
    return {sourceAbsent:true,archiveByteVerified:
@@ -397,6 +402,7 @@ function makeArchivePorts({approval,approvalSha}){
    const source=stableBytes(BACKLOG,MAINT,131072);
    need(digest(source)===pinned.backlog,'ARCHIVE_BACKLOG_SOURCE_CHANGED');
    fs.renameSync(BACKLOG,ARCHIVE_BACKLOG);
+   effects.renames++;
    need(!fs.existsSync(BACKLOG),'ARCHIVE_BACKLOG_SOURCE_STILL_PRESENT');
    const target=stableBytes(ARCHIVE_BACKLOG,CONTROL,131072);
    return {sourceAbsent:true,archiveByteVerified:digest(target)===pinned.backlog,
@@ -463,7 +469,7 @@ function makeArchivePorts({approval,approvalSha}){
     archived.backlog.backlogSha256===pinned.backlog&&workflowState()==='active';
   }
  };
- return ports;
+ return {ports,effects};
 }
 function planPins(approval){
  return {stageTree:approval.expectedStageTreeSha256,
@@ -481,7 +487,7 @@ export async function inspect7735OwnerArchive({verifyOwner=authorizeOwnerEnviron
  try{
   verifyOwner();
   const {value:approval,sha256:approvalSha}=approvalManifest();
-  const ports=makeArchivePorts({approval,approvalSha});
+  const {ports}=makeArchivePorts({approval,approvalSha});
   const snapshot=await ports.observe();
   const plan=prepare7735ArchivePlan(snapshot);
   return Object.freeze({schema:'ZGMINI_7735_OWNER_ARCHIVE_PREPARE_V1',
@@ -497,12 +503,18 @@ export async function execute7735OwnerArchive({verifyOwner=authorizeOwnerEnviron
  authorizeOwnerEnvironment();
  verifyOwner();
  const {value:approval,sha256:approvalSha}=approvalManifest();
- const ports=makeArchivePorts({approval,approvalSha});
- const snapshot=await ports.observe();
- const plan=prepare7735ArchivePlan(snapshot);
- need(plan.status==='EVIDENCE_READY'&&plan.executeAuthorized===false&&
-  plan.operationalWrites===0,'ARCHIVE_PREPARE_NOT_ELIGIBLE');
- return coordinate7735ArchivePlan(plan,ports);
+ const effects={renames:0,journalRecords:0};
+ const {ports}=makeArchivePorts({approval,approvalSha,effects});
+ try{
+  const snapshot=await ports.observe();
+  const plan=prepare7735ArchivePlan(snapshot);
+  need(plan.status==='EVIDENCE_READY'&&plan.executeAuthorized===false&&
+   plan.operationalWrites===0,'ARCHIVE_PREPARE_NOT_ELIGIBLE');
+  const result=await coordinate7735ArchivePlan(plan,ports);
+  return Object.freeze({...result,operationalWrites:effects.renames+effects.journalRecords,
+   archiveMoves:effects.renames,journalRecords:effects.journalRecords,
+   reconciliationRequired:false,originalRequestRetried:false});
+ }catch(error){return fail(codeOf(error),effects);}
 }
 export async function main(args=process.argv.slice(2)){
  if(args.length!==1||!['--prepare','--execute'].includes(args[0]))
