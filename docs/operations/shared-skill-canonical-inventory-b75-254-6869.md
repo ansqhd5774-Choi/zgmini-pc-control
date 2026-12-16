@@ -2589,3 +2589,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 660/1309.
 - [Batch486 상세 원장](./shared-skill-new-paths-batch486-6869.md).
 - CI receipt root/standard/lane boundary, failure replay/intake, scanner, metrics and retired publisher routing fixtures. Static assertion, historical topology and mock/live boundaries recorded. Tests executed 0.
+
+## 최신 집계 — Batch487
+
+- 전체 2860, MJS 2844, 비-MJS 16, Controller 668, Product 2192.
+- MJS 2844/3,485 = 81.61%, 잔여 641. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 668/1309.
+- [Batch487 상세 원장](./shared-skill-new-paths-batch487-6869.md).
+- Native dispatch/successor, owner submission, zizmor, Cloudflare RUM and CNN cross-store readback fixtures. Static versus live evidence, historical approval and measurement boundaries recorded. Tests executed 0.
