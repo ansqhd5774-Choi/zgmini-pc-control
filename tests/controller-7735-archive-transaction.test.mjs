@@ -175,3 +175,16 @@ test('post-acquisition lock MUST be observable as held',async()=>{
  assert.ok(!p.calls.includes('journal:PREPARED'));
  assert.ok(p.calls.includes('release:false'));
 });
+
+test('a failed post-release CAS attempts to establish a recovery lease',async()=>{
+ const p=ports();p.verifyReleased=async()=>{p.calls.push('verifyReleased');return false;};
+ p.release=async({retain})=>{
+  p.calls.push('release:'+retain);
+  if(retain)lockHeld=true;
+  else lockHeld=false;
+ };
+ await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+  /ARCHIVE_OWNER_LOCK_RELEASE_UNVERIFIED/);
+ assert.deepEqual(p.calls.slice(-3),['release:false','verifyReleased','release:true']);
+ assert.equal(lockHeld,true);
+});
