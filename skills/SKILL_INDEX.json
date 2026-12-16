@@ -1577,6 +1577,87 @@
           "decision": "CANDIDATE_RETAINED"
         }
       }
+    },
+    {
+      "id": "GH-PR-FILES-SHA-R1",
+      "name": "병합 PR 수정 파일 및 Blob SHA 대조",
+      "category": "GH",
+      "purpose": "기존 GitHub API와 고정 병합 커밋 파일 조회로 실제 변경 경로와 내용 식별",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini",
+        "path": "app/sector-fear-greed/sector-detail-charts.tsx",
+        "entry": "Historical target evidence only; actual reusable method is existing GitHub REST PR metadata/files and commit-pinned file read",
+        "commit": "31d02514310f61b710b8dc45ba22f62418169be4"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": true,
+      "requiresApproval": false,
+      "inputs": {
+        "repository": "authorized repository full name",
+        "prNumber": "positive integer",
+        "expectedMergeSha": "optional exact 40hex target"
+      },
+      "outputs": {
+        "merged": "boolean",
+        "mergeCommitSha": "40hex|null",
+        "changedFiles": "integer",
+        "files": "path/status/blobSha/mergeBlobSha/match",
+        "complete": "boolean; exact count and unique paths",
+        "scope": "single-page added/modified files only verified"
+      },
+      "runCommand": "Existing GitHub GET /repos/{owner}/{repo}/pulls/{number}; GET /repos/{owner}/{repo}/pulls/{number}/files?per_page=100&page=1; fetch each applicable file at exact merge_commit_sha",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated GitHub connector"
+        ],
+        "scope": "Verified single-page added/modified files; multi-page, removed/renamed, >3000 GitHub PR file limit and concurrent edits not certified. Fail closed if count mismatch; no automatic continuation beyond verified scope. Source.commit is target evidence pin, not connector implementation SHA.",
+        "historicalCallCount": 5
+      },
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Re-read missing exact response once; do not infer deployment or DOM from source."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini/pull/2366/files",
+        "evidenceNote": "2026-12-16 actual existing GitHub read path: metadata + one files page + three commit-pinned file reads. All 3 paths and blob SHAs matched; no connector source SHA exposed. Exact target evidence pin only, not historical producer execution SHA.",
+        "historicalReview": {
+          "status": "VERIFIED_EXISTING_API_METHOD_SINGLE_PAGE",
+          "targetMergeSha": "31d02514310f61b710b8dc45ba22f62418169be4",
+          "connectorImplementationSha": "NOT_EXPOSED",
+          "changedFiles": 3,
+          "matchedFiles": 3,
+          "files": [
+            {
+              "path": "app/sector-fear-greed/sector-detail-charts.tsx",
+              "blob": "af480dadb0349d03e4e0ec85918ad5e6fd7f2628"
+            },
+            {
+              "path": "app/sector-fear-greed/sector-detail.css",
+              "blob": "139679db43e8ccf4747c5c23420b166467a4958e"
+            },
+            {
+              "path": "tests/sector-detail-rotation-overlay-r1.test.mjs",
+              "blob": "6b027b25476a0628869e0def59699c1878d40233"
+            }
+          ]
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
     }
   ]
 }
