@@ -18,7 +18,7 @@ const fail=code=>Object.freeze({schema:'ZGMINI_7735_STAGE_CONTENT_A_V1',
  status:'UNVERIFIED',code,stageTreeSha256:null,stageFileCount:null,
  stageHostSha256:null,sourcePinned:false,
  archiveAuthorized:false,executionAuthorized:false,operationalWrites:0});
-function safelyInspect(io=fs){
+function safelyInspect(io=fs,includeFileRows=false){
  const directory=p=>{
   const st=io.lstatSync(p);
   if(!st.isDirectory()||st.isSymbolicLink())throw Error('DIRECTORY_UNSAFE');
@@ -81,9 +81,17 @@ function safelyInspect(io=fs){
   status:'OBSERVED',code:'PINNED_STAGE_CONTENT_READONLY_VERIFIED',
   stageTreeSha256:digest(Buffer.from(JSON.stringify(rows))),
   stageFileCount:rows.length,stageHostSha256:digest(hostBytes),
-  sourcePinned:true,archiveAuthorized:false,executionAuthorized:false,
-  operationalWrites:0});
+  sourcePinned:true,
+  ...(includeFileRows?{files:rows.map(r=>({path:r.path,sha256:r.sha256,
+   exactPinnedBytes:true,safeFile:true,nonHardlinked:true}))}:{}),
+  archiveAuthorized:false,executionAuthorized:false,operationalWrites:0});
 }
 export function inspect7735StageContentReadonly({io=fs}={}){
  try{return safelyInspect(io);}catch{return fail('STAGE_CONTENT_OR_PIN_UNVERIFIED');}
+}
+// Private Owner-side inventory for the archive transaction. This returns the
+// exact allowlisted file rows only after every regular-file, hardlink, stable
+// byte, manifest and Host digest check has passed. No path is caller-selectable.
+export function inspect7735StageArchiveEvidence({io=fs}={}){
+ try{return safelyInspect(io,true);}catch{return fail('STAGE_CONTENT_OR_PIN_UNVERIFIED');}
 }
