@@ -158,7 +158,7 @@ export function inspect7735OriginalCasReadonly({readBytes=readFixedReadonlyBytes
    raw=Buffer.from(packageData?.manifestRawBase64??'','base64');
    manifest=JSON.parse(raw.toString('utf8'));
    if(raw.length===0||raw.toString('base64')!==packageData.manifestRawBase64)throw Error();
-   key=effectKeyFor(packageData?.issue,manifest);
+   key=effectKeyFor(packageData?.issue,raw);
   }catch{key=null;}
   const originalHash=idHash(ORIGINAL),successorHash=idHash(SUCCESSOR);
   const effectKey=key??'0'.repeat(64);
