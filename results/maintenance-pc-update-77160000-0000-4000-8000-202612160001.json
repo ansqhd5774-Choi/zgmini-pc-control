@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-77160000-0000-4000-8000-202612160001",
+  "targetControllerSha": "9e5e8f419a95cc72c088cf48ff709626cca69e6c",
+  "status": "BLOCKED",
+  "code": "DRAIN_WAIT_TIMEOUT",
+  "lastPass": "BLOCKED",
+  "firstFail": "INTAKE_PAUSED",
+  "actualControllerSha": "0d335722bb1d86dafeea886ff951df2236ec5c2b",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": true
+}
