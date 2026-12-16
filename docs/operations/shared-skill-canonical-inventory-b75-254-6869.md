@@ -2669,3 +2669,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 740/1309.
 - [Batch496 상세 원장](./shared-skill-new-paths-batch496-6869.md).
 - Development lifecycle, earnings BEA archives/BLS cohort, employment R6 candidate/collection/integration fixtures. Partial static review and live data/measurement/publication boundaries recorded. Tests executed 0.
+
+## 최신 집계 — Batch497
+
+- 전체 2940, MJS 2924, 비-MJS 16, Controller 748, Product 2192.
+- MJS 2924/3,485 = 83.90%, 잔여 561. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA verified.
+- Product 2176/2176, Controller 748/1309.
+- [Batch497 상세 원장](./shared-skill-new-paths-batch497-6869.md).
+- R6 host CAS/raw-run/WAL/Windows timeout, ER1 B contract/publisher/glue/selective pin fixtures. Partial static review and live host/SQLite/OAuth/D1 authority boundaries recorded. Tests executed 0.
