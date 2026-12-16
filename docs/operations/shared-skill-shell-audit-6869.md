@@ -73,3 +73,20 @@ New fixed blob matches 8/8, full bodies retrieved, selected comments and keyword
 New fixed blob matches 8/8, full returned bodies statically reviewed 8/8, no tests or operations executed. Reuse candidates are bounded input mode validation, approved runtime checks, exit propagation, isolated source validation and uncertain-effect stop; not the historical approval gates, fixed production paths, or publication wrappers themselves. Fixed log filenames may overwrite or collide; full task/log output needs sanitization review before generic reuse. These are design candidates, not proven runtime defects. Preserve retired Iran schedule policy; no restoration or execution authorized.
 
 Product CMD 33/57; Controller historical shell 14/19; combined shell evidence coverage 47/76 (61.84%), remaining 29 (24 CMD, 5 VBS). MJS 3485/3485; combined scoped coverage 3532/3561 (99.19%). This is source evidence coverage, not overall project or semantic effect certification. Next Batch571: remaining Product CMD in fixed order and Controller VBS.
+
+## Batch571 — eight Product CMD full-body static reviews
+
+| Product path | Fixed blob SHA | Static classification |
+|---|---|---|
+| scripts/pc-writer/BIOTECH_R7_SETUP.cmd | 14e9d08276c4e1ab3fb43067a4ccf0dd416c3de2 | restricted multistage source installation, collection/publication and task registration; per-stage stop codes, no wrapper-level rollback evidenced |
+| scripts/pc-writer/BIOTECH_R8_AUTH_BRIDGE.cmd | 7b359c1c2a1effb05de9afade0b0e2a4c7269299 | restricted authorization bridge apply wrapper; not generic skill |
+| scripts/pc-writer/BIOTECH_R8_CONNECT.cmd | b9da1fdb648730106b4c7e725ef03f17718978be | domain connection apply wrapper; existence checks and exit propagation |
+| scripts/pc-writer/BIOTECH_R8_PARQUET_FIX.cmd | 95b25d67b95710c0871690e089900bcd5ac36c68 | domain repair apply wrapper; runtime existence check; no explicit callee existence check |
+| scripts/pc-writer/BIOTECH_R8_SCHEDULED.cmd | 6669f2103a0c040d43d65afc0418f50cfad2b0b3 | scheduled collection/publication; structurally similar to R7 with versioned source path and log; distinct scope retained |
+| scripts/pc-writer/BIOTECH_SHADOW_R5.cmd | 3277a24d7d36ab747c5cfe659ce57af4fa24ec38 | domain shadow-save wrapper; local effect not read-only by default |
+| scripts/pc-writer/EARNINGS_BEA_UNIT_PROFIT_R1_APPLY.cmd | 0c347608e2f6d6aa241f48e9806c64745f2c16cd | restricted D1 write launcher; approved runtime, runner and operational-root presence checks |
+| scripts/pc-writer/EARNINGS_BEA_UNIT_PROFIT_R1_PREFLIGHT.cmd | e24ebf105c306ce4a858e01fb86851f87e64690a | domain dry-run wrapper; local candidate discovery, pinned remote fallback, bounded download timeout, temporary cleanup; selected local candidate and downloaded bytes not independently hash-verified in wrapper |
+
+New fixed blob matches 8/8; full returned CMD bodies statically reviewed 8/8. Reuse candidates: fixed stage exit codes, runtime/source presence checks, exit propagation, bounded source retrieval and temporary-workspace lifecycle. R7/R8 scheduled wrappers and R5/R6 save wrappers show structural duplication, not interchangeable execution authority. Design review candidates: stage-level reconciliation for partial setup effects, source verification parity for local and downloaded fallback, fixed log overwrite/concurrency, cleanup outcome handling. Findings concern the wrapper only, not proven callee defects. No change to authorization, scheduler, source installation, publishing, or operational files. Tests executed 0.
+
+Product CMD 41/57; Controller historical shell 14/19; combined shell evidence coverage 55/76 (72.37%), remaining 21 (16 CMD, 5 VBS). MJS 3485/3485; combined scoped evidence coverage 3540/3561 (99.41%). Historical source-record coverage is not runtime certification or overall project completion. Next Batch572: next outstanding Product CMD bodies, then Controller VBS.
