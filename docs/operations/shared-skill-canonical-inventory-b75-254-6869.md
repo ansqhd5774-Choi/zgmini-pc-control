@@ -2349,3 +2349,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 420/1309.
 - [Batch456 상세 원장](./shared-skill-new-paths-batch456-6869.md).
 - Batch455 table separators repaired (8 rows); count unchanged by repair. Stage effects and readback evidence limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch457
+
+- 전체 2620, MJS 2604, 비-MJS 16, Controller 428, Product 2192.
+- MJS 2604/3,485 = 74.72%, 잔여 881. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 428/1309.
+- [Batch457 상세 원장](./shared-skill-new-paths-batch457-6869.md).
+- Historical input audit, material/metadata delta, immutable preview and single-attempt CAS. Reservation uncertainty, equality and injected adapter limitations recorded. Tests executed 0.
