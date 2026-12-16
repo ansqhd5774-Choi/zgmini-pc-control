@@ -333,7 +333,7 @@ export async function execute7735OwnerArchive({
  if(platform!=='win32'||String(host).toUpperCase()!=='PC'||
   environment?.GITHUB_ACTIONS||environment?.RUNNER_NAME||environment?.GITHUB_RUN_ID)
   return fail('ARCHIVE_DESKTOP_OWNER_ONLY');
- try{verifyRecoveryOperator(0,{sourceDesktopAncestry:true});}
+ try{verifyDesktopOwner();}
  catch{return fail('ARCHIVE_OWNER_ATTESTATION_UNVERIFIED');}
  try{
   const sourceSha=verifyCheckout();
@@ -360,7 +360,7 @@ export async function execute7735OwnerArchive({
   };
   const verifyLiveCas=phase=>{
    try{
-    verifyRecoveryOperator(0,{sourceDesktopAncestry:true});
+    verifyDesktopOwner();
     need(verifyCheckout()===sourceSha,'ARCHIVE_SOURCE_HEAD_CHANGED');
     need(verifyApproval(dynamicApproval),'ARCHIVE_APPROVAL_READBACK_CHANGED');
     const currentProtection=protectedSnapshot();
@@ -482,7 +482,7 @@ export async function prepare7735OwnerArchive({
  if(platform!=='win32'||String(host).toUpperCase()!=='PC'||
   environment?.GITHUB_ACTIONS||environment?.RUNNER_NAME||environment?.GITHUB_RUN_ID)
   return fail('ARCHIVE_DESKTOP_OWNER_ONLY');
- try{verifyRecoveryOperator(0,{sourceDesktopAncestry:true});}
+ try{verifyDesktopOwner();}
  catch{return fail('ARCHIVE_OWNER_ATTESTATION_UNVERIFIED');}
  try{
   const sourceSha=verifyCheckout();
