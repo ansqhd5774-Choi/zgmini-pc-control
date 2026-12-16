@@ -177,3 +177,17 @@
 - [ ] Map SEC 2 / Federal Reserve 2 historic route failures to exact request/time/owner and verify retained recovery evidence. Keep route failures UNKNOWN until exact evidence exists.
 
 **No provider retry, forced collection, alert deletion, schedule change, DB/D1 mutation or operational install is authorized by this checklist.** Provider remains 4/5; overall 20/35 = 57.1%.
+
+
+## 2026-12-16 — Controller projection install candidate prepared
+
+- [x] Reconfirm actual installed Controller SHA from a fresh post-#7665 A: `0d335722bb1d86dafeea886ff951df2236ec5c2b`.
+- [x] Build exact direct-child selective candidate `b7fc2abb0244f87d23687dee1ef81ff7e846633c` from that SHA.
+- [x] Verify 1 ahead / 0 behind and exactly one file `controller/core-source-context.mjs` changed (+53/-0); no Controller config/operation registry or Task/schedule change.
+- [x] Verify candidate file blob equals current Main blob `0c82a6986035451fd87d07754efbfb8bc8ad3fc6`; its Runner and Provider projection code passed the exact Main tests on #7709/#7717 (five workflows on the #7717 head).
+- [x] Close temporary preimage inspection PR #7720 unmerged and retain the candidate branch.
+- [ ] Obtain separate explicit B authorization for this exact one-file Controller update. Do not reuse #7706 (Watchdog-only; protects all 19 CAS modules).
+- [ ] After authorization only: generate the exact manifest/selective pin, verify source/manifest/file SHA parity and backup/rollback, acquire the existing maintenance lease and submit one B request.
+- [ ] After B terminal result: verify target=actual, protected state, Workflow/report upload, run independent postcheck, then one fresh read-only A to confirm Runner process/task fields and Provider public host/status/counters reach the full technical envelope.
+
+**No B installation request has been submitted.** No provider retry, DB/D1, Task/schedule, Alert/UI or production data effects. Overall remains 20/35 = 57.1%.
