@@ -22,7 +22,19 @@ function sample(){
     backlog:{file:'PRESENT',openWindows:0},lease:{directory:'ABSENT'}}},
   stage:{status:'OBSERVED',sourcePinned:true,stageFileCount:140,
    stageTreeSha256:STAGE,stageHostSha256:HOST},
-  backlog:{status:'OBSERVED',closedWindows:1,replayCount:0,backlogSha256:BACKLOG}
+  backlog:{status:'OBSERVED',closedWindows:1,replayCount:0,backlogSha256:BACKLOG},
+  originalCas:{
+   schema:'ZGMINI_7735_ORIGINAL_CAS_CONTENT_A_V1',
+   status:'OBSERVED',code:'ORIGINAL_B_EFFECT_AND_BACKLOG_BYTES_READONLY_VERIFIED',
+   approvedPackage:{status:'MATCHED',manifestSha256:'93cfc22e4bc7685045854a4b501361bdd602da4c231d2d44c62490bab111a2d2',allowFileCount:3},
+   requestLedger:{status:'MATCHED',issueNumber:7726,terminalStatus:'BLOCKED'},
+   effectClaim:{status:'MATCHED',sha256:'e'.repeat(64),effectKeySha256:'f'.repeat(64)},
+   backlog:{status:'OBSERVED',sha256:BACKLOG,closedWindows:1,replayCount:0},
+   host:{status:'MATCHED',hostMetadataMatchesOriginal:true,sha256:'a'.repeat(64)},
+   successor:{requestLedger:'ABSENT',effectClaim:'ABSENT'},
+   archiveAuthorized:false,executionAuthorized:false,recoveryEligible:false,
+   operationalWrites:0,providerCalls:0,d1Writes:0
+  }
  };
 }
 test('exact historical evidence is nonauthorizing and private data is not exposed',()=>{
@@ -31,6 +43,7 @@ test('exact historical evidence is nonauthorizing and private data is not expose
  assert.equal(o.archiveAuthorized,false);
  assert.equal(o.executeAuthorized,false);
  assert.equal(o.operationalWrites,0);
+ assert.equal(o.originalEffectClaimPinned,true);
  assert.doesNotMatch(JSON.stringify(o),/NEVER_REVEAL|StageTree|sha256|privateToken/);
 });
 test('rejects mismatched original phase, stage, backlog, and live lock',()=>{
@@ -50,11 +63,24 @@ test('rejects mismatched original phase, stage, backlog, and live lock',()=>{
   x=>x.stage.stageHostSha256='f'.repeat(64),
   x=>x.backlog.replayCount=1,
   x=>x.backlog.backlogSha256='f'.repeat(64),
+  x=>x.originalCas.effectClaim.status='UNVERIFIED',
+  x=>x.originalCas.effectClaim.effectKeySha256='bad',
+  x=>x.originalCas.successor.effectClaim='MATCHED',
+  x=>x.originalCas.approvedPackage.manifestSha256='bad',
+  x=>x.originalCas.archiveAuthorized=true,
+  x=>x.originalCas.operationalWrites=1,
  ];
  for(const mutate of cases){const x=sample();mutate(x);
   const y=project7735OwnerPrepare(x);assert.equal(y.status,'BLOCKED');
   assert.equal(y.archiveAuthorized,false);}
 });
+test('missing or unverified original Effect Claim blocks Owner prepare',()=>{
+ const x=sample();x.originalCas.effectClaim.status='UNVERIFIED';
+ const y=project7735OwnerPrepare(x);assert.equal(y.status,'BLOCKED');
+ assert.equal(y.code,'ORIGINAL_EFFECT_CLAIM_OR_CAS_UNVERIFIED');
+ assert.equal(y.archiveAuthorized,false);assert.equal(y.executeAuthorized,false);
+});
+
 test('GitHub Actions and non-Windows / wrong host cannot call protected Owner readers',async()=>{
  for(const spec of [
   {platform:'linux',host:'PC',environment:{}},
@@ -80,9 +106,10 @@ test('verified owner calls all fixed readers in order, but never writes',async()
   verifyOwner:()=>order.push('owner'),
   readRecovery:id=>{assert.equal(id,ID);order.push('recovery');return s.recovery;},
   readStage:()=>{order.push('stage');return s.stage;},
-  readBacklog:()=>{order.push('backlog');return s.backlog;}});
+  readBacklog:()=>{order.push('backlog');return s.backlog;},
+  readOriginalCas:()=>{order.push('originalCas');return s.originalCas;}});
  assert.equal(o.status,'EVIDENCE_READY');
- assert.deepEqual(order,['owner','recovery','stage','backlog']);
+ assert.deepEqual(order,['owner','recovery','stage','backlog','originalCas']);
 });
 test('exception and non-prepare flags fail closed',async()=>{
  assert.equal((await main(['--execute'])).code,'PREPARE_ONLY');
