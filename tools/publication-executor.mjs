@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawn,execFileSync,spawnSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {admitPublication} from './publication-preflight.mjs';
+import {admitPublication,admitPublicQfrPublication} from './publication-preflight.mjs';
 import {parseBeaMfgResult} from './publication-bea-mfg-result.mjs';
 import {CONTROL_REPOSITORY,sha256,validateSourceCheckpoints,
   validatePublisherFileDigests,validatePublicationReadback,
@@ -382,7 +382,9 @@ async function uploadReport(issue,report){
 }
 
 async function execute(){
-  const {validated,event}=await admitPublication();
+  const admission=process.env.ZGMINI_PUBLICATION_PUBLIC_QFR_ONLY==='1'
+    ?admitPublicQfrPublication:admitPublication;
+  const {validated,event}=await admission();
   const {request,invocation}=validated;
   let report={schema:'ZGMINI_PC_PUBLICATION_RESULT_V1',requestId:request.requestId,
     operation:request.operation,issueNumber:event.issue.number,
@@ -446,6 +448,10 @@ async function execute(){
     const mfgPin=mfg?parseBeaMfgResult(preflightEvidence,{phase:'PREFLIGHT',
       expectedSha:invocation.sourceSha256}):null;
     const qfrPin=qfr?validateQfrStoredPreflight(preflightEvidence,invocation.snapshotKey):null;
+    if(qfr&&(qfrPin.rawZipSha256!==validated.approval.qfrSource.rawZipSha256
+      ||qfrPin.sourceVersion!==validated.approval.qfrSource.sourceVersion
+      ||qfrPin.sourceStoredAt!==Number(validated.approval.qfrSource.sourceStoredAt)))
+      throw Error('PUBLICATION_QFR_APPROVED_SOURCE_MISMATCH');
     const servicePin=service?validateWpsfd42ServicePreflight(preflightEvidence,invocation.snapshotKey):null;
     if(bea)validateBeaStoredPreflight(preflightEvidence,invocation.sourceSha256,
       {native,expectedKey:invocation.snapshotKey});
