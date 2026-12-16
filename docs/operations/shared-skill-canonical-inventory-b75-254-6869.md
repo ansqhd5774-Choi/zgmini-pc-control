@@ -3085,3 +3085,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1156/1309.
 - [Batch548 상세 원장](./shared-skill-new-paths-batch548-6869.md).
 - Orphan six B admission/parser/source receiver, birth and installed CAS observation, graceful coordinator and source journal. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch549
+
+- 전체 3356, MJS 3340, 비-MJS 16, Controller 1164, Product 2192.
+- MJS 3340/3,485 = 95.84%, 잔여 145. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1164/1309.
+- [Batch549 상세 원장](./shared-skill-new-paths-batch549-6869.md).
+- Orphan binary/signal/crosscheck/temp writer, W03 collection time and D1 seed. Prior import findings retained; tests executed 0.
