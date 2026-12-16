@@ -98,6 +98,6 @@ test('R4 executor is fixed to one QFR dry-run and cannot call the D1 apply path'
  const source=fs.readFileSync(new URL('./execute.mjs',import.meta.url),'utf8');
  assert.match(source,/PRODUCT_SHA='de5bfda89812d1b75e9112c68e81d23dafa3d9d2'/);
  assert.match(source,/EARNINGS_CENSUS_QFR_R4_D1_ONCE\.mjs/);
- assert.match(source,/\['--dry-run'\]/);
+ assert.match(source,/\,\s*'--dry-run'\]/);
  assert.doesNotMatch(source,/--apply|confirm-census-qfr-d1-write|client\(/);
 });
