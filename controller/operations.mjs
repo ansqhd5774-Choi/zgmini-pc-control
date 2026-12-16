@@ -22,6 +22,7 @@ import {inspectEarningsQfrSnapshot} from './earnings-qfr-snapshot-readonly.mjs';
 import {inspectSecDirectoryD1Readback} from './sec-directory-d1-readback-readonly.mjs';
 import {inspectConsumptionR5D1Api} from './consumption-r5-d1-api-readback-readonly.mjs';
 import {inspectW05CloudflareActive} from './w05-cloudflare-deployment-readonly.mjs';
+import {inspectW05BuildActiveParity} from './w05-build-active-version-parity.mjs';
 import {inspectW05CloudflareRum} from './w05-cloudflare-rum-readonly.mjs';
 import {inspectInflation7D1Readback} from './inflation7-d1-readback-readonly.mjs';
 import {inspectInflation19D1Readback} from './inflation19-d1-readback-readonly.mjs';
@@ -758,6 +759,7 @@ export async function runOperation(request,context){
  if(request.operation==='sec-directory-d1-readback-readonly')return await inspectSecDirectoryD1Readback(dataRoot);
  if(request.operation==='consumption-r5-d1-api-readback-readonly')return await inspectConsumptionR5D1Api(dataRoot);
  if(request.operation==='w05-cloudflare-deployment-readonly')return await inspectW05CloudflareActive(dataRoot);
+ if(request.operation==='w05-cloudflare-build-active-parity-readonly')return await inspectW05BuildActiveParity(dataRoot,request.sourceSha);
  if(request.operation==='w05-cloudflare-rum-readonly')return await inspectW05CloudflareRum(dataRoot);
  if(request.operation==='inflation7-d1-readback-readonly')return inspectInflation7D1Readback(dataRoot);
  if(request.operation==='inflation19-d1-readback-readonly')return inspectInflation19D1Readback(dataRoot);
