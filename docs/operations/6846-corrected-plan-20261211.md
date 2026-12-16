@@ -1,4 +1,4 @@
-# #6846 정정 계획 R3-12 — 2026-12-16 KST
+# #6846 정정 계획 R3-13 — 2026-12-16 KST
 
 > R3-03을 대체하는 최신 총괄 계획이다. 과거 계획·실행 기록·원자료는 보존한다. 상위 #6846은 2026-12-12 CLOSED이나 후속 #6876, zgmini#2269은 OPEN이다. PR #7630/#7631/#7640은 Main MERGED, #7642 Controller B 및 #7647 postcheck는 PASS, #7649는 Native mode에서 Legacy proof N/A로 분류됐다. 부모 종료를 전체 완료로 해석하지 않는다.
 >
@@ -175,3 +175,23 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - Preserve the historic 4 FAILED route records and their request/time evidence. No provider retry, alert deletion, forced collection, schedule or DB/D1 mutation.
 
 **Score unchanged:** Provider/HTTP remains 4/5, G5 OPEN. Overall remains **20/35 = 57.1%**.
+
+
+## 14. 2026-12-16 Controller projection selective candidate — exact installed preimage
+
+### Candidate prepared; not installed
+- Latest installed Controller execution SHA confirmed by provider A #7714: `0d335722bb1d86dafeea886ff951df2236ec5c2b`.
+- Preserved candidate branch: `codex/6846-controller-evidence-projection-0d335-20261216`.
+- Candidate commit: `b7fc2abb0244f87d23687dee1ef81ff7e846633c`, direct child of the exact installed SHA (1 ahead / 0 behind).
+- Exact tree delta: one modified path only, `controller/core-source-context.mjs` (+53 / -0). No config/operation registry/Task/schedule or other Controller file changed.
+- Candidate file Git Blob matches Main's `0c82a6986035451fd87d07754efbfb8bc8ad3fc6`, which contains the source correction already tested and merged by #7717. It combines the previously Main-validated Runner process/task allowlist, the Provider public host/status/count projection and fixed technical stage handling.
+- Temporary preimage-based PR #7720 was closed unmerged; it was for exact source-delta inspection only and is not a Main integration PR. Candidate branch is retained.
+- Parent checkpoint: [#6846 candidate/preimage record](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846#issuecomment-7762758869).
+
+### Required before any installation
+- Do not create or submit a Controller B request from this candidate until a separate explicit B scope approval exists, including exact manifest/pin, source/file hashes, original CAS, backup/rollback, lease and postcheck.
+- Existing #7706 is Watchdog-only and protects the 19 CAS module bytes; it is not approval for this Controller projection file.
+- After approval, only the single allowlisted Controller path may be updated from this exact installed preimage; then independently read back actual SHA/protected state/report and perform a new read-only A for process/service/task and Provider evidence.
+- No deployment, Provider call, DB/D1 write, Task/schedule, Alert/UI, history or production data change has occurred.
+
+**Progress remains:** Runner 06 4/5 with G5 UNKNOWN; Provider 4/5 with G5 OPEN; overall **20/35 = 57.1%**.
