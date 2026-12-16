@@ -1370,6 +1370,179 @@
         "typicalNext": [],
         "replaces": null
       }
+    },
+    {
+      "effectClass": "READ_ONLY",
+      "idempotent": true,
+      "requiresApproval": false,
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Re-read existing result once; no new operational request or replay."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      },
+      "id": "PC-RUNNER-STATUS-R1",
+      "name": "전용 Runner 상태 원장 조회",
+      "category": "PC",
+      "purpose": "기존 maintenance-full-status-readonly 결과의 전용 6석 online/busy 확인",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "tools/pc-process-inventory-readonly.mjs",
+        "entry": "sanitizeDedicatedRunnerEvidence / sanitizeMaintenanceStatus",
+        "commit": "acbae5bb9cb4031c332446d16eccf4e911d4ad10"
+      },
+      "inputs": {
+        "resultPath": "existing approved operating inventory result path",
+        "observationWindow": "incident-specific freshness"
+      },
+      "outputs": {
+        "queryState": "string",
+        "allSixOnline": "boolean|null",
+        "returnedRowCount": "number",
+        "runners": "bounded name/status/busy rows",
+        "observedAtUtc": "ISO timestamp"
+      },
+      "runCommand": "Existing authenticated GitHub file read of exact results/pc-process-inventory-<run>-<attempt>-operating.json; inspect maintenance.dedicatedRunnerEvidence",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": 1,
+        "dependencies": [
+          "existing authorized GitHub result read",
+          "existing maintenance-full-status-readonly result"
+        ],
+        "sourceBlob": "8b3e2c4b5791adecdecdf39bc005849768b2f397",
+        "scope": "Receipt read only; source pin is inspected reader/projection reference, not exact historical producer certification. Direct actions/runners endpoint unsupported in current connector; no new PC request authorized."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/acbae5bb9cb4031c332446d16eccf4e911d4ad10/results/pc-process-inventory-49749810859-1-operating.json",
+        "evidenceNote": "Existing actual receipt directly read: 6 online, 2 busy at 08:06:38Z; producer exact version not yet reconciled, no fresh query."
+      }
+    },
+    {
+      "effectClass": "READ_ONLY",
+      "idempotent": true,
+      "requiresApproval": false,
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Re-read existing result once; no new operational request or replay."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      },
+      "id": "MON-BLOCKED-CHECK-R1",
+      "name": "기존 유지보수 차단 영수증 조회",
+      "category": "MON",
+      "purpose": "정확한 기존 요청의 terminal status/code와 후속 이력 구분",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "tools/update.mjs",
+        "entry": "waitForDrain (L1621–1645); existing maintenance result contract",
+        "commit": "acbae5bb9cb4031c332446d16eccf4e911d4ad10"
+      },
+      "inputs": {
+        "requestId": "existing maintenance request ID",
+        "resultPath": "existing exact JSON path",
+        "incidentWindow": "requested observation scope"
+      },
+      "outputs": {
+        "status": "string",
+        "code": "string",
+        "firstFail": "string|null",
+        "lastPass": "string|null",
+        "actualControllerSha": "string|null",
+        "targetControllerSha": "string|null",
+        "protectedStateUnchanged": "boolean|null",
+        "workflowEnabled": "boolean|null"
+      },
+      "runCommand": "Existing authenticated GitHub file read of results/maintenance-<requestId>.json and corresponding issue result; compare identity and terminal fields",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing maintenance result and exact issue"
+        ],
+        "scope": "Historical receipt only, not current lease or root cause; no new B or maintenance effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7726#issuecomment-7763337638",
+        "evidenceNote": "Original BLOCKED/DRAIN_WAIT_TIMEOUT JSON directly read; subsequent #7807 installation and #7813 postcheck succeeded per existing closure. Exact producer/source and TXT comparison pending."
+      }
+    },
+    {
+      "effectClass": "READ_ONLY",
+      "idempotent": true,
+      "requiresApproval": false,
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Re-read existing result once; no new operational request or replay."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      },
+      "id": "MON-PROVIDER-HEALTH-R1",
+      "name": "공급자 기능별 공개 집계 조회",
+      "category": "MON",
+      "purpose": "기존 공개 API의 기능별 API/HTTP 정상·부분·장애·미확인 수와 관측시각 확인",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini",
+        "path": "worker/api-connection-health.mjs",
+        "entry": "summarizeFunctionalConnectionCounts",
+        "commit": "39ee397f725a2f7e729efcf22624fed114365e9f"
+      },
+      "inputs": {
+        "url": "https://zgmini.kr/api/api-connection-health"
+      },
+      "outputs": {
+        "functional": "inventoryComplete, source, observedAt, api/http {normal,failed,partial,unknown,total} or absent"
+      },
+      "runCommand": "HTTP GET https://zgmini.kr/api/api-connection-health (existing public read-only route)",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": 0,
+        "dependencies": [
+          "existing public API"
+        ],
+        "sourceBlob": "9b1138ae9c14c7f39fe09a20126d8d57d5eb226f",
+        "scope": "Functional only; source age <=2h per inspected code; missing/stale is UNKNOWN, never transport fallback or provider collection."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/acbae5bb9cb4031c332446d16eccf4e911d4ad10/results/provider-health-regression-recovery-20261209.json",
+        "evidenceNote": "Historical actual aggregate 14/14 and 22/22, PC/mobile PASS; exact Worker active version not established; no current GET performed."
+      }
     }
   ]
 }
