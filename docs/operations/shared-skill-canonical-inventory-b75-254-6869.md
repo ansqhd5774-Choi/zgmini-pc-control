@@ -2909,3 +2909,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 980/1309.
 - [Batch526 상세 원장](./shared-skill-new-paths-batch526-6869.md).
 - W03 GMH manual/private/public compatibility/saved score, paid private/source coverage and R179 guard/approval fixtures. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch527
+
+- 전체 3180, MJS 3164, 비-MJS 16, Controller 988, Product 2192.
+- MJS 3164/3,485 = 90.79%, 잔여 321. 신규 8개, 중복 0, two source SHA checks against fixed tree and direct returned-content equality 8/8.
+- Product 2176/2176, Controller 988/1309.
+- [Batch527 상세 원장](./shared-skill-new-paths-batch527-6869.md).
+- W03 R179/R47/R48/R51 and W04 archive/hook/source preparation fixtures. Prior import findings retained; tests executed 0.
