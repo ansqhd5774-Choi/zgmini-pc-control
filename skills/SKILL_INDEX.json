@@ -11,8 +11,8 @@
       "source": {
         "repo": "ansqhd5774-Choi/zgmini-pc-control",
         "path": "controller/operations.mjs",
-        "entry": "request.operation === 'source-audit' (L670–675)",
-        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        "entry": "request.operation === 'source-audit' (L48–53)",
+        "commit": "e38c6acd1643e284df157905ce77838298163dbc"
       },
       "effectClass": "READ_ONLY",
       "idempotent": false,
@@ -27,14 +27,16 @@
         "sourceSha": "40 lowercase hex; exact source identity"
       },
       "outputs": {
-        "status": "existing operation result status; not submission receipt",
+        "status": "PASS",
         "code": "SOURCE_COMMIT_READONLY_VERIFIED",
-        "detail": "sourceSha: string; changedFileCount: number|null; executedCandidateCode: false"
+        "sourceSha": "40 lowercase hex",
+        "changedFileCount": "number|null; response files length only",
+        "executedCandidateCode": "false"
       },
       "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
       "constraints": {
         "timeoutSec": 60,
-        "githubApiCalls": null,
+        "githubApiCalls": 2,
         "dependencies": [
           "existing authenticated pc-job route",
           "installed compatible Controller and existing policy",
@@ -42,26 +44,29 @@
         ],
         "resource": "light",
         "operationId": "source-audit",
-        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "sourceBlob": "c8b2c192e4bde2390b2627561f175fb50c298a24",
         "installedCompatibility": "UNKNOWN",
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
-        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
-        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+        "executionNote": "Existing current authorized route only; historical source reference is not a request to install or execute old Controller. Verify relevant installed compatibility before applying to current environment; no new gate.",
+        "outputNote": "Exact successful result payload: status PASS, code SOURCE_COMMIT_READONLY_VERIFIED, sourceSha, changedFileCount number|null (response page only; not total PR files), executedCandidateCode false. Transport envelope separate.",
+        "githubApiCallsScope": "Operation body only; request intake, transport and result readback excluded."
       },
       "failureRecovery": {
         "retryableErrors": [],
         "maxRetries": 0,
         "nonRetryableErrors": [
+          "SOURCE_SHA_MISMATCH",
+          "SOURCE_BRANCH_HEAD_CHANGED",
           "POLICY_BLOCKED",
           "LOGIC_OR_ENV_ERROR"
         ],
-        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+        "fallback": "SOURCE_COMMIT_LOOKUP_FAILED / SOURCE_BRANCH_LOOKUP_FAILED: classify HTTP/network cause first; reconcile original receipt; no duplicate submission. Source mismatch requires correct intended identity, not retry."
       },
       "verification": {
-        "status": "CANDIDATE",
+        "status": "PROD_VERIFIED",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/113#issuecomment-6602437136",
-        "evidenceNote": "Historical JSON/TXT scalar pair matches. Six-line dispatcher branch identical at pinned source; surrounding file differs. Dependency and installed-version compatibility not certified.",
+        "evidenceNote": "Historical actual production success applies to exact executed source commit only (2026-11-03, #113, 4.434s). Registered source deliberately pinned to actualExecutionSha, not a rollback or deployment instruction. Pinned 2026-12-12 comparison is static compatibility evidence only; installed/current route compatibility remains UNKNOWN.",
         "historicalReview": {
           "checkedDate": "2026-12-16",
           "receiptPair": {
@@ -72,8 +77,18 @@
             "scalarComparison": "MATCH"
           },
           "actualExecutionSha": "e38c6acd1643e284df157905ce77838298163dbc",
-          "registeredSourceCompatibility": "UNVERIFIED",
-          "status": "HISTORICAL_SCOPE_ONLY"
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION"
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "checks": {
+            "branchEqual": true,
+            "needEqual": true,
+            "registryEqual": true,
+            "sourceRepositoryEqual": true
+          },
+          "scope": "source-audit branch, need helper, registry entry, source repository and reviewed seven-field request contract; not entire runtime or installed version"
         }
       },
       "composition": {
