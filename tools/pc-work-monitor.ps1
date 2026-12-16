@@ -189,7 +189,9 @@ function Get-ZgMaintenanceProcessState($Record,$RawProcesses,[string]$MonitorRoo
     if ($Matches.Count -ne 1) { return 'UNVERIFIED' }
     $P=$Matches[0]
     $At=[DateTimeOffset]::MinValue
-    if (!$P.CreationDate -or ![DateTimeOffset]::TryParse([string]$Record.at,[ref]$At)) { return 'UNVERIFIED' }
+    if (!$P.CreationDate) { return 'UNVERIFIED' }
+    if ($Record.at -is [datetime] -or $Record.at -is [DateTimeOffset]) { $At=[DateTimeOffset]$Record.at }
+    elseif (![DateTimeOffset]::TryParse([string]$Record.at,[ref]$At)) { return 'UNVERIFIED' }
     $Expected=(Join-Path $MonitorRoot 'automation\pc-maintenance\tools\maintenance-agent.mjs').ToLowerInvariant()
     if ($P.Name -ne 'node.exe' -or ([datetime]$P.CreationDate).ToUniversalTime() -gt $At.UtcDateTime -or
         @((Get-MonitorActionPaths ([string]$P.CommandLine))) -notcontains $Expected) { return 'IDENTITY_MISMATCH' }
