@@ -1658,6 +1658,87 @@
         "typicalNext": [],
         "replaces": null
       }
+    },
+    {
+      "id": "CF-W05-VERSION-PARITY-R1",
+      "name": "Cloudflare 빌드·활성 버전 동일성 검증",
+      "category": "CF",
+      "purpose": "기존 승인 W05 A급 경로로 GitHub 공식 build와 활성 Worker 버전 귀속 대조",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/w05-build-active-version-parity.mjs",
+        "entry": "inspectW05BuildActiveParity",
+        "commit": "29e4c7bb418c8e424b5738afb431c0df91f011e9"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "ZGMINI_PC_JOB_V1",
+        "requestId": "unique authorized request",
+        "chatId": "existing chat identity",
+        "operation": "w05-cloudflare-build-active-parity-readonly",
+        "sourceRepository": "ansqhd5774-Choi/zgmini",
+        "sourceBranch": "validated branch",
+        "sourceSha": "exact 40hex target"
+      },
+      "outputs": {
+        "status": "PASS or STATE_UNKNOWN",
+        "code": "existing diagnostic code",
+        "buildActiveVersionMatch": "boolean; false on UNKNOWN is not proven mismatch",
+        "sourceShaVerified": "boolean",
+        "cloudflareBuildActive": "safe projection of comparisonOutcome, verificationReason, sourceShaAttested, operationalVersionParityAttested"
+      },
+      "runCommand": "Existing authorized pc-job route; no new submission under #6869 design scope",
+      "constraints": {
+        "timeoutSec": 90,
+        "githubApiCalls": null,
+        "dependencies": [
+          "installed compatible allowlisted Controller",
+          "existing official W05 OAuth route"
+        ],
+        "resource": "light",
+        "sourceBlob": "1edc7447ce6c60300d7f08ff919584b7612f812d",
+        "scope": "No arbitrary URL/token, no Cloudflare writes, historical pin not installation instruction"
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "LOGIC_OR_ENV_ERROR",
+          "POLICY_BLOCKED"
+        ],
+        "fallback": "Reuse exact receipt; UNKNOWN remains UNKNOWN; existing parent #7716 owns investigation."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7838#issuecomment-7773299420",
+        "evidenceNote": "Two independent historical executions #7821 and #7838 returned STATE_UNKNOWN; reused receipts not counted. Structural MISMATCH is not attested actual parity mismatch. #7839 source fix merged, not installed proof.",
+        "historicalReview": {
+          "actualExecutionSha": "29e4c7bb418c8e424b5738afb431c0df91f011e9",
+          "receiptPair": {
+            "jsonBlob": "5057d2cc233499067884c4ee2de5612d9afa9d27",
+            "txtBlob": "f34685ccea48dd1510b29f9a5253dbc39dadbb97",
+            "scalarComparison": "MATCH"
+          },
+          "result": {
+            "status": "UNVERIFIED",
+            "comparisonOutcome": "MISMATCH",
+            "verificationReason": "STRUCTURAL_CANDIDATE_ONLY",
+            "sourceShaAttested": false,
+            "operationalVersionParityAttested": false
+          },
+          "priorIssue": 7821,
+          "followupPR": 7839,
+          "decision": "CANDIDATE_RETAINED"
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
     }
   ]
 }
