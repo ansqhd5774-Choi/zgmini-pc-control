@@ -311,8 +311,8 @@ function statusEvidence({ownerLockHeld=false,protectionBaseline}={}){
 }
 function expectedArchiveState(phase){
  const stage=['POST_STAGE','JOURNAL_STAGE_ARCHIVED','PRE_BACKLOG','BACKLOG_RENAME',
-  'POST_BACKLOG','JOURNAL_BACKLOG_ARCHIVED','JOURNAL_COMPLETE','FINAL'].includes(phase);
- const backlog=['POST_BACKLOG','JOURNAL_BACKLOG_ARCHIVED','JOURNAL_COMPLETE','FINAL'].includes(phase);
+  'POST_BACKLOG','JOURNAL_BACKLOG_ARCHIVED','JOURNAL_COMPLETE','FINAL','RELEASED'].includes(phase);
+ const backlog=['POST_BACKLOG','JOURNAL_BACKLOG_ARCHIVED','JOURNAL_COMPLETE','FINAL','RELEASED'].includes(phase);
  return {stage,backlog};
 }
 function hashPathStable(file,max=262144){
@@ -372,8 +372,11 @@ export async function execute7735OwnerArchive({
     const status=readMaintenanceRecoveryStatus(ID);
     need(status?.status==='STATUS'&&!status.installedReadbackCode&&
      !status.ledgerReadbackCode&&!status.lockReadbackCode&&!status.artifactReadbackCode&&
-     status.actualControllerSha===OLD&&status.installLock?.held===false&&
+     status.actualControllerSha===OLD&&
+     status.installLock?.held===!(phase==='ADMISSION'||phase==='RELEASED')&&
      status.installLock?.recoveryRequired===false&&
+     ((phase==='ADMISSION'||phase==='RELEASED')||
+      status.installLock?.ownerPid===process.pid)&&
      status.ledger?.requestId===ID&&status.ledger?.status==='BLOCKED'&&
      status.ledger?.phase==='BLOCKED'&&status.ledger?.code==='DRAIN_WAIT_TIMEOUT'&&
      status.ledger?.failureOperation==='waitForDrain'&&
