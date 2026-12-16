@@ -52,3 +52,47 @@ export function compareW05ActiveBuildSourceCandidate({
   reason:'STRUCTURAL_CANDIDATE_ONLY'
  });
 }
+
+// Invoke only inside the existing approved PC read path with its existing
+// credential; Cloudflare Builds may reject an OAuth credential lacking the
+// required user-owned permission. NEVER request or mint replacement tokens.
+export async function observeW05ActiveBuildSourceCandidate({
+ account,token,expectedSha,activeReport,normalizedGithubChecks,fetchImpl=fetch
+}={}){
+ if(!SHA.test(expectedSha??''))return unknown('SOURCE_SHA_INVALID');
+ if(!/^[0-9a-f]{32}$/.test(account??'')||
+    typeof token!=='string'||token.length<10)
+  return unknown('BUILDS_EXISTING_CREDENTIAL_UNVERIFIED');
+ const versions=activeReport?.activeVersions;
+ if(activeReport?.status!=='PASS'||
+    activeReport.code!=='CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED'||
+    activeReport.deploymentIdentityVerified!==true||
+    activeReport.domainVerified!==true||
+    !Array.isArray(versions)||versions.length!==1||
+    !UUID.test(versions[0]?.versionId??'')||versions[0].percentage!==100)
+  return unknown('ACTIVE_DEPLOYMENT_UNVERIFIED');
+ if(!Array.isArray(normalizedGithubChecks)||normalizedGithubChecks.length!==1)
+  return unknown('GITHUB_CHECK_UNVERIFIED');
+ if(typeof fetchImpl!=='function')return unknown('BUILDS_READER_UNAVAILABLE');
+ // The only endpoint used is a Cloudflare GET for the already verified live
+ // version. No arbitrary URL, worker, account, query parameters, or mutation.
+ const url='https://api.cloudflare.com/client/v4/accounts/'+account+
+  '/builds/builds?version_ids='+versions[0].versionId;
+ let response,payload;
+ try{
+  response=await fetchImpl(url,{
+   method:'GET',redirect:'error',cache:'no-store',
+   headers:{Authorization:'Bearer '+token,Accept:'application/json'},
+   signal:AbortSignal.timeout(12000)
+  });
+ }catch{return unknown('BUILDS_TRANSPORT_UNVERIFIED');}
+ if(response?.status!==200)return unknown(
+  [401,403].includes(response?.status)?
+   'BUILDS_EXISTING_CREDENTIAL_UNVERIFIED':'BUILDS_HTTP_UNVERIFIED');
+ try{payload=await response.json();}
+ catch{return unknown('BUILDS_JSON_UNVERIFIED');}
+ return compareW05ActiveBuildSourceCandidate({
+  expectedSha,activeReport,cloudflareBuildResponse:payload,
+  normalizedGithubChecks
+ });
+}
