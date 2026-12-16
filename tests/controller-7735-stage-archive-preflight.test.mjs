@@ -109,3 +109,15 @@ test('independent manifest, Stage tree, and host digests must match their own pi
   assert.equal(assess7735ArchivePreflight(c).status,'BLOCKED');
  }
 });
+
+test('only the exact newly acquired Owner lease is admitted during locked CAS',()=>{
+ const x=clean();x.local.installLockHeld=true;x.local.installLockOwnerVerified=true;
+ x.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};
+ assert.equal(assess7735ArchivePreflight(x).status,'BLOCKED');
+ assert.equal(assess7735ArchivePreflight(x,{ownerLockVerified:true}).status,'EVIDENCE_READY');
+ x.original.artifacts.lease.ownerFile='ABSENT';
+ assert.equal(assess7735ArchivePreflight(x,{ownerLockVerified:true}).status,'BLOCKED');
+ x.original.artifacts.lease.ownerFile='PRESENT';
+ x.original.artifacts.lease.recoveryMarker='PRESENT';
+ assert.equal(assess7735ArchivePreflight(x,{ownerLockVerified:true}).status,'BLOCKED');
+});
