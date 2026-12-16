@@ -1,4 +1,5 @@
 import {projectCoreSourcePublicSummary} from './core-source-context.mjs';
+import {validateIsolatedVerifyRequest} from './cline-development-isolated-verify.mjs';
 import {projectTechnicalEvidence,publicTechnicalCode} from './core-source-context.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
@@ -243,6 +244,8 @@ export function validateRequest(request,policy){
  const devExtra=['developmentManifestPath','developmentManifestSha256'];
  const corePublicationExtra=['coreCycleId','expectedNativeSourceSha'];
  const devScoped=request.operation==='cline-development-proposal';
+ const isolatedVerifyExtra=['allowedFiles','testFiles','proposal'];
+ const isolatedVerifyScoped=request.operation==='cline-development-isolated-verify';
  const corePublicationScoped=request.operation==='core-publication-failure-readonly'&&
   Object.keys(request).length===keys.length+corePublicationExtra.length&&
   corePublicationExtra.every(k=>Object.hasOwn(request,k));
@@ -260,12 +263,15 @@ export function validateRequest(request,policy){
  need(!(pit04&&pit0605)&&!(pit0605&&pit0408Private)
   &&(!pit0408Private||(pit04&&request.pit04Offset===0))
   &&Object.keys(request).length===keys.length+(scoped?extra.length:0)+(devScoped?devExtra.length:0)
+    +(isolatedVerifyScoped?isolatedVerifyExtra.length:0)
     +(corePublicationScoped?corePublicationExtra.length:0)
     +(pit04?1:0)+(pit0605?1:0)+(pit0408Private?1:0)
   &&keys.every(k=>Object.hasOwn(request,k))
   &&(!devScoped||devExtra.every(k=>Object.hasOwn(request,k)))
+  &&(!isolatedVerifyScoped||isolatedVerifyExtra.every(k=>Object.hasOwn(request,k)))
   &&(!corePublicationScoped||corePublicationExtra.every(k=>Object.hasOwn(request,k)))
   &&Object.keys(request).every(k=>keys.includes(k)||(scoped&&extra.includes(k))||(devScoped&&devExtra.includes(k))
+    ||(isolatedVerifyScoped&&isolatedVerifyExtra.includes(k))
     ||(corePublicationScoped&&corePublicationExtra.includes(k))
     ||(pit04&&k==='pit04Offset')||(pit0605&&k==='pit0605Raw')
     ||(pit0408Private&&k==='pit0408Private')),
@@ -305,6 +311,19 @@ export function validateRequest(request,policy){
    !request.sourceBranch.endsWith('.')&&
    !request.sourceBranch.endsWith('.lock'),
    'DEV_INTAKE_SOURCE');
+ }
+ if(isolatedVerifyScoped){
+  const v=validateIsolatedVerifyRequest({
+   schema:'ZGMINI_CLINE_ISOLATED_VERIFY_V1',
+   requestId:request.requestId,
+   sourceRepository:request.sourceRepository,
+   sourceSha:request.sourceSha,
+   targetBranch:request.sourceBranch,
+   allowedFiles:request.allowedFiles,
+   testFiles:request.testFiles,
+   proposal:request.proposal
+  });
+  need(v.status==='REQUEST_VALID',v.code);
  }
  need(request.schema==='ZGMINI_PC_JOB_V1','REQUEST_SCHEMA');
  need(/^[a-z0-9][a-z0-9-]{7,79}$/.test(request.requestId),'REQUEST_ID');
