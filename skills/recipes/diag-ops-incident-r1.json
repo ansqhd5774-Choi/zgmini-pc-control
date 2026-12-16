@@ -19,7 +19,7 @@
       "production recovery",
       "fresh GitHub six Runner connectivity without matching current evidence"
     ],
-    "note": "Partial implementation of R2 example C. Missing Runner connectivity, blocked-check and provider-health skills are not substituted by smoke or historical audit."
+    "note": "Partial R2 example C: existing dedicated Runner receipt is covered only within its observation window; fresh Runner connectivity is unverified. Blocked-check and provider-health remain CANDIDATE and are excluded from composition. Smoke and historical audit are not substitutes for connectivity."
   },
   "execution": {
     "enabled": false,
