@@ -3221,3 +3221,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1292/1309.
 - [Batch565 상세 원장](./shared-skill-new-paths-batch565-6869.md).
 - W04/W06 approval and quota fixtures, Windows adapter and guards. Prior findings retained; tests executed 0.
+
+## 최신 집계 — Batch566
+
+- 전체 3492, MJS 3476, 비-MJS 16, Controller 1300, Product 2192.
+- MJS 3476/3,485 = 99.74%, 잔여 9. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1300/1309.
+- [Batch566 상세 원장](./shared-skill-new-paths-batch566-6869.md).
+- Config B two-key patch, contract, installed R6 guard and proof-only modules/tests. Symlink test coverage candidate recorded. Prior findings retained; tests executed 0.
