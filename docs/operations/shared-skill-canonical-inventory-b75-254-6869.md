@@ -3021,3 +3021,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1092/1309.
 - [Batch540 상세 원장](./shared-skill-new-paths-batch540-6869.md).
 - Writer preimage, inflation source inventory and transport, Watchdog installation. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch541
+
+- 전체 3292, MJS 3276, 비-MJS 16, Controller 1100, Product 2192.
+- MJS 3276/3,485 = 94.00%, 잔여 209. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1100/1309.
+- [Batch541 상세 원장](./shared-skill-new-paths-batch541-6869.md).
+- Installation, maintenance apply/recovery/request, MarketParquet task retirement/report/source and KPI baseline. Prior import findings retained; tests executed 0.
