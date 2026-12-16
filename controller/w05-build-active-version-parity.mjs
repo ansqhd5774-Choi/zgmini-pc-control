@@ -89,6 +89,21 @@ export async function observeW05BuildActiveCandidate({
 export async function inspectW05BuildActiveParity(dataRoot,expectedSha,{
  githubFetch=fetch,cloudflareRead
 }={}){
+ // Installed A-grade default: resolve the actual live Version's Builds commit
+ // under existing PC source/OAuth guards, then query that commit's official
+ // GitHub Check. Injected readers retain the historical isolated test contract.
+ if(cloudflareRead===undefined&&githubFetch===fetch){
+  try{
+   const {inspectW05LiveBuildSource}=await import('./w05-build-source-readonly.mjs');
+   return await inspectW05LiveBuildSource(dataRoot,expectedSha);
+  }catch{
+   return Object.freeze({status:'STATE_UNKNOWN',
+    code:'CF_BUILD_ACTIVE_VERSION_UNVERIFIED',buildActiveVersionMatch:false,
+    comparisonOutcome:'UNKNOWN',verificationReason:'CLOUDFLARE_READ_UNVERIFIED',
+    sourceShaVerified:false,providerCalls:0,d1Writes:0,operationalWrites:0,
+    sqliteOpened:false});
+  }
+ }
  const read=cloudflareRead??(async()=>{
   const {inspectW05CloudflareActive}=await import('./w05-cloudflare-deployment-readonly.mjs');
   return inspectW05CloudflareActive(dataRoot);
@@ -96,11 +111,13 @@ export async function inspectW05BuildActiveParity(dataRoot,expectedSha,{
  const observed=await observeW05BuildActiveCandidate({
   expectedSha,githubFetch,cloudflareRead:read
  });
- const matched=observed.status==='MATCH';
+ // A structural candidate does not authenticate the check or deployment.
+ // Do not claim a verified MATCH or operational PASS until an independent
+ // source-and-deployment attestation exists in the approved PC read path.
  return Object.freeze({
-  status:matched?'PASS':'STATE_UNKNOWN',
-  code:matched?'CF_BUILD_ACTIVE_VERSION_MATCH_VERIFIED':'CF_BUILD_ACTIVE_VERSION_UNVERIFIED',
-  buildActiveVersionMatch:matched,
+  status:'STATE_UNKNOWN',
+  code:'CF_BUILD_ACTIVE_VERSION_UNVERIFIED',
+  buildActiveVersionMatch:false,
   comparisonOutcome:observed.status,
   verificationReason:observed.reason,
   sourceShaVerified:false,
