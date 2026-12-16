@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {compareReleaseInventory as compare} from './native-release-inventory-compare.mjs';
+const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const row=(path,sha256='a'.repeat(64))=>({path,sha256,size:1});
+const inventory=files=>({sourceSha:'b'.repeat(40),files,fileCount:files.length,inventorySha256:digest(files)});
+const local=files=>({...inventory(files),status:'PASS',scope:'NATIVE_RELEASE_MANIFEST_ONLY'});
+const remote=files=>({...inventory(files),complete:true});
+test('classifies all four states with local denominator',()=>{const r=compare(local([row('a'),row('b'),row('c')]),remote([row('a'),row('b','c'.repeat(64)),row('d')]));assert.equal(r.status,'PASS');assert.deepEqual(r.counts,{match:1,mismatch:1,missingOnGitHub:1,githubOnly:1});assert.equal(r.denominator,3);assert.equal(r.matchPercent,100/3);});
+test('rejects incomplete or altered remote evidence',()=>{const a=local([row('a')]),b=remote([row('a')]);assert.equal(compare(a,{...b,complete:false}).status,'STATE_UNKNOWN');assert.equal(compare(a,{...b,fileCount:2}).status,'STATE_UNKNOWN');assert.equal(compare(a,{...b,files:[row('b')]}).status,'STATE_UNKNOWN');});
+test('rejects duplicate paths',()=>{assert.equal(compare(local([row('a'),row('a')]),remote([row('a')])).status,'STATE_UNKNOWN');});
+test('empty complete remote is zero match',()=>{const r=compare(local([row('a')]),remote([]));assert.equal(r.matchPercent,0);assert.equal(r.counts.missingOnGitHub,1);});
