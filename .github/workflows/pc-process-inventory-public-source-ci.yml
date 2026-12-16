@@ -90,6 +90,8 @@ on:
       - 'tests/pc-process-inventory-public-source-ci.test.mjs'
       - 'qfr-r2-public-b/**'
       - '.github/workflows/qfr-r2-public-b-once.yml'
+      - 'qfr-r4-public-preflight/**'
+      - '.github/workflows/qfr-r4-public-preflight-once.yml'
 permissions:
   contents: read
 concurrency:
@@ -172,3 +174,8 @@ jobs:
         run: |
           node --test qfr-r2-public-b/contract.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'QFR public R2/R3 contract tests failed' }
+      - name: Verify fixed QFR R4 read-only D1 preflight contract
+        shell: pwsh
+        run: |
+          node --test qfr-r4-public-preflight/contract.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'QFR R4 read-only preflight tests failed' }

@@ -100,9 +100,24 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `pc-job.yml` | `approved-pc-job` | `[self-hosted, Windows, X64, zgmini-pc-control]` | true-only | see validator/dependency | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-job.yml` | `public-approved-a` | `[self-hosted, Windows, X64, zgmini-pc-control]` | false-only | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-job.yml` | `public-readonly-intake` | `ubuntu-latest` | false-only | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
-| `pc-process-inventory-readonly.yml` | `operating-process-snapshot` | `${{ contains(github.event.issue.body, 'w04-4938-maintenance-status-readonly') && fromJSON('["self-hosted","Windows","X64","zgmini-pc-control","zgmini-seat-06"]') || fromJSON('["self-hosted","Windows","X64","zgmini-pc-control"]') }}` | mixed | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
+| `pc-process-inventory-readonly.yml` | `operating-process-snapshot` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | effect-specific operating scope | May select seat-06 for the fixed W04 maintenance request; default PC runner otherwise. Runtime/identity guards apply only to the effect. |
 | `pc-publication-b.yml` | `approved-publication-b` | `[self-hosted, Windows, X64, zgmini-pc-control]` | true-only | see validator/dependency | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `qfr-r2-public-b-once.yml` | `qfr-r2-public-sqlite-once` | `[self-hosted, Windows, X64, zgmini-pc-control]` | false-only | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
+| `qfr-r4-public-preflight-once.yml` | `qfr-r4-public-preflight` | `[self-hosted, Windows, X64, zgmini-pc-control]` | false-only | marker present | read-only preflight | Exact Owner/Main/source pin; R4 `--dry-run` only, no D1 queries/writes |
+| `agent-handoff-pc-failure-intake.yml` | `report-public-controller-guard` | `ubuntu-24.04` | false-only | marker present | public diagnostic receipt | Exact completed Owner-origin PC run only; hosted metadata/report path |
+| `consumption-r5-readback-tests.yml` | `consumption-readback` | `ubuntu-latest` | none | no private predicate | hosted test | Source/readback contract tests only |
+| `controller-update-approval-preflight.yml` | `preflight` | `ubuntu-latest` | none | no private predicate | hosted preflight | Non-operating approval/source analysis |
+| `maintenance-runner-seat-contract-tests.yml` | `seat-contracts` | `ubuntu-24.04` | none | no private predicate | hosted test | Runner seat contract tests only |
+| `pc-gmh-exact-retire-once.yml` | `gmh-exact-retire` | `[self-hosted, Windows, X64, zgmini-pc-control]` | false-only | marker present | exact one-shot task retirement | Owner/repository/Main/issue-title/label/attempt pinned |
+| `pc-host-inventory-public-source-ci.yml` | `hosted-source` | `windows-latest` | false-only | marker present | hosted source CI | Owner PR on same public repository/Main only |
+| `pc-job.yml` | `owner-missing-label-notice` | `ubuntu-latest` | none | no private predicate | public intake notice | Exact Owner and issue identity; no PC execution effect |
+| `pc-process-inventory-public-source-ci.yml` | `hosted-source` | `windows-latest` | false-only | marker present | hosted source CI | Owner PR on same public repository/Main only |
+| `pc-process-inventory-readonly.yml` | `acknowledge-request` | `ubuntu-24.04` | none | no private predicate | intake acknowledgement | Title-bound acknowledgement only |
+| `pc-process-inventory-readonly.yml` | `report-execution-status` | `ubuntu-24.04` | none | no private predicate | result report | Bounded status receipt when operating Job does not succeed |
+| `pc-work-monitor-windows-regression.yml` | `windows-powershell` | `windows-latest` | false-only | marker present | hosted source CI | Owner PR on same public repository only |
+| `process-inventory-unstarted-receipt.yml` | `original-issue-failure-receipt` | `ubuntu-24.04` | false-only | marker present | public failure receipt | Exact failed original read-only run provenance |
+| `public-a-pin-failure-receipt.yml` | `record-public-a-verifier-failure` | `ubuntu-24.04` | false-only | marker present | public failure receipt | Exact failed Owner A verification run provenance |
+| `sec-directory-d1-contract-2292.yml` | `sec-directory-contract` | `ubuntu-latest` | none | no private predicate | hosted test | D1 contract-only validation; no operating PC runner |
 | `pc-shared-issue-admission.yml` | `inspect-known-approval-issue` | `[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]` | true-only | see validator/dependency | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-shared-issue-admission.yml` | `public-inspect-known-approval-issue` | `ubuntu-24.04` | false-only | marker present | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-theme-r54-evidence-once.yml` | `r54-raw-evidence-once` | `[self-hosted, Windows, X64, zgmini-pc-control]` | true-only | see validator/dependency | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
@@ -144,16 +159,16 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 
 ## 1st-pass Job-level results
 
-The matrix contains **100 Job rows across all 79 current workflow files**.
+The matrix contains **115 Job rows across all 90 current workflow files**.
 
 | Initial group | Jobs | Interpretation |
 |---|---:|---|
 | No `repository.private` predicate | 17 | Neither `repository.private == true` nor `repository.private == false` appears in the Job block; trigger/dependency admission still applies. |
 | Private-only | 16 | Specific host/effect paths; keep restricted unless separately approved. |
 | Mixed Private/Public | 35 | Public path exists in addition to legacy Private route; verify validator parity and effect scope. |
-| Public guard | 32 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
+| Public guard | 40 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
 
-| **Total** | **100** | Canonical Main inventory snapshot; 100 rows are listed. Hosted-row drift remains advisory. |
+| **Total** | **115** | Canonical Main inventory snapshot; 115 rows are listed. Hosted-row drift remains advisory. |
 
 ### Private-only self-hosted review queue (16 Jobs)
 
@@ -206,15 +221,15 @@ Baseline: `f92d61fc6cb04b95218cd20d8636eef10237316e`.
 
 #4890 moved `pc-inflation19-writer-source-a.yml / read-only-source-identity` from Private-only to mixed Public/Private. Its Public Owner branch is mirrored by `infl19-writer-source-a-public-owner-source-ci.yml / source-contract`.
 
-- Active Workflow files: **79**.
-- Top-level Jobs: **100**.
+- Active Workflow files: **90**.
+- Top-level Jobs: **115**.
 - Files containing `github.event.repository.private == true`: **39**.
 - Exact predicate occurrences: **55**.
 - Jobs with a Private predicate: **51**.
 - Private-only Jobs: **16**.
 - Mixed Private/Public Jobs: **35**.
-- Public-guard Jobs: **32**.
-- Jobs with no `repository.private == true` predicate: **49** (32 Public-guard plus 17 without either Private predicate).
+- Public-guard Jobs: **40**.
+- Jobs with no `repository.private == true` predicate: **64** (40 Public-guard plus 24 without either Private predicate).
 
 The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every current Main Job, including the Provider Flags source CI, Public Migration audit workflow, Inflation19 Writer Source A Public Owner source CI, Public Event Negative Contract CI, and the fixed QFR R2 Public Owner one-shot B. PR #4921 removed the retired Wide Scout monitoring suite; its removed workflow/Job rows are not part of this baseline.
 
@@ -235,3 +250,8 @@ This inventory and its CI parity assertion improve drift detection but do not ye
 ### 2026-12-16 QFR public one-shot B scope
 
 `qfr-r2-public-b-once.yml / qfr-r2-public-sqlite-once` is a dedicated Public-guard self-hosted effect, not a relaxation of the existing Private-only Writer B or Publication B workflows. It is Main/Owner/repository-ID/Issue-title/label/attempt pinned and accepts one exact product Main source SHA plus one exact Census ZIP SHA. Its only operational effect is the existing R2 append-only QFR snapshot/chunk to the PC SQLite followed by existing R3 read-only stored-source verification. It does not read or write D1, alter score/weights, deploy Worker/page assets or change Task cadence. Its CI and actual run receipt are tracked separately from the source inventory row.
+
+
+### 2026-12-16 QFR R4 public read-only preflight
+
+`qfr-r4-public-preflight-once.yml / qfr-r4-public-preflight` is a separate Public-guard self-hosted Job on the same PC Runner. It accepts only an Owner-created `issues.opened` request with the exact QFR R4 preflight title/label and pinned product Main SHA. It invokes only `EARNINGS_CENSUS_QFR_R4_D1_ONCE.mjs --dry-run`, requires the current R2 ZIP SHA, R3 snapshot SHA and `sourceStoredAt`, validates the clean dual-source publisher/operational checkpoints and the local QFR SQLite projection, and asserts zero provider HTTP, SQLite writes, D1 queries/writes, score changes, Worker deployment and config writes. It is not a publication request and confers no D1 authorization. The existing Private-only Publication B workflow and the one-use approval/manifest in #2089/#2768 remain unchanged.

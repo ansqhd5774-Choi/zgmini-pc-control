@@ -29,7 +29,8 @@ test('Public PC Process Inventory source lane is exact-owner gated, hosted and r
     'node --test --test-concurrency=1 tests/pc-process-inventory-readonly.test.mjs',
     'node --test --test-concurrency=1 tests/gmh-task-retire.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs',
     'node --test --test-concurrency=1 tests/shared-resource-issue-admission.test.mjs',
-    'node --test qfr-r2-public-b/contract.test.mjs'
+    'node --test qfr-r2-public-b/contract.test.mjs',
+    'node --test qfr-r4-public-preflight/contract.test.mjs'
   ]) assert.ok(publicWorkflow.includes(required), required);
 
   for (const forbidden of [
@@ -50,6 +51,8 @@ test('Public process CI path filter includes the existing Private job source/tes
     "      - 'tests/shared-resource-issue-admission.test.mjs'",
     "      - 'qfr-r2-public-b/**'",
     "      - '.github/workflows/qfr-r2-public-b-once.yml'",
+    "      - 'qfr-r4-public-preflight/**'",
+    "      - '.github/workflows/qfr-r4-public-preflight-once.yml'",
     "      - 'tools/gmh-task-retire-once.mjs'",
     "      - 'tools/gmh-task-retire-report.mjs'",
     "      - 'tests/gmh-task-retire.test.mjs'",
