@@ -2357,3 +2357,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 428/1309.
 - [Batch457 상세 원장](./shared-skill-new-paths-batch457-6869.md).
 - Historical input audit, material/metadata delta, immutable preview and single-attempt CAS. Reservation uncertainty, equality and injected adapter limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch458
+
+- 전체 2628, MJS 2612, 비-MJS 16, Controller 436, Product 2192.
+- MJS 2612/3,485 = 74.95%, 잔여 873. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 436/1309.
+- [Batch458 상세 원장](./shared-skill-new-paths-batch458-6869.md).
+- Effect contract, proof identity, lease/claim recovery and paired readback. Ambiguous lease acquisition and receipt authority limitations recorded. Tests executed 0.
