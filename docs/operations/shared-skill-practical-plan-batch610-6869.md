@@ -1,4 +1,7 @@
 # #6869 Batch610 — purpose-aligned practical reuse plan
+
+> **DEPRECATED / 구형 실행 지침 폐기 — 2026-12-16 KST.** 이 문서는 과거 조사·검증 증거 전용이다. 작업 순서, 스킬 스키마·ID, 색인 위치, 완료 기준 및 Next 항목은 현행 [R2.0 단일 지침](ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md)으로 대체한다. 기존 원본 해시·증거는 유지하며, 이 문서로 잔여 TSX 전수 조사 또는 별도 색인 구축을 재개하지 않는다. R2.0은 기존 공통 운영·보안 계약을 대체하지 않는다.
+
 2026-12-16. User reconfirmed project purpose: reduce repeated GPT/Cline coding, time, failures and requests through shared verified skills. Stop treating TSX census as the priority. Existing source evidence 3846/3914 remains historical; 68 app TSX deferred, not required for pilot. Research/design only.
 
 ## Consolidated index
