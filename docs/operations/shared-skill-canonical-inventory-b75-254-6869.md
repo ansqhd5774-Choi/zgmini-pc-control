@@ -3149,3 +3149,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1220/1309.
 - [Batch556 상세 원장](./shared-skill-new-paths-batch556-6869.md).
 - Watchdog handoff/protected drift/report, standby R4–R6, upgrade and Windows runtime A test. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch557
+
+- 전체 3420, MJS 3404, 비-MJS 16, Controller 1228, Product 2192.
+- MJS 3404/3,485 = 97.68%, 잔여 81. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1228/1309.
+- [Batch557 상세 원장](./shared-skill-new-paths-batch557-6869.md).
+- Windows runtime A report/run, configured runtime B dispatcher/fixed receiver and cross-version proof/test. Prior import findings retained; tests executed 0.
