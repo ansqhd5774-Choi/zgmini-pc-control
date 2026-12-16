@@ -74,7 +74,7 @@ test('unknown busy states in operating seats never pass an install precheck',()=
 // disables intake. This source contract complements the inventory unit tests.
 test('independent rollback preflights inventory before pausing intake',()=>{
  const source=readFileSync(new URL('../tools/update.mjs',import.meta.url),'utf8');
- const start=source.indexOf('  restore:async()=>{');
+ const start=source.indexOf('  restore:async(');
  const end=source.indexOf('  verifyRestoredPrevious:async',start);
  assert.ok(start>=0&&end>start,'restore port must exist');
  const restore=source.slice(start,end);
