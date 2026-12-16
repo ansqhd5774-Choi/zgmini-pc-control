@@ -1,0 +1,636 @@
+{
+  "schema": "RESEARCH_POINTER_INDEX_R0_1",
+  "notExecutionPolicy": true,
+  "source": {
+    "repository": "ansqhd5774-Choi/zgmini-pc-control",
+    "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+    "registry": "config/operations.json",
+    "registryBlob": "1bdf831c7c6f57b19f57bb2da9d7f8112bb79d11",
+    "dispatcher": "controller/operations.mjs",
+    "dispatcherBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d"
+  },
+  "counts": {
+    "SCOPED_REFERENCE": 63,
+    "P2": 4,
+    "P1": 7,
+    "CLINE_SEPARATE": 3
+  },
+  "entries": [
+    {
+      "id": "ci-controller-b-policy-cas-readonly",
+      "category": "운영",
+      "sourceLines": "545–545",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "runner-smoke",
+      "category": "개발",
+      "sourceLines": "547–547",
+      "tier": "P2",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "w06-fixed-receipt-readonly",
+      "category": "운영",
+      "sourceLines": "544–544",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "controller-operating-audit-readonly",
+      "category": "범용",
+      "sourceLines": "543–543",
+      "tier": "P2",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "controller-s6-4069-journal-readonly",
+      "category": "운영",
+      "sourceLines": "546–546",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "core-status",
+      "category": "범용",
+      "sourceLines": "548–573",
+      "tier": "P1",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "d05-lineage-readonly",
+      "category": "운영",
+      "sourceLines": "574–579",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "sector-r3-dated-ledger-readonly",
+      "category": "업무 전용",
+      "sourceLines": "580–580",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "sector-r3-d1-api-readback-readonly",
+      "category": "업무 전용",
+      "sourceLines": "581–581",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "core-runtime-source-readonly",
+      "category": "범용",
+      "sourceLines": "582–582",
+      "tier": "P2",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation-core-lock-observation-readonly",
+      "category": "업무 전용",
+      "sourceLines": "583–584",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation-event129-evidence-readonly",
+      "category": "업무 전용",
+      "sourceLines": "585–586",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "shared-resource-release-readonly",
+      "category": "범용",
+      "sourceLines": "587–587",
+      "tier": "P2",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "writer-b-1063-recovery-readonly",
+      "category": "운영",
+      "sourceLines": "588–588",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "pc-source-preflight",
+      "category": "범용",
+      "sourceLines": "593–593",
+      "tier": "P1",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "writer-install-preimage-readonly",
+      "category": "범용",
+      "sourceLines": "594–594",
+      "tier": "P1",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "writer-publication-evidence-readonly",
+      "category": "운영",
+      "sourceLines": "595–595",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "employment-r6-d1-readback-readonly",
+      "category": "업무 전용",
+      "sourceLines": "596–596",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "market-r54-d1-api-readback-readonly",
+      "category": "업무 전용",
+      "sourceLines": "597–597",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "w05-five-key-d1-api-readback-readonly",
+      "category": "업무 전용",
+      "sourceLines": "598–598",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "ionq-d1-readback-readonly",
+      "category": "업무 전용",
+      "sourceLines": "599–599",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "consumption-r5-d1-api-readback-readonly",
+      "category": "업무 전용",
+      "sourceLines": "600–600",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "w05-cloudflare-deployment-readonly",
+      "category": "업무 전용",
+      "sourceLines": "601–601",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "w05-cloudflare-rum-readonly",
+      "category": "업무 전용",
+      "sourceLines": "602–602",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation7-d1-readback-readonly",
+      "category": "업무 전용",
+      "sourceLines": "603–603",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation19-d1-readback-readonly",
+      "category": "업무 전용",
+      "sourceLines": "604–604",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "us-breadth-r17-preflight",
+      "category": "업무 전용",
+      "sourceLines": "613–613",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "us-breadth-r17-runtime-readonly",
+      "category": "업무 전용",
+      "sourceLines": "614–614",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "r17-268-postcancel-readonly",
+      "category": "격리·사건별",
+      "sourceLines": "605–612",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "pc-source-origin-readonly",
+      "category": "범용",
+      "sourceLines": "615–615",
+      "tier": "P1",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "r54-sixfile-inventory-readonly",
+      "category": "업무 전용",
+      "sourceLines": "616–616",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "r54-runtime-binding-readonly",
+      "category": "업무 전용",
+      "sourceLines": "617–617",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "r47-task-action-readonly",
+      "category": "업무 전용",
+      "sourceLines": "618–618",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "release-calendar-runtime-readonly",
+      "category": "업무 전용",
+      "sourceLines": "619–622",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "company-universe-sources-readonly",
+      "category": "업무 전용",
+      "sourceLines": "623–623",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "source-inventory-runtime-readonly",
+      "category": "업무 전용",
+      "sourceLines": "624–624",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "provider-activity-runtime-readonly",
+      "category": "업무 전용",
+      "sourceLines": "625–625",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "fear-greed-archive-status",
+      "category": "업무 전용",
+      "sourceLines": "589–589",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "cnn-public-d1-api-readback-readonly",
+      "category": "업무 전용",
+      "sourceLines": "590–591",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "market-calendar-r44-runtime-readonly",
+      "category": "업무 전용",
+      "sourceLines": "626–626",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "market-calendar-r44-input-audit-readonly",
+      "category": "업무 전용",
+      "sourceLines": "627–627",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "market-calendar-r44-production-readonly",
+      "category": "업무 전용",
+      "sourceLines": "628–628",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "market-calendar-er1-saved-status",
+      "category": "업무 전용",
+      "sourceLines": "629–629",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "market-calendar-er1-nov30-availability",
+      "category": "업무 전용",
+      "sourceLines": "631–631",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "asset-r10-publication-status",
+      "category": "업무 전용",
+      "sourceLines": "632–632",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "asset-r10-source-readonly",
+      "category": "업무 전용",
+      "sourceLines": "633–633",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "source-audit",
+      "category": "범용",
+      "sourceLines": "670–675",
+      "tier": "P1",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "theme-common-tests",
+      "category": "개발",
+      "sourceLines": "706–719",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "theme-platform-shadow-readonly",
+      "category": "업무 전용",
+      "sourceLines": "694–705",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "theme-l7-runtime-readonly",
+      "category": "업무 전용",
+      "sourceLines": "676–676",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "theme-nine-r32-raw-coverage-readonly",
+      "category": "업무 전용",
+      "sourceLines": "677–686",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation-a401-private23-readonly",
+      "category": "업무 전용",
+      "sourceLines": "687–687",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation-a407-integrity-readonly",
+      "category": "업무 전용",
+      "sourceLines": "688–688",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation-causal-saved-status",
+      "category": "업무 전용",
+      "sourceLines": "630–630",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation19-runtime-readonly",
+      "category": "업무 전용",
+      "sourceLines": "689–689",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation-r2-local-readonly",
+      "category": "업무 전용",
+      "sourceLines": "690–690",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation-r2-d1-readback-readonly",
+      "category": "업무 전용",
+      "sourceLines": "691–691",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation-census-m3-archive-headers-readonly",
+      "category": "업무 전용",
+      "sourceLines": "692–692",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "inflation-candidates-runtime-readonly",
+      "category": "업무 전용",
+      "sourceLines": "693–693",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "isolation-proof",
+      "category": "격리·사건별",
+      "sourceLines": "663–667",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "core-conflict-proof",
+      "category": "격리·사건별",
+      "sourceLines": "657–662",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "failure-proof",
+      "category": "격리·사건별",
+      "sourceLines": "668–668",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "timeout-proof",
+      "category": "격리·사건별",
+      "sourceLines": "669–669",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "employment-r6-wal-memory-preflight",
+      "category": "업무 전용",
+      "sourceLines": "635–635",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "employment-r6-candidate-stage-readonly",
+      "category": "업무 전용",
+      "sourceLines": "648–656",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "employment-r6-host-cas-readonly",
+      "category": "업무 전용",
+      "sourceLines": "634–634",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "employment-r6-collection-evidence-readonly",
+      "category": "업무 전용",
+      "sourceLines": "636–642",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "employment-r6-raw-run-attestation-readonly",
+      "category": "업무 전용",
+      "sourceLines": "643–643",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "earnings-bea-mfg-archive-readonly",
+      "category": "업무 전용",
+      "sourceLines": "644–644",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "earnings-bea-unit-archive-readonly",
+      "category": "업무 전용",
+      "sourceLines": "645–645",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "earnings-bea-nipa-capture-readonly",
+      "category": "업무 전용",
+      "sourceLines": "646–646",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "w05-wpsfd42-service-readonly",
+      "category": "업무 전용",
+      "sourceLines": "647–647",
+      "tier": "SCOPED_REFERENCE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "process-inventory-readonly",
+      "category": "범용",
+      "sourceLines": "332–332",
+      "tier": "P1",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "process-service-task-inventory-readonly",
+      "category": "범용",
+      "sourceLines": "333–333",
+      "tier": "P1",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "cline-communication-readonly",
+      "category": "개발",
+      "sourceLines": "541–541",
+      "tier": "CLINE_SEPARATE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "cline-fixed-communication",
+      "category": "개발",
+      "sourceLines": "542–542",
+      "tier": "CLINE_SEPARATE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    },
+    {
+      "id": "cline-development-proposal",
+      "category": "개발",
+      "sourceLines": "334–540",
+      "tier": "CLINE_SEPARATE",
+      "status": "CANDIDATE",
+      "installedCompatibility": "UNKNOWN"
+    }
+  ]
+}
