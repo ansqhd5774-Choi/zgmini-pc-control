@@ -82,3 +82,28 @@ export async function observeW05BuildActiveCandidate({
  return Object.freeze({status:candidate.status,
   reason:'STRUCTURAL_CANDIDATE_ONLY'});
 }
+
+
+// Separate A-grade operation. Reuse the existing W05's fixed Cloudflare GET,
+// existing OAuth and source-integrity checks. No Cloudflare state changes.
+export async function inspectW05BuildActiveParity(dataRoot,expectedSha,{
+ githubFetch=fetch,cloudflareRead
+}={}){
+ const read=cloudflareRead??(async()=>{
+  const {inspectW05CloudflareActive}=await import('./w05-cloudflare-deployment-readonly.mjs');
+  return inspectW05CloudflareActive(dataRoot);
+ });
+ const observed=await observeW05BuildActiveCandidate({
+  expectedSha,githubFetch,cloudflareRead:read
+ });
+ const matched=observed.status==='MATCH';
+ return Object.freeze({
+  status:matched?'PASS':'STATE_UNKNOWN',
+  code:matched?'CF_BUILD_ACTIVE_VERSION_MATCH_VERIFIED':'CF_BUILD_ACTIVE_VERSION_UNVERIFIED',
+  buildActiveVersionMatch:matched,
+  comparisonOutcome:observed.status,
+  verificationReason:observed.reason,
+  sourceShaVerified:false,
+  providerCalls:0,d1Writes:0,operationalWrites:0,sqliteOpened:false
+ });
+}
