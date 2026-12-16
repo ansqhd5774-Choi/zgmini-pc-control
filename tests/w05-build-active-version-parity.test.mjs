@@ -105,7 +105,7 @@ test('independent A operation is registered with existing W05 unchanged',()=>{
  assert.match(dispatch,/inspectW05BuildActiveParity\(dataRoot,request\.sourceSha\)/);
  assert.doesNotMatch(dispatch,/request\.cloudflare|request\.checkVersionId/);
 });
-test('actual A result returns only safe boolean and status for matching fixture',async()=>{
+test('structural candidate MATCH cannot become verified A PASS',async()=>{
  const x=await inspectW05BuildActiveParity('/not-read',{toString(){return 'wrong';}},{
   githubFetch:async()=>{throw Error('should-not-run');},
   cloudflareRead:async()=>{throw Error('should-not-run');}
@@ -116,8 +116,11 @@ test('actual A result returns only safe boolean and status for matching fixture'
   githubFetch:async()=>({status:200,json:async()=>raw}),
   cloudflareRead:async()=>active
  });
- assert.equal(r.status,'PASS');
- assert.equal(r.buildActiveVersionMatch,true);
+ assert.equal(r.status,'STATE_UNKNOWN');
+ assert.equal(r.code,'CF_BUILD_ACTIVE_VERSION_UNVERIFIED');
+ assert.equal(r.buildActiveVersionMatch,false);
+ assert.equal(r.comparisonOutcome,'MATCH');
+ assert.equal(r.verificationReason,'STRUCTURAL_CANDIDATE_ONLY');
  assert.equal(r.sourceShaVerified,false);
  assert.equal(r.operationalWrites,0);
  for(const secret of [sha,one,two,'secret-token','account-id'])
