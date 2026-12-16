@@ -30,7 +30,10 @@ export function assess7735ArchivePreflight({
   a.artifacts.backupRoot!=='PRESENT'||a.artifacts.stageRoot!=='PRESENT'||
   a.artifacts.stagedHost!=='PRESENT'||SHARED.some(k=>a.artifacts[k]!=='ABSENT')||
   a.backlog?.file!=='PRESENT'||a.backlog?.openWindows!==0||
-  a.lease?.directory!=='ABSENT')
+  (ownerLockVerified===true
+   ?a.lease?.directory!=='PRESENT'||a.lease?.ownerFile!=='PRESENT'||
+    a.lease?.recoveryMarker!=='ABSENT'||local?.installLockOwnerVerified!==true
+   :a.lease?.directory!=='ABSENT'))
   return blocked('DRAIN_ARTIFACT_SCOPE_NOT_VERIFIED');
  if(local?.installedSha!==ORIGINAL_SHA||
   local.controllerFilesVerified!==true||local.protectedStateUnchanged!==true||
