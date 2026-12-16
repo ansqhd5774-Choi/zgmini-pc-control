@@ -84,6 +84,9 @@ const TARGET4938='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
 const PROBE4938='w04-4938-maintenance-status-readonly';
 const PROBE5259='wp06-5259-maintenance-status-readonly';
 const GENERIC_RECOVERY_CAS_PROBE='installed-recovery-cas-readonly';
+const PROBE7716_DRAIN='controller-7716-drain-ledger-readonly';
+const REQUEST7716_DRAIN='pc-update-77160000-0000-4000-8000-202612160001';
+const REQUEST7716_SUCCESSOR='pc-update-77160000-0000-4000-8000-202612160002';
 const validRecoveryCasId=id=>typeof id==='string'&&/^pc-update-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id);
 const TARGET5259='pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f';
 const CONTROLLER5259='86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d';
@@ -910,6 +913,7 @@ export function authenticateProcess(event,env,role){
  const isS6Preimage=withW05&&raw.probe===S6_PREIMAGE_PROBE;
  const isS6NextPreimage=withW05&&raw.probe===S6_NEXT_PREIMAGE_PROBE;
  const isS6Predrain=withW05&&raw.probe===S6_PREDRAIN_INPUTS_PROBE;
+ const is7716Drain=withW05&&raw.probe===PROBE7716_DRAIN;
  const isS6Journal=withW05&&raw.probe===S6_JOURNAL_PROBE;
  const isS6CurrentJournal=withW05&&raw.probe===S6_CURRENT_JOURNAL_PROBE;
  const isS6ReceiverLedger=withW05&&raw.probe===S6_RECEIVER_LEDGER_PROBE;
@@ -921,7 +925,7 @@ export function authenticateProcess(event,env,role){
  const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isCompanyIdentityContext||is5829Recovery||is6622Recovery||is6639Recovery||is6649Recovery||is6661Recovery||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
-  isCnnBCore||isW06Task||isActiveTaskActions||is6128WatchdogCas||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas||isWatchdog6199Outcome||isGrowthPublic;
+  isCnnBCore||isW06Task||isActiveTaskActions||is6128WatchdogCas||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||is7716Drain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas||isWatchdog6199Outcome||isGrowthPublic;
  const acceptedProbe=(role==='operating'&&allowedOperatingProbe)||
   (role==='handoff'&&(isCiReceiptRoot||isCiActivation||isCiNativeLocal));
  if(!raw||(!basic&&!withJobs&&!withW05&&!withW06Reference&&!withRecoveryCas)||
@@ -1000,6 +1004,7 @@ export function authenticateProcess(event,env,role){
    ...(isS6Preimage?{s6ApprovalPreimage:true}:{}),
    ...(isS6NextPreimage?{s6NextPreimage:true}:{}),
    ...(isS6Predrain?{s6PredrainInputs:true}:{}),
+   ...(is7716Drain?{w057716DrainReadonly:true}:{}),
    ...(isS6Journal?{s6OnceJournal:true}:{}),
    ...(isS6CurrentJournal?{s6CurrentJournal:true}:{}),
    ...(isS6ReceiverLedger?{s6ReceiverLedger:true}:{}),
@@ -5181,6 +5186,11 @@ export function collect(role,ctx,env=process.env){
  }
  if(ctx.w043516MaintenanceStatus===true)
   return compact3516ProcessResult(base,inspect3516MaintenanceStatusReadonly());
+ if(ctx.w057716DrainReadonly===true){
+  const result=inspect7716DrainLedgerReadonly();
+  return {...base,status:result.status==='OBSERVED'?'PASS':'PARTIAL',
+   code:result.code,w057716DrainLedger:result};
+ }
  if(ctx.genericRecoveryCasRequestId!==undefined){
   const evidence=inspectGenericRecoveryCasReadonly(ctx.genericRecoveryCasRequestId);
   if(ctx.genericRecoveryCasRequestId===REQUEST5667&&evidence.status==='OBSERVED'){
@@ -5557,3 +5567,52 @@ async function main(){
  if(exitCode!==0)process.exitCode=exitCode;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();
+
+
+// Fixed #7716 one-shot observation. It never accepts caller-selected paths,
+// recovers intake, deletes Claims, modifies supervisor or triggers installation.
+export function project7716DrainLedgerReadonly({original,successor,updater}={}){
+ const token=x=>typeof x==='string'&&/^[A-Z][A-Z0-9_]{0,95}$/.test(x)?x:null;
+ const source=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:null;
+ const a=source(original),b=source(successor),u=source(updater);
+ const exact=a?.requestId===REQUEST7716_DRAIN&&a?.issueNumber===7726&&
+  b?.requestId===REQUEST7716_SUCCESSOR&&b?.issueNumber===7731;
+ const report=x=>x?{
+  status:token(x.status),code:token(x.result?.code??x.code),
+  phase:token(x.phase??x.result?.phase),
+  resultStatus:token(x.result?.status)
+ }:null;
+ const safeLedger=u?.requestId===REQUEST7716_DRAIN?{
+  status:token(u.status),code:token(u.code),phase:token(u.phase),
+  firstFail:token(u.firstFail),failureOperation:token(u.failureOperation),
+  affectedScope:token(u.affectedScope),
+  mutationStarted:typeof u.mutationStarted==='boolean'?u.mutationStarted:null,
+  intakePaused:typeof u.intakePaused==='boolean'?u.intakePaused:null
+ }:null;
+ return Object.freeze({
+  schema:'ZGMINI_7716_DRAIN_LEDGER_A_V1',
+  status:exact&&safeLedger?'OBSERVED':'UNVERIFIED',
+  code:exact&&safeLedger?'W05_7716_DRAIN_LEDGER_OBSERVED':'W05_7716_DRAIN_LEDGER_UNVERIFIED',
+  originalReceiver:report(a),successorReceiver:report(b),originalUpdater:safeLedger,
+  recoveryEligible:false,executionAuthorized:false,originalRequestRetried:false,
+  operationalWrites:0,providerCalls:0,d1Writes:0
+ });
+}
+export function inspect7716DrainLedgerReadonly({
+ readBytes=readFixedReadonlyBytes
+}={}){
+ const root='E:/ZGmini/automation/pc-maintenance';
+ const read=relative=>{
+  try{
+   const p=path.win32.join(root,...relative.split('/'));
+   const v=readBytes(p,{verifiedRoot:root,minBytes:2,maxBytes:131072});
+   return v?.ok===true&&Buffer.isBuffer(v.bytes)?JSON.parse(v.bytes.toString('utf8')):null;
+  }catch{return null;}
+ };
+ const key=x=>createHash('sha256').update(x).digest('hex');
+ return project7716DrainLedgerReadonly({
+  original:read('requests/'+key(REQUEST7716_DRAIN)+'.json'),
+  successor:read('requests/'+key(REQUEST7716_SUCCESSOR)+'.json'),
+  updater:read('ledger/'+REQUEST7716_DRAIN+'.json')
+ });
+}
