@@ -485,7 +485,8 @@ function authorizeOwnerEnvironment(){
 }
 export async function inspect7735OwnerArchive({verifyOwner=authorizeOwnerEnvironment}={}){
  try{
-  verifyOwner();
+  authorizeOwnerEnvironment();
+  if(verifyOwner!==authorizeOwnerEnvironment)verifyOwner();
   const {value:approval,sha256:approvalSha}=approvalManifest();
   const {ports}=makeArchivePorts({approval,approvalSha});
   const snapshot=await ports.observe();
@@ -501,7 +502,7 @@ export async function inspect7735OwnerArchive({verifyOwner=authorizeOwnerEnviron
 }
 export async function execute7735OwnerArchive({verifyOwner=authorizeOwnerEnvironment}={}){
  authorizeOwnerEnvironment();
- verifyOwner();
+ if(verifyOwner!==authorizeOwnerEnvironment)verifyOwner();
  const {value:approval,sha256:approvalSha}=approvalManifest();
  const effects={renames:0,journalRecords:0};
  const {ports}=makeArchivePorts({approval,approvalSha,effects});
