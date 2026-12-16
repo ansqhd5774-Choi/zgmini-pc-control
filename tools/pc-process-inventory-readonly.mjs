@@ -31,6 +31,7 @@ import {maintenanceLockStatus} from './maintenance-lock.mjs';
 import {readMaintenanceRecoveryStatus,protectedSnapshot,backlogPauseWindows,loadApprovedPackage} from './update.mjs';
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
 import {inspect7735StageContentReadonly} from './controller-7735-stage-content-readonly.mjs';
+import {inspect7735BacklogBytesReadonly} from './controller-7735-backlog-byte-readonly.mjs';
 import {REQUEST5667,observe5667PreSwitchWindows,plan5667PreSwitchIntakeRecovery} from './controller-intake-recovery.mjs';
 import {trustedReceiptDirectory} from './independent-cas-watchdog-runtime.mjs';
 import {createHash} from 'node:crypto';
@@ -5602,7 +5603,8 @@ export function project7716DrainLedgerReadonly({original,successor,updater}={}){
 }
 export function inspect7716DrainLedgerReadonly({
  readBytes=readFixedReadonlyBytes,readRecovery=readMaintenanceRecoveryStatus,
- readStageContent=inspect7735StageContentReadonly
+ readStageContent=inspect7735StageContentReadonly,
+ readBacklogContent=inspect7735BacklogBytesReadonly
 }={}){
  const root='E:/ZGmini/automation/pc-maintenance';
  const read=relative=>{
@@ -5625,7 +5627,8 @@ export function inspect7716DrainLedgerReadonly({
  return Object.freeze({...base,
   originalArtifacts:recovery(REQUEST7716_DRAIN),
   successorArtifacts:recovery(REQUEST7716_SUCCESSOR),
-  originalStageContent:readStageContent()});
+  originalStageContent:readStageContent(),
+  originalBacklogContent:readBacklogContent()});
 
 }
 

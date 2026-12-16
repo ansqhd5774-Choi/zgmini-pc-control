@@ -96,3 +96,17 @@ test('fixed #7716 PC probe binds immutable staged-content observation only',()=>
  assert.deepEqual(x.originalStageContent,val);
  assert.equal(x.status,'UNVERIFIED');
 });
+
+test('fixed #7716 probe exports backlog hash without any archive authority',()=>{
+ const val={schema:'ZGMINI_7735_BACKLOG_BYTE_A_V1',status:'OBSERVED',
+  code:'ORIGINAL_CLOSED_BACKLOG_SHA256_VERIFIED',
+  backlogSha256:'c'.repeat(64),closedWindows:1,replayCount:0,
+  archiveAuthorized:false,executionAuthorized:false,operationalWrites:0};
+ const x=inspect7716DrainLedgerReadonly({
+  readBytes:()=>({ok:false}),readRecovery:()=>null,
+  readStageContent:()=>({status:'UNVERIFIED'}),
+  readBacklogContent:()=>val
+ });
+ assert.deepEqual(x.originalBacklogContent,val);
+ assert.equal(x.status,'UNVERIFIED');
+});

@@ -198,3 +198,6 @@ import './controller-7735-stage-archive-preflight.test.mjs';
 
 // #7735 original failed Stage source/approval hash is readonly.
 import './controller-7735-stage-content-readonly.test.mjs';
+
+// #7735 original backlog windows and immutable bytes.
+import './controller-7735-backlog-byte-readonly.test.mjs';
