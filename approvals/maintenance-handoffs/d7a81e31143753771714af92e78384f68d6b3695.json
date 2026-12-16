@@ -1,0 +1,34 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "23e4b9d41c450a7769ca71e8ced905f1c6cd96c8",
+  "targetSha": "d7a81e31143753771714af92e78384f68d6b3695",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "Official maintenance receiver update to d7a81e31 (PR #7732, #7802, #7805): unblock DRAIN_WAIT_TIMEOUT timestamped supervisor.dead-* lease check, permit pre-backup stage artifacts on clean drain timeout successor, and post duplicate suppression comment.",
+  "files": {
+    "tools/maintenance-contract.mjs": "685244458254b82af6e4c34e8e7931678e0386b14c95c867065f0e5a9b993f9e",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "b872bb5e03ac1370dae4bd25bc3cf5d52b6e75de25d7361950ae31209e21de3e",
+    "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+    "tools/update.mjs": "433671eddbd217e767084ac67c0f3b5d999f1cd08e9cdaf5f9f3fe3b8f961315",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "5ef4f9b33d1ee6209984123400fd1fc048a1ba7d47fcc909124151374a530714"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-agent.mjs",
+    "tools/update.mjs"
+  ],
+  "checks": {
+    "sourcePullRequests": [
+      7732,
+      7802,
+      7805
+    ],
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
