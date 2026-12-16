@@ -25,3 +25,22 @@ export function compareW05BuildActiveCandidate({expectedSha,checkRuns,activeRepo
  return Object.freeze({status:versions[0].versionId===check.versionIds[0]?'MATCH':'MISMATCH',
   reason:'STRUCTURAL_CANDIDATE_ONLY'});
 }
+
+// Normalize only an exact Cloudflare-authored GitHub REST check-runs response.
+// Authentication of the REST response itself belongs to the approved caller.
+export function normalizeW05CloudflareChecks({expectedSha,checkResponse}={}){
+ if(!SHA.test(expectedSha??'')||!Array.isArray(checkResponse?.check_runs)||
+  checkResponse.total_count!==checkResponse.check_runs.length)return [];
+ const runs=checkResponse.check_runs.filter(c=>c?.name===CHECK_NAME);
+ if(runs.length!==1)return [];
+ const c=runs[0];
+ if(c.head_sha!==expectedSha||c.app?.id!==85455||
+  c.app?.slug!=='cloudflare-workers-and-pages'||
+  c.status!=='completed'||c.conclusion!=='success')return [];
+ const summary=c.output?.summary;
+ if(typeof summary!=='string'||summary.length>8192)return [];
+ const matches=[...summary.matchAll(/(?:^|\n)Version ID:\s*([a-f0-9-]{36})(?=\s*(?:\n|$))/g)];
+ if(matches.length!==1||!UUID.test(matches[0][1]))return [];
+ return [{repository:REPO,head_sha:expectedSha,name:CHECK_NAME,
+  status:'completed',conclusion:'success',versionIds:[matches[0][1]]}];
+}
