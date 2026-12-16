@@ -51,6 +51,8 @@ jobs:
       - name: Verify manual Runner startup is fail-closed (source only)
         shell: powershell
         run: ./tests/start-runners.test.ps1
+      - name: Verify bounded Task launcher fingerprint source regression
+        run: node --test tests/active-task-action-fingerprint-readonly.test.mjs
       - name: Resolve existing handoff source test scope
         id: handoff-scope
         continue-on-error: true
