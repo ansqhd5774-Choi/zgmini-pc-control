@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Diagnose a missing deployed UI feature without duplicate source fixes or deployment",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "9d4893b32ccc517c6cbe868687dfb78dc0ef5eb1",
+  "indexBlob": "18bc327980ede06ba8f5e197f60c46585453943f",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
@@ -112,20 +112,25 @@
     },
     {
       "stepId": "S3B",
-      "skillId": null,
-      "requiredSkill": "UI-LIVE-DOM-CHECK-R1",
-      "status": "UNREGISTERED",
+      "skillId": "UI-LIVE-DOM-CHECK-R1",
+      "status": "REGISTERED_VERIFIED_FIXED_SCOPE_ONLY",
       "dependsOn": [
         "S2"
       ],
-      "condition": "symbol present",
-      "existingReference": "Existing route-specific Playwright tests are not a generic arbitrary-route checker; exact route fresh PC/mobile DOM and interaction proof required",
-      "evidence": "https://github.com/ansqhd5774-Choi/zgmini/blob/31d02514310f61b710b8dc45ba22f62418169be4/tests/w04-r54-production-ui-readonly-r1.mjs",
+      "condition": "symbol present AND target route is fixed home provider popup; otherwise no compatible registered UI checker",
+      "existingReference": "Exact historical fixed home provider popup script bytes and PC/mobile success verified. Other routes require separate validated existing test; cannot use this skill for sector detail or arbitrary DOM.",
+      "evidence": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/provider-health-regression-recovery-20261209.json",
       "checkpoint": [
         "stepId",
         "skillId",
         "status",
         "keyOutput"
+      ],
+      "effectClass": "WRITE_LOCAL",
+      "keyOutput": [
+        "sourceSha256",
+        "results",
+        "artifacts"
       ]
     }
   ],
@@ -156,11 +161,13 @@
     "partialRecoveryVerified": false,
     "metrics": null,
     "missingSkills": [
-      "CF-LIVE-BUNDLE-DIFF-R1",
-      "UI-LIVE-DOM-CHECK-R1"
+      "CF-LIVE-BUNDLE-DIFF-R1"
     ],
     "candidateSkills": [
       "CF-W05-VERSION-PARITY-R1"
+    ],
+    "scopeLimitations": [
+      "UI-LIVE-DOM-CHECK-R1 only verified for fixed home provider popup; generic route coverage remains unverified."
     ]
   }
 }
