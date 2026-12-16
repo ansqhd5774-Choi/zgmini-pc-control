@@ -52,3 +52,23 @@ test('all exact W05 failure codes stay bounded without source/version exposure',
   assert.equal(out.operationalVersionParityAttested,false);
  }
 });
+
+test('W05 authenticated duplicate reuse preserves prior safe diagnostic without replay',()=>{
+ const original={...base,actualExecutionSha:'29e4c7bb418c8e424b5738afb431c0df91f011e9',
+  result:{...base.result,comparisonOutcome:'MISMATCH',verificationReason:'STRUCTURAL_CANDIDATE_ONLY'}};
+ const reused={...original,jobId:'run-49814587003-1-seat-3',reused:true,
+  reuseCode:'DUPLICATE_REUSED_NO_EXECUTION',prior:original,
+  result:{status:'STATE_UNKNOWN',code:'CF_BUILD_ACTIVE_VERSION_UNVERIFIED',sourceShaVerified:false,operationalWrites:0}};
+ const p=publicPcReportProjection(reused);
+ assert.equal(p.cloudflareBuildActive.status,'UNVERIFIED');
+ assert.equal(p.cloudflareBuildActive.comparisonOutcome,'MISMATCH');
+ assert.equal(p.cloudflareBuildActive.verificationReason,'STRUCTURAL_CANDIDATE_ONLY');
+ assert.equal(p.cloudflareBuildActive.operationalVersionParityAttested,false);
+ assert.equal(p.reused,true);
+ for(const wrong of [{...original,actualExecutionSha:'0'.repeat(40)},
+  {...original,requestId:'another-request-id'},{...original,code:'OTHER_CODE'}]){
+  const q=publicPcReportProjection({...reused,prior:wrong});
+  assert.equal(q.cloudflareBuildActive.status,'UNKNOWN');
+  assert.equal(q.cloudflareBuildActive.comparisonOutcome,'UNKNOWN');
+ }
+});
