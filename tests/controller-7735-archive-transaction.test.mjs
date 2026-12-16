@@ -57,7 +57,7 @@ function ports(sample=(n)=>{const x=snapshot();if(n===2){x.local.ownerReservatio
    originalArtifacts:{status:'OBSERVED',artifacts:{backupRoot:'ABSENT',
     stageRoot:'ABSENT',snapshotRoot:'ABSENT',stagedHost:'ABSENT',
     originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
-    backlog:{file:'ABSENT'},lease:{directory:'ABSENT'}},
+    backlog:{file:'ABSENT'},lease:{directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'}},
    originalStageAbsent:true,originalBackupRootAbsent:true,originalBacklogAbsent:true,
    archivedStageAndHostVerified:true,archivedBacklogVerified:true,
    installedControllerUnchanged:true,protectedStateUnchanged:true,
