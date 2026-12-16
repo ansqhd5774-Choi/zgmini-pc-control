@@ -1,7 +1,7 @@
 {
   "schema": "ZGMINI_SHARED_SKILL_INDEX_R2",
   "guideline": "docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md",
-  "scope": "Branch-only candidate index; not execution policy or runtime authorization",
+  "scope": "Shared reference index; not execution policy or runtime authorization",
   "skills": [
     {
       "id": "GH-SOURCE-AUDIT-R1",
@@ -668,6 +668,20 @@
           },
           "relatedNativeComparison": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7370",
           "decision": "CANDIDATE_RETAINED; no duplicate development or replay; existing Native comparison work remains independently owned"
+        },
+        "latestFollowup": {
+          "checkedDate": "2026-12-17",
+          "searchScope": "Updated since 2026-12-16; exact operation phrase returned only #6869 and #7370, no new direct request found in this search.",
+          "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7370#issuecomment-7771663580",
+          "relatedSourceWork": [
+            7817,
+            7819,
+            7820
+          ],
+          "relatedFinalMergeSha": "2865f7384121e3bdae335d92f5a035ba6f5d9caa",
+          "relatedFinalCi": "7/7 SUCCESS per issue checkpoint",
+          "relatedScope": "Native manifest comparison source and CI; not the registered static inventory operation and not actual PC verification.",
+          "decision": "CANDIDATE_RETAINED; no new nontruncated uniquely matched static inventory evidence found; #7370 remains independently owned; do not replay or duplicate."
         }
       },
       "composition": {
@@ -1514,6 +1528,35 @@
           "code": "DRAIN_WAIT_TIMEOUT",
           "protectedStateUnchanged": null,
           "followupIssue": 7807
+        },
+        "latestFollowup": {
+          "checkedDate": "2026-12-17",
+          "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7859#issuecomment-7777019091",
+          "receiptPair": {
+            "jsonPath": "results/maintenance-pc-update-94f885e9-013b-40ef-8d6e-a406ce4c3dfd.json",
+            "jsonBlob": "292368b21351750506a39497b2f9b659ed59bc6d",
+            "txtPath": "results/maintenance-pc-update-94f885e9-013b-40ef-8d6e-a406ce4c3dfd.txt",
+            "txtBlob": "89ddcd39a36f3758c2f7daf0efce5cef27f61617",
+            "scalarComparison": "MATCH",
+            "fields": [
+              "requestId",
+              "status",
+              "code",
+              "lastPass",
+              "firstFail",
+              "actualControllerSha",
+              "targetControllerSha",
+              "protectedStateUnchanged",
+              "workflowEnabled"
+            ]
+          },
+          "status": "SUCCEEDED",
+          "code": "APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED",
+          "actualControllerSha": "a2f3b148942564da663e41aa8e0eab514c4b8179",
+          "targetControllerSha": "a2f3b148942564da663e41aa8e0eab514c4b8179",
+          "protectedStateUnchanged": true,
+          "workflowEnabled": true,
+          "decision": "CANDIDATE_RETAINED; successful successor receipt read verified, but producer version of historical blocked receipt remains unverified; no inference of current drain state or original root cause."
         }
       }
     },
@@ -1575,6 +1618,24 @@
           "httpNormal": 22,
           "activeWorkerVersion": "UNVERIFIED",
           "decision": "CANDIDATE_RETAINED"
+        },
+        "latestFollowup": {
+          "checkedDate": "2026-12-17",
+          "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini/issues/1980#issuecomment-7672833588",
+          "evidenceType": "Historical issue ledger summarizing operator-returned PowerShell evidence; not independently recovered raw log",
+          "observedAt": "2026-12-13T12:57:16.645Z",
+          "apiNormal": 14,
+          "apiTotal": 14,
+          "httpNormal": 22,
+          "httpTotal": 22,
+          "failed": 0,
+          "partial": 0,
+          "unknown": 0,
+          "inventoryComplete": true,
+          "writerSourceSha": "477ef911035099844d1524ea223adaef9bb7ba1b",
+          "activeWorkerVersion": "UNVERIFIED",
+          "currentGet": "NOT_PERFORMED_IN_THIS_REVIEW; prior #1980 ledger reports web-reader access unavailable",
+          "decision": "CANDIDATE_RETAINED; historical public GET reported successful, exact active Worker identity and current response not independently verified; no provider refresh or operational write."
         }
       }
     },
@@ -1731,6 +1792,34 @@
           "priorIssue": 7821,
           "followupPR": 7839,
           "decision": "CANDIDATE_RETAINED"
+        },
+        "latestFollowup": {
+          "checkedDate": "2026-12-17",
+          "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7854#issuecomment-7776231676",
+          "actualExecutionSha": "79971cd55e068f66f2dba11dfdf3d9f05038bfc4",
+          "receiptPair": {
+            "jsonPath": "results/49833747596-1-seat-1.json",
+            "jsonBlob": "dddaf9bf7a62d23de80b13c03196f6f9ab8689a5",
+            "txtPath": "results/49833747596-1-seat-1.txt",
+            "txtBlob": "177d3ca19d2e65c5da04a4feb21cfaef3aae3b28",
+            "scalarComparison": "MATCH",
+            "fields": [
+              "requestId",
+              "operation",
+              "status",
+              "code",
+              "actualExecutionSha",
+              "requestedSourceSha",
+              "firstFail"
+            ]
+          },
+          "status": "STATE_UNKNOWN",
+          "code": "CF_BUILD_ACTIVE_VERSION_UNVERIFIED",
+          "returnContract": "COMPLETE",
+          "verificationReason": "CLOUDFLARE_READ_UNVERIFIED",
+          "sourceShaAttested": false,
+          "operationalVersionParityAttested": false,
+          "decision": "CANDIDATE_RETAINED; reused receipt excluded; #7859/#7860 installation and core postcheck are not W05 parity proof; #7716 owns follow-up."
         }
       },
       "composition": {
@@ -1985,6 +2074,61 @@
           "runtimeVerified": false,
           "automaticRetryAllowed": false,
           "decision": "CANDIDATE_RETAINED_EXACT_INSTALLER_UNVERIFIED"
+        },
+        "latestFollowup": {
+          "checkedDate": "2026-12-17",
+          "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7837#issuecomment-7773350654",
+          "preimageIssue": 7829,
+          "receiptPair": {
+            "jsonPath": "results/maintenance-884cb320-e9ee-4582-bd9e-3906a62d6b34.json",
+            "jsonBlob": "7389182efa184218e3e004277439b391dfa98776",
+            "txtPath": "results/maintenance-884cb320-e9ee-4582-bd9e-3906a62d6b34.txt",
+            "txtBlob": "ee987faaea6d634568500a26e2c41a44a1a1be81",
+            "scalarComparison": "MATCH",
+            "fields": [
+              "requestId",
+              "status",
+              "code",
+              "lastPass",
+              "firstFail",
+              "writerEffectSha256",
+              "writerStatus",
+              "writerManifestSha256",
+              "writerSourceSha",
+              "writerCandidateSourceSha",
+              "writerFileCount",
+              "automaticRetryAllowed"
+            ]
+          },
+          "requestId": "884cb320-e9ee-4582-bd9e-3906a62d6b34",
+          "status": "SUCCEEDED",
+          "code": "WRITER_NATIVE_CORE_REGISTERED",
+          "actualInstallerSha": null,
+          "effectSha256": "7e5cf961f4cd9e4a5896d3e1177697ecd078305f0824c59886a084c1f713f940",
+          "writerSourceSha": "df58f832cdfb1296cfd7d9166a9a3d007ba09e17",
+          "writerCandidateSourceSha": "6411b87f9c3054d89f26b9bdbb79ab4c48f91a7a",
+          "writerManifestSha256": "26dde4cde04a0450e4d804b6d58031131d944e1ae45fd1904a532baa991acde5",
+          "nativeRegistrationVerified": true,
+          "runtimeVerifiedAtRegistration": false,
+          "protectedStateUnchanged": null,
+          "automaticRetryAllowed": false,
+          "subsequentRuntime": {
+            "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7860#issuecomment-7776634952",
+            "jsonPath": "results/49836634122-1-seat-2.json",
+            "jsonBlob": "a09a61285d6f958fc45cd5e312416ea676e92dba",
+            "diagnosticExecutionSha": "a2f3b148942564da663e41aa8e0eab514c4b8179",
+            "selectedRequestAndManifestMatch": true,
+            "completedSourceAndManifestMatch": true,
+            "coreCycleId": "6064d9e8-dc78-4a26-b18d-cdade84020cf",
+            "lineageVerified": true,
+            "writerStatus": "VERIFIED",
+            "collectionExit": 0,
+            "publicationExit": 0,
+            "allBusinessDataVerified": true,
+            "processExitTimeVerified": false,
+            "scope": "Specific completed Native cycle only; later checkpoint PUBLICATION_NOT_VERIFIED is distinct; diagnostic Controller SHA is not installer SHA."
+          },
+          "decision": "CANDIDATE_RETAINED_EXACT_INSTALLER_UNVERIFIED; registration and subsequent runtime lineage confirmed separately; no production composition or replay."
         }
       },
       "composition": {
