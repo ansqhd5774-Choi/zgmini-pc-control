@@ -219,3 +219,6 @@ import './controller-7735-shared-owner-lease.test.mjs';
 
 // #7716 W05 bounded read-only parity diagnostic projection.
 import './w05-parity-public-diagnostic.test.mjs';
+
+// #7716 exact one-file W05 diagnostic B overlay contract.
+import './w05-parity-selective-install-7716.test.mjs';
