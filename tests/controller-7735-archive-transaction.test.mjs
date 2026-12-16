@@ -20,11 +20,11 @@ function snapshot(){
   artifacts:{status:'OBSERVED',artifacts:{backupRoot:'PRESENT',
    stageRoot:'PRESENT',stagedHost:'PRESENT',snapshotRoot:'ABSENT',
    originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
-   backlog:{file:'PRESENT',openWindows:0},lease:{directory:'ABSENT'}}},
+   backlog:{file:'PRESENT',openWindows:0},lease:{directory:'ABSENT',ownerFile:'ABSENT',recoveryMarker:'ABSENT'}}},
   local:{installedSha:PRE,controllerFilesVerified:true,
    protectedStateUnchanged:true,supervisorIdentityVerified:true,
    maintenanceFilesVerified:true,sourceClean:true,workflowState:'active',
-   installLockHeld:false,installLockRecoveryRequired:false},
+   installLockHeld:false,ownerReservationHeld:false,installLockRecoveryRequired:false},
   runner:{originalOwnerAlive:false,controllerInstallerActive:false,
    originalRequestReplaying:false,effectClaimMatchesOriginal:true},
   approval:{requestId:ID,targetSha:TARGET,originalPackageAuthentic:true,
@@ -43,7 +43,7 @@ function snapshot(){
 }
 function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=true;return x;}){
  const calls=[];let seen=0;
- return {calls,observe:async()=>{calls.push('observe');return sample(++seen);},
+ return {calls,observe:async()=>{calls.push('observe');const n=++seen;const x=sample(n);if(n===2){x.local.ownerReservationHeld=true;x.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};}return x;},
   acquire:async()=>{calls.push('acquire');},
   assertOwned:async()=>{calls.push('assertOwned');return true;},
   journal:async step=>{calls.push('journal:'+step);},
@@ -95,7 +95,8 @@ test('missing or altered backlog proof refuses plan',()=>{
  }
 });
 test('post-lock CAS is validated against the observed held lock, not a rewritten unlocked snapshot',async()=>{
- const x=snapshot();x.local.installLockHeld=true;
+ const x=snapshot();x.local.installLockHeld=true;x.local.ownerReservationHeld=true;
+ x.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};
  assert.equal(prepare7735ArchivePlan(x).status,'BLOCKED');
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'EVIDENCE_READY');
  x.local.installLockRecoveryRequired=true;
@@ -128,7 +129,7 @@ test('pre-lock drift rejects before any acquisition',async()=>{
 });
 test('post-lock drift releases lock with no staging',async()=>{
  let n=0;
- const p=ports(()=>{n++;const s=snapshot();if(n===2){s.runner.originalOwnerAlive=true;s.local.installLockHeld=true;}return s;});
+ const p=ports(()=>{n++;const s=snapshot();if(n===2){s.runner.originalOwnerAlive=true;s.local.ownerReservationHeld=true;s.local.installLockHeld=true;s.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};}return s;});
  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
   /ARCHIVE_POSTLOCK_CAS_CHANGED/);
  assert.deepEqual(p.calls,['observe','acquire','assertOwned','observe','release:false']);
