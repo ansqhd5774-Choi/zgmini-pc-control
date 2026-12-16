@@ -404,7 +404,7 @@ export async function execute7735OwnerArchive({
       status.installLock?.recoveryRequired===false,
       'ARCHIVE_INSTALL_LEASE_STATE_UNEXPECTED');
     }else{
-     need(sharedLease?.isHeld?.()===true&&
+     need(reservation?.isHeld?.()===true&&
       status.installLock?.held===true&&
       status.installLock?.ownerPid===process.pid&&
       status.installLock?.recoveryRequired===false,
