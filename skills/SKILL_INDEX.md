@@ -10,7 +10,7 @@
 | PC-SOURCE-PREFLIGHT-R1 | PC 정적 소스 사전 진단 | `pc-source-preflight` | READ_ONLY | PROD_VERIFIED |
 | PC-SOURCE-ORIGIN-R1 | PC 소스 위치 확인 | `pc-source-origin-readonly` | READ_ONLY | CANDIDATE |
 | WR-INSTALL-PREIMAGE-R1 | Writer 설치 전 원본 검증 | `writer-install-preimage-readonly` | READ_ONLY | PROD_VERIFIED |
-| WR-CORE-STATUS-R1 | Core 상태 확인 | `core-status` | WRITE_LOCAL | CANDIDATE |
+| WR-CORE-STATUS-R1 | Core 상태 확인 | `core-status` | WRITE_LOCAL | PROD_VERIFIED |
 | PC-SHARED-RESOURCE-OBSERVE-R1 | 공유 자원 상태 관측 | `shared-resource-release-readonly` | READ_ONLY | CANDIDATE |
 | PC-CONTROLLER-AUDIT-R1 | Controller 운영 증거 조회 | `controller-operating-audit-readonly` | READ_ONLY | CANDIDATE |
 | WR-CORE-RUNTIME-SOURCE-R1 | Core 실제 실행 소스 확인 | `core-runtime-source-readonly` | READ_ONLY | CANDIDATE |
@@ -18,6 +18,6 @@
 
 - 검색: 작업 목적에 맞는 행을 찾고 JSON의 해당 항목과 원본 경로를 확인한다. 없으면 본업을 계속한다.
 - 실행: 기존 pc-job 계약 및 인증·CAS·Claim·자원 조건을 유지한다. 제출은 실제 성공이 아니다. 원본 요청의 결과를 회수하며 효과가 불명확할 때 재제출하지 않는다.
-- 검증: GH-SOURCE-AUDIT-R1 (#113), WR-INSTALL-PREIMAGE-R1 (#6860), PC-SOURCE-PREFLIGHT-R1 (#4010)은 각각 실제 운영 성공의 정확한 실행 SHA 및 관측 범위에 한해 PROD_VERIFIED. #4010은 정적 launcher 추적만 입증하며 실제 실행 소스 확인은 미입증. 최신 설치본 호환은 UNKNOWN이며 구형 Controller 설치·롤백을 지시하지 않는다. 나머지 8개 CANDIDATE. core-status의 private workspace stage 쓰기를 WRITE_LOCAL로 보수 분류했다. 병렬·멱등성은 확인 전 비허용으로 기록했다.
+- 검증: GH-SOURCE-AUDIT-R1 (#113), WR-INSTALL-PREIMAGE-R1 (#6860), PC-SOURCE-PREFLIGHT-R1 (#4010), WR-CORE-STATUS-R1 (#6067)은 각각 실제 운영 성공의 정확한 실행 SHA 및 관측 범위에 한해 PROD_VERIFIED. #4010은 정적 launcher 추적만, #6067은 독립 A Native 선택·실행·완료 계보만 입증한다. 게시 성공·OS 종료 시각은 미입증. 최신 설치본 호환은 UNKNOWN이며 구형 Controller 설치·롤백을 지시하지 않는다. 나머지 7개 CANDIDATE. core-status의 private workspace stage 쓰기를 WRITE_LOCAL로 보수 분류했다. 병렬·멱등성은 확인 전 비허용으로 기록했다.
 - 지침의 예시 CF/UI/WR/MON 스킬은 원본·실증 확인 후 등록하며 가상의 명령이나 증거를 만들지 않는다.
-- R2.0 1단계 기준: 11개 등록, 2개 색인 브랜치 작성; main 반영 0, PROD_VERIFIED 3 (정확한 역사적 실행 버전 한정), 독립 세션 재사용 실증 0/2. 2단계 운영 레시피 및 실측은 미완료.
+- R2.0 1단계 기준: 11개 등록, 2개 색인 브랜치 작성; main 반영 0, PROD_VERIFIED 4 (정확한 역사적 실행 버전 한정), 독립 세션 재사용 실증 0/2. 2단계 운영 레시피 및 실측은 미완료.
