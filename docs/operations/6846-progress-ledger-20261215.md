@@ -164,3 +164,16 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 - The activity reader is host-level only; it contains no URL path/endpoint identity. Four historical failed routes remain un-attributed. Do not infer 4 failures cleared from a host-level activity window.
 
 Provider stays **4/5**, G5 OPEN; integrated progress remains **20/35 = 57.1%**.
+
+
+## 13. 2026-12-16 exact Controller projection candidate preimage
+
+- Latest installed Controller actualExecutionSha observed by #7714: `0d335722bb1d86dafeea886ff951df2236ec5c2b`.
+- Created a selective one-file candidate branch directly from this installed SHA: `codex/6846-controller-evidence-projection-0d335-20261216`, commit `b7fc2abb0244f87d23687dee1ef81ff7e846633c`.
+- Compare: 1 ahead / 0 behind; exactly `controller/core-source-context.mjs` modified (+53/-0). Candidate Git Blob equals Main's `0c82a6986035451fd87d07754efbfb8bc8ad3fc6`; this current Main file carries the #7709 Runner and #7717 Provider bounded projection corrections. No config, operation registry, Task/schedule or other Controller path changed.
+- Temporary source-only PR #7720 against the installed-preimage base was closed unmerged after exact path review; candidate branch remains.
+- #7717's exact-head CI 5/5 covers the identical source bytes in Main. This is source/fixture proof, not installed target proof.
+- No B manifest/approval/request or installation was created. Existing #7706 Watchdog approval cannot be reused for this Controller file. Separate explicit B authorization and the full original CAS/backup/rollback/postcheck contract remain required.
+- Candidate and approval boundary: [#6846 comment](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846#issuecomment-7762758869).
+
+Overall progress remains **20/35 = 57.1%**; Runner and Provider each remain 4/5, operational G5 open.
