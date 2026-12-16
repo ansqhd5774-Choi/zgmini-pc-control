@@ -85,12 +85,14 @@ test('missing or altered backlog proof refuses plan',()=>{
  }
 });
 test('post-lock CAS is validated against the observed held lock, not a rewritten unlocked snapshot',async()=>{
- const x=snapshot();x.local.installLockHeld=true;
+ const x=snapshot();x.local.ownerReservationHeld=true;
  assert.equal(prepare7735ArchivePlan(x).status,'BLOCKED');
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'EVIDENCE_READY');
  x.local.installLockHeld=true;
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'BLOCKED');
- x.local.installLockHeld=false;
+ x.local.installLockHeld=false;x.local.ownerReservationHeld=false;
+ assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'BLOCKED');
+ x.local.ownerReservationHeld=true;
  x.local.installLockRecoveryRequired=true;
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'BLOCKED');
 });
