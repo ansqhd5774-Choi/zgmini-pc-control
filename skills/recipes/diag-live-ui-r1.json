@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Diagnose a missing deployed UI feature without duplicate source fixes or deployment",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "03585fe69f48f7b6ba7fa650b729885f669f2218",
+  "indexBlob": "e632eb5891aff8d53952c8dda76942f9c346d9e0",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
