@@ -156,8 +156,11 @@
 - [x] Root cause confirmed: the Independent A path double-projected an already wrapped technical evidence envelope, shifting paths and dropping fixed inventory fields.
 - [x] PR #7709 merged Main as `813ee3aa8ca92b61a4bc41deb86ac08ff90fbd5e`; exact-head Independent CAS source/Windows, D05, Intake, Development and Agent Handoff all SUCCESS.
 - [x] Added strict process executable allowlist and fixed task fingerprint name/state projection; synchronized Controller's embedded generated projection and regression tests.
-- [ ] Independently read back the current installed Independent Watchdog bundle preimage: source SHA, install manifest, bundle manifest and all 19 module file hashes after #7706.
-- [ ] A new exact activation approval is required to install the two changed module hashes. Do not reuse #7706 approval; it explicitly preserves all 19 CAS module bytes. No B request has been submitted.
+- [x] Independently read back current installed Independent Watchdog bundle preimage via #7711: PC-04 source SHA, install manifest, bundle manifest, ACL/pins and all 19 module hashes captured. Exact result: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7711#issuecomment-7762191062.
+- [ ] Obtain a distinct exact 19-to-19 activation manifest/approval for the two changed module hashes. Do not reuse #7706 approval; it explicitly preserves all 19 CAS module bytes. No B request has been submitted.
 - [ ] After any separately approved bundle refresh, repeat one fresh read-only A for service/task and process inventories with new unique request IDs. Confirm full returnContract, Runner.Listener/Worker name counts and current listener lifetime/heartbeat before changing Runner 06 G5.
 - [ ] Keep Runner 06 live status UNKNOWN until the exact Listener process and its fresh connection/heartbeat are bound. Prior #7687/#7688 results are retained and must not be replayed.
 
+
+
+- Preimage comparison: installed source `1a7abae88751aca3c3c1c777ce5166b6f999bc36b25e395adf4ecede7bed2f60`; installed manifest `e61fad6ec39630f0d9d26b3da25071f9d9a6def3cb68a65564e31d5391fc6607`; bundle manifest `86fbfcafc65959c6e5feaad340b073968eb7a80b78f1e7614e8fc7f8bcd34941`. Only projection and watchdog runtime differ from Main; other 17 module hashes match. No writes/ACL/effect authorization.
