@@ -2645,3 +2645,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 716/1309.
 - [Batch493 상세 원장](./shared-skill-new-paths-batch493-6869.md).
 - Pre-switch reconciliation, public A/B boundaries, S6 4069 approval/install/journal/selective and selective-source fixtures. Historical approval and mock/live boundaries recorded. Tests executed 0.
+
+## 최신 집계 — Batch494
+
+- 전체 2916, MJS 2900, 비-MJS 16, Controller 724, Product 2192.
+- MJS 2900/3,485 = 83.21%, 잔여 585. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA verified.
+- Product 2176/2176, Controller 724/1309.
+- [Batch494 상세 원장](./shared-skill-new-paths-batch494-6869.md).
+- Seven-path overlay, standby IPC/Windows/selection and Core 092/runtime identity fixtures. Historical approval and live process/lock verification boundaries recorded. Tests executed 0.
