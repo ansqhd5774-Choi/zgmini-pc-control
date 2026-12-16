@@ -62,7 +62,8 @@ function ports(sample=(n)=>{const x=snapshot();if(n===2){x.local.ownerReservatio
    archivedStageAndHostVerified:true,archivedBacklogVerified:true,
    installedControllerUnchanged:true,protectedStateUnchanged:true,
    originalLedgerUnchanged:true,effectClaimUnchanged:true,
-   intakeActive:true,installLeaseAbsent:true};},
+   intakeActive:true,installLeaseHeld:true};},
+  verifyRelease:async()=>{calls.push('verifyRelease');return true;},
   release:async({retain})=>{calls.push('release:'+retain);}};
 }
 test('preflight is only evidence-ready, never permission to move real files',()=>{
@@ -108,7 +109,7 @@ test('an injected Owner adapter can only progress through journal and two CAS re
  assert.deepEqual(p.calls,['observe','acquire','assertOwned','observe','journal:PREPARED',
   'archiveStage','journal:STAGE_ARCHIVED','archiveBacklog',
   'journal:BACKLOG_ARCHIVED','verifyPost','journal:COMPLETE',
-  'release:false']);
+  'release:false','verifyRelease']);
 });
 test('rejects missing ports before lock acquisition or mutations',async()=>{
  const plan=prepare7735ArchivePlan(snapshot());
