@@ -420,8 +420,8 @@
       "source": {
         "repo": "ansqhd5774-Choi/zgmini-pc-control",
         "path": "controller/operations.mjs",
-        "entry": "request.operation === 'writer-install-preimage-readonly' (L594)",
-        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        "entry": "request.operation === 'writer-install-preimage-readonly' (L363); inspectWriterInstallPreimage in controller/writer-install-preimage-readonly.mjs L226–347",
+        "commit": "fd0b6ddaefcf3399efc9f6322f699216ad353bee"
       },
       "effectClass": "READ_ONLY",
       "idempotent": false,
@@ -438,9 +438,10 @@
         "preimageManifestSha256": "64 lowercase hex; exact manifest bytes"
       },
       "outputs": {
-        "status": "existing operation result status; not submission receipt",
-        "code": "existing handler status/code",
-        "detail": "scoped preimage hashes; not installation authorization"
+        "status": "PASS for historical scoped observation",
+        "code": "WRITER_APPROVED_PREIMAGE_READONLY",
+        "scopedPreimage": "manifestPath, manifestSha256, files[] (path, expectedEffect, exists, sha256, state, trackedDirty, existingAdditionCollision)",
+        "runtimeSourceVerified": "false in historical receipt; no live runtime certification"
       },
       "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
       "constraints": {
@@ -453,12 +454,13 @@
         ],
         "resource": "light",
         "operationId": "writer-install-preimage-readonly",
-        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "sourceBlob": "067cc043d17c604ebe3b805a6ee30cfa64ea06ed",
         "installedCompatibility": "UNKNOWN",
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "Existing scoped manifest required; no additional Owner gate.",
-        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
-        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+        "executionNote": "Historical source reference only; use existing currently authorized compatible route, never install old Controller to match evidence.",
+        "outputNote": "Historical receipt verifies one scoped M file PRESENT and clean, not all files, native AFTER preview, installation or publication. PASS is observation, not permission or proof of source consistency.",
+        "handlerBlob": "9af4a568e6e67521fe90e6476b02c734db703ef0"
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -470,9 +472,9 @@
         "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
       },
       "verification": {
-        "status": "CANDIDATE",
+        "status": "PROD_VERIFIED",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6860#issuecomment-7644349411",
-        "evidenceNote": "Seven scalars match; scoped preimage only; handler blob differs.",
+        "evidenceNote": "Exact historical executed version only, #6860; original nine-field request matches receipt requestId, operation, candidate source and scoped manifest path/hash. Return contract COMPLETE, firstFail null, protected state unchanged, operationalWrites 0. Current compatibility UNKNOWN; later insertion contract and handler changed.",
         "historicalReview": {
           "checkedDate": "2026-12-16",
           "receiptPair": {
@@ -483,8 +485,29 @@
             "scalarComparison": "MATCH"
           },
           "actualExecutionSha": "fd0b6ddaefcf3399efc9f6322f699216ad353bee",
-          "registeredSourceCompatibility": "UNVERIFIED",
-          "status": "HISTORICAL_SCOPE_ONLY"
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION"
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "registryEntryEqual": true,
+          "preimageInputFieldsAndPatternsEqual": true,
+          "unchangedDependencyBlobs": {
+            "controller/fixed-readonly-bytes.mjs": "94927a3f937a44f40e9867ca83aa54f8763e8cfa",
+            "controller/pc-source-readonly.mjs": "a543c74b0e13a1d65127bd93b03f51e083bc9802"
+          },
+          "changedModules": {
+            "controller/writer-install-preimage-readonly.mjs": [
+              "9af4a568e6e67521fe90e6476b02c734db703ef0",
+              "cc3d8c1c68a16434e358d2c213823ec41b48ec2d"
+            ],
+            "controller/preimage-manifest-contract.mjs": [
+              "d5b31d26aabc997228a4de470347b99267e4c584",
+              "95ec61a6291e1426befbca89c96f11863c0a57ba"
+            ]
+          },
+          "scope": "Static selected comparisons only; insertion contract version added, not current runtime certification."
         }
       },
       "composition": {
