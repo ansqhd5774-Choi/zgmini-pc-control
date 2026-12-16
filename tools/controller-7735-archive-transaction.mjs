@@ -1,7 +1,5 @@
-// #7735: transaction boundary for a future, separately authorized Windows Owner
-// executor. No direct file operations, process controls, claim deletion, or CLI.
-// The installed Owner adapter must independently verify exact source, approval,
-// byte identities, lease/CAS, and protection before supplying these ports.
+// #7735: transaction boundary for the fixed Windows Owner archive adapter.
+// All file effects are supplied by the separately tested local Owner ports.
 import {assess7735ArchivePreflight} from './controller-7735-stage-archive-preflight.mjs';
 
 const ID='pc-update-77160000-0000-4000-8000-202612160001';
@@ -30,16 +28,13 @@ export function prepare7735ArchivePlan(snapshot,{ownerLockVerified=false}={}){
   return Object.freeze({schema:'ZGMINI_7735_ARCHIVE_TRANSACTION_PLAN_V1',
    status:'BLOCKED',code:'ORIGINAL_BACKLOG_BYTES_NOT_ATTESTED',
    requestId:ID,executeAuthorized:false,operationalWrites:0});
- // A proposal is never a grant to execute. Exact approval and Owner CAS must
- // be authenticated outside this module by a separate installed executor.
+ // The plan is evidence only. The Owner adapter separately authenticates its
+ // exact Main approval bytes and Desktop ancestry before calling the executor.
  return Object.freeze({schema:'ZGMINI_7735_ARCHIVE_TRANSACTION_PLAN_V1',
   status:'EVIDENCE_READY',code:'ARCHIVE_CAS_EVIDENCE_READY',requestId:ID,
   pinned:expected,executeAuthorized:false,operationalWrites:0});
 }
 
-// Defer all effects to an independently reviewed Owner-only adapter. Failures
-// after the first durable journal/rename retain the Owner lock and preserve
-// a partial recovery state for inspection; never silently roll back or delete.
 export async function coordinate7735ArchivePlan(plan,ports={}){
  need(plan?.schema==='ZGMINI_7735_ARCHIVE_TRANSACTION_PLAN_V1'&&
   plan.status==='EVIDENCE_READY'&&plan.requestId===ID&&
@@ -47,7 +42,8 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   Object.values(plan.pinned??{}).length===4&&
   Object.values(plan.pinned).every(x=>SHA.test(x)),
   'ARCHIVE_PLAN_UNVERIFIED');
- for(const name of ['observe','acquire','assertOwned','journal','archiveStage','archiveBacklog','verifyPost','release'])
+ for(const name of ['observe','acquire','assertOwned','journal','archiveStage',
+  'archiveBacklog','verifyPost','release','verifyReleased'])
   need(typeof ports[name]==='function','ARCHIVE_PORT_NOT_CONFIGURED');
  let held=false,started=false;
  try{
@@ -56,21 +52,16 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
    JSON.stringify(before.pinned)===JSON.stringify(plan.pinned),
    'ARCHIVE_PRELOCK_CAS_CHANGED');
   await ports.acquire();held=true;
-  // The installed Owner must prove its exact exclusive lease; the post-lock
-  // observation is required to see the lock as held. Treat an absent, foreign,
-  // or ambiguous lock as drift. Never turn it off in the underlying runtime.
   need(await ports.assertOwned()===true,'ARCHIVE_OWNER_LOCK_UNVERIFIED');
   const lockedSnapshot=await ports.observe();
   need(lockedSnapshot?.local?.installLockHeld===true&&
-   lockedSnapshot?.local?.installLockRecoveryRequired===false,
+   lockedSnapshot?.local?.installLockRecoveryRequired===false&&
+   lockedSnapshot?.local?.installLockOwnerVerified===true,
    'ARCHIVE_POSTLOCK_OWNER_READBACK_UNVERIFIED');
   const locked=prepare7735ArchivePlan(lockedSnapshot,{ownerLockVerified:true});
   need(locked.status==='EVIDENCE_READY'&&
    JSON.stringify(locked.pinned)===JSON.stringify(plan.pinned),
    'ARCHIVE_POSTLOCK_CAS_CHANGED');
-  // A durable prepare record precedes any mutation. If recording fails and
-  // no artifact was moved, release is only permitted on an explicit clean
-  // adapter attestation; default to retaining the lock.
   started=true;
   await ports.journal('PREPARED');
   const stage=await ports.archiveStage(plan.pinned);
@@ -94,16 +85,22 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
    result?.originalLedgerUnchanged===true&&
    result?.effectClaimUnchanged===true&&
    result?.intakeActive===true&&
-   result?.installLeaseAbsent===true,
+   result?.ownerLockStillHeld===true,
    'ARCHIVE_FINAL_CAS_UNVERIFIED');
   await ports.journal('COMPLETE');
+  // Complete is durable before releasing the exact lock. The adapter release
+  // verifies the owner nonce and removes only this transaction's lease.
   started=false;
+  await ports.release({retain:false});
+  held=false;
+  need(await ports.verifyReleased(plan.pinned)===true,
+   'ARCHIVE_OWNER_LOCK_RELEASE_UNVERIFIED');
   return Object.freeze({
    schema:'ZGMINI_7735_ARCHIVE_TRANSACTION_RESULT_V1',status:'PASS',
    code:'BLOCKED_DRAIN_STAGE_BACKLOG_ARCHIVED_WITH_READBACK',
    originalRequestId:ID,controllerInstalled:false,
    effectClaimRemoved:false,originalRequestRetried:false,
-   workerVersionAttested:false
+   workerVersionAttested:false,ownerLockReleased:true
   });
  }catch(error){
   throw fail(bounded(error));
