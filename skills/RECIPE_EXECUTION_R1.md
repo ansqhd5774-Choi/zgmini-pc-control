@@ -13,3 +13,6 @@
 
 ## GitHub 실제 연결 (R1)
 `auditMergedPr` in `recipe-github-r1.mjs` uses existing authenticated `gh api` GET; exact merged SHA, authorized repositories, one page added/modified only. Caller provides a private existing single-writer checkpoint directory. No untrusted/shared checkpoints; resume rechecks live PR binding and file list, reuses prior commit-pinned blob evidence only from trusted local receipts. API counts include revalidation. No token export, PC dispatch or operating writes. This first adapter is one registered skill, not proof of multi-skill operational composition. Tests use injected fixture GET; real authenticated run is separate.
+
+## Writer 소스 증거 조합
+`auditWriterSource` connects GH-PR-FILES-SHA-R1 then GH-WRITER-SOURCE-TEST-R1 via the coordinator. Exact same-repository PR head and CI run/job/check identities must match; merge SHA is separate. Reuse only validated PR checkpoint, re-read CI evidence; no workflow dispatch or Writer installation. This verifies existing source evidence, not runtime deployment or general Writer tests. Fixture tests are not real operational execution.
