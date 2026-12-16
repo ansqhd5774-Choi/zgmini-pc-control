@@ -936,6 +936,11 @@ export function authenticateProcess(event,env,role){
    (withJobs&&role!=='operating')||
    ((withW05||withW06Reference||withRecoveryCas)&&!acceptedProbe))
   fail('REQUEST_SCOPE_INVALID');
+ // Reject caller UUID errors before converting into the fixed Host envelope.
+ // Preserve all existing scope, actor and run provenance checks.
+ if(typeof raw.requestId!=='string'||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(raw.requestId))
+  fail('REQUEST_ID_INVALID');
  const runnerJobRefs=withJobs?validateRunnerJobRefs(raw.runnerJobRefs):null;
  const normalized=structuredClone(event);
  normalized.issue.title='pc-host-inventory-readonly';
