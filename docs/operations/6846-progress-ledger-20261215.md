@@ -107,3 +107,24 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 - Legacy proof A #7649 returned `STATE_UNKNOWN / LEGACY_RECEIPT_ENVELOPE_INVOCATION_MISSING`, COMPLETE/DELIVERED, effects 0. #7651 independently reconfirmed `nativeCore.mode=NATIVE`, selected/active/completed Native lineage PASS. Correct classification: the Legacy-only operation is not applicable to current Native mode; this does not establish Legacy PASS or a Native failure. [#7649](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7649#issuecomment-7743321325) · [#7651](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7651#issuecomment-7743674319)
 - #7650 is CLOSED as a resolved classification issue. Historical Legacy G5 remains UNKNOWN until a genuine Legacy-mode receipt is observed or the requirement is formally retired.
 - Score remains **20/35 = 57.1%**; G5 is not awarded from Native-mode evidence.
+
+
+## 9. 2026-12-16 Archive / R38 branch and evidence reconciliation
+
+### Archive #6876
+- Current Controller Main `fb72911daa82c964efcbe57176faa13cababe452`; latest installed Controller SHA recorded after #7642 `501284a28dd1411c94721bc2c00fcf5e68463934`.
+- Historical Archive R3 overlay branch: 1 ahead / 8,372 behind current Main; R8: 3 ahead / 8,367 behind. Both are tied to obsolete selective-preimage history and are not safe deployment candidates.
+- PR #7166: OPEN, unmerged, non-mergeable; 15 ahead / 830 behind, 12 changed paths. PR #7310: closed unmerged/superseded. The old R3 Owner-PC TEMP packet and hosted CI do not constitute a current-PC exact overlay verification.
+- #6876 latest blocker is exact Owner-PC TEMP stdout/JSON for a candidate based on the current actual preimage. No new B request, Archive retirement or Task/schedule operation is authorized.
+- Evidence: [#6876 update](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876#issuecomment-7759071370).
+
+### R38 #2269
+- Current `zgmini/main` = `50511618c76fc1da69ade646e0226ad169bbe025`.
+- Branch `fix/2269-earnings-r38-native-compatibility-20261212`: 5 ahead / 50 behind (diverged), two changed files only: R38 inventory document and read-only packet. Avoid an unreviewed bulk merge of 50 unrelated commits.
+- Packet Blob `78c6284a04ed8d50816e5bae573ecd68e398cfe0` is unchanged. Static inspection confirms the packet is intended read-only and emits JSON inventory to stdout; source is included only with `-IncludeSource`. This does not prove actual Owner-PC execution.
+- No Owner-PC inventory JSON, installed R20/R21/R22 byte hashes/manifest/lock or R23 producer receipt has been posted. Installed sidecars, R21 append/readback and R22 lock remain UNKNOWN.
+- Evidence: [zgmini#2269 update](https://github.com/ansqhd5774-Choi/zgmini/issues/2269#issuecomment-7759072065).
+
+### Score unchanged
+- Archive 1/5; R38 1/5. No G2/G3/G4/G5 advancement is claimed from stale branches or read-only packet preparation alone.
+- Integrated status remains **20/35 = 57.1%**. The next advancement requires exact external Owner-PC evidence, not another source-only PR or repeated comment.
