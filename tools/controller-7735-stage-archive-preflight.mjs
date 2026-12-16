@@ -30,13 +30,18 @@ export function assess7735ArchivePreflight({
   a.artifacts.backupRoot!=='PRESENT'||a.artifacts.stageRoot!=='PRESENT'||
   a.artifacts.stagedHost!=='PRESENT'||SHARED.some(k=>a.artifacts[k]!=='ABSENT')||
   a.backlog?.file!=='PRESENT'||a.backlog?.openWindows!==0||
-  a.lease?.directory!=='ABSENT')
+  (ownerLockVerified===true?
+   a.lease?.directory!=='PRESENT'||a.lease?.ownerFile!=='PRESENT'||
+    a.lease?.recoveryMarker!=='ABSENT':
+   a.lease?.directory!=='ABSENT'||a.lease?.ownerFile!=='ABSENT'||
+    a.lease?.recoveryMarker!=='ABSENT'))
   return blocked('DRAIN_ARTIFACT_SCOPE_NOT_VERIFIED');
  if(local?.installedSha!==ORIGINAL_SHA||
   local.controllerFilesVerified!==true||local.protectedStateUnchanged!==true||
   local.supervisorIdentityVerified!==true||local.maintenanceFilesVerified!==true||
   local.sourceClean!==true||local.workflowState!=='active'||
   (ownerLockVerified===true?local.installLockHeld!==true:local.installLockHeld!==false)||
+  (ownerLockVerified===true?local.ownerReservationHeld!==true:local.ownerReservationHeld!==false)||
   local.installLockRecoveryRequired!==false)
   return blocked('CONTROLLER_OR_PROTECTION_UNVERIFIED');
  // No archiving while another updater owns the same scope. 6 idle Runners
