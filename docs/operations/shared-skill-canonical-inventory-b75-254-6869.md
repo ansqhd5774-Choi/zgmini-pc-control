@@ -2605,3 +2605,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 676/1309.
 - [Batch488 상세 원장](./shared-skill-new-paths-batch488-6869.md).
 - CNN guard replay/source split, company sources, consumption comparator/readback, backlog recovery and installed/approval proof fixtures. Static versus live evidence and historical approval boundaries recorded. Tests executed 0.
+
+## 최신 집계 — Batch489
+
+- 전체 2876, MJS 2860, 비-MJS 16, Controller 684, Product 2192.
+- MJS 2860/3,485 = 82.07%, 잔여 625. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA verified.
+- Product 2176/2176, Controller 684/1309.
+- [Batch489 상세 원장](./shared-skill-new-paths-batch489-6869.md).
+- Audit A/B pin, owner operator, source workflow, CI scope and Cline capability/proposal approval chain fixtures. Historical authorization, mock SDK/transport and live host boundaries recorded. Tests executed 0.
