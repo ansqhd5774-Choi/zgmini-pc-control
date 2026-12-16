@@ -90,3 +90,14 @@ test('missing original backup or backlog cannot be treated as success',async()=>
  await assert.rejects(ports.archiveBacklog(pinned));
  assert.equal(io.renames.length,0);
 });
+
+test('archive destination readback is readonly and never treats original files as archived',()=>{
+ const io=source();
+ const before=inspect7735FixedArchiveReadback({io});
+ assert.equal(before.status,'OBSERVED');
+ assert.equal(before.originalBackupAbsent,false);
+ assert.equal(before.originalBacklogAbsent,false);
+ assert.equal(before.stage,null);
+ assert.equal(before.backlog,null);
+ assert.equal(io.renames.length,0);
+});
