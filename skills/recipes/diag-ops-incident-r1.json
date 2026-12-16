@@ -4,19 +4,20 @@
   "status": "DESIGN_ONLY",
   "purpose": "Controller local health, execution route, and shared resource evidence: bounded initial triage",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "3df54036b27e4f99c3728adb82a3ea563d60daef",
+  "indexBlob": "caa552fc6aa551c797146fa678bc39170d6cb1c8",
   "scope": {
     "includes": [
       "local watchdog and supervisor audit",
       "independent execution receipt and memory observation",
-      "shared resource observation"
+      "shared resource observation",
+      "existing dedicated Runner status receipt, observation time bounded"
     ],
     "excludes": [
-      "GitHub six Runner connectivity",
       "maintenance admission authorization",
       "provider health",
       "root cause certainty",
-      "production recovery"
+      "production recovery",
+      "fresh GitHub six Runner connectivity without matching current evidence"
     ],
     "note": "Partial implementation of R2 example C. Missing Runner connectivity, blocked-check and provider-health skills are not substituted by smoke or historical audit."
   },
@@ -127,6 +128,38 @@
         "observedAt",
         "returnContract"
       ]
+    },
+    {
+      "stepId": "S4",
+      "skillId": "PC-RUNNER-STATUS-R1",
+      "dependsOn": [
+        "S3"
+      ],
+      "effectClass": "READ_ONLY",
+      "verificationScope": "historical workflow and existing receipt only",
+      "requiresCurrentCompatibility": true,
+      "requestIdentity": "existing exact approved operating inventory receipt; no new request",
+      "onResult": {
+        "PASS": "check observation window, queryState, allSixOnline and busy separately",
+        "STATE_UNKNOWN": "missing/stale/denied is unknown; no re-submit"
+      },
+      "keyOutput": [
+        "queryState",
+        "allSixOnline",
+        "runners",
+        "observedAtUtc"
+      ],
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "actualExecutionSha",
+        "evidenceRef",
+        "observedAt",
+        "returnContract"
+      ]
     }
   ],
   "decision": {
@@ -139,7 +172,6 @@
       "INSUFFICIENT_EVIDENCE"
     ],
     "missingTracks": [
-      "PC-RUNNER-STATUS-R1",
       "MON-BLOCKED-CHECK-R1",
       "MON-PROVIDER-HEALTH-R1"
     ],
