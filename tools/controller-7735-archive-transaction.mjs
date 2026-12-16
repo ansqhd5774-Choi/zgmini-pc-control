@@ -99,7 +99,9 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   need(result?.originalArtifacts?.status==='OBSERVED'&&
    originalKeys.every(key=>result.originalArtifacts.artifacts?.[key]==='ABSENT')&&
    result.originalArtifacts.backlog?.file==='ABSENT'&&
-   result.originalArtifacts.lease?.directory==='ABSENT',
+   result.originalArtifacts.lease?.directory==='PRESENT'&&
+   result.originalArtifacts.lease?.ownerFile==='PRESENT'&&
+   result.originalArtifacts.lease?.recoveryMarker==='ABSENT',
    'ARCHIVE_SUCCESSOR_ARTIFACT_GATE_UNVERIFIED');
   need(result?.originalStageAbsent===true&&
    result?.originalBackupRootAbsent===true&&
