@@ -2309,3 +2309,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 380/1309.
 - [Batch451 상세 원장](./shared-skill-new-paths-batch451-6869.md).
 - Shadow decision, source CI, byte verification, archive/lock/readback fixtures. Source/live and missing-evidence boundaries recorded. Tests executed 0.
+
+## 최신 집계 — Batch452
+
+- 전체 2580, MJS 2564, 비-MJS 16, Controller 388, Product 2192.
+- MJS 2564/3,485 = 73.57%, 잔여 921. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 388/1309.
+- [Batch452 상세 원장](./shared-skill-new-paths-batch452-6869.md).
+- Native AFTER, D1 zero/null, Task observation, approval and CLI exit evidence. Attempt/request binding and fixture limits recorded. Tests executed 0.
