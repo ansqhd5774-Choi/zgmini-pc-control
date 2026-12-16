@@ -1,0 +1,123 @@
+{
+  "schema": "ZGMINI_SHARED_SKILL_RECIPE_DRAFT_R1",
+  "id": "diag-live-ui-r1",
+  "status": "DESIGN_ONLY",
+  "purpose": "Diagnose a missing deployed UI feature without duplicate source fixes or deployment",
+  "index": "../SKILL_INDEX.json",
+  "indexBlob": "caa552fc6aa551c797146fa678bc39170d6cb1c8",
+  "execution": {
+    "enabled": false,
+    "automaticComposition": false,
+    "parallel": [],
+    "productionWrites": false
+  },
+  "inputs": {
+    "targetRoute": "exact user-visible route",
+    "targetMergeSha": "exact merged commit",
+    "prNumber": "existing PR",
+    "feature": "expected symbol and rendered behavior",
+    "observationWindow": "post-deployment observation"
+  },
+  "steps": [
+    {
+      "stepId": "S1",
+      "skillId": null,
+      "requiredSkill": "GH-PR-FILES-SHA-R1",
+      "status": "UNREGISTERED",
+      "dependsOn": [],
+      "existingReference": "GET existing PR files with pagination; confirm merge SHA and actual route component, not a different route",
+      "evidence": "https://github.com/ansqhd5774-Choi/zgmini/pull/2366",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput"
+      ]
+    },
+    {
+      "stepId": "S2",
+      "skillId": null,
+      "requiredSkill": "CF-LIVE-BUNDLE-DIFF-R1",
+      "status": "UNREGISTERED",
+      "dependsOn": [
+        "S1"
+      ],
+      "existingReference": "No reusable generic bundle inspector established; require exact public route served asset evidence, symbol match alone not DOM proof",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput"
+      ]
+    },
+    {
+      "stepId": "S3A",
+      "skillId": null,
+      "requiredSkill": "CF-W05-VERSION-PARITY-R1",
+      "status": "UNREGISTERED",
+      "dependsOn": [
+        "S2"
+      ],
+      "condition": "symbol absent or bundle identity unresolved",
+      "existingReference": "Existing W05 official build-active parity operation; #7716/#7821 tracked independently; UNKNOWN is not mismatch",
+      "evidence": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7821",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput"
+      ]
+    },
+    {
+      "stepId": "S3B",
+      "skillId": null,
+      "requiredSkill": "UI-LIVE-DOM-CHECK-R1",
+      "status": "UNREGISTERED",
+      "dependsOn": [
+        "S2"
+      ],
+      "condition": "symbol present",
+      "existingReference": "Existing route-specific Playwright tests are not a generic arbitrary-route checker; exact route fresh PC/mobile DOM and interaction proof required",
+      "evidence": "https://github.com/ansqhd5774-Choi/zgmini/blob/31d02514310f61b710b8dc45ba22f62418169be4/tests/w04-r54-production-ui-readonly-r1.mjs",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput"
+      ]
+    }
+  ],
+  "historicalCase": {
+    "issue": "https://github.com/ansqhd5774-Choi/zgmini/issues/2362",
+    "homeOnlyPr": 2364,
+    "detailRoutePr": 2366,
+    "detailMergeSha": "31d02514310f61b710b8dc45ba22f62418169be4",
+    "observedProblem": "Home component success did not prove detail route; stale browser tab cannot certify post-deploy DOM",
+    "scope": "Reference only, do not reopen, change or claim current status"
+  },
+  "decision": {
+    "missingSymbol": "Inspect exact route source and active build evidence; no automatic redeploy",
+    "presentSymbol": "Inspect fresh exact route DOM, data, interaction and viewport",
+    "unknown": "Preserve UNKNOWN; no source/deploy inference"
+  },
+  "resumeFrom": {
+    "policy": "Reconcile checkpoint identity, route, merge SHA, deployment and observation time before reuse; resume missing step only",
+    "transport": "At most one result re-read, no duplicate effect",
+    "input": "Correct route or SHA",
+    "logic": "Stop and isolate actual mismatch",
+    "policyBlocked": "No bypass"
+  },
+  "verification": {
+    "status": "DESIGN_ONLY",
+    "actualOperationalRuns": 0,
+    "parallelVerified": false,
+    "partialRecoveryVerified": false,
+    "metrics": null,
+    "missingSkills": [
+      "GH-PR-FILES-SHA-R1",
+      "CF-LIVE-BUNDLE-DIFF-R1",
+      "CF-W05-VERSION-PARITY-R1",
+      "UI-LIVE-DOM-CHECK-R1"
+    ]
+  }
+}
