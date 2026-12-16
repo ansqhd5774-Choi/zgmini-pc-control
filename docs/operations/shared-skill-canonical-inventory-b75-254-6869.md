@@ -2533,3 +2533,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 604/1309.
 - [Batch479 상세 원장](./shared-skill-new-paths-batch479-6869.md).
 - Task creation transaction/provenance/report, registry and fingerprint audit, agent handoff. Lease ambiguity, concurrent reads, regex and mock limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch480
+
+- 전체 2804, MJS 2788, 비-MJS 16, Controller 612, Product 2192.
+- MJS 2788/3,485 = 80.00%, 잔여 697. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 612/1309.
+- [Batch480 상세 원장](./shared-skill-new-paths-batch480-6869.md).
+- Agent handoff diagnostics, owner review, legacy ledger, resource wait, runner scope and workflow fixtures. Historical scope, mock transport and regex limitations recorded. Tests executed 0.
