@@ -207,3 +207,6 @@ import './controller-7735-archive-transaction.test.mjs';
 
 // #7735 Windows Owner-only fixed original Drain prepare; no mutations.
 import './controller-7735-owner-prepare-readonly.test.mjs';
+
+// #7735 fixed Windows Owner archive adapter: desktop-only execution gate.
+import './controller-7735-owner-archive-adapter.test.mjs';
