@@ -282,7 +282,54 @@ test('public Owner QFR one-shot B is an exact, isolated public-guard effect',()=
  assert.match(priorPublication,/github.event.repository.private == true/);
 });
 
-test('all 56 self-hosted Jobs retain bounded trigger, runner and dependency entry boundaries', () => {
+test('public Owner QFR R4 preflight is read-only, exact-source and separate from publication B',()=>{
+ const workflow=read('qfr-r4-public-preflight-once.yml');
+ const jobs=parseJobBlocks(workflow,'qfr-r4-public-preflight-once.yml');
+ assert.equal(jobs.length,1);
+ const job=jobs[0];
+ assert.equal(job.job,'qfr-r4-public-preflight');
+ assert.equal(job.privacyClass,'public-guard');
+ assert.equal(job.selfHosted,true);
+ assert.equal(job.fixedRepo,true);
+ assert.equal(job.fixedOwner,true);
+ assert.equal(job.actorId,true);
+ for(const pin of [
+  "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
+  'github.event.repository.id == 1442936296',
+  'github.event.repository.owner.id == 327938088',
+  'github.event.repository.private == false',
+  'github.actor_id == 327938088',
+  'github.event.sender.id == 327938088',
+  'github.event.issue.user.id == 327938088',
+  "github.event.action == 'opened'",
+  "github.ref == 'refs/heads/main'",
+  'github.run_attempt == 1',
+  'github.event.issue.pull_request == null',
+  "github.event.issue.title == 'qfr-r4-public-d1-preflight-once'",
+  "contains(github.event.issue.labels.*.name, 'pc-writer-b-install')",
+  'qfr-r4-public-readonly-preflight-one-at-a-time',
+  'cancel-in-progress: false',
+  '--validate-request',
+  'EARNINGS_CENSUS_QFR_R4_D1_ONCE.mjs',
+  'ZGMINI_EARNINGS_C_OPERATIONAL_ROOT',
+  "GITHUB_TOKEN: ${{ github.token }}"
+ ])assert.ok(workflow.includes(pin),pin);
+ assert.doesNotMatch(workflow,/workflow_dispatch:|schedule:|pull_request:|pull_request_target:|^  push:/m);
+ assert.doesNotMatch(workflow,/--apply|confirm-census-qfr-d1-write|contents: write/);
+ const source=readSource('qfr-r4-public-preflight/execute.mjs');
+ assert.match(source,/\['--dry-run'\]/);
+ assert.match(source,/D1_QUERIES!=='0'/);
+ assert.match(source,/D1_WRITES!=='0'/);
+ assert.match(source,/QFR_R4_SNAPSHOT_SOURCE_DRIFT/);
+ assert.match(source,/QFR_R4_SOURCE_STORED_AT_DRIFT/);
+ const oldR2=read('qfr-r2-public-b-once.yml');
+ assert.match(oldR2,/github.event.issue.title == 'qfr-r2-public-sqlite-append-once'/);
+ const publication=read('pc-publication-b.yml');
+ assert.match(publication,/PROPOSAL ONLY/);
+ assert.match(publication,/github.event.repository.private == true/);
+});
+
+test('all 57 self-hosted Jobs retain bounded trigger, runner and dependency entry boundaries', () => {
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const selfHosted = inventory.filter(row => row.selfHosted);
 
