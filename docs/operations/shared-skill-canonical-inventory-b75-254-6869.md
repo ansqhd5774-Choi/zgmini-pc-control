@@ -3061,3 +3061,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1132/1309.
 - [Batch545 상세 원장](./shared-skill-new-paths-batch545-6869.md).
 - R181 protected transaction/Windows IO, saved ledger and static source shape/report. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch546
+
+- 전체 3332, MJS 3316, 비-MJS 16, Controller 1140, Product 2192.
+- MJS 3316/3,485 = 95.15%, 잔여 169. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1140/1309.
+- [Batch546 상세 원장](./shared-skill-new-paths-batch546-6869.md).
+- R47 task/report, R6 isolated recovery, runner history/watchdog and S6 backlog plan/transaction/local evidence. Prior import findings retained; tests executed 0.
