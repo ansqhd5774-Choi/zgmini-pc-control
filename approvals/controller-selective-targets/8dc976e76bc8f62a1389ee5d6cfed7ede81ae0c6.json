@@ -1,0 +1,32 @@
+{
+    "schema":  "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+    "installedSha":  "a2f3b148942564da663e41aa8e0eab514c4b8179",
+    "targetSha":  "8dc976e76bc8f62a1389ee5d6cfed7ede81ae0c6",
+    "sourceMainSha":  "133f21bd6ef8089e7beecc26be092602fb914ff1",
+    "targetBranch":  "codex/cline-isolated-verify-target-r2-20261217",
+    "customPaths":  [
+                        "config/operations.json",
+                        "controller/cline-development-isolated-verify.mjs",
+                        "controller/common.mjs",
+                        "controller/operations.mjs"
+                    ],
+    "allowFiles":  [
+                       {
+                           "path":  "config/operations.json",
+                           "sha256":  "4cc9fa7885f4ccba31f17e3ee2259c0aa292f50be4467da67cde24c07af8afa7"
+                       },
+                       {
+                           "path":  "controller/cline-development-isolated-verify.mjs",
+                           "sha256":  "4e77a9b8eae7f145bcf391924cf6e6c8231b39122e99bb558e3bbb5c81ef1fad"
+                       },
+                       {
+                           "path":  "controller/common.mjs",
+                           "sha256":  "d0cb1b0e66051477f957cc8194eaa76b70d2f18682e61508b624d6abcc4b28d8"
+                       },
+                       {
+                           "path":  "controller/operations.mjs",
+                           "sha256":  "625f58c6a3ababa61d6bb13fd5b1dae6550892d14e8099a6d99097d8cdafc259"
+                       }
+                   ],
+    "approvalRef":  "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/133f21bd6ef8089e7beecc26be092602fb914ff1"
+}
