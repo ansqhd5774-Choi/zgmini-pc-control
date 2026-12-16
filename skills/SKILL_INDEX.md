@@ -1,6 +1,6 @@
 # ZGMINI 공통 스킬 색인 R2.0
 
-현행 [R2.0 지침](../docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md) · 단일 정본 [SKILL_INDEX.json](SKILL_INDEX.json). 이 표는 JSON의 빠른 열람용 요약이며 독립 실행 정책이 아니다. 현재 브랜치 전용 등록 16개; 기존 운영 경로를 바꾸지 않는다. 기존 증거와 원본은 재사용하고 새 실행 또는 조합 승격으로 해석하지 않는다.
+현행 [R2.0 지침](../docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md) · 단일 정본 [SKILL_INDEX.json](SKILL_INDEX.json). 이 표는 JSON의 빠른 열람용 요약이며 독립 실행 정책이 아니다. 현재 브랜치 전용 등록 17개; 기존 운영 경로를 바꾸지 않는다. 기존 증거와 원본은 재사용하고 새 실행 또는 조합 승격으로 해석하지 않는다.
 
 | 스킬 ID | 목적 | 기존 operation | 효과 | 검증 |
 |---|---|---|---|---|
@@ -20,15 +20,18 @@
 | MON-PROVIDER-HEALTH-R1 | 공급자 기능별 공개 집계 조회 | 공개 GET | READ_ONLY | CANDIDATE |
 | GH-PR-FILES-SHA-R1 | 병합 PR 수정 파일 및 Blob SHA 대조 | 기존 GitHub REST GET | READ_ONLY | PROD_VERIFIED |
 | CF-W05-VERSION-PARITY-R1 | Cloudflare 빌드·활성 버전 동일성 검증 | `w05-cloudflare-build-active-parity-readonly` | READ_ONLY | CANDIDATE |
+| UI-LIVE-DOM-CHECK-R1 | 운영 홈 공급자 팝업 PC·모바일 검증 | 기존 Playwright 스크립트 | WRITE_LOCAL | PROD_VERIFIED |
 
 - 검색: 작업 목적에 맞는 행을 찾고 JSON의 해당 항목과 원본 경로를 확인한다. 없으면 본업을 계속한다.
 - 실행: 기존 pc-job 계약 및 인증·CAS·Claim·자원 조건을 유지한다. 제출은 실제 성공이 아니다. 원본 요청의 결과를 회수하며 효과가 불명확할 때 재제출하지 않는다.
-- 검증: 12개 PROD_VERIFIED 중 11개는 역사적 실행 SHA 및 관측 범위, GH-PR-FILES-SHA-R1은 실제 GitHub API 조회 계약 및 대상 병합 SHA에 한정한다. #7543은 제한된 프로세스 수·PID/PPID만, #7420은 서비스 1개·Task 16개 이름/상태만, #7560은 두 표본 관측만, #7574는 Watchdog·Supervisor 로컬 6 child 및 고정 원장 2개와 별도 파일 핀 2개만 입증한다. #7560은 자원 해제·승인 권한이 아니며 #7574는 GitHub Runner 연결/Drain 또는 전체 보호 상태 검증이 아니다. #7577 probe unavailable, #7387 감사 불완전, #7545/#7687 반환 INCOMPLETE 및 #7709 소스 병합 이력을 보존한다. 최신 설치본 호환은 UNKNOWN; 구형 Controller 설치·롤백을 지시하지 않는다. 나머지 4개 CANDIDATE. core-status의 private workspace stage 쓰기를 WRITE_LOCAL로 보수 분류했다. 병렬·멱등성은 확인 전 비허용으로 기록했다.
+- 검증: 13개 PROD_VERIFIED 중 11개는 역사적 실행 SHA 및 관측 범위, GH-PR-FILES-SHA-R1은 실제 GitHub API 조회 계약 및 대상 병합 SHA에 한정한다. #7543은 제한된 프로세스 수·PID/PPID만, #7420은 서비스 1개·Task 16개 이름/상태만, #7560은 두 표본 관측만, #7574는 Watchdog·Supervisor 로컬 6 child 및 고정 원장 2개와 별도 파일 핀 2개만 입증한다. #7560은 자원 해제·승인 권한이 아니며 #7574는 GitHub Runner 연결/Drain 또는 전체 보호 상태 검증이 아니다. #7577 probe unavailable, #7387 감사 불완전, #7545/#7687 반환 INCOMPLETE 및 #7709 소스 병합 이력을 보존한다. 최신 설치본 호환은 UNKNOWN; 구형 Controller 설치·롤백을 지시하지 않는다. 나머지 4개 CANDIDATE. core-status의 private workspace stage 쓰기를 WRITE_LOCAL로 보수 분류했다. 병렬·멱등성은 확인 전 비허용으로 기록했다.
 - Runner smoke: #7243 독립 Watchdog A의 실행 성공 및 메모리 수치 반환만 입증. #7122 반환 누락과 #7123 병합 이력을 보존하며 GitHub Runner 전체 연결·CMD 실행 추적·현재 메모리 admission으로 확대하지 않는다.
 - 092 제한: #7561의 역사적 Native 관측 PASS와 현행 [GENERAL_CHAT_START](../docs/GENERAL_CHAT_START.md)의 실행 지침을 분리한다. 092를 Native Runtime 검증으로 제출하지 않는다. Native 지원 설치본의 `core-status` 및 불변 Core 운영 정본을 우선 적용한다. #7561의 3402개 manifest 검증 보고는 28개 반환 파일의 제한된 증거이며 전체 원격 파일 대조나 동일 cycle 게시 성공이 아니다.
 - PC-SOURCE-ORIGIN-R1: 과거 15개 결과가 후보 0·설정 일치 0·탐색 잘림으로 확인되어 CANDIDATE 유지. #2738 소스 수정 병합은 확인했으나 완전한 운영 결과는 미확보. 기존 #7370의 Native 비교 개발과 중복하지 않는다.
 - 실행 명령은 공개 pc-job 제출 템플릿으로만 해석하며 독립 Watchdog A의 실제 실행 경로와 구분한다. 역사적 실행 SHA는 설치·롤백 지시가 아니다.
 - 장애 진단 신규 후보 3개는 기존 원장/공개 API 조회만 참조한다. Runner REST 직접 조회는 현재 연결 도구에서 지원되지 않으므로 기존 maintenance-full-status-readonly 영수증을 사용한다. 공급자 집계는 과거 관측이며 현재 상태가 아니다. Runner 상태 조회는 역사적 workflow checkout 및 영수증 범위에 한해 PROD_VERIFIED. 나머지 두 후보는 정확한 실행 계약 검증 전 자동 조합에 투입하지 않는다. 나머지 예시 스킬은 원본·실증 확인 후 등록한다.
-- R2.0 1단계 기준: 16개 등록, 2개 색인 브랜치 작성; main 반영 0, PROD_VERIFIED 12 (각 증거 범위 한정), 독립 세션 재사용 실증 0/2. 2단계 운영 레시피 및 실측은 미완료.
+- R2.0 1단계 기준: 17개 등록, 2개 색인 브랜치 작성; main 반영 0, PROD_VERIFIED 13 (각 증거 범위 한정), 독립 세션 재사용 실증 0/2. 2단계 운영 레시피 및 실측은 미완료.
 
 - W05 parity: #7821/#7838 실제 판정 STATE_UNKNOWN, #7839 소스 수정은 병합만 확인. STRUCTURAL_CANDIDATE_ONLY의 MISMATCH는 실제 불일치 증명이 아니다. 부모 #7716의 기존 범위를 중복하지 않는다.
+
+- UI DOM: 공급자 팝업 고정 홈 경로, PC 1440×900 및 모바일 390×844, 역사적 script SHA256 직접 일치. 임의 페이지·순환매·배포 identity 증명이 아니다. 결과 파일 및 스크린샷 생성으로 WRITE_LOCAL 분류. 전체 실행 checkout SHA나 현재 Worker 버전은 미확정.
