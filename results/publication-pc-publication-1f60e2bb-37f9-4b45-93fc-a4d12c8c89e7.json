@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_PC_PUBLICATION_RESULT_V1",
+  "requestId": "pc-publication-1f60e2bb-37f9-4b45-93fc-a4d12c8c89e7",
+  "operation": "census-qfr-margin-once",
+  "issueNumber": 7708,
+  "snapshotKey": "detail:earnings-recession-indicators:census-qfr-mfg-margin:v1",
+  "status": "PASS",
+  "code": "PUBLICATION_SINGLE_KEY_READBACK_VERIFIED",
+  "startedAt": "2026-12-16T06:41:17.613Z",
+  "finishedAt": "2026-12-16T06:41:24.794Z",
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "sourceVersion": "310d555fbd43277cabcba993f69eacfe95829ff2ae30f9c1fe46f291f0a308ee",
+  "sourceStoredAt": 1797362659837,
+  "d1Result": "ALREADY_STORED",
+  "attemptedSourceStoredAt": 1797362659837,
+  "sourceStoredAtEvidence": "D1_READBACK_VERIFIED"
+}
