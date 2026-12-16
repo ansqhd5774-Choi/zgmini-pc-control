@@ -196,3 +196,12 @@ Overall progress remains **20/35 = 57.1%**; Runner and Provider each remain 4/5,
 - #7735 still requires a fresh Windows Desktop Owner `--prepare` using the current Main with exact normalized Effect Claim proof, followed by further approved archive contract work. The old #7766 receipt predates #7770 and is not a substitute.
 
 Overall integrated progress remains **20/35 = 57.1%**; no operational G5 changed.
+
+## 16. 2026-12-16 #7735 lock retention on unverified ownership
+
+- Source review found that `coordinate7735ArchivePlan()` previously set `held=true` immediately after acquire; failed `assertOwned()` or invalid held-lock readback could reach `release({retain:false})` before journaling.
+- PR #7776 merged Main `3c19cc6eac832747e89f82602b645b366f03d76b`; exact-head CI 3/3 PASS: Intake 49777548342, Development lifecycle 49777548444, Agent Handoff 49777548328.
+- Transaction now tracks `ownerAttested` and `lockReadbackVerified` separately. It retains the lock unless both are true; later uncertain failures retain it as well. Failed Owner attestation and missing/invalid held-lock readback tests require `release:true`.
+- No Owner archive port, Stage/Backlog movement, Claim/lease change, Controller install, Runner stop or production effect. #7735 remains OPEN.
+
+Overall progress unchanged: **20/35 = 57.1%**.

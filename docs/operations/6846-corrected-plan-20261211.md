@@ -235,3 +235,12 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - #7735 remains OPEN. Latest Owner `--prepare` after #7770 and original Effect Claim CAS readback remains required; even `EVIDENCE_READY` is read-only readiness and not permission to archive.
 
 **Integrated score remains 20/35 = 57.1%; no operational G5 was newly satisfied.**
+
+## 17. 2026-12-16 #7735 Owner lock retention correction
+
+- PR [#7776](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7776) merged Main as `3c19cc6eac832747e89f82602b645b366f03d76b` from exact source HEAD `9f22c18e029b40c7970ba60fbe5e9f6d974a0ba0`.
+- Exact-head CI: Intake `49777548342`, Development lifecycle `49777548444`, Agent Handoff `49777548328` — all SUCCESS.
+- Corrected a failure-path gap: lock acquisition alone no longer permits release. The transaction separately records successful Owner attestation and fresh held-lock readback; unless both are verified, the acquired lock is retained. Journal/partial-effect failures continue to retain it.
+- The change remains source/test only. No Owner archive filesystem adapter, archive authorization, Stage/Backlog move, claim/lease mutation, Controller install, Task, Runner or production effect was added.
+
+**Integrated score remains 20/35 = 57.1%; no operational G5 changed.**
