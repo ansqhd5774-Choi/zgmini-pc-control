@@ -5,6 +5,9 @@ $At=[datetime]::UtcNow
 $Record=@{pid=123;at=$At.ToString('o')}
 $Process=[pscustomobject]@{ProcessId=123;Name='node.exe';CreationDate=$At.AddMinutes(-1);CommandLine='node.exe E:\ZGmini\automation\pc-maintenance\tools\maintenance-agent.mjs'}
 Check ((Get-ZgMaintenanceProcessState $Record @($Process) 'E:\ZGmini') -eq 'RUNNING') 'Matching receiver must be recognized'
+$Record.at=$At
+Check ((Get-ZgMaintenanceProcessState $Record @($Process) 'E:\ZGmini') -eq 'RUNNING') 'DateTime input must preserve UTC identity'
+$Record.at=$At.ToString('o')
 Check ((Get-ZgMaintenanceProcessState $Record @([pscustomobject]@{ProcessId=999}) 'E:\ZGmini') -eq 'EXITED') 'Missing receiver must be detected'
 $Process.CreationDate=$At.AddMinutes(1)
 Check ((Get-ZgMaintenanceProcessState $Record @($Process) 'E:\ZGmini') -eq 'IDENTITY_MISMATCH') 'Reused PID must not prove liveness'
