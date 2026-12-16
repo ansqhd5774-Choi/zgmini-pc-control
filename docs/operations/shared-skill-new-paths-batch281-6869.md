@@ -54,3 +54,6 @@
 - [Machine inventory](./.shared-skill-canonical-inventory-work.json)
 
 Static-only; tests not executed; no operational or production changes.
+
+## Batch515 SHA reconciliation
+- Canonical record for lib/market-score/breadth-r2-public-domain-r1.mjs: a59849833a5a22d0e86a02772fbceb96b41e3e7e5e → a59849833a5a22d0e86a02772bce96b41e3e7e5e; corrected against fixed repository tree and independent Contents SHA. No path count change.
