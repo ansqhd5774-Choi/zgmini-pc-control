@@ -89,6 +89,21 @@ export async function observeW05BuildActiveCandidate({
 export async function inspectW05BuildActiveParity(dataRoot,expectedSha,{
  githubFetch=fetch,cloudflareRead
 }={}){
+ // Installed A-grade default: resolve the actual live Version's Builds commit
+ // under existing PC source/OAuth guards, then query that commit's official
+ // GitHub Check. Injected readers retain the historical isolated test contract.
+ if(cloudflareRead===undefined&&githubFetch===fetch){
+  try{
+   const {inspectW05LiveBuildSource}=await import('./w05-build-source-readonly.mjs');
+   return await inspectW05LiveBuildSource(dataRoot,expectedSha);
+  }catch{
+   return Object.freeze({status:'STATE_UNKNOWN',
+    code:'CF_BUILD_ACTIVE_VERSION_UNVERIFIED',buildActiveVersionMatch:false,
+    comparisonOutcome:'UNKNOWN',verificationReason:'CLOUDFLARE_READ_UNVERIFIED',
+    sourceShaVerified:false,providerCalls:0,d1Writes:0,operationalWrites:0,
+    sqliteOpened:false});
+  }
+ }
  const read=cloudflareRead??(async()=>{
   const {inspectW05CloudflareActive}=await import('./w05-cloudflare-deployment-readonly.mjs');
   return inspectW05CloudflareActive(dataRoot);
