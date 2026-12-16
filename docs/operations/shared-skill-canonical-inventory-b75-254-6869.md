@@ -2629,3 +2629,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 700/1309.
 - [Batch491 상세 원장](./shared-skill-new-paths-batch491-6869.md).
 - Cline development result/route, source reader, stage/stager, termination, fixed communication and Core lock source contract fixtures. Mock/live and execution-authority boundaries recorded. Tests executed 0.
+
+## 최신 집계 — Batch492
+
+- 전체 2900, MJS 2884, 비-MJS 16, Controller 708, Product 2192.
+- MJS 2884/3,485 = 82.75%, 잔여 601. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA verified.
+- Product 2176/2176, Controller 708/1309.
+- [Batch492 상세 원장](./shared-skill-new-paths-batch492-6869.md).
+- Entry receipt/preimage, heavy-only install, import closure, readonly planner, intake recovery and operating-audit fixtures. Historical approval, mock/live and static scanner boundaries recorded. Tests executed 0.
