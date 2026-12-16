@@ -2773,3 +2773,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 844/1309.
 - [Batch509 상세 원장](./shared-skill-new-paths-batch509-6869.md).
 - Task retirement, mixed admission, native path/artifact, KPI, approval and pagination fixtures. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch510
+
+- 전체 3044, MJS 3028, 비-MJS 16, Controller 852, Product 2192.
+- MJS 3028/3,485 = 86.89%, 잔여 457. 신규 8개, 중복 0, two source SHA checks against fixed tree 8/8.
+- Product 2176/2176, Controller 852/1309.
+- [Batch510 상세 원장](./shared-skill-new-paths-batch510-6869.md).
+- PC host/process inventory, job admission/client, source, volume and VM firmware fixtures. Prior import findings retained; tests executed 0.
