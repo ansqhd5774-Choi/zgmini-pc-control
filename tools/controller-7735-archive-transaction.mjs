@@ -91,6 +91,15 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
    'ARCHIVE_BACKLOG_READBACK_UNVERIFIED');
   await ports.journal('BACKLOG_ARCHIVED');
   const result=await ports.verifyPost(plan.pinned);
+  // Match the exact original artifact scope used by the Controller successor
+  // eligibility gate. A partial or synthetic PASS cannot unblock the next B.
+  const originalKeys=['backupRoot','stageRoot','snapshotRoot','stagedHost',
+   'originalHost','protectedBefore','previousHost'];
+  need(result?.originalArtifacts?.status==='OBSERVED'&&
+   originalKeys.every(key=>result.originalArtifacts.artifacts?.[key]==='ABSENT')&&
+   result.originalArtifacts.backlog?.file==='ABSENT'&&
+   result.originalArtifacts.lease?.directory==='ABSENT',
+   'ARCHIVE_SUCCESSOR_ARTIFACT_GATE_UNVERIFIED');
   need(result?.originalStageAbsent===true&&
    result?.originalBackupRootAbsent===true&&
    result?.originalBacklogAbsent===true&&
