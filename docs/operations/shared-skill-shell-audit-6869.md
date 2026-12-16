@@ -107,3 +107,25 @@ Product CMD 41/57; Controller historical shell 14/19; combined shell evidence co
 New fixed blob matches 8/8; full CMD bodies statically reviewed 8/8. Reuse candidates: bounded network timeouts, fail-fast stage transitions, installed source checks, distinct private/public effect reporting. Improvement candidates: verify downloaded bootstrap bytes before execution, pin mutable-main bootstrap, validate returned source SHA and resolved runner path at wrapper boundary, preserve exact child exit codes, explicitly constrain forwarded options where contract requires it, reconcile partial effects without blind retry. No claim of confirmed runtime defect or deficient callee authorization. Historical consent is not current authorization. No runtime tests, publication, collection, task registration or operational change.
 
 Product CMD 49/57; Controller historical shell 14/19; combined shell evidence coverage 63/76 (82.89%), remaining 13 (8 CMD, 5 VBS). MJS 3485/3485; combined scoped coverage 3548/3561 (99.63%). Source evidence coverage only, not overall project completion. Next Batch573: final eight Product CMD, then five Controller VBS.
+
+## Batch573 — final eight Product CMD and five Controller VBS
+
+| Repository / path | Fixed blob SHA | Static classification |
+|---|---|---|
+| Product: scripts/pc-writer/theme-optional-cycle.cmd | 7aabf743a3ff7c96f0a7af81eda0ba8c98554e23 | two-theme allowlist, runtime/manifest checks and explicit publish mode; domain wrapper |
+| Product: scripts/pc-writer/theme-optional-private-check.cmd | e69d8932a6fac7a7d8d5d89240ef207c64709229 | two private cycles, independent recorded exits; no explicit final failure exit |
+| Product: scripts/pc-writer/theme-optional-refresh-check.cmd | cd3bef27988bd9448f2889884cbc6509c37213df | source staging and private cycles; input SHA presence only, no wrapper byte verification or final explicit exit |
+| Product: scripts/pc-writer/theme-optional-stage.cmd | bbf379f8f23a47f769bfa20202cc5ffc02989460 | mutable-main bootstrap retrieval and execution; source staging effect, not generic |
+| Product: scripts/pc-writer/theme-space-satellite-r29-publish.cmd | 1138059ab6b40e7925d8fd17cc1ad584b45975c0 | restricted audit then publication; report must establish public status |
+| Product: scripts/pc-writer/theme-space-satellite-r32-publish.cmd | e683448d5c004705ff011b9c2da21289fc047e20 | restricted distinct publication scope; structurally similar R29, not interchangeable |
+| Product: tools/market-calendar-r59/MARKET_CALENDAR_R59_1_PUBLISH.cmd | e4ddc09cbc7383569fbf0f5835fcf6e072185186 | annual publisher launcher with dependency presence and exit handling |
+| Product: tools/market-calendar-r59/MARKET_CALENDAR_R59_2_PUBLISH.cmd | 739123cd982b83901020c14a20e6dd96b5586176 | near-identical annual launcher, different announcement; actual lock contract delegated to callee |
+| Controller: tools/maintenance-ancestry.vbs | 31264aeef971754133697c072561200361777bd4 | read-only bounded WMI process ancestry, identity and creation ordering; specific trust contract |
+| Controller: tools/runner-watchdog-startup.vbs | 53b4df603cd1a9dd05619c4e007f5a067839774d | restricted login guardian, pause marker, restart limit; launches fixed process and writes stop marker |
+| Controller: watchdog-b/guardian-origin-readonly.vbs | 54f283fe2008429f147f95a339981a9d9b14c55f | diagnostic origin flags, exit zero not equivalent to all flags passing |
+| Controller: watchdog-b/guardian-rotate-r4-historical.vbs | 27cf6521b2338ee740cf8001351de9429a0ebc5d | historical restricted guardian probe/attest/rotation; no generic process termination |
+| Controller: watchdog-b/guardian-rotate.vbs | a3dbefd5ff33e9e83e9f646077209f60ad949cef | scoped guardian rotation plus read-only installer/recovery-child attestation; preserve policy and exact identities |
+
+Fixed tree matches 13/13; full bodies fetched 13/13, static review of returned bodies/excerpts (long VBS output partially truncated, ancestry tail independently retrieved). No runtime tests. Reuse candidates: explicit mode validation, independent per-stage status, bounded ancestry observations and sanitized proof projection. Improvement candidates: explicit terminal exit on blocked/partial private checks, bootstrap immutability and byte verification, machine-readable per-stage result, wrapper/callee lock distinction, historical/current VBS version separation. No operational change or permission expansion; no guardian execution, rotation, publication or scheduling.
+
+Product CMD 57/57; Controller shell 19/19 including historical 14 body-retrieval records. Shell evidence coverage 76/76 (100%); MJS 3485/3485; combined fixed scope 3561/3561 (100%). This is path/source evidence coverage, not complete semantic review, current installation or overall project completion. Local untracked/chat assets, remaining operation evidence and six design workstreams remain separate. Next: reconcile broader language and evidence scope and consolidate candidate metadata against existing contracts.
