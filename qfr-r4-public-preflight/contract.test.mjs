@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
  validateQfrR4Request,parseQfrR4Text,validateQfrR4Preflight
 } from './execute.mjs';
@@ -94,7 +95,6 @@ test('bounded result parser rejects duplicate keys and oversized evidence',()=>{
  assert.equal(parseQfrR4Text('RESULT=PASS\nMODE=READ_ONLY\n').RESULT,'PASS');
 });
 test('R4 executor is fixed to one QFR dry-run and cannot call the D1 apply path',()=>{
- const fs=await import('node:fs');
  const source=fs.readFileSync(new URL('./execute.mjs',import.meta.url),'utf8');
  assert.match(source,/PRODUCT_SHA='de5bfda89812d1b75e9112c68e81d23dafa3d9d2'/);
  assert.match(source,/EARNINGS_CENSUS_QFR_R4_D1_ONCE\.mjs/);
