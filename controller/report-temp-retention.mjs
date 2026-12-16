@@ -105,7 +105,6 @@ export function cleanupVerifiedJobTemps({
     developmentDelivery.sha256!==report.result?.proposal?.sha256||
     developmentDelivery.bytes!==report.result?.proposal?.bytes||
     report.result?.proposal?.status!=='PROPOSAL_STORED'||
-    report.result?.proposal.fileName!==proposalName||
     report.result?.proposal.proposalOnly!==true||
     !/^[a-f0-9]{64}$/.test(report.result?.proposal.sha256??'')||
     !Number.isSafeInteger(report.result?.proposal.bytes)||
