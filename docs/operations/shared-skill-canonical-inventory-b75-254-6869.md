@@ -2613,3 +2613,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 684/1309.
 - [Batch489 상세 원장](./shared-skill-new-paths-batch489-6869.md).
 - Audit A/B pin, owner operator, source workflow, CI scope and Cline capability/proposal approval chain fixtures. Historical authorization, mock SDK/transport and live host boundaries recorded. Tests executed 0.
+
+## 최신 집계 — Batch490
+
+- 전체 2884, MJS 2868, 비-MJS 16, Controller 692, Product 2192.
+- MJS 2868/3,485 = 82.30%, 잔여 617. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA verified.
+- Product 2176/2176, Controller 692/1309.
+- [Batch490 상세 원장](./shared-skill-new-paths-batch490-6869.md).
+- Cline development approved input, child integrity, deadlines, engine denial reuse, host binding/lifecycle, manifest reader and proposal store fixtures. Mock/live boundaries and no execution authority recorded. Tests executed 0.
