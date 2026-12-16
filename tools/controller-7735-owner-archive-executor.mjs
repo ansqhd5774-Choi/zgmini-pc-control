@@ -449,6 +449,7 @@ export async function execute7735OwnerArchive({
    };
   };
   reservation=create7735OwnerReservation({approval:dynamicApproval,
+   verifyOwner:()=>{verifyDesktopOwner();return true;},
    verifyApproval,readVerifiedEvidence,verifyLiveCas});
   sharedLease=create7735SharedOwnerLease({reservation});
   archiveIo=create7735FixedArchiveIo({assertOwnerCas:phase=>reservation.ownerCas(phase)});
