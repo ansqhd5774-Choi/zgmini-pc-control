@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {inspect7735OriginalCasReadonly} from '../tools/controller-7735-original-cas-readonly.mjs';
+import {manifestFingerprint,validateUpdateRequest} from '../tools/maintenance-contract.mjs';
 
 const W=path.win32;
 const ORIGINAL='pc-update-77160000-0000-4000-8000-202612160001';
@@ -12,13 +13,32 @@ const CONTROL='E:\\ZGmini\\automation\\pc-control';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const json=value=>Buffer.from(JSON.stringify(value,null,2)+'\n');
 function fixture(){
- const manifest={installedSha:'0d335722bb1d86dafeea886ff951df2236ec5c2b',
+ const allowFiles=[
+  {path:'controller/operations.mjs',sha256:'a'.repeat(64)},
+  {path:'config/operations.json',sha256:'b'.repeat(64)},
+  {path:'controller/w05-build-active-version-parity.mjs',sha256:'c'.repeat(64)}
+ ];
+ const manifestPin=manifestFingerprint(allowFiles);
+ const manifest={
+  schema:'ZGMINI_PC_UPDATE_V1',
+  installedSha:'0d335722bb1d86dafeea886ff951df2236ec5c2b',
   targetSha:'9e5e8f419a95cc72c088cf48ff709626cca69e6c',
-  allowFiles:[
-   {path:'controller/operations.mjs',sha256:'a'.repeat(64)},
-   {path:'config/operations.json',sha256:'b'.repeat(64)},
-   {path:'controller/w05-build-active-version-parity.mjs',sha256:'c'.repeat(64)}
-  ]};
+  allowFiles,
+  purpose:'pc-controller-maintenance',
+  controllerOnlyInstall:true,
+  selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',
+   branch:'codex/7716-w05-active-parity-selective-b-20261216',
+   mainSha:'9e5e8f419a95cc72c088cf48ff709626cca69e6c',
+   customPaths:['config/operations.json','controller/operations.mjs']},
+  approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',
+   ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/9401824e4e9bb5151aad2a9b1bc0ee731b819475'},
+  checks:{targetSha:'9e5e8f419a95cc72c088cf48ff709626cca69e6c',
+   status:'PASS',manifestSha256:manifestPin.sha256},
+  backup:{strategy:'VERSIONED_SNAPSHOT',
+   rollback:{kind:'RESTORE_INSTALLED_SHA',sha:'0d335722bb1d86dafeea886ff951df2236ec5c2b'}},
+  postOperation:'core-status',postSourceBranch:'main',
+  postSourceSha:'fed259306190819853ff97560f371d9e7b8779b4'
+ };
  const raw=Buffer.from(JSON.stringify(manifest));
  const issue={schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId:ORIGINAL,
   chatId:'chat-7716-w05-parity-20261216',operation:'controller-update',
@@ -26,8 +46,11 @@ function fixture(){
   targetControllerSha:manifest.targetSha,approvalManifestSha256:digest(raw)};
  const packageData={issue,manifest,manifestRawBase64:raw.toString('base64'),
   issueNumber:7726,actor:'ansqhd5774-Choi'};
+ const normalized=validateUpdateRequest(issue,raw,{controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
+  actor:'ansqhd5774-Choi',allowedActors:['ansqhd5774-Choi'],
+  installedSha:'0d335722bb1d86dafeea886ff951df2236ec5c2b'}).manifest;
  const key=digest(Buffer.from(JSON.stringify({operation:'controller-update',
-  installedSha:manifest.installedSha,targetSha:manifest.targetSha,manifest})));
+  installedSha:normalized.installedSha,targetSha:normalized.targetSha,manifest:normalized})));
  const requestLedger={schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',
   requestId:ORIGINAL,issueNumber:7726,actor:'ansqhd5774-Choi',
   fingerprint:'d'.repeat(64),bodyDigest:digest(Buffer.from(JSON.stringify(issue))),
@@ -73,7 +96,7 @@ test('fixed original CAS probe matches approved package, request/effect claim, B
  assert.equal(result.backlog.status,'OBSERVED');
  assert.equal(result.backlog.closedWindows,1);
  assert.equal(result.backlog.replayCount,0);
- assert.equal(result.host.installedShaMatchesOriginal,true);
+ assert.equal(result.host.hostMetadataMatchesOriginal,true);
  assert.equal(result.successor.requestLedger,'ABSENT');
  assert.equal(result.successor.effectClaim,'ABSENT');
  assert.equal(result.archiveAuthorized,false);
