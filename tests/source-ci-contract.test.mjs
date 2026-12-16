@@ -189,3 +189,6 @@ test('reusable evidence discovery fails closed on incomplete run listing',async(
 
 // #7716: exercise the scoped W05 readonly parity contract in the existing source CI.
 import './w05-build-active-version-parity.test.mjs';
+
+// #7716 fixed original Drain/receiver read-only evidence regression.
+import './w05-7716-fixed-drain-ledger.test.mjs';
