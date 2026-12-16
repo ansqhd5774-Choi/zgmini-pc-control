@@ -191,6 +191,15 @@ export function publicPcReportProjection(report){
  const code=publicTechnicalCode(report.code)??'PUBLIC_RESULT_CODE_REDACTED';
  // Engine reuse preserves the authenticated prior report rather than replaying the effect.
  let resultReport=report;
+ // Reused envelopes may carry a minimal non-sensitive result object that
+ // omits the original bounded W05 diagnostic. Prefer the authenticated prior
+ // only when the request, operation, execution SHA and verdict are identical.
+ if(report.reused===true&&report.reuseCode==='DUPLICATE_REUSED_NO_EXECUTION'&&
+   report.prior?.requestId===report.requestId&&
+   report.prior?.operation===report.operation&&
+   report.prior?.actualExecutionSha===report.actualExecutionSha&&
+   report.prior?.status===report.status&&report.prior?.code===report.code&&
+   report.prior.result!==undefined)resultReport=report.prior;
  for(let depth=0;resultReport.result===undefined&&depth<16;depth++){
   const prior=resultReport.prior;
   if(resultReport.reused!==true||resultReport.reuseCode!=='DUPLICATE_REUSED_NO_EXECUTION'||
@@ -217,7 +226,7 @@ export function publicPcReportProjection(report){
   actualExecutionSha:safe(report.actualExecutionSha,/^[a-f0-9]{40}$/),
   ...(report.operation==='core-status'&&projectCoreSourcePublicSummary(report.result?.core?.nativeCore)?{nativeCore:projectCoreSourcePublicSummary(report.result.core.nativeCore)}:{}),
   ...(report.operation==='w05-cloudflare-deployment-readonly'?{cloudflareDeployment:projectW05CloudflarePublicVerdict(report)}:{}),
-  ...(report.operation==='w05-cloudflare-build-active-parity-readonly'?{cloudflareBuildActive:projectW05BuildActivePublicDiagnostic(report)}:{}),
+  ...(report.operation==='w05-cloudflare-build-active-parity-readonly'?{cloudflareBuildActive:projectW05BuildActivePublicDiagnostic(resultReport)}:{}),
   reportTransfer:{status:evidence?(evidence.returnContract.status==='COMPLETE'?'TECHNICAL_EVIDENCE':'INCOMPLETE'):'SUMMARY_ONLY',
    code:evidence?'STRUCTURED_TECHNICAL_RETURN':'PUBLIC_REPOSITORY_REDACTED',
    ...(evidence?{fullReportSha256:createHash('sha256').update(JSON.stringify(report)).digest('hex'),hashRepresentation:'COMPACT_JSON_UTF8'}:{})}
