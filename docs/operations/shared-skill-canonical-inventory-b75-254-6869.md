@@ -2805,3 +2805,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 876/1309.
 - [Batch513 상세 원장](./shared-skill-new-paths-batch513-6869.md).
 - Batch512 SHA transcription correction and recheck completed; no count change. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch514
+
+- 전체 3076, MJS 3060, 비-MJS 16, Controller 884, Product 2192.
+- MJS 3060/3,485 = 87.80%, 잔여 425. 신규 8개, 중복 0, two source SHA checks against fixed tree 8/8.
+- Product 2176/2176, Controller 884/1309.
+- [Batch514 상세 원장](./shared-skill-new-paths-batch514-6869.md).
+- R181 and R47 fixtures. Two prior malformed Product SHA records identified; correction pending fixed-tree verification. Prior import findings retained; tests executed 0.
