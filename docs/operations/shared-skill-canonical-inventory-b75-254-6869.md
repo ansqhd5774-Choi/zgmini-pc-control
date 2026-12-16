@@ -2525,3 +2525,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 596/1309.
 - [Batch478 상세 원장](./shared-skill-new-paths-batch478-6869.md).
 - Task finalization/recovery, preflight, exact claim and receipt. Comment dedup, concurrent lock readback and external IO limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch479
+
+- 전체 2796, MJS 2780, 비-MJS 16, Controller 604, Product 2192.
+- MJS 2780/3,485 = 79.77%, 잔여 705. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 604/1309.
+- [Batch479 상세 원장](./shared-skill-new-paths-batch479-6869.md).
+- Task creation transaction/provenance/report, registry and fingerprint audit, agent handoff. Lease ambiguity, concurrent reads, regex and mock limitations recorded. Tests executed 0.
