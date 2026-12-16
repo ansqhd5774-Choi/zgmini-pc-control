@@ -1,0 +1,235 @@
+{
+  "schema": "ZGMINI_SHARED_SKILL_RECIPE_DRAFT_R1",
+  "id": "deploy-writer-verify-r1",
+  "status": "DESIGN_ONLY",
+  "purpose": "Reuse existing Native Writer scoped activation and publication verification; prevent repeated installation when publication readback is delayed",
+  "index": "../SKILL_INDEX.json",
+  "indexBlob": "caa552fc6aa551c797146fa678bc39170d6cb1c8",
+  "execution": {
+    "enabled": false,
+    "automaticComposition": false,
+    "parallel": [],
+    "productionWrites": false,
+    "plannedProductionEffect": "existing authorized independent B only; sequential; no approval expansion",
+    "note": "Design only; unregistered skills cannot execute. Current compatible implementation and existing approval contracts govern; no new global gate."
+  },
+  "inputs": {
+    "candidateSourceSha": "exact source SHA",
+    "approvedScope": "existing A manifest and exact Git blob bytes",
+    "effect": "existing Native effect contract",
+    "targetDomain": "specific business output and expected evidence"
+  },
+  "steps": [
+    {
+      "stepId": "S1",
+      "skillId": "GH-SOURCE-AUDIT-R1",
+      "dependsOn": [],
+      "effectClass": "READ_ONLY",
+      "keyOutput": [
+        "sourceSha",
+        "executedCandidateCode"
+      ],
+      "note": "Remote commit identity only, not tests or installed source.",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "evidenceRef",
+        "observedAt",
+        "actualExecutionSha"
+      ]
+    },
+    {
+      "stepId": "S2",
+      "skillId": null,
+      "requiredSkill": "GH-WRITER-SOURCE-TEST-R1",
+      "status": "UNREGISTERED",
+      "dependsOn": [
+        "S1"
+      ],
+      "effectClass": "WRITE_LOCAL",
+      "keyOutput": [
+        "exactTestedSha",
+        "testResults"
+      ],
+      "note": "Reuse actual existing scoped tests and CI; no guessed generic command.",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "evidenceRef",
+        "observedAt",
+        "actualExecutionSha"
+      ]
+    },
+    {
+      "stepId": "S3",
+      "skillId": "WR-INSTALL-PREIMAGE-R1",
+      "dependsOn": [
+        "S2"
+      ],
+      "effectClass": "READ_ONLY",
+      "keyOutput": [
+        "scopedPreimage",
+        "requestId",
+        "actualExecutionSha"
+      ],
+      "note": "Existing approved public pc-job A scope. Historical PASS not Native BEFORE or installation authority; exact current manifest and native preparation contract apply.",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "evidenceRef",
+        "observedAt",
+        "actualExecutionSha"
+      ]
+    },
+    {
+      "stepId": "S4",
+      "skillId": null,
+      "requiredSkill": "PC-WRITER-INSTALL-R1",
+      "status": "UNREGISTERED",
+      "dependsOn": [
+        "S3"
+      ],
+      "effectClass": "WRITE_PROD",
+      "keyOutput": [
+        "requestId",
+        "writerSourceSha",
+        "writerCandidateSourceSha",
+        "nativeRegistrationVerified",
+        "status",
+        "code"
+      ],
+      "existingReference": "docs/operations/immutable-core-release.md",
+      "note": "Existing independent B 7-field request, exact effect Git blob SHA256, existing A and three labels. No automatic submission, no replay, no rollback or installation of historical pins. SUCCEEDED/WRITER_NATIVE_CORE_REGISTERED means registration only.",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "evidenceRef",
+        "observedAt",
+        "actualExecutionSha"
+      ]
+    },
+    {
+      "stepId": "S5",
+      "skillId": "WR-CORE-STATUS-R1",
+      "dependsOn": [
+        "S4"
+      ],
+      "effectClass": "WRITE_LOCAL",
+      "keyOutput": [
+        "nativeCore.selected",
+        "nativeCore.active",
+        "nativeCore.completed",
+        "publication",
+        "processExit"
+      ],
+      "note": "Use currently Native-capable core-status; private stage marker writes; selected != active can be normal. Verify exact source/cycle independently; not all business data or OS exit proof.",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "evidenceRef",
+        "observedAt",
+        "actualExecutionSha"
+      ]
+    },
+    {
+      "stepId": "S6",
+      "skillId": null,
+      "requiredSkill": "WR-LAST-RUN-INSPECT-R1",
+      "status": "UNREGISTERED",
+      "dependsOn": [
+        "S5"
+      ],
+      "effectClass": "READ_ONLY",
+      "keyOutput": [
+        "source",
+        "coreCycleId",
+        "publicationStatus",
+        "d1Readback"
+      ],
+      "note": "Existing protected evidence only; distinguish Korea/shared last-run from matching Core cycle.",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "evidenceRef",
+        "observedAt",
+        "actualExecutionSha"
+      ]
+    },
+    {
+      "stepId": "S7",
+      "skillId": null,
+      "requiredSkill": "UI-MARKET-SCORE-CHECK-R1",
+      "status": "UNREGISTERED",
+      "dependsOn": [
+        "S6"
+      ],
+      "effectClass": "READ_ONLY",
+      "keyOutput": [
+        "httpStatus",
+        "asOfDate",
+        "domainStatus",
+        "domainScore",
+        "storedReadbackMatch"
+      ],
+      "note": "Existing public /api/market-score GET; HTTP 200 alone insufficient; retain PARTIAL; exact requested domain and observation.",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput",
+        "requestId",
+        "evidenceRef",
+        "observedAt",
+        "actualExecutionSha"
+      ]
+    }
+  ],
+  "resumeFrom": {
+    "policy": "Reconcile original A/B request, effect, Claim, journal and exact receipts; reuse completed matching scope, source and cycle; never replay successful B.",
+    "transport": "At most one result reread for transient missing delivery, no blind resubmission.",
+    "input": "Correct only confirmed non-admitted malformed request under existing contract.",
+    "logic": "Stop failing step, preserve firstFail, investigate actual defect.",
+    "policyBlocked": "No bypass or new gate.",
+    "publicationDelay": "If registration verified and publish/readback pending, resume S5/S6/S7 only as appropriate; no repeat S4 or forced Core restart.",
+    "unknownB": "Reconcile original Claim/journal and receipt before any effect; unknown is not failure or success."
+  },
+  "historicalCase": {
+    "runbook": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/operations/immutable-core-release.md",
+    "preimageIssue": 6496,
+    "installIssue": 6498,
+    "receipt": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/maintenance-19800000-6496-4db6-9c31-202612090001.json",
+    "publicationEvidence": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/provider-health-regression-recovery-20261209.json",
+    "scope": "Historical provider aggregate registration and readback, not a new execution or generic market-score proof."
+  },
+  "verification": {
+    "status": "DESIGN_ONLY",
+    "actualOperationalRuns": 0,
+    "parallelVerified": false,
+    "partialRecoveryVerified": false,
+    "metrics": null,
+    "missingSkills": [
+      "GH-WRITER-SOURCE-TEST-R1",
+      "PC-WRITER-INSTALL-R1",
+      "WR-LAST-RUN-INSPECT-R1",
+      "UI-MARKET-SCORE-CHECK-R1"
+    ]
+  }
+}
