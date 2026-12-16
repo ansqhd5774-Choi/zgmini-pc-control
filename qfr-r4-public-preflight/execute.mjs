@@ -208,11 +208,20 @@ export async function runQfrR4Preflight({eventData=event(),env=process.env,works
 }
 if(process.argv[1]&&fileURLToPath(import.meta.url).toLowerCase()===path.resolve(process.argv[1]).toLowerCase()){
  try{
-  const result=await runQfrR4Preflight();
-  console.log(JSON.stringify({status:result.status,code:result.code,
-   issueNumber:result.issueNumber,requestId:result.requestId,
-   observedThrough:result.observedThrough??null,marginPct:result.marginPct??null,
-   d1Queries:0,d1Writes:0}));
-  if(result.status!=='PASS')process.exitCode=1;
+  if(process.argv[2]==='--validate-request'){
+   const request=validateQfrR4Request(event());
+   if(typeof process.env.GITHUB_OUTPUT!=='string'||!path.isAbsolute(process.env.GITHUB_OUTPUT))
+    fail('QFR_R4_OUTPUT_CONTEXT_MISSING');
+   fs.appendFileSync(process.env.GITHUB_OUTPUT,'requestId='+request.requestId+'\\nsourceSha='+request.sourceSha+'\\n',{encoding:'utf8',flag:'a'});
+   console.log(JSON.stringify({status:'REQUEST_VERIFIED',issueNumber:request.issueNumber,sourceSha:request.sourceSha}));
+  }else if(process.argv.length!==2)fail('QFR_R4_ARGUMENTS_INVALID');
+  else{
+   const result=await runQfrR4Preflight();
+   console.log(JSON.stringify({status:result.status,code:result.code,
+    issueNumber:result.issueNumber,requestId:result.requestId,
+    observedThrough:result.observedThrough??null,marginPct:result.marginPct??null,
+    d1Queries:0,d1Writes:0}));
+   if(result.status!=='PASS')process.exitCode=1;
+  }
  }catch(error){console.error(safeCode(error?.code)?error.code:'QFR_R4_PREFLIGHT_FAILED');process.exitCode=1;}
 }
