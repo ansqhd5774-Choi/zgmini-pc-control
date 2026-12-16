@@ -204,3 +204,6 @@ import './controller-7735-backlog-byte-readonly.test.mjs';
 
 // #7735 journaled archive transaction; injectable adapter, no operational effects.
 import './controller-7735-archive-transaction.test.mjs';
+
+// #7735 Windows Owner-only fixed original Drain prepare; no mutations.
+import './controller-7735-owner-prepare-readonly.test.mjs';
