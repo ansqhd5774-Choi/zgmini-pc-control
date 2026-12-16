@@ -2685,3 +2685,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 756/1309.
 - [Batch498 상세 원장](./shared-skill-new-paths-batch498-6869.md).
 - ER1 December entry/selective pins, November saved forecast, actual pilot and batch20 one-shot/recovery fixtures. Historical scope, retired workflow and mock/live boundaries recorded. Tests executed 0.
+
+## 최신 집계 — Batch499
+
+- 전체 2956, MJS 2940, 비-MJS 16, Controller 764, Product 2192.
+- MJS 2940/3,485 = 84.36%, 잔여 545. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA verified.
+- Product 2176/2176, Controller 764/1309.
+- [Batch499 상세 원장](./shared-skill-new-paths-batch499-6869.md).
+- ER1 vintage/readonly, Fear & Greed archive, CAS worker fixture, GMH retirement tests. Forecast shadow duplicate import flagged for later syntax validation; no runtime changes or tests executed.
