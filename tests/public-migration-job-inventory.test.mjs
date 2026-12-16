@@ -310,13 +310,13 @@ test('public Owner QFR R4 preflight is read-only, exact-source and separate from
   'qfr-r4-public-readonly-preflight-one-at-a-time',
   'cancel-in-progress: false',
   '--validate-request',
-  'EARNINGS_CENSUS_QFR_R4_D1_ONCE.mjs',
   'ZGMINI_EARNINGS_C_OPERATIONAL_ROOT',
   "GITHUB_TOKEN: ${{ github.token }}"
  ])assert.ok(workflow.includes(pin),pin);
  assert.doesNotMatch(workflow,/workflow_dispatch:|schedule:|pull_request:|pull_request_target:|^  push:/m);
  assert.doesNotMatch(workflow,/--apply|confirm-census-qfr-d1-write|contents: write/);
  const source=readSource('qfr-r4-public-preflight/execute.mjs');
+ assert.match(source,/EARNINGS_CENSUS_QFR_R4_D1_ONCE\.mjs/);
  assert.match(source,/\['--dry-run'\]/);
  assert.match(source,/D1_QUERIES!=='0'/);
  assert.match(source,/D1_WRITES!=='0'/);
