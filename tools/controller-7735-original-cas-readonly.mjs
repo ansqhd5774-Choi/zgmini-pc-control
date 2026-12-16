@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
 import {inspect7735BacklogBytesReadonly} from './controller-7735-backlog-byte-readonly.mjs';
+import {validateUpdateRequest} from './maintenance-contract.mjs';
 
 const ORIGINAL='pc-update-77160000-0000-4000-8000-202612160001';
 const SUCCESSOR='pc-update-77160000-0000-4000-8000-202612160002';
@@ -48,6 +49,15 @@ function sha(value){return typeof value==='string'&&SHA.test(value);}
 function readPath(relative,root,readBytes,maxBytes){
  return readStable(W.join(root,...relative.split('/')),root,readBytes,maxBytes);
 }
+function effectKeyFor(issue,raw){
+ try{
+  const approved=validateUpdateRequest(issue,raw,{controlRepository:REPO,
+   actor:OWNER,allowedActors:[OWNER],installedSha:BEFORE});
+  const manifest=approved.manifest;
+  return digest(Buffer.from(JSON.stringify({operation:issue.operation,
+   installedSha:manifest.installedSha,targetSha:manifest.targetSha,manifest})));
+ }catch{return null;}
+}
 export function project7735OriginalCasEvidence({
  approvedPackage,requestLedger,effectClaim,host,backlogContent=inspect7735BacklogBytesReadonly(),
  successorRequestLedger,successorEffectClaim
@@ -72,10 +82,7 @@ export function project7735OriginalCasEvidence({
   Array.isArray(manifest.allowFiles)&&manifest.allowFiles.length===3&&
   pkg.manifest&&JSON.stringify(pkg.manifest)===JSON.stringify(manifest);
  const packageSha=approvedPackage?.state==='READ'?approvedPackage.sha256:null;
- const key=packageValid?digest(Buffer.from(JSON.stringify({
-  operation:'controller-update',installedSha:manifest.installedSha,
-  targetSha:manifest.targetSha,manifest
- }))):null;
+ const key=packageValid?effectKeyFor(issue,raw):null;
  const bodyDigest=packageValid?digest(Buffer.from(JSON.stringify(issue))):null;
  const requestValid=requestLedger?.state==='READ'&&request?.schema==='ZGMINI_PC_MAINTENANCE_LEDGER_V1'&&
   request.requestId===ORIGINAL&&request.issueNumber===ORIGINAL_ISSUE&&request.actor===OWNER&&
@@ -119,7 +126,7 @@ export function project7735OriginalCasEvidence({
    sha256:requestLedger?.state==='READ'?requestLedger.sha256:null,
    issueNumber:requestValid?request.issueNumber:null,
    terminalStatus:requestValid?request.status:null},
-  effectClaim:{status:effectValid?'MATCHED':'UNVERIFIED',
+  effectClaim:{status:effectValid?'MATCHED':effectClaim?.state==='ABSENT'?'ABSENT':'UNVERIFIED',
    sha256:effectClaim?.state==='READ'?effectClaim.sha256:null,
    effectKeySha256:key},
   backlog:{status:backlogValid?'OBSERVED':'UNVERIFIED',
@@ -128,7 +135,7 @@ export function project7735OriginalCasEvidence({
    replayCount:backlogValid?backlogContent.replayCount:null},
   host:{status:hostValid?'MATCHED':'UNVERIFIED',
    sha256:host?.state==='READ'?host.sha256:null,
-   installedShaMatchesOriginal:hostValid},
+   hostMetadataMatchesOriginal:hostValid},
   successor:{
    requestLedger:successorRequestState==='ABSENT'?'ABSENT':successorRequestValid?'MATCHED':'UNVERIFIED',
    effectClaim:successorEffectState==='ABSENT'?'ABSENT':successorEffectValid?'MATCHED':'UNVERIFIED',
@@ -151,8 +158,7 @@ export function inspect7735OriginalCasReadonly({readBytes=readFixedReadonlyBytes
    raw=Buffer.from(packageData?.manifestRawBase64??'','base64');
    manifest=JSON.parse(raw.toString('utf8'));
    if(raw.length===0||raw.toString('base64')!==packageData.manifestRawBase64)throw Error();
-   key=digest(Buffer.from(JSON.stringify({operation:'controller-update',
-    installedSha:manifest.installedSha,targetSha:manifest.targetSha,manifest})));
+   key=effectKeyFor(packageData?.issue,raw);
   }catch{key=null;}
   const originalHash=idHash(ORIGINAL),successorHash=idHash(SUCCESSOR);
   const effectKey=key??'0'.repeat(64);
