@@ -11,7 +11,8 @@ const active={status:'PASS',code:'CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED',
  activeVersions:[{versionId:version,percentage:100}]};
 const response={success:true,result:{builds:{[version]:{version_id:version,
  build_uuid:buildId,build_trigger_metadata:{
-  commit_hash:sha,provider_type:'github',repo_name:'zgmini',branch:'main'
+  commit_hash:sha,provider_type:'github',
+  provider_account_name:'ansqhd5774-Choi',repo_name:'zgmini',branch:'main'
  }}}}};
 const check={repository:'ansqhd5774-Choi/zgmini',head_sha:sha,
  name:'Workers Builds: zgmini-migration-candidate-r5',
@@ -112,4 +113,17 @@ test('transport, HTTP, malformed JSON and missing build are bounded UNKNOWN',asy
   'BUILDS_TRANSPORT_UNVERIFIED','BUILDS_HTTP_UNVERIFIED',
   'BUILDS_JSON_UNVERIFIED','ACTIVE_BUILD_NOT_FOUND'
  ]);
+});
+
+// Cloudflare build_trigger_metadata identifies repositories by both owner and
+// name. A same-name fork, missing owner, or changed casing is not provenance.
+for(const [name,owner] of [
+ ['missing',undefined],['foreign','other-owner'],['case-mismatch','ansqhd5774-choi']
+])test(name+' GitHub owner cannot authenticate Cloudflare build',()=>{
+ const data=structuredClone(response);
+ if(owner===undefined)delete data.result.builds[version].build_trigger_metadata.provider_account_name;
+ else data.result.builds[version].build_trigger_metadata.provider_account_name=owner;
+ assert.deepEqual(run({cloudflareBuildResponse:data}),{
+  status:'UNKNOWN',reason:'ACTIVE_BUILD_REPOSITORY_UNVERIFIED'
+ });
 });

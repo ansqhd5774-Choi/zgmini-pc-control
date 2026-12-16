@@ -31,7 +31,9 @@ export function compareW05ActiveBuildSourceCandidate({
  const meta=entry.build_trigger_metadata;
  if(!UUID.test(entry.build_uuid??'')||!SHA.test(meta?.commit_hash??''))
   return unknown('ACTIVE_BUILD_SOURCE_UNVERIFIED');
- if(meta?.provider_type!=='github'||meta?.repo_name!=='zgmini'||meta?.branch!=='main')
+ if(meta?.provider_type!=='github'||
+    meta?.provider_account_name!=='ansqhd5774-Choi'||
+    meta?.repo_name!=='zgmini'||meta?.branch!=='main')
   return unknown('ACTIVE_BUILD_REPOSITORY_UNVERIFIED');
  const checks=normalizedGithubChecks;
  if(!Array.isArray(checks)||checks.length!==1)
