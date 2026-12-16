@@ -70,16 +70,19 @@ export async function evaluateW05LiveBuildSource({
   return output('UNKNOWN','ACTIVE_DEPLOYMENT_UNVERIFIED');
  const version=active.activeVersions[0].versionId;
  if(!UUID.test(version??''))return output('UNKNOWN','ACTIVE_VERSION_OR_TRAFFIC_UNVERIFIED');
- let body;
+ let body,r;
  try{
-  const r=await fetchImpl('https://api.cloudflare.com/client/v4/accounts/'+account+
+  r=await fetchImpl('https://api.cloudflare.com/client/v4/accounts/'+account+
    '/builds/builds?version_ids='+version,{
     method:'GET',redirect:'error',cache:'no-store',
     headers:{Authorization:'Bearer '+token,Accept:'application/json'},
     signal:AbortSignal.timeout(12000)});
-  if(r?.status!==200)return output('UNKNOWN','CLOUDFLARE_READ_UNVERIFIED');
-  body=await r.json();
- }catch{return output('UNKNOWN','CLOUDFLARE_READ_UNVERIFIED');}
+ }catch{return output('UNKNOWN','BUILDS_TRANSPORT_UNVERIFIED');}
+ if(r?.status!==200)return output('UNKNOWN',
+  [401,403].includes(r?.status)?
+   'BUILDS_OAUTH_PERMISSION_UNVERIFIED':'BUILDS_HTTP_UNVERIFIED');
+ try{body=await r.json();}
+ catch{return output('UNKNOWN','BUILDS_JSON_UNVERIFIED');}
  const entry=body?.success===true?body.result?.builds?.[version]:null;
  const commit=entry?.build_trigger_metadata?.commit_hash;
  if(!SHA.test(commit??'')||entry?.build_trigger_metadata?.provider_account_name!=='ansqhd5774-Choi'||
@@ -113,7 +116,7 @@ export async function inspectW05LiveBuildSource(dataRoot,expectedSha,{
  if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))
   return output('UNKNOWN','ACTIVE_DEPLOYMENT_UNVERIFIED');
  const context=sourceContext(dataRoot,fileSystem);
- if(!context)return output('UNKNOWN','CLOUDFLARE_READ_UNVERIFIED');
+ if(!context)return output('UNKNOWN','CF_SOURCE_CONTEXT_UNVERIFIED');
  let token;
  try{
   if(credentialLoader)token=await credentialLoader(context.root);
@@ -122,7 +125,7 @@ export async function inspectW05LiveBuildSource(dataRoot,expectedSha,{
     'scripts','pc-writer','d1.mjs')).href);
    token=credential(context.root,{apiToken:null});
   }
- }catch{return output('UNKNOWN','CLOUDFLARE_READ_UNVERIFIED');}
+ }catch{return output('UNKNOWN','CF_EXISTING_OAUTH_UNVERIFIED');}
  return evaluateW05LiveBuildSource({account:context.account,token:String(token),
   expectedSha,fetchImpl,githubFetch});
 }

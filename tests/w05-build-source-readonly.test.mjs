@@ -92,3 +92,36 @@ test('wrong SHA does not initiate network',async()=>{
  const m=mocks();const r=await run(m,'bad');
  assert.equal(r.comparisonOutcome,'UNKNOWN');assert.equal(m.calls.length,0);
 });
+
+test('Builds 401/403 distinguish credential permission without leaking status or token',async()=>{
+ for(const status of [401,403]){
+  const r=await run(mocks({buildStatus:status}));
+  assert.deepEqual([r.status,r.comparisonOutcome,r.verificationReason],[
+   'STATE_UNKNOWN','UNKNOWN','BUILDS_OAUTH_PERMISSION_UNVERIFIED']);
+  assert.equal(JSON.stringify(r).includes(token),false);
+ }
+});
+test('other Builds HTTP failures keep a bounded separate enum',async()=>{
+ const r=await run(mocks({buildStatus:503}));
+ assert.equal(r.verificationReason,'BUILDS_HTTP_UNVERIFIED');
+});
+test('Builds transport and JSON decode failures are separate bounded enums',async()=>{
+ for(const [type,expected] of [
+  ['transport','BUILDS_TRANSPORT_UNVERIFIED'],
+  ['json','BUILDS_JSON_UNVERIFIED']
+ ]){
+  const m=mocks();
+  const fetchImpl=async(url,options)=>{
+   if(url.includes('/builds/builds?version_ids=')){
+    if(type==='transport')throw Error('Bearer sensitive-secret');
+    return {status:200,json:async()=>{throw Error('Bearer sensitive-secret');}};
+   }
+   return m.fetchImpl(url,options);
+  };
+  const r=await evaluateW05LiveBuildSource({account,token,expectedSha:sha,
+   fetchImpl,githubFetch:m.githubFetch});
+  assert.equal(r.verificationReason,expected);
+  assert.equal(r.status,'STATE_UNKNOWN');
+  assert.equal(JSON.stringify(r).includes('sensitive-secret'),false);
+ }
+});
