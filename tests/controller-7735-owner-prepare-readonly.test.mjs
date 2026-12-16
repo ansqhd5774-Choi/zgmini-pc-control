@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {project7735OwnerPrepare,inspect7735OwnerPrepare,main} from '../tools/controller-7735-owner-prepare-readonly.mjs';
+import {project7735OwnerPrepare,inspect7735OwnerPrepare,main,ownerAttestationFailureCode} from '../tools/controller-7735-owner-prepare-readonly.mjs';
 
 const ID='pc-update-77160000-0000-4000-8000-202612160001';
 const OLD='0d335722bb1d86dafeea886ff951df2236ec5c2b';
@@ -100,6 +100,32 @@ test('operator verification must run before any local source is read',async()=>{
  assert.equal(o.code,'OWNER_ATTESTATION_UNVERIFIED');
  assert.equal(operator,1);assert.equal(read,0);
 });
+test('owner attestation exposes only allowlisted stable failure codes',()=>{
+ const cases=[
+  ['RECOVERY_OPERATOR_REQUIRED','OWNER_RECOVERY_OPERATOR_REQUIRED'],
+  ['MAINTENANCE_SELF_DRIFT','OWNER_MAINTENANCE_SELF_DRIFT'],
+  ['RECOVERY_OPERATOR_PROOF_TIMEOUT','OWNER_RECOVERY_OPERATOR_PROOF_TIMEOUT'],
+  ['RECOVERY_OPERATOR_PROOF_TOOL_UNAVAILABLE','OWNER_RECOVERY_OPERATOR_PROOF_TOOL_UNAVAILABLE'],
+  ['RECOVERY_OPERATOR_ATTESTATION_UNVERIFIED','OWNER_RECOVERY_OPERATOR_ATTESTATION_UNVERIFIED'],
+  ['ARBITRARY_SECRET','OWNER_ATTESTATION_UNVERIFIED'],
+  [undefined,'OWNER_ATTESTATION_UNVERIFIED']
+ ];
+ for(const [code,expected] of cases){
+  assert.equal(ownerAttestationFailureCode({code,message:'SECRET_TOKEN'}),expected);
+ }
+});
+test('Owner prepare returns allowlisted attestation error without reading recovery data',async()=>{
+ let reads=0;
+ const out=await inspect7735OwnerPrepare({
+  platform:'win32',host:'PC',environment:{},
+  verifyOwner:()=>{throw Object.assign(Error('PRIVATE_DETAIL'),{code:'MAINTENANCE_SELF_DRIFT'});},
+  readRecovery:()=>{reads++;return sample().recovery;}
+ });
+ assert.equal(out.code,'OWNER_MAINTENANCE_SELF_DRIFT');
+ assert.equal(reads,0);
+ assert.doesNotMatch(JSON.stringify(out),/PRIVATE_DETAIL|SECRET_TOKEN/);
+});
+
 test('verified owner calls all fixed readers in order, but never writes',async()=>{
  const s=sample(),order=[];
  const o=await inspect7735OwnerPrepare({platform:'win32',host:'PC',environment:{},
