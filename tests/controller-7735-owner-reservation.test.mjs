@@ -205,3 +205,14 @@ test('verified evidence missing is a strict no-write barrier',()=>{
  assert.throws(()=>p.acquire(),/ARCHIVE_APPROVAL_EVIDENCE_CAS_MISMATCH/);
  assert.equal(io.calls.length,0);
 });
+
+test('reservation exposes an exact held-state readback without releasing the Owner',()=>{
+ const {p,io}=setup();
+ assert.equal(p.isHeld(),false);
+ p.acquire();
+ assert.equal(p.isHeld(),true);
+ assert.equal(io.files.has(W.join(reservation,'owner.json')),true);
+ p.release({retain:false});
+ assert.equal(p.isHeld(),false);
+ assert.equal(io.calls.includes('unlink'),true);
+});
