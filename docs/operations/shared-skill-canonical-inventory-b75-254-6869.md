@@ -2797,3 +2797,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 868/1309.
 - [Batch512 상세 원장](./shared-skill-new-paths-batch512-6869.md).
 - Public pin receipt, tree, migration inventory, native writer observation, PC failure/candidate and CI guard/parity fixtures. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch513
+
+- 전체 3068, MJS 3052, 비-MJS 16, Controller 876, Product 2192.
+- MJS 3052/3,485 = 87.58%, 잔여 433. 신규 8개, 중복 0, two source SHA checks against fixed tree 8/8.
+- Product 2176/2176, Controller 876/1309.
+- [Batch513 상세 원장](./shared-skill-new-paths-batch513-6869.md).
+- Batch512 SHA transcription correction and recheck completed; no count change. Prior import findings retained; tests executed 0.
