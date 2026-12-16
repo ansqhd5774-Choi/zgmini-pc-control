@@ -3,7 +3,7 @@
   "installedSha": "29e4c7bb418c8e424b5738afb431c0df91f011e9",
   "targetSha": "79971cd55e068f66f2dba11dfdf3d9f05038bfc4",
   "sourceMainSha": "61f9ca903cbd10228dc558207756e37f2ba6ecbd",
-  "targetBranch": "codex/7716-live-build-source-selective-b-20261217",
+  "targetBranch": "codex/7716-w05-live-build-target-20261217",
   "customPaths": [
     "controller/w05-active-build-source-candidate.mjs",
     "controller/w05-build-active-version-parity.mjs",
