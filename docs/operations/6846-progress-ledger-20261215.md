@@ -140,3 +140,13 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 - #7706 actual installed Watchdog source SHA `23b0e16fba0dbfec501cde51addb657adb0b65e0`, manifest `4278658d6111fe6b74c20018b7c720191099ce4e2b5dd655760678d5f878a0d2`, stage `HEALTHY_AFTER_RELEASE`. Its approval basis preserves all 19 installed CAS modules and only replaces Watchdog startup/recovery logic. It cannot be reused to deploy changes to two of those modules.
 - No successor installation B was submitted. Existing approved route must first read back the active 19-file bundle preimage; deployment of the two new module bytes needs its own exact 19-to-19 manifest and approval.
 - Runner 06 remains **4/5**; G5 remains UNKNOWN. Overall remains **20/35 = 57.1%**.
+
+
+## 11. 2026-12-16 PC-04 19-module preimage readback
+
+- #7711 `current-bundle-refresh-preimage-readonly` PASS/COMPLETE; RequestId `6846b600-0000-4000-8000-202612160001`; PC-04 `zgmini-pc-04`. [Read-only receipt](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7711#issuecomment-7762191062)
+- Installed Watchdog source `1a7abae88751aca3c3c1c777ce5166b6f999bc36b25e395adf4ecede7bed2f60`; install manifest SHA256 `e61fad6ec39630f0d9d26b3da25071f9d9a6def3cb68a65564e31d5391fc6607`; bundle manifest SHA256 `86fbfcafc65959c6e5feaad340b073968eb7a80b78f1e7614e8fc7f8bcd34941`; ACL SHA256 `c541341e8f4c3505d125035e654577a06a882b7b07761f6be9e61e3accc8be60`.
+- All 19 installed module hashes captured. Exactly two differ from Main: installed projection `5f46f2e590f1cf08699971ba4500bf9c1920858b2552f586cf34f1f89632db17` vs Main `68e540bcdd3ccc3104c27cea8b94db01389c0d8bb1f7fde066a089741f2df20d`; installed watchdog runtime `8bbca0bbb64828d9c081df883a7a88f74e886c0f503116215e42a5f4a8b5a35d` vs Main `7a5b460724d462025d6ed0a821c88df40143c199070275ecbdb3536e5ec1f46d`. Remaining 17 module hashes match.
+- External Controller/Maintenance pins and maintenance runtime preimage verified; active transition markers empty; installedModuleCount 19, newModulePresent false, ACL writes 0, execution/installation authorization false.
+- This is not an install approval. #7706 approval explicitly preserved all 19 CAS modules and cannot be reused. No successor B was submitted.
+- Runner 06 remains 4/5; G5 UNKNOWN until the corrected A delivery path is actually installed and a new bounded read-only capture binds process names/states to live Listener lifetime/heartbeat. Total remains 20/35 = 57.1%.
