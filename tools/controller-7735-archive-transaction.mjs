@@ -47,7 +47,7 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   Object.values(plan.pinned??{}).length===4&&
   Object.values(plan.pinned).every(x=>SHA.test(x)),
   'ARCHIVE_PLAN_UNVERIFIED');
- for(const name of ['observe','acquire','assertOwned','journal','archiveStage','archiveBacklog','verifyPost','release'])
+ for(const name of ['observe','acquire','assertOwned','journal','archiveStage','archiveBacklog','verifyPost','release','verifyReleased'])
   need(typeof ports[name]==='function','ARCHIVE_PORT_NOT_CONFIGURED');
  let held=false,ownerAttested=false,lockReadbackVerified=false,started=false;
  try{
@@ -98,7 +98,10 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   need(result?.originalArtifacts?.status==='OBSERVED'&&
    originalKeys.every(key=>result.originalArtifacts.artifacts?.[key]==='ABSENT')&&
    result.originalArtifacts.backlog?.file==='ABSENT'&&
-   result.originalArtifacts.lease?.directory==='ABSENT',
+   result.originalArtifacts.lease?.directory==='PRESENT'&&
+   result.originalArtifacts.lease?.ownerFile==='PRESENT'&&
+   result.originalArtifacts.lease?.recoveryMarker==='ABSENT'&&
+   result.ownerLockStillHeld===true,
    'ARCHIVE_SUCCESSOR_ARTIFACT_GATE_UNVERIFIED');
   need(result?.originalStageAbsent===true&&
    result?.originalBackupRootAbsent===true&&
@@ -109,17 +112,32 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
    result?.protectedStateUnchanged===true&&
    result?.originalLedgerUnchanged===true&&
    result?.effectClaimUnchanged===true&&
-   result?.intakeActive===true&&
-   result?.installLeaseAbsent===true,
+   result?.intakeActive===true,
    'ARCHIVE_FINAL_CAS_UNVERIFIED');
   await ports.journal('COMPLETE');
+  await ports.release({retain:false});
+  const released=await ports.verifyReleased(plan.pinned);
+  need(released?.originalArtifacts?.status==='OBSERVED'&&
+   originalKeys.every(key=>released.originalArtifacts.artifacts?.[key]==='ABSENT')&&
+   released.originalArtifacts.backlog?.file==='ABSENT'&&
+   released.originalArtifacts.lease?.directory==='ABSENT'&&
+   released.installLeaseAbsent===true&&
+   released.installedControllerUnchanged===true&&
+   released.protectedStateUnchanged===true&&
+   released.originalLedgerUnchanged===true&&
+   released.effectClaimUnchanged===true&&
+   released.archivedStageAndHostVerified===true&&
+   released.archivedBacklogVerified===true&&
+   released.intakeActive===true,
+   'ARCHIVE_OWNER_LOCK_RELEASE_UNVERIFIED');
+  held=false;
   started=false;
   return Object.freeze({
    schema:'ZGMINI_7735_ARCHIVE_TRANSACTION_RESULT_V1',status:'PASS',
    code:'BLOCKED_DRAIN_STAGE_BACKLOG_ARCHIVED_WITH_READBACK',
    originalRequestId:ID,controllerInstalled:false,
    effectClaimRemoved:false,originalRequestRetried:false,
-   workerVersionAttested:false
+   workerVersionAttested:false,ownerLockReleased:true
   });
  }catch(error){
   throw fail(bounded(error));
