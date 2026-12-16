@@ -23,7 +23,7 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 
 | 트랙 | 완료 관문 | 진행률 | 현재 판정 |
 |---|---:|---:|---|
-| Legacy 영수증 | 4/5 | 80% | #7630 Reader Main 병합, #7640 승인 메타데이터 수정 Main 병합, #7641 현행 설치 SHA PASS / #7642 B 설치 및 신규 A proof 대기 |
+| Legacy 영수증 | 4/5 | 80% | #7642 Reader 설치 SUCCEEDED, #7647 post-install core-status PASS / #7649는 NATIVE 모드에서 Legacy invocation 부재로 STATE_UNKNOWN, 과거 Legacy G5는 미확정 |
 | Archive 전환 (#6876) | 1/5 | 20% | SOURCE_SHA_CHANGED 및 반환 계약 조사 / Owner-PC 계보·승인·자연 실행 미완료 |
 | R38 (#2269) | 1/5 | 20% | Source inventory 및 읽기 전용 패킷 준비 / 실제 설치·receipt 증거 미수신 |
 | Runner 06 | 4/5 | 80% | #6851 및 #7631 테스트 변경 Main 반영, Windows 130 assertion·CI 4/4 PASS / 실시간 연결 미완료 |
@@ -95,6 +95,9 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 ### 현행 설치 preimage와 요청
 - 새 read-only Controller A #7641은 `OPERATING_AUDIT_READONLY_VERIFIED` PASS, actualExecutionSha `bf85f35fa76b058d800231666ef71f74defa2289`를 확인했다. Watchdog/standby pair, supervisor, postcheck ledger, runner smoke ledger, controller file evidence VERIFIED; operational/provider/D1 writes 0, SQLite unopened. [#7641 result](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7641#issuecomment-7742908989)
 - 이전 B 이력 #7618 SUCCEEDED와 #7619/#7620 PASS는 동일 preimage의 이전 시점 증거다. #7641은 #7634 이후 현행 preimage를 재확인한 최신 관측이다.
-- 올바른 manifest SHA-256과 고유 requestId를 사용하는 새 B #7642를 단회 접수했다: `pc-update-68460000-0000-4000-8000-202612160002`, target `501284...`, label `pc-maintenance` + `pc-controller-update` + `pc-independent`. 이 시점에는 접수·실행 댓글이 아직 없어 **PENDING**으로 기록한다. 중복 접수 금지.
-- #7642 성공 이후 target=actual, protected state unchanged, workflow enabled, report JSON/TXT upload 및 fresh postcheck `CORE_READONLY_DIAGNOSIS PASS`를 확인해야 한다. 그 후에만 신규 고유 read-only A `legacy-core-invocation-proof-readonly` 1회 실행해 세부 envelope code를 판독한다. #7524/#7184 replay 금지.
+- B #7642 (`pc-update-68460000-0000-4000-8000-202612160002`) SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED; target=actual `501284a28dd1411c94721bc2c00fcf5e68463934`, protectedStateUnchanged=true, workflowEnabled=true, report JSON/TXT VERIFIED. [#7642](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7642#issuecomment-7743226017)
+- Post-install A #7647 `CORE_READONLY_DIAGNOSIS PASS`, actualExecutionSha=`501284...`, returnContract COMPLETE/DELIVERED; Native selected/active/completed lineage verified; operational/provider/D1 writes 0, SQLite unopened. [#7647](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7647#issuecomment-7743296750)
+- Legacy proof A #7649 returned `STATE_UNKNOWN / LEGACY_RECEIPT_ENVELOPE_INVOCATION_MISSING`, COMPLETE/DELIVERED, effects 0. #7651 independently reconfirmed `nativeCore.mode=NATIVE` and Native lineage PASS. This is a Legacy-only proof not applicable to the current Native runtime, not a Native Core failure and not Legacy PASS. Use #7651 `core-status` for current Native status; do not replay #7649/#7524/#7184.
+- #7650 closed as classification resolved. Historical Legacy G5 remains UNKNOWN until a genuine Legacy-mode invocation is observed or the requirement is formally retired. [#7650](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7650)
+- Overall progress remains **20/35 = 57.1%**; G5 is not awarded from Native-mode evidence.
 - 전체 진행률은 여전히 **20/35 = 57.1%**다. Legacy G4(Main source 및 승인 metadata 통합)는 완료됐으나 G5(운영 Reader 설치 후 신규 A proof)는 아직 미완료다.
