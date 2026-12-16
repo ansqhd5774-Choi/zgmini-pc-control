@@ -20,7 +20,7 @@ function snapshot(){
   artifacts:{status:'OBSERVED',artifacts:{backupRoot:'PRESENT',
    stageRoot:'PRESENT',stagedHost:'PRESENT',snapshotRoot:'ABSENT',
    originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
-   backlog:{file:'PRESENT',openWindows:0},lease:{directory:'ABSENT'}}},
+   backlog:{file:'PRESENT',openWindows:0},lease:{directory:'ABSENT',ownerFile:'ABSENT',recoveryMarker:'ABSENT'}}},
   local:{installedSha:PRE,controllerFilesVerified:true,
    protectedStateUnchanged:true,supervisorIdentityVerified:true,
    maintenanceFilesVerified:true,sourceClean:true,workflowState:'active',
@@ -41,7 +41,8 @@ function snapshot(){
    originalStageHostDigest:digests.stageHost,
    originalManifestSha256:digests.originalManifest}};
 }
-function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.ownerReservationHeld=true;return x;}){
+function ports(sample=(n)=>{const x=snapshot();if(n===2){x.local.ownerReservationHeld=true;x.local.installLockHeld=true;
+ x.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};}return x;}){
  const calls=[];let seen=0;
  return {calls,observe:async()=>{calls.push('observe');return sample(++seen);},
   acquire:async()=>{calls.push('acquire');},
@@ -85,12 +86,13 @@ test('missing or altered backlog proof refuses plan',()=>{
  }
 });
 test('post-lock CAS is validated against the observed held lock, not a rewritten unlocked snapshot',async()=>{
- const x=snapshot();x.local.ownerReservationHeld=true;
+ const x=snapshot();x.local.ownerReservationHeld=true;x.local.installLockHeld=true;
+ x.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};
  assert.equal(prepare7735ArchivePlan(x).status,'BLOCKED');
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'EVIDENCE_READY');
- x.local.installLockHeld=true;
+ x.local.installLockHeld=false;
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'BLOCKED');
- x.local.installLockHeld=false;x.local.ownerReservationHeld=false;
+ x.local.installLockHeld=true;x.local.ownerReservationHeld=false;
  assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'BLOCKED');
  x.local.ownerReservationHeld=true;
  x.local.installLockRecoveryRequired=true;
