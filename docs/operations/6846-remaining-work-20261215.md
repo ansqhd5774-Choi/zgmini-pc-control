@@ -11,9 +11,11 @@
 - [x] Main readback confirms pin/manifest installedSha, targetSha, sourceMainSha, approvalRef and allowFiles hash all agree.
 - [x] PR #7640 exact-head Approval Preflight 6/6 and import closure 98 modules PASS; Intake, Development and Agent Handoff SUCCESS; post-merge Approval Event Intake and Independent CAS Source Tests SUCCESS.
 - [x] 신규 corrected B #7642 단회 접수: requestId `pc-update-68460000-0000-4000-8000-202612160002`; labels pc-maintenance / pc-controller-update / pc-independent.
-- [ ] #7642 terminal result 확인. Require target=actual, protected state unchanged, Workflow enabled, JSON/TXT upload verified. No duplicate request.
-- [ ] #7642 success 후 fresh `core-status PASS`.
-- [ ] 이후 신규 고유 read-only A `legacy-core-invocation-proof-readonly` 1회 실행해 sanitized envelope code 판독. #7524/#7184/#7634 replay 금지.
+- [x] #7642 terminal SUCCEEDED: target=actual `501284...`, protected state unchanged, Workflow enabled, JSON/TXT upload VERIFIED.
+- [x] fresh post-install `core-status` A #7647 PASS, actualExecutionSha `501284...`, COMPLETE/DELIVERED, Native lineage verified, operational/provider/D1 effects 0, SQLite unopened.
+- [x] Legacy proof A #7649 returned `STATE_UNKNOWN / LEGACY_RECEIPT_ENVELOPE_INVOCATION_MISSING`; #7651 confirmed current `nativeCore.mode=NATIVE`. The Legacy-only proof is not applicable to the current Native runtime; not a Native failure and not a Legacy PASS.
+- [x] #7650 closed with this classification. Use #7651 `core-status` for current Native status. Do not replay #7649/#7524/#7184/#7634.
+- [ ] Historical Legacy G5: retain UNKNOWN until a genuine Legacy-mode invocation/receipt is observed or this historical requirement is formally retired.
 - [ ] producer/consumer 실제 schema와 대조하고 필요한 경우에만 최소 수정.
 - **완료 기준:** A가 PASS / LEGACY_CORE_INVOCATION_PROOF_VERIFIED 반환하거나, 실제 실패 원인을 증명하고 보수적 해결 방향 확정. 동일 실행의 Core/Legacy/receipt binding 확인.
 - 근거: [PR #7630](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7630) · [PR #7640](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7640) · [#7641](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7641) · [#7642](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7642)
@@ -99,7 +101,7 @@
 - #7634 terminal BLOCKED / UPDATE_FILE_SHA256_INVALID. Manifest file SHA used a 40-char Git blob ID instead of 64-char raw SHA-256. Preserve, do not replay.
 - #7640 corrected approval manifest + selective pin and merged Main. PR approval preflight, 98-module import closure, Intake/Development/Agent Handoff CI and post-merge CAS/source tests passed.
 - Fresh read-only A #7641 confirms actual installed Controller SHA is still `bf85f35fa76b058d800231666ef71f74defa2289`.
-- New corrected B request #7642 / requestId `pc-update-68460000-0000-4000-8000-202612160002` is pending first progress/result comment. It is the only active Legacy B request for this target; do not create duplicates.
+- Superseded pending note: #7642 later reached terminal SUCCEEDED, actual target installed, protected state unchanged and report uploaded; #7647 post-install core-status PASS. See final classification below. Do not duplicate the B request.
 - Overall score remains 20/35 = 57.1%. Legacy G5 remains open until B/postcheck/new A proof complete.
 
 ## 2026-12-16 설치·접수 상태 정정
@@ -121,3 +123,7 @@
 - 재사용 경로: 현재 Native 실행 진단은 #7651의 `core-status`, 저장 원자료 목록은 #7667의 `source-inventory-runtime-readonly`를 사용한다. Native envelope에 없는 Legacy invocation을 반복 요청하지 않는다. 과거 Legacy G5는 여전히 별도 미확정이며 현재 Core 장애로 확대하지 않는다.
 - 설치 명세 작성 시 source PR에 아직 target pin이 없으면 그 PR ref는 설치 검증에서 실패한다. 명세의 실제 `verifyControllerExecutionSource()`까지 검증하고, 검증된 Main commit ref 및 동일 selective pin 계약을 재사용한다. Git Blob SHA1을 파일 SHA256으로 사용하지 않는다.
 - 이후 재개는 해당 업무의 마지막 완료점부터 수행한다. 같은 Controller/Receiver를 다시 설치하거나 실패 요청을 재실행하는 것을 재개 조건으로 만들지 않는다.
+
+## 2026-12-16 Native-mode classification decision
+- The current Controller is Native-mode. #7649 Legacy-only proof returned the expected missing nested invocation evidence; #7651 independently verified Native selected/active/completed lineage.
+- Do not change producer/consumer schemas merely to fabricate a Legacy receipt in Native mode. Current Native monitoring uses core-status. Historical Legacy receipt acceptance remains a separate gate.
