@@ -19,11 +19,11 @@ function clean(){
   artifacts:{status:'OBSERVED',artifacts:{
    backupRoot:'PRESENT',stageRoot:'PRESENT',stagedHost:'PRESENT',
    snapshotRoot:'ABSENT',originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
-   backlog:{file:'PRESENT',openWindows:0},lease:{directory:'ABSENT'}}},
+   backlog:{file:'PRESENT',openWindows:0},lease:{directory:'ABSENT',ownerFile:'ABSENT',recoveryMarker:'ABSENT'}}},
   local:{installedSha:old,controllerFilesVerified:true,
    protectedStateUnchanged:true,supervisorIdentityVerified:true,
    maintenanceFilesVerified:true,sourceClean:true,workflowState:'active',
-   installLockHeld:false,installLockRecoveryRequired:false},
+   installLockHeld:false,ownerReservationHeld:false,installLockRecoveryRequired:false},
   runner:{originalOwnerAlive:false,controllerInstallerActive:false,
    originalRequestReplaying:false,effectClaimMatchesOriginal:true},
   approval:{requestId:id,targetSha:next,originalPackageAuthentic:true,
@@ -62,6 +62,8 @@ test('stage, backlog and lease residuals fail closed',()=>{
   f=>f.original.artifacts.backlog.openWindows=1,
   f=>f.original.artifacts.backlog.file='UNVERIFIED',
   f=>f.original.artifacts.lease.directory='PRESENT',
+  f=>f.original.artifacts.lease.ownerFile='PRESENT',
+  f=>f.original.artifacts.lease.recoveryMarker='PRESENT',
   f=>f.original.artifacts.status='UNVERIFIED'
  ]){const f=clean();fn(f);assert.equal(assess7735ArchivePreflight(f).status,'BLOCKED');}
 });
