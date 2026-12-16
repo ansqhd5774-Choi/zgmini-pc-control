@@ -945,8 +945,8 @@
       "source": {
         "repo": "ansqhd5774-Choi/zgmini-pc-control",
         "path": "controller/operations.mjs",
-        "entry": "request.operation === 'controller-operating-audit-readonly' (L543; helper 73+)",
-        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        "entry": "request.operation === 'controller-operating-audit-readonly' (L683); inspectControllerOperatingAuditReadonly",
+        "commit": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f"
       },
       "effectClass": "READ_ONLY",
       "idempotent": false,
@@ -961,9 +961,14 @@
         "sourceSha": "40 lowercase hex; exact source identity"
       },
       "outputs": {
-        "status": "existing operation result status; not submission receipt",
-        "code": "OPERATING_AUDIT_READONLY_VERIFIED / OPERATING_AUDIT_EVIDENCE_INCOMPLETE",
-        "detail": "watchdogReady: boolean; standbyPairReady: boolean; supervisorVerified: boolean; localPostcheckLedgerVerified: boolean"
+        "status": "PASS or STATE_UNKNOWN",
+        "code": "OPERATING_AUDIT_READONLY_VERIFIED or OPERATING_AUDIT_EVIDENCE_INCOMPLETE",
+        "watchdogReady": "boolean",
+        "standbyPairReady": "boolean",
+        "supervisorVerified": "boolean; six local child PIDs and correlated heartbeat",
+        "localPostcheckLedgerVerified": "boolean; fixed historical ledger",
+        "localRunnerSmokeLedgerVerified": "boolean; fixed historical ledger",
+        "controllerFileEvidence": "separate bounded common.mjs and engine.mjs pin comparison; not part of overall PASS predicate"
       },
       "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
       "constraints": {
@@ -976,12 +981,12 @@
         ],
         "resource": "light",
         "operationId": "controller-operating-audit-readonly",
-        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "sourceBlob": "164d3211491d5b0c4f6607019486d510bc5f90c0",
         "installedCompatibility": "UNKNOWN",
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
-        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
-        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+        "executionNote": "Historical exact source reference; use existing currently compatible authorized route only; no old Controller install or rollback.",
+        "outputNote": "Historical #7574 verifies local Watchdog, two standbys, Supervisor six children, two fixed old ledgers and separately two pinned files. Not live GitHub Runner connectivity, Drain, current install authorization or full protected-state equality (null)."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -993,9 +998,54 @@
         "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
       },
       "verification": {
-        "status": "CANDIDATE",
-        "evidenceRef": null,
-        "evidenceNote": "Pinned source only; historical result not established in this registration."
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7574#issuecomment-7727690252",
+        "evidenceNote": "Exact historical registered pc-job version only; 2026-12-15, 0.514s, original request and seven JSON/TXT scalars matched, return COMPLETE, firstFail null, zero operational/provider/D1 writes. Five audit predicates true; two file pins separately match. protectedStateUnchanged=null. Current installed compatibility unknown.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/49491500776-1-seat-3.json",
+            "jsonBlob": "eccb12e1f8586bb8d446f9b4d43df29b782d0850",
+            "txtPath": "results/49491500776-1-seat-3.txt",
+            "txtBlob": "0c34ca59a174c7f6a47e92a006c3b88d9484fcf2",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "historicalResult": {
+            "watchdogReady": true,
+            "standbyPairReady": true,
+            "supervisorVerified": true,
+            "localPostcheckLedgerVerified": true,
+            "localRunnerSmokeLedgerVerified": true,
+            "controllerFilePinsMatched": 2,
+            "protectedStateUnchanged": null,
+            "returnContract": "COMPLETE",
+            "durationMs": 514
+          }
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "registryEntryEqual": true,
+          "helperEqual": false,
+          "changes": "Watchdog freshness limit 60s to 120s, bounded lease metadata and separate file pin checks added; overall PASS predicate does not include file pin check.",
+          "additionalEvidence": [
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7728#issuecomment-7763503992",
+              "status": "PASS",
+              "actualExecutionSha": "0d335722bb1d86dafeea886ff951df2236ec5c2b",
+              "scope": "Independent A comment, complete projection; separate version not certified here"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7387#issuecomment-7702306844",
+              "status": "STATE_UNKNOWN",
+              "scope": "Historical watchdog/standby incomplete; preserve original result"
+            }
+          ],
+          "scope": "Historical local audit only; no current six Runner online or all files proof, no replay."
+        }
       },
       "composition": {
         "canRunInParallel": false,
