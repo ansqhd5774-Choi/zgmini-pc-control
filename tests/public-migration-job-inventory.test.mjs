@@ -317,7 +317,7 @@ test('public Owner QFR R4 preflight is read-only, exact-source and separate from
  assert.doesNotMatch(workflow,/--apply|confirm-census-qfr-d1-write|contents: write/);
  const source=readSource('qfr-r4-public-preflight/execute.mjs');
  assert.match(source,/EARNINGS_CENSUS_QFR_R4_D1_ONCE\.mjs/);
- assert.match(source,/\['--dry-run'\]/);
+ assert.match(source,/\,\s*'--dry-run'\]/);
  assert.match(source,/D1_QUERIES!=='0'/);
  assert.match(source,/D1_WRITES!=='0'/);
  assert.match(source,/QFR_R4_SNAPSHOT_SOURCE_DRIFT/);
