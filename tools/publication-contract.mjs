@@ -117,8 +117,8 @@ const required=(v,regex,code)=>{if(typeof v!=='string'||!regex.test(v))throw Err
 export const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 export const operationSpec=name=>OPS[name]??null;
 
-export function validatePublicationRequest(raw,{actor,repository,privateRepository,eventName,eventAction,labels}={}){
-  if(actor!==ACTOR||repository!==CONTROL_REPOSITORY||privateRepository!==true
+export function validatePublicationRequest(raw,{actor,repository,privateRepository,eventName,eventAction,labels,publicQfrOnly=false}={}){
+  if(actor!==ACTOR||repository!==CONTROL_REPOSITORY
     ||eventName!=='issues'||eventAction!=='opened'
     ||!Array.isArray(labels)||!labels.includes('pc-publication'))
     throw Error('PUBLICATION_EVENT_NOT_AUTHORIZED');
@@ -128,6 +128,10 @@ export function validatePublicationRequest(raw,{actor,repository,privateReposito
     'approvalManifestSha256'],'PUBLICATION_REQUEST_FIELDS_INVALID');
   if(request.schema!==REQUEST_SCHEMA||request.controlRepository!==CONTROL_REPOSITORY)
     throw Error('PUBLICATION_REQUEST_CONTRACT_INVALID');
+  const publicQfr=publicQfrOnly===true&&privateRepository===false
+    &&request.operation==='census-qfr-margin-once';
+  if(privateRepository!==true&&!publicQfr)
+    throw Error('PUBLICATION_EVENT_NOT_AUTHORIZED');
   required(request.requestId,REQUEST_ID,'PUBLICATION_REQUEST_ID_INVALID');
   required(request.chatId,CHAT_ID,'PUBLICATION_CHAT_ID_INVALID');
   required(request.approvalManifestSha256,SHA256,'PUBLICATION_MANIFEST_PIN_INVALID');
@@ -142,11 +146,22 @@ export function validatePublicationApproval(request,bytes){
   let approval;
   try{approval=JSON.parse(bytes.toString());}catch{throw Error('PUBLICATION_MANIFEST_JSON_INVALID');}
   const bea=['bea-unit-profit-once','bea-unit-nipa-json-once','bea-manufacturing-profit-once'].includes(request.operation);
+  const qfr=request.operation==='census-qfr-margin-once';
   exact(approval,['schema','requestId','operation','sourceRepository','publisherSha',
     'operationalSha','snapshotKey','publisherFiles','approval','execution',
-    ...(bea?['sourceSha256']:[])],
+    ...(bea?['sourceSha256']:[]),...(qfr?['qfrSource']:[])],
     'PUBLICATION_MANIFEST_FIELDS_INVALID');
   if(bea)required(approval.sourceSha256,SHA256,'PUBLICATION_BEA_SOURCE_PIN_INVALID');
+  if(qfr){
+    exact(approval.qfrSource,['rawZipSha256','sourceVersion','sourceStoredAt','observedThrough'],
+      'PUBLICATION_QFR_SOURCE_PIN_INVALID');
+    required(approval.qfrSource.rawZipSha256,SHA256,'PUBLICATION_QFR_RAW_ZIP_SHA_INVALID');
+    required(approval.qfrSource.sourceVersion,SHA256,'PUBLICATION_QFR_SOURCE_VERSION_INVALID');
+    required(approval.qfrSource.sourceStoredAt,/^[1-9][0-9]*$/,'PUBLICATION_QFR_SOURCE_STORED_AT_INVALID');
+    if(!Number.isSafeInteger(Number(approval.qfrSource.sourceStoredAt))
+      ||!/^[0-9]{4}-Q[1-4]$/.test(approval.qfrSource.observedThrough??''))
+      throw Error('PUBLICATION_QFR_SOURCE_PIN_INVALID');
+  }
   const spec=operationSpec(request.operation);
   if(approval.schema!==APPROVAL_SCHEMA||approval.requestId!==request.requestId
     ||approval.operation!==request.operation||approval.sourceRepository!==SOURCE_REPOSITORY
