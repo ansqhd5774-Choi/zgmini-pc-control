@@ -306,12 +306,16 @@ test('public-capable PC job has no raw stdout or unprojected Issue headline',()=
 test('Controller pre-admission failure never logs raw diagnostic code',async()=>{
  const {publicJobLogEnvelope}=await import('../controller/common.mjs');
  const entry=fs.readFileSync(new URL('../controller/entry.mjs',import.meta.url),'utf8');
- assert.match(entry,/publicJobLogEnvelope\(\{status:'BLOCKED',code\},false\)/);
+ assert.match(entry,/publicJobLogEnvelope\(\{status:'BLOCKED',code,firstFail\},false\)/);
  assert.doesNotMatch(entry,/console\.log\(JSON\.stringify\(\{status:'BLOCKED',code\}\)\)/);
  // Even regex-valid diagnostic codes are not public proof of safe contents.
  const secret='DO_NOT_PUBLISH_TEST_SECRET';
- const projected=publicJobLogEnvelope({status:'BLOCKED',code:secret},false);
- assert.deepEqual(projected,{status:'BLOCKED',code:'PUBLIC_LOCAL_RESULT_REDACTED'});
+ const projected=publicJobLogEnvelope({status:'BLOCKED',code:secret,firstFail:'SUPERVISOR_OWNERSHIP'},false);
+ assert.deepEqual(projected,{status:'BLOCKED',code:'PUBLIC_LOCAL_RESULT_REDACTED',firstFail:'SUPERVISOR_OWNERSHIP'});
+ const known=publicJobLogEnvelope({status:'BLOCKED',code:'SUPERVISOR_OWNERSHIP_UNVERIFIED',firstFail:'SUPERVISOR_OWNERSHIP',message:secret},false);
+ assert.deepEqual(known,{status:'BLOCKED',code:'SUPERVISOR_OWNERSHIP_UNVERIFIED',firstFail:'SUPERVISOR_OWNERSHIP'});
+ const badStage=publicJobLogEnvelope({status:'BLOCKED',code:'SUPERVISOR_OWNERSHIP_UNVERIFIED',firstFail:'C:/private/path'},false);
+ assert.deepEqual(badStage,{status:'BLOCKED',code:'SUPERVISOR_OWNERSHIP_UNVERIFIED'});
  assert.doesNotMatch(JSON.stringify(projected),/DO_NOT_PUBLISH_TEST_SECRET/);
 });
 
