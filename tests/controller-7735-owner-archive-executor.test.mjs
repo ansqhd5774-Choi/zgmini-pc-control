@@ -38,7 +38,7 @@ test('PASS projection preserves the original request and never implies controlle
  assert.equal(result.effectClaimRemoved,false);
  assert.equal(result.originalRequestRetried,false);
  assert.equal(result.workerVersionAttested,false);
- assert.equal(result.operationalWrites,8);
+ assert.equal(result.operationalWrites,12);
  assert.deepEqual([result.providerCalls,result.d1Writes],[0,0]);
 });
 test('unknown or failed transaction result is not projected as recovery success',()=>{
