@@ -374,7 +374,9 @@ test('public Owner QFR D1 publication is a separate exact-manifest public B effe
  assert.match(admission,/admitPublicQfrPublication/);
  assert.match(admission,/QFR 2026-Q3 단일 D1 게시 B급 승인 요청/);
  const executor=readSource('tools/publication-executor.mjs');
- assert.match(executor,/PUBLICATION_QFR_APPROVED_SOURCE_MISMATCH/);
+ const contract=readSource('tools/publication-contract.mjs');
+ assert.match(contract,/PUBLICATION_QFR_APPROVED_SOURCE_MISMATCH/);
+ assert.match(executor,/validateQfrApprovedSource/);
  assert.match(executor,/admitPublicQfrPublication/);
 });
 
