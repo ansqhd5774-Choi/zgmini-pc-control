@@ -253,3 +253,14 @@ The earlier checklist sections below are historical snapshots. The following sta
 - [x] Cline #6568: previously verified designated GPT↔GitHub↔Cline round-trip remains complete; no replay.
 
 **Integrated index remains 20/35 = 57.1%.** The completed W05 successor installation resolves the shared Controller blocker but does not close the independent Archive, R38, Runner06, Provider or A-grade gates.
+
+
+## 2026-12-17 — A-grade denominator: distinct populations, no promotion
+
+- Historical #6850 monitor snapshot: 71 modules / 1,376 records; 178 valid rows at the observed time. The original registry and cursor/page/window semantics are still missing.
+- #6737 R2 closed-scope evidence: 84/84 registration/state entries and 1,325/1,325 ledger rows. Its own completion record states this is not per-module execution PASS. Keep separate.
+- Current Main operation policy at `133f21bd6ef8089e7beecc26be092602fb914ff1`: 85 A-grade registered operations. Parent inspected source `3e59305f73a16c6eb9036e07e89b35b11eb5ef10`: 84. New #7870 registration `cline-development-isolated-verify` has exact-head Independent CAS Source Tests SUCCESS, run `49841802566`. Operation count is not the historic 71-module denominator.
+- [ ] Recover authoritative #6850 source population and unique module identities; compare against each historical snapshot without substituting other registries.
+- [ ] Recover the 1,376-row ledger source and verify page count, cursor, time window, duplicates, exclusions, valid-row rule and unique row IDs.
+- [ ] Classify each module with current PASS / historical PASS / observed / FAILED / BLOCKED / UNKNOWN / NOT_OBSERVED and bind timestamps, requestId and evidence references.
+- No bulk execution or synthetic data. Keep A-grade at 1/5 until these source populations and counts reconcile.
