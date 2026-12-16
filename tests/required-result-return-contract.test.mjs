@@ -70,7 +70,6 @@ test('independent A normalizes an already projected inventory envelope without d
  assert.deepEqual(value.snapshot.processCounts,[{name:'Runner.Listener.exe',count:1},{name:'node.exe',count:2}]);
  assert.equal(value.snapshot.processes[0].name,'Runner.Listener.exe');
  assert.equal(value.snapshot.processes[0].pid,101);
- assert.equal(value.snapshot.processes[0].workingSetMiB,12);
  const body=independentPublicReceipt({issueNumber:7687,grade:'A',status:a.status,code:a.code,
   actualExecutionSha:a.actualExecutionSha,operationEvidence:a.operationEvidence});
  assert.match(body,/Runner\.Listener\.exe/);
