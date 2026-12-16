@@ -2693,3 +2693,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 764/1309.
 - [Batch499 상세 원장](./shared-skill-new-paths-batch499-6869.md).
 - ER1 vintage/readonly, Fear & Greed archive, CAS worker fixture, GMH retirement tests. Forecast shadow duplicate import flagged for later syntax validation; no runtime changes or tests executed.
+
+## 최신 집계 — Batch500
+
+- 전체 2964, MJS 2948, 비-MJS 16, Controller 772, Product 2192.
+- MJS 2948/3,485 = 84.59%, 잔여 537. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA verified.
+- Product 2176/2176, Controller 772/1309.
+- [Batch500 상세 원장](./shared-skill-new-paths-batch500-6869.md).
+- Batch499 follow-up: main Contents read returned the same blob 7c5fc460f2baf4037cbb3e4d3c152ca93f2665a2 for tests/er1-nov30-forecast-shadow.test.mjs, with PINNED_SOURCE imported twice in lines 3–5. Duplicate lexical binding remains in main at observation; test parse error expected, not executed; CI scope and installed runtime impact unverified. No code correction in inventory scope.
