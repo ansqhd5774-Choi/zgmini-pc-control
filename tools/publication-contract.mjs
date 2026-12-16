@@ -185,6 +185,17 @@ export function validatePublicationApproval(request,bytes){
       snapshotKey:spec.snapshotKey,sourceSha256:bea?approval.sourceSha256:null})});
 }
 
+export function validateQfrApprovedSource(approved,preflight){
+  exact(approved,['rawZipSha256','sourceVersion','sourceStoredAt','observedThrough'],
+    'PUBLICATION_QFR_APPROVED_SOURCE_INVALID');
+  if(!preflight||approved.rawZipSha256!==preflight.rawZipSha256
+    ||approved.sourceVersion!==preflight.sourceVersion
+    ||approved.sourceStoredAt!==String(preflight.sourceStoredAt)
+    ||approved.observedThrough!==preflight.observedThrough)
+    throw Error('PUBLICATION_QFR_APPROVED_SOURCE_MISMATCH');
+  return true;
+}
+
 export function validatePublisherFileDigests(validated,actual){
   exact(actual,Object.keys(validated.approval.publisherFiles),'PUBLICATION_ACTUAL_FILES_INVALID');
   for(const [name,expected] of Object.entries(validated.approval.publisherFiles))
