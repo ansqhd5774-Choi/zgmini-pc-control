@@ -87,6 +87,43 @@ test('process inventory exposes only fixed process names and marks unknown names
  assert.equal(out.returnContract.status,'INCOMPLETE');
  assert.ok(out.returnContract.missingFields.includes('/snapshot/processCounts/1/name'));
 });
+test('provider activity projection preserves only bounded public host and HTTP status evidence through double normalization',()=>{
+ const sample={status:'PASS',code:'PROVIDER_ACTIVITY_OBSERVED',
+  scope:'FIXED_LOCAL_JSONL_ONLY',
+  hosts:[{host:'api.bls.gov',requestCount:8,lastRunRequests:2,
+   lastAttemptAt:'2026-12-16T06:51:28.586Z',
+   lastRunStatuses:{'404':1,'200':1},
+   lastRunResponses:{ok2xx:1,client4xx:1,server5xx:0,networkError:0,quotaGuard:0,other:0},
+   statusCounts:{ok2xx:5,client4xx:3,server5xx:0,networkError:0,quotaGuard:0,other:0},
+   monitoringState:'failed',lastOutcome:'mixed',reason:'LAST_HTTP_ERROR'}],
+  http:{normal:12,failed:2,unknown:1,total:15},
+  allActiveEndpointsVerified:false,providerCalls:0,operationalWrites:0,d1Writes:0,
+  commandLine:'DO_NOT_PUBLISH',requestUrl:'https://api.bls.gov/private/path?secret=yes'};
+ const first=projectTechnicalEvidence(sample);
+ assert.equal(first.returnContract.status,'COMPLETE');
+ assert.equal(first.value.hosts[0].host,'api.bls.gov');
+ assert.deepEqual(first.value.hosts[0].lastRunStatuses,{'404':1,'200':1});
+ assert.equal(first.value.hosts[0].monitoringState,'failed');
+ assert.equal(first.value.hosts[0].lastOutcome,'mixed');
+ assert.deepEqual(first.value.hosts[0].statusCounts,sample.hosts[0].statusCounts);
+ assert.deepEqual(first.value.hosts[0].lastRunResponses,sample.hosts[0].lastRunResponses);
+ assert.deepEqual(first.value.http,sample.http);
+ const normalized=normalizeTechnicalEnvelope({value:first.value,returnContract:first.returnContract});
+ assert.equal(normalized.returnContract.status,'COMPLETE');
+ assert.equal(normalized.value.hosts[0].host,'api.bls.gov');
+ assert.deepEqual(normalized.value.hosts[0].lastRunStatuses,{'404':1,'200':1});
+ assert.deepEqual(normalized.value.http,sample.http);
+ assert.doesNotMatch(JSON.stringify(normalized),/DO_NOT_PUBLISH|requestUrl|private\\/path|secret=yes|commandLine/);
+});
+test('provider projection rejects non-public hostnames and unregistered status/count keys',()=>{
+ const out=projectTechnicalEvidence({hosts:[{host:'runner.internal',
+  lastRunStatuses:{'404x':1},statusCounts:{unexpected:2}}]});
+ assert.equal(out.value.hosts[0].host,undefined);
+ assert.equal(out.returnContract.status,'INCOMPLETE');
+ assert.ok(out.returnContract.missingFields.includes('/hosts/0/host'));
+ assert.ok(out.returnContract.missingFields.includes('/hosts/0/lastRunStatuses/404x'));
+ assert.ok(out.returnContract.missingFields.includes('/hosts/0/statusCounts/unexpected'));
+});
 test('general A retains structured result and B keeps hashes, waits, timing and original failure state',async()=>{
  const a=await executeIndependentJob({title:'pc-independent-job',body:'{}'},{executeA:async()=>({report:report()})});
  assert.equal(a.operationEvidence.value.scopedPreimage.files[0].sha256,h);
