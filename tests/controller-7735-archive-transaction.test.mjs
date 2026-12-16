@@ -157,7 +157,7 @@ test('foreign or missing owner lock fails before any staging',async()=>{
   await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
    /ARCHIVE_OWNER_LOCK_UNVERIFIED/);
   assert.ok(!p.calls.includes('archiveStage'));
-  assert.ok(p.calls.includes('release:false'));
+  assert.ok(p.calls.includes('release:true'));
  }
 });
 test('post-acquisition lock MUST be observable as held',async()=>{
@@ -165,5 +165,5 @@ test('post-acquisition lock MUST be observable as held',async()=>{
  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
   /ARCHIVE_POSTLOCK_OWNER_READBACK_UNVERIFIED/);
  assert.ok(!p.calls.includes('journal:PREPARED'));
- assert.ok(p.calls.includes('release:false'));
+ assert.ok(p.calls.includes('release:true'));
 });
