@@ -150,6 +150,12 @@ function fixedScriptDir(workspace,request){
  }
  return {root,scriptDir:path.join(root,'scripts','pc-writer')};
 }
+function requestShaForPublisher(scriptDir){
+ const root=path.resolve(scriptDir,'../..');
+ const sha=git(root,['rev-parse','HEAD']);
+ if(sha!==PRODUCT_SHA)fail('QFR_R4_PUBLISHER_SHA_PIN_MISMATCH');
+ return sha;
+}
 function runPreflight(scriptDir,env){
  const script=path.join(scriptDir,'EARNINGS_CENSUS_QFR_R4_D1_ONCE.mjs');
  const stat=fs.lstatSync(script);
@@ -158,7 +164,8 @@ function runPreflight(scriptDir,env){
  try{
   stdout=execFileSync(NODE,[script,'--dry-run'],{
    cwd:scriptDir,encoding:'utf8',windowsHide:true,timeout:180000,maxBuffer:131072,
-   env:{...env,ZGMINI_PC_HOME:DB_ROOT},stdio:['ignore','pipe','pipe']
+   env:{...env,ZGMINI_PC_HOME:DB_ROOT,
+    ZGMINI_PUBLICATION_APPROVED_PUBLISHER_SHA:requestShaForPublisher(scriptDir)},stdio:['ignore','pipe','pipe']
   });
  }catch(error){
   stdout=Buffer.isBuffer(error?.stdout)?error.stdout.toString('utf8'):String(error?.stdout??'');
