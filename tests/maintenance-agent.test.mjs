@@ -3156,3 +3156,16 @@ test('#7731 DUPLICATE_EFFECT_SUPPRESSED posts one-shot sanitized notice onto sup
  assert.equal(f.stats.comments,commentsAfterFirst);
  assert.equal(dupIssue.comments.length,1);
 });
+test('#7731 distinct Owner successor matches updater normalized-manifest fingerprint on unsorted selective B manifests',async t=>{
+ const extra=[];let seeded;
+ const patch={controllerOnlyInstall:true,selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',branch:'codex/7716-test',mainSha:'e'.repeat(40),customPaths:['controller/supervisor.mjs','controller/operations.mjs']}};
+ const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,independentExecution:true,manifestPatch:patch,extraIssueDetails:extra,statusFaults:id=>id===seeded?.parentRequest.requestId?seeded.proof.previous:seeded?.proof.current});
+ seeded=seed6881(f,extra);
+ const normalized=validateUpdateRequest(seeded.parentRequest,f.rawManifest,{actor:ACTOR,installedSha:INSTALLED}).manifest;
+ assert.notEqual(digest(JSON.stringify({issue:seeded.parentRequest,manifest:f.manifest,targetSha:f.manifest.targetSha})),
+  digest(JSON.stringify({issue:seeded.parentRequest,manifest:normalized,targetSha:normalized.targetSha})));
+ seeded.proof=drainTimeout7726(seeded.parentRequest,normalized,71);
+ const original=JSON.parse(fs.readFileSync(seeded.parentFile));original.result.code='DRAIN_WAIT_TIMEOUT';fs.writeFileSync(seeded.parentFile,JSON.stringify(original));
+ const result=await f.agent.processIssue(f.issue);
+ assert.equal(result.status,'SUCCEEDED',JSON.stringify(result));assert.equal(f.stats.applies,1);
+});
