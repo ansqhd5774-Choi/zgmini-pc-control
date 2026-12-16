@@ -121,6 +121,8 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
    originalKeys.every(key=>released.originalArtifacts.artifacts?.[key]==='ABSENT')&&
    released.originalArtifacts.backlog?.file==='ABSENT'&&
    released.originalArtifacts.lease?.directory==='ABSENT'&&
+   released.originalArtifacts.lease?.ownerFile==='ABSENT'&&
+   released.originalArtifacts.lease?.recoveryMarker==='ABSENT'&&
    released.installLeaseAbsent===true&&
    released.installedControllerUnchanged===true&&
    released.protectedStateUnchanged===true&&
