@@ -195,3 +195,24 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - No deployment, Provider call, DB/D1 write, Task/schedule, Alert/UI, history or production data change has occurred.
 
 **Progress remains:** Runner 06 4/5 with G5 UNKNOWN; Provider 4/5 with G5 OPEN; overall **20/35 = 57.1%**.
+
+## 15. 2026-12-16 Archive A, current-feed return and V3 digest classification
+
+### Actual read-only Owner-PC result
+- Existing registered A operation `fear-greed-archive-status` was executed once as #7745; operation result PASS / `FEAR_GREED_ARCHIVE_READONLY_DIAGNOSIS`, actual Controller SHA `0d335722bb1d86dafeea886ff951df2236ec5c2b`. Technical return contract is INCOMPLETE for `/local/currentPublic/status`; keep both facts. [#7745 receipt](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7745#issuecomment-7766003503)
+- Installed `archive-run.mjs` raw SHA256 is `894411dea16462c4ee305f7ec80102d81662063f5f76c8a8384f04977e860ac3`, matching historical V3 preimage evidence in #6876 R5-09. VBS / archive-core R10 / verified-checks R10 matched their recorded pins. The old classifier reported V3 as CHANGED only because its known-generation list omitted this digest.
+- Original feed: 2,523 points, latest 2026-12-16; composite: 204 points, latest 2026-12-16; checked-history: 161 points, latest 2026-11-30. Alignment remains `HISTORY_DIVERGENCE`; sidecar ledger is UNATTESTED with no attributable status/code/firstFail/lastPass. Do not infer Archive failure or success from these facts.
+- R38 auto-dispatch file is present at SHA256 `4346e5e4406f893ede75e994e3a1e7253bde2bb8eacd7656b365e3a82e3704f1`. This is presence/hash only, not R23 dispatch or publication proof. Original R38 inventory #2269 still reports `researchEarningsRiskProvisionalR23=null`.
+- A result effects: operationalWrites/providerCalls/d1Writes=0; scope READ_ONLY_NO_PROVIDER_NO_PUBLICATION.
+
+### Source corrections integrated
+- PR #7747 added exact-path evidence projection for `local.currentPublic.status='verified'`, finite 0–100 score and positive safe-integer `storedAt`; Controller and Independent CAS generated copies remain byte-identical. Exact HEAD CI D05/Intake/Development 3/3 SUCCESS; Main merge `ac0885c531c55317343a192b018c97ad3c0106c9`. [PR #7747](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7747)
+- PR #7752 added the observed installed V3 digest to the Archive reader's static source-attribution list only; it does not authorize execution, replace the sidecar protection gate or approve source. Exact HEAD CI PC Process Inventory Source/Agent Handoff/Intake/Development 4/4 SUCCESS; Main merge `915d1d9999fb0c58a310a0330e12648384e6dc93`. [PR #7752](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7752)
+- Neither source merge changes installed Controller SHA or the prior #7745 receipt.
+
+### Exact installed-preimage candidate / shared B constraint
+- Current installed Controller SHA observed by #7745: `0d335722bb1d86dafeea886ff951df2236ec5c2b`.
+- Candidate branch `codex/6846-controller-evidence-projection-live-0d335-20261216`, commit `c892133bde10ffa3e0e1201b2f7f5df4ba26ec65`, is exactly one direct child and changes only `controller/core-source-context.mjs` (+62/-0). Candidate Blob `80246875a7d5236eca60672dd46d92aed0d809e8` equals current Main; it carries Runner, Provider and CNN current-feed projection fixes already Main-tested. Source-only PR #7749 is not to be merged to Main.
+- No B request for this candidate was submitted. Existing #7726 failed with `DRAIN_WAIT_TIMEOUT`; successor #7731 remained QUEUED at last observed receipt; #7735 is carrying the shared-intake recovery investigation. Do not reuse those request IDs, bypass six-seat drain, stop Runner/Supervisor, remove leases or submit an overlapping Controller B. [#7735 latest recovery evidence](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7735#issuecomment-7766112072)
+
+**Progress remains 20/35 = 57.1%.** These are source/CI and read-only diagnostic advances only; no operational G5 was newly satisfied.
