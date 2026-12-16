@@ -1,4 +1,4 @@
-# #6846 정정 계획 R3-11 — 2026-12-16 KST
+# #6846 정정 계획 R3-12 — 2026-12-16 KST
 
 > R3-03을 대체하는 최신 총괄 계획이다. 과거 계획·실행 기록·원자료는 보존한다. 상위 #6846은 2026-12-12 CLOSED이나 후속 #6876, zgmini#2269은 OPEN이다. PR #7630/#7631/#7640은 Main MERGED, #7642 Controller B 및 #7647 postcheck는 PASS, #7649는 Native mode에서 Legacy proof N/A로 분류됐다. 부모 종료를 전체 완료로 해석하지 않는다.
 >
@@ -152,3 +152,26 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - Installed preimage: source `1a7abae88751aca3c3c1c777ce5166b6f999bc36b25e395adf4ecede7bed2f60`; manifest `e61fad6ec39630f0d9d26b3da25071f9d9a6def3cb68a65564e31d5391fc6607`; bundle manifest `86fbfcafc65959c6e5feaad340b073968eb7a80b78f1e7614e8fc7f8bcd34941`.
 - The only two module hashes differing from Main are the independent projection and watchdog runtime files; remaining 17 module hashes match. ACL verified, active transition markers empty, installedModuleCount 19, newModulePresent false, aclWrites 0, executionAuthorized false, installationAuthorized false.
 - This closes the missing preimage observation only. New exact 19-to-19 activation approval is still required. Existing #7706 approval cannot be repurposed because it preserves all 19 module bytes.
+
+
+## 13. 2026-12-16 Provider/HTTP activity A readback and return projection correction
+
+### Read-only source evidence
+- #7714 corrected read-only A used `provider-activity-runtime-readonly` against the fixed local `collection-events.jsonl` only. It returned `PROVIDER_ACTIVITY_OBSERVED` / PASS and `returnContract=COMPLETE` on actual Controller SHA `0d335722bb1d86dafeea886ff951df2236ec5c2b`.
+- Observed scope: 14-day window; 9,802 log lines; tail 3,103,712 bytes; 32 observed hosts; no tail/line truncation; 0 invalid rows; 0 duplicates; provider calls 0; operational writes 0; D1 writes 0; SQLite unopened. [#7714 result](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7714#issuecomment-7762378073)
+- #7713 is retained as a separate pre-execution BLOCKED request because my request used the wrong `sourceRepository`; it was not replayed. [#7713](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7713#issuecomment-7762355916)
+- The old installed projection discarded public `hosts[].host`, `lastRunStatuses`, `lastRunResponses`, `statusCounts` and `http` summary buckets. Thus #7714 is not sufficient to attribute the four historic SEC/Fed failed routes or prove their recovery.
+
+### Source correction
+- Issue #7715 and PR #7717 added a bounded public projection: public DNS hostnames validated by the existing reader allowlist; fixed HTTP response keys (100–599, `NETWORK_ERROR`, `PROVIDER_QUOTA_GUARD`); fixed count buckets; enumerated `monitoringState` / `lastOutcome`. Invalid or unknown values make the return contract INCOMPLETE.
+- Controller embedded and Independent CAS projection copies remain byte-identical; double-normalization, positive field-preservation and invalid-host/unknown-key regression tests added.
+- PR #7717 merged Main as `4fda763bee09125e4c34e0370aa91ad0dd870cea`. Independent CAS source-only + Windows, D05 Readonly, Intake, Development and Agent Handoff CI all SUCCESS (5/5). [PR #7717](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7717)
+- #7715 source acceptance is CLOSED. This is source/Main completion only; installed Controller remains at the older projection.
+
+### Operating boundary and remaining proof
+- Current installed Controller A #7714 still omitted host and response-code fields. Do not replay it against the unchanged installation.
+- Applying `controller/core-source-context.mjs` requires a new exact installed-Controller preimage, selective manifest/pin and separate explicit B approval. Existing #7706 approval covers Watchdog startup/recovery only and cannot authorize this Controller source update or the 19-module bundle changes. No B request/install has been submitted.
+- The existing activity reader stores host-level HTTP status only; it does not retain URL paths or endpoint-level route identifiers. Even after projection repair, route attribution is limited to host/status evidence. Do not claim path-level SEC/Fed attribution unless a separate existing authorized route-level record is found.
+- Preserve the historic 4 FAILED route records and their request/time evidence. No provider retry, alert deletion, forced collection, schedule or DB/D1 mutation.
+
+**Score unchanged:** Provider/HTTP remains 4/5, G5 OPEN. Overall remains **20/35 = 57.1%**.

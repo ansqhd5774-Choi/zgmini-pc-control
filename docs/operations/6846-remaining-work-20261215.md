@@ -164,3 +164,16 @@
 
 
 - Preimage comparison: installed source `1a7abae88751aca3c3c1c777ce5166b6f999bc36b25e395adf4ecede7bed2f60`; installed manifest `e61fad6ec39630f0d9d26b3da25071f9d9a6def3cb68a65564e31d5391fc6607`; bundle manifest `86fbfcafc65959c6e5feaad340b073968eb7a80b78f1e7614e8fc7f8bcd34941`. Only projection and watchdog runtime differ from Main; other 17 module hashes match. No writes/ACL/effect authorization.
+
+
+## 2026-12-16 — Provider/HTTP failed route evidence and projection
+
+- [x] Read saved Provider activity via #7714 A, fixed local JSONL only: 14-day window, 9,802 lines, 32 observed hosts, no truncation/invalid/duplicate rows, effects 0.
+- [x] Identify evidence loss in old installed return projection: hostnames, HTTP code buckets and count buckets were removed from #7714 result; do not use it for four-route attribution or recovery proof.
+- [x] Correct source projection in PR #7717 and merge Main. CI Independent CAS source-only + Windows, D05 Readonly, Intake, Development and Agent Handoff: 5/5 SUCCESS. #7715 source issue closed.
+- [ ] Obtain a new exact installed Controller preimage for the updated `controller/core-source-context.mjs` and a separate explicit B approval/manifest. Existing #7706 approval cannot be reused; it protects all 19 Watchdog CAS modules.
+- [ ] After an approved Controller projection update and independent postcheck, make one new unique A request for `provider-activity-runtime-readonly`; verify allowed public hostnames, last HTTP status codes, counts, returnContract COMPLETE and unchanged effect counters.
+- [ ] Determine whether any existing approved local record contains route-level path/request identity. The current activity reader is host-level only; it cannot supply URL paths.
+- [ ] Map SEC 2 / Federal Reserve 2 historic route failures to exact request/time/owner and verify retained recovery evidence. Keep route failures UNKNOWN until exact evidence exists.
+
+**No provider retry, forced collection, alert deletion, schedule change, DB/D1 mutation or operational install is authorized by this checklist.** Provider remains 4/5; overall 20/35 = 57.1%.

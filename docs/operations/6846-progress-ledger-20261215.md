@@ -150,3 +150,17 @@ G1 원인·증거, G2 설계/소스, G3 회귀시험·정확 HEAD CI, G4 일반 
 - External Controller/Maintenance pins and maintenance runtime preimage verified; active transition markers empty; installedModuleCount 19, newModulePresent false, ACL writes 0, execution/installation authorization false.
 - This is not an install approval. #7706 approval explicitly preserved all 19 CAS modules and cannot be reused. No successor B was submitted.
 - Runner 06 remains 4/5; G5 UNKNOWN until the corrected A delivery path is actually installed and a new bounded read-only capture binds process names/states to live Listener lifetime/heartbeat. Total remains 20/35 = 57.1%.
+
+
+## 12. 2026-12-16 Provider activity A result and bounded projection fix
+
+- #7714 read the fixed local fetch-wrapper JSONL only: 14-day window, 9,802 lines / 3,103,712 tail bytes, 32 observed hosts, no truncation, no invalid/duplicate lines, provider calls 0, operational writes 0, D1 writes 0 and SQLite unopened. Operation PASS / `PROVIDER_ACTIVITY_OBSERVED`; technical return COMPLETE. [#7714](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7714#issuecomment-7762378073)
+- This A result was produced by the pre-fix installed Controller `0d335722...`. Its technical projection removed `hosts[].host`, `lastRunStatuses`, `lastRunResponses`, `statusCounts` and `http` summary counts. It cannot attribute SEC/Fed failed route records or verify recovery.
+- #7713 is preserved as BLOCKED / `SOURCE_REPOSITORY` before operation execution due to my incorrect repository selector; no retry under that Request ID.
+- Issue #7715 / PR #7717 corrected the Main source projection in both Controller and Independent CAS copies with validated public DNS hosts, fixed HTTP code keys and fixed count buckets only. Invalid host/status/count fields fail closed as INCOMPLETE. Generated-block parity and new positive/negative double-projection tests included.
+- PR #7717 Main merge: `4fda763bee09125e4c34e0370aa91ad0dd870cea`; Independent CAS Source (source-only and Windows), D05 Readonly, Intake, Development and Agent Handoff CI all SUCCESS (5/5). [PR #7717](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7717)
+- #7715 is CLOSED as source acceptance complete. No production install or provider activity was performed.
+- Existing #7706 approval explicitly protects all 19 installed CAS module bytes and only updates Watchdog startup/recovery. It cannot authorize this Controller projection update; exact Controller preimage and separate B approval required. No B was submitted.
+- The activity reader is host-level only; it contains no URL path/endpoint identity. Four historical failed routes remain un-attributed. Do not infer 4 failures cleared from a host-level activity window.
+
+Provider stays **4/5**, G5 OPEN; integrated progress remains **20/35 = 57.1%**.
