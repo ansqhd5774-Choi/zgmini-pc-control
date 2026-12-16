@@ -263,7 +263,7 @@ function fixedPathsAbsent(){
   artifacts.backlog?.file==='ABSENT';
 }
 function makeArchivePorts({approval,approvalSha}){
- let lock=null,initialProtection=null,originalLedgerDigest=null,ownerProof=false;
+ let lock=null,initialProtection=null,originalLedgerDigest=null;
  const isLockOwned=()=>{
   if(!lock)return false;
   try{
@@ -287,7 +287,6 @@ function makeArchivePorts({approval,approvalSha}){
   const supervisorVerified=supervisorIdentityVerified();
   const lockState=maintenanceLockStatus(MAINT,'controller-install');
   const owned=isLockOwned();
-  ownerProof=owned;
   const sourceClean=sourceCheckoutClean()&&!fs.existsSync(ARCHIVE);
   const workflow=workflowState();
   const ledger=recovery?.ledger;
@@ -308,7 +307,7 @@ function makeArchivePorts({approval,approvalSha}){
     installLockHeld:lockState.held,
     installLockRecoveryRequired:lockState.recoveryRequired,
     installLockOwnerVerified:owned},
-   runner:{originalOwnerAlive:originalTerminal&&!lockState.held?false:true,
+   runner:{originalOwnerAlive:originalTerminal&&(!lockState.held||owned)?false:true,
     controllerInstallerActive:lockState.held&&!owned,
     originalRequestReplaying:!(originalTerminal&&!lockState.recoveryRequired),
     effectClaimMatchesOriginal:cas?.effectClaim?.status==='MATCHED'},
@@ -405,7 +404,7 @@ function makeArchivePorts({approval,approvalSha}){
     archivedBacklogVerified:archived.backlog.backlogSha256===pinned.backlog,
     installedControllerUnchanged:installedSame&&recovery.actualControllerSha===BEFORE,
     protectedStateUnchanged:protectedSame,
-    originalLedgerUnchanged:ledgerSame&&
+    originalLedgerUnchanged:ledgerSame&&casSame&&
      cas.requestLedger?.sha256===approval.originalRequestLedgerSha256,
     effectClaimUnchanged:cas.effectClaim?.status==='MATCHED'&&
      cas.effectClaim.sha256===approval.originalEffectClaimSha256&&
@@ -431,7 +430,7 @@ function makeArchivePorts({approval,approvalSha}){
    return fixedPathsAbsent()&&recovery.actualControllerSha===BEFORE&&
     installedControllerVerified(recovery)&&protectionSame&&
     digest(Buffer.from(JSON.stringify(recovery.ledger??null)))===originalLedgerDigest&&
-    cas.requestLedger?.sha256===approval.originalRequestLedgerSha256&&
+    casSame&&cas.requestLedger?.sha256===approval.originalRequestLedgerSha256&&
     cas.effectClaim?.sha256===approval.originalEffectClaimSha256&&
     cas.effectClaim?.effectKeySha256===approval.originalEffectKeySha256&&
     cas.successor?.requestLedger==='ABSENT'&&cas.successor?.effectClaim==='ABSENT'&&
