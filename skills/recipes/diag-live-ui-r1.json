@@ -55,7 +55,42 @@
         "skillId",
         "status",
         "keyOutput"
-      ]
+      ],
+      "discoveryReview": {
+        "date": "2026-12-16",
+        "decision": "UNREGISTERED_NO_REUSABLE_IMPLEMENTATION_FOUND",
+        "searched": [
+          {
+            "repo": "ansqhd5774-Choi/zgmini",
+            "commit": "44cbcfa1447472f6c2e5adf320d78f293465d443",
+            "scope": "complete tree path filter for bundle/asset/live check or verify; issue search live bundle and 번들 심볼",
+            "found": [
+              "scripts/ci-bundle-baseline-resolve.mjs",
+              "scripts/ci-bundle-size.mjs",
+              "tests/ci-bundle-baseline-resolve.test.mjs",
+              "tests/ci-bundle-size.test.mjs"
+            ],
+            "limitation": "CI bundle size and baseline tools are not proof of live route-served JS symbols; no full content search claimed"
+          },
+          {
+            "repo": "ansqhd5774-Choi/zgmini-pc-control",
+            "commit": "f16cedad09611818ffa262a8210c7405702f5a57",
+            "scope": "complete tree path filter and issue search",
+            "found": [
+              "tools/independent-cas-bundle-verifier.mjs"
+            ],
+            "limitation": "Controller source bundle verification is not public live JS verification"
+          }
+        ],
+        "requiredEvidence": [
+          "exact target route HTTP response",
+          "actual referenced JS asset URL and body digest",
+          "literal feature pattern observation and asset coverage",
+          "observation time and cache metadata where returned"
+        ],
+        "nonInference": "Absent literal can be minification, split/lazy chunk, or incomplete asset coverage; do not infer deployment mismatch or redeploy.",
+        "fallback": "Continue main task using existing approved route-specific live UI and W05 evidence independently; no invented bundle inspector or automatic execution. Do not repeat this discovery without new relevant evidence."
+      }
     },
     {
       "stepId": "S3A",
