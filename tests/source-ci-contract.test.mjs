@@ -216,3 +216,6 @@ import './controller-7735-owner-reservation.test.mjs';
 
 // #7735 fixed Windows Desktop Owner archive executor and fixed recovery scope.
 import './controller-7735-owner-archive-executor.test.mjs';
+
+// #7735 shared recovery reservation + controller-install lease ownership CAS.
+import './controller-7735-shared-owner-lease.test.mjs';
