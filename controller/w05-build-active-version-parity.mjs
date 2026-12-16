@@ -44,3 +44,41 @@ export function normalizeW05CloudflareChecks({expectedSha,checkResponse}={}){
  return [{repository:REPO,head_sha:expectedSha,name:CHECK_NAME,
   status:'completed',conclusion:'success',versionIds:[matches[0][1]]}];
 }
+
+
+// Read-only, fixed GitHub source-commit Check API lookup. This helper is
+// deliberately NOT wired to the installed W05 operation. Its caller must
+// authenticate the approved source SHA and Cloudflare operator independently.
+export async function observeW05BuildActiveCandidate({
+ expectedSha, githubFetch=fetch, cloudflareRead
+}={}){
+ if(!SHA.test(expectedSha??''))return unknown('SOURCE_SHA_INVALID');
+ if(typeof githubFetch!=='function'||typeof cloudflareRead!=='function')
+  return unknown('READERS_NOT_CONFIGURED');
+ const api='https://api.github.com/repos/'+REPO+'/commits/'+expectedSha+
+  '/check-runs?per_page=100';
+ let response,checkResponse;
+ try{
+  response=await githubFetch(api,{
+   method:'GET',redirect:'error',cache:'no-store',
+   headers:{Accept:'application/vnd.github+json',
+    'X-GitHub-Api-Version':'2022-11-28'},
+   signal:AbortSignal.timeout(12000)
+  });
+  if(response?.status!==200)return unknown('CHECK_HTTP_UNVERIFIED');
+  checkResponse=await response.json();
+ }catch{return unknown('CHECK_TRANSPORT_UNVERIFIED');}
+ const checks=normalizeW05CloudflareChecks({expectedSha,checkResponse});
+ if(checks.length!==1)return unknown('CHECK_VERSION_UNVERIFIED');
+ let active;
+ try{active=await cloudflareRead();}
+ catch{return unknown('CLOUDFLARE_READ_UNVERIFIED');}
+ const candidate=compareW05BuildActiveCandidate({
+  expectedSha,checkRuns:checks,activeReport:active
+ });
+ if(!['MATCH','MISMATCH'].includes(candidate.status))return candidate;
+ // No authoritative deployment attestation until actual installed-PC
+ // source/CAS and readback are independently verified.
+ return Object.freeze({status:candidate.status,
+  reason:'STRUCTURAL_CANDIDATE_ONLY'});
+}
