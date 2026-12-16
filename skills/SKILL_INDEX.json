@@ -605,8 +605,8 @@
       "source": {
         "repo": "ansqhd5774-Choi/zgmini-pc-control",
         "path": "controller/operations.mjs",
-        "entry": "request.operation === 'core-status' (L548–573)",
-        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        "entry": "request.operation === 'core-status' (L311–337); coreSourceContextForDataRoot in controller/core-source-context.mjs; native probe in controller/core-native-readonly.mjs",
+        "commit": "801fdd5c223855b8866f18e113edb4c3d43c9b06"
       },
       "effectClass": "WRITE_LOCAL",
       "idempotent": false,
@@ -621,9 +621,11 @@
         "sourceSha": "40 lowercase hex; exact source identity"
       },
       "outputs": {
-        "status": "existing operation result status; not submission receipt",
-        "code": "existing handler status/code; STATE_UNKNOWN possible",
-        "detail": "core/native evidence; private workspace stage marker possible"
+        "status": "PASS or STATE_UNKNOWN; outer result separate",
+        "code": "CORE_READONLY_DIAGNOSIS or CORE_READONLY_TASK_OBSERVATION_UNVERIFIED; public projection may redact",
+        "nativeCore": "selected, active, completed source identities and verification states; public NATIVE_SUMMARY projection",
+        "publication": "completed.allBusinessDataVerified and publicationExit independent",
+        "processExit": "processExitTimeVerified separately"
       },
       "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
       "constraints": {
@@ -636,12 +638,13 @@
         ],
         "resource": "light",
         "operationId": "core-status",
-        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "sourceBlob": "a12b98308f54e8f1cd7e9e4137dd6b09bce3c097",
         "installedCompatibility": "UNKNOWN",
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
-        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
-        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+        "executionNote": "Historical source reference only; existing independent Controller A route was used, not proof of general pc-job route. Use current compatible authorized route; no rollback or installation.",
+        "outputNote": "Historical public projection confirms selected, active and completed lineage; no exact OS exit timestamp or business publication success. Private raw result not recovered here. Stage-marker writes confined to existing private workspace.",
+        "handlerBlob": "fb168d3cc88363772c8de45715696acef1bb9b95"
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -653,9 +656,9 @@
         "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
       },
       "verification": {
-        "status": "CANDIDATE",
+        "status": "PROD_VERIFIED",
         "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6067#issuecomment-7451001926",
-        "evidenceNote": "Seven public scalars match; result code redacted, historical Native observation is not business publication success; native handler blob differs.",
+        "evidenceNote": "Exact historical executed version #6067, independent Watchdog A; original request and public JSON/TXT scalars match, Native selected/active/completed verified, taskOriginVerified true, all three source and manifest identities match. Publication not verified, processExitTimeVerified=false; public result code redacted, NATIVE_SUMMARY only. No claim of current compatibility or full private result.",
         "historicalReview": {
           "checkedDate": "2026-12-16",
           "receiptPair": {
@@ -666,8 +669,39 @@
             "scalarComparison": "MATCH"
           },
           "actualExecutionSha": "801fdd5c223855b8866f18e113edb4c3d43c9b06",
-          "registeredSourceCompatibility": "UNVERIFIED",
-          "status": "HISTORICAL_SCOPE_ONLY"
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION"
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "registryEntryEqual": true,
+          "dispatcherBranchReview": "same observed core-status body apart from blank line",
+          "changedModules": {
+            "controller/core-native-readonly.mjs": [
+              "fb168d3cc88363772c8de45715696acef1bb9b95",
+              "0f85f2d68b89815c543db1c5dcea463973dc7151"
+            ],
+            "controller/core-source-context.mjs": [
+              "4883af2058f1854f8fafb06c9225fe2abe26edbd",
+              "8b98ad6db7d6348524c7326b7fdaeb7c108da058"
+            ]
+          },
+          "unchangedDependencyBlobs": {
+            "controller/fixed-readonly-bytes.mjs": "94927a3f937a44f40e9867ca83aa54f8763e8cfa"
+          },
+          "historicalResult": {
+            "route": "INDEPENDENT_WATCHDOG",
+            "selected": "VERIFIED",
+            "active": "VERIFIED",
+            "completed": "VERIFIED",
+            "taskOriginVerified": true,
+            "lineageVerified": true,
+            "publicationExit": 1,
+            "allBusinessDataVerified": false,
+            "processExitTimeVerified": false,
+            "operationalWrites": 0
+          },
+          "scope": "Static selected comparison; newer Native task binding changes are not certified by this receipt."
         }
       },
       "composition": {
