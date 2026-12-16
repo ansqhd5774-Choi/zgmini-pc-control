@@ -72,6 +72,7 @@ export function create7735SharedOwnerLease({
     throw e;
    }
   },
+  isHeld(){try{return owned();}catch{return false;}},
   assertOwned:owned,
   // A journal/rename failure must NOT release the shared install lane:
   // its recovery marker preserves the uncertain owner scope for inspection.
