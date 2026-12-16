@@ -25,3 +25,7 @@
 - Main에만 있는 projection/fixed-readonly-bytes의 별도 변경은 운영에 섞지 않았다. Main의 해당 최신 코드를 되돌리지 않고, 검토된 artifact commit을 Main의 소스 계보에 명시적으로 연결한다.
 - 기존 32파일 current-bundle-refresh 명세, 실제 19모듈 preimage, ACL, 현재 Controller/Receiver manifest, Core Task의 정확한 preimage를 사용한다. 새로운 Installer나 실행 경로를 만들지 않는다.
 - 배포 준비 중 공통 함수로 서비스 시작을 요청했고, 현재 Supervisor 자식 6개/Watchdog HEALTHY를 확인했다. 바탕화면 바로가기를 실행하거나 사용자 최종 검증으로 대신 기록하지 않았다.
+## 배포 전 남은 갱신 Claim 처리
+
+#7700은 설치 원장 생성 전 종료했고 기존 버전·32파일 source·19모듈·ACL·현재 보호 상태는 변하지 않았다. 전역 active Claim이 2026-12-13 #7138의 종료된 PID를 가리킨다. 해당 원장은 READY2_AND_POSTCHECK_VERIFIED 이후 종료 확인이 미확정이며 당시 manifest/snapshot/owner를 묶은 POSTCHECK 증거가 있다.
+기존 --reconcile-prior-admission 경로를 추가해 Main의 새 후속 명세가 지정한 원본 owner/approval/journal/checkpoint/snapshot 및 현재 보호 상태 해시를 모두 대조한 경우에만 전역 admission Claim을 보관한다. 현재 설치 bytes와 19모듈은 원래 목표 및 새 preimage와 같아야 하며 Guardian·정상 감시·비활성 설치 lease를 재확인한다. 과거 UNKNOWN을 PASS로 바꾸거나 설치·회전을 재실행하지 않는다. 완료 영수증은 재사용한다.

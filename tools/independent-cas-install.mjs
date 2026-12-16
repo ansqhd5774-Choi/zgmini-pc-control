@@ -868,6 +868,87 @@ export function finishWatchdogCasTransition(result,transition){
  try{transition.release();return {...result,watchdogTransitionRelease:'VERIFIED'};}
  catch{return {...result,watchdogTransitionRelease:'UNVERIFIED',watchdogTransitionReleaseCode:'INSTALL_WATCHDOG_TRANSITION_RELEASE_UNVERIFIED'};}
 }
+// Release only a completed admission fence, never replay an old install or
+// relabel its historical UNKNOWN result. A fresh Main-approved successor pins
+// the exact old records AND the current protected state after lawful updates.
+export function canArchivePriorAdmission({owner,journal,checkpoint,prior,successor,
+ ownerSha256,snapshotSha256,oldOwnerDead,mainApprovalVerified,currentPreimageVerified,
+ originalSnapshotVerified,bundleVerified,guardianVerified,protectedStateVerified,leaseAbsent}={}){
+ const p=successor?.admissionPredecessor;
+ return Boolean(p?.scope==='ARCHIVE_COMPLETED_PRIOR_ADMISSION_ONLY'&&
+  owner?.schema==='ZGMINI_WATCHDOG_CAS_TRANSITION_V1'&&
+  prior?.mode==='REFRESH_19_TO_19_CAS'&&successor?.mode==='REFRESH_19_TO_19_CAS'&&
+  successor.requestId!==owner.requestId&&p.requestId===owner.requestId&&prior.requestId===owner.requestId&&
+  owner.targetSourceSha===prior.sourceSha&&owner.approvalSha256===p.approvalSha256&&
+  p.ownerSha256===ownerSha256&&
+  journal?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&
+  journal.requestId===owner.requestId&&journal.sourceSha===owner.targetSourceSha&&
+  journal.status==='STATE_UNKNOWN'&&journal.stage==='READY2_AND_POSTCHECK_VERIFIED'&&
+  journal.code==='INSTALL_POSTRELEASE_HEALTH_UNVERIFIED'&&
+  checkpoint?.schema==='ZGMINI_WATCHDOG_CAS_POSTCHECK_V1'&&
+  checkpoint.requestId===owner.requestId&&checkpoint.sourceSha===owner.targetSourceSha&&
+  checkpoint.transitionOwnerSha256===ownerSha256&&checkpoint.snapshotSha256===snapshotSha256&&
+  checkpoint.manifestSha256===successor.preimageManifestSha256&&
+  [oldOwnerDead,mainApprovalVerified,currentPreimageVerified,originalSnapshotVerified,
+   bundleVerified,guardianVerified,protectedStateVerified,leaseAbsent].every(v=>v===true));
+}
+async function archiveCompletedPriorAdmission(id){
+ const file=path.join(repo,'approvals/independent-cas-activations',id+'.json');direct(file);
+ const bytes=fs.readFileSync(file),a=validateInstallApproval(JSON.parse(bytes));
+ need(a.requestId===id&&git(['show','refs/remotes/origin/main:approvals/independent-cas-activations/'+id+'.json']).equals(bytes),
+  'INSTALL_ADMISSION_SUCCESSOR_NOT_ON_MAIN');
+ const p=a.admissionPredecessor;
+ need(p?.scope==='ARCHIVE_COMPLETED_PRIOR_ADMISSION_ONLY'&&/^[a-f0-9-]{36}$/.test(p.requestId??''),
+  'INSTALL_ADMISSION_PREDECESSOR_INVALID');
+ const receiptFile=path.join(home,'recovery-lane-install/admission-release-'+id+'.json');
+ if(fs.existsSync(receiptFile)){
+  direct(receiptFile);const saved=load(receiptFile);
+  need(saved.code==='PRIOR_COMPLETED_ADMISSION_ARCHIVED'&&saved.requestId===id&&
+   saved.priorRequestId===p.requestId&&saved.approvalSha256===hash(bytes)&&saved.ownerSha256===p.ownerSha256,
+   'INSTALL_ADMISSION_RECEIPT_DRIFT');return saved;
+ }
+ const ownerFile=path.join(home,'recovery-lane-install/active/owner.json');direct(ownerFile);
+ const raw=fs.readFileSync(ownerFile),owner=JSON.parse(raw);
+ const oldFile=path.join(repo,'approvals/independent-cas-activations',p.requestId+'.json');direct(oldFile);
+ const oldBytes=fs.readFileSync(oldFile),prior=validateInstallApproval(JSON.parse(oldBytes));
+ const base=path.join(home,'backups/independent-cas-'+p.requestId);
+ const snapshotFile=path.join(base,'SNAPSHOT.json'),checkpointFile=path.join(base,'POSTCHECK.json');
+ const journalFile=path.join(home,'independent-cas-install-'+p.requestId+'.json');
+ for(const name of [snapshotFile,checkpointFile,journalFile])direct(name);
+ const snapshotBytes=fs.readFileSync(snapshotFile),checkpointBytes=fs.readFileSync(checkpointFile),journalBytes=fs.readFileSync(journalFile);
+ need(hash(oldBytes)===p.approvalSha256&&hash(journalBytes)===p.journalSha256&&
+  hash(checkpointBytes)===p.checkpointSha256&&hash(snapshotBytes)===p.snapshotSha256,
+  'INSTALL_ADMISSION_ORIGINAL_RECORD_DRIFT');
+ const snapshot=JSON.parse(snapshotBytes),checkpoint=JSON.parse(checkpointBytes),journal=JSON.parse(journalBytes);
+ const verify=()=>{
+  const state=ready(a.approvedTaskPreimages),bundle=readInstalledBundlePreimage(state.m,independentCasFiles);
+  assertCurrentRefreshExternalPins(a);
+  const leaseAbsent=!fs.existsSync(maint+'/leases/controller-install')&&!fs.existsSync(maint+'/leases/controller-recovery');
+  need(!fs.existsSync(home+'/independent-cas-install-'+id+'.json')&&!fs.existsSync(home+'/backups/independent-cas-'+id),
+   'INSTALL_ADMISSION_SUCCESSOR_ALREADY_STARTED');
+  return canArchivePriorAdmission({owner,journal,checkpoint,prior,successor:a,ownerSha256:hash(raw),snapshotSha256:hash(snapshotBytes),
+   oldOwnerDead:alive(owner.pid)===false,mainApprovalVerified:true,
+   currentPreimageVerified:state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
+    state.m.approvedTargetSourceSha===prior.sourceSha&&state.sourceSha256===prior.files['tools/runner-watchdog.mjs'],
+   originalSnapshotVerified:JSON.stringify(snapshot.approval)===JSON.stringify(prior),
+   bundleVerified:bundle.manifestSha256===a.preimageBundleManifestSha256&&independentCasFiles.every(rel=>
+    bundle.files[rel]===a.preimageBundleFiles[rel]&&bundle.files[rel]===prior.files[rel]),
+   guardianVerified:true,protectedStateVerified:hash(JSON.stringify(state.protectedState))===p.currentProtectionSha256,
+   leaseAbsent});
+ };
+ need(verify()&&fs.readFileSync(ownerFile).equals(raw)&&verify(),'INSTALL_ADMISSION_RELEASE_UNVERIFIED');
+ // The retained old admission fence still excludes every competing installer.
+ // Archive it only after a second complete read; retain all original journals.
+ need(fs.readFileSync(ownerFile).equals(raw)&&fs.readFileSync(journalFile).equals(journalBytes)&&
+  fs.readFileSync(checkpointFile).equals(checkpointBytes)&&fs.readFileSync(snapshotFile).equals(snapshotBytes),
+  'INSTALL_ADMISSION_ORIGINAL_RECORD_DRIFT');
+ archiveWatchdogCasTransition(home,raw);
+ const result={status:'PASS',code:'PRIOR_COMPLETED_ADMISSION_ARCHIVED',requestId:id,priorRequestId:p.requestId,
+  approvalSha256:hash(bytes),ownerSha256:p.ownerSha256,
+  originalJournalPreserved:true,installationReexecuted:false,rotationReexecuted:false,at:new Date().toISOString()};
+ fs.writeFileSync(receiptFile,JSON.stringify(result,null,2)+'\n',{flag:'wx'});
+ return result;
+}
 // A durable checkpoint is written only after the exact in-lease file,
 // protection, external-pin and READY2 checks, before releasing the lease.
 // Its current postimage and origin must still be independently verified.
@@ -1041,6 +1122,8 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  }
  need(process.platform==='win32'&&(operatorSession||preflightContext!==null),'INSTALL_OPERATOR_ONLY');
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
+ if(operatorSession&&args.length===2&&args[0]==='--reconcile-prior-admission'&&/^[a-f0-9-]{36}$/.test(args[1]))
+  return archiveCompletedPriorAdmission(args[1]);
  if(operatorSession&&args.length===3&&args[0]==='--reconcile-transition'&&/^[a-f0-9-]{36}$/.test(args[1])&&/^[a-f0-9]{64}$/.test(args[2]))return reconcileWatchdogCasTransition(args[1],args[2]);
  if(operatorSession&&args.length===3&&args[0]==='--reconcile-auto'&&/^[a-f0-9-]{36}$/.test(args[1])&&/^[a-f0-9]{64}$/.test(args[2]))return reconcileLateInstall(args[1],null,{automatic:true,manifestSha256:args[2]});
  if(operatorSession&&args.length===2&&args[0]==='--reconcile'&&/^[a-f0-9-]{36}$/.test(args[1]))return reconcileLateInstall(args[1]);
