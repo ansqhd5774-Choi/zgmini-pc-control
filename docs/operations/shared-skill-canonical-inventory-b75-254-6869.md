@@ -2565,3 +2565,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 636/1309.
 - [Batch483 상세 원장](./shared-skill-new-paths-batch483-6869.md).
 - Calendar D30 simulator/preview/stage/SQLite and CI approval source/intake/shadow contract fixtures. Simulation, historical authority, actual merge and live API boundaries recorded. Tests executed 0.
+
+## 최신 집계 — Batch484
+
+- 전체 2836, MJS 2820, 비-MJS 16, Controller 644, Product 2192.
+- MJS 2820/3,485 = 80.92%, 잔여 665. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 644/1309.
+- [Batch484 상세 원장](./shared-skill-new-paths-batch484-6869.md).
+- CI candidate review, delegation evidence, execution identity, tested integration tree and request preview fixtures. Non-authorizing evidence, historical scope and mock/live API limitations recorded. Tests executed 0.
