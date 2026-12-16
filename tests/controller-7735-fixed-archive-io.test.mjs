@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {create7735FixedArchiveIo} from '../tools/controller-7735-fixed-archive-io.mjs';
+import {create7735FixedArchiveIo,inspect7735FixedArchiveReadback} from '../tools/controller-7735-fixed-archive-io.mjs';
 const W=path.win32,ID='pc-update-77160000-0000-4000-8000-202612160001';
 const C='E:\\ZGmini\\automation\\pc-control';
 const M='E:\\ZGmini\\automation\\pc-maintenance';
@@ -88,5 +88,15 @@ test('missing original backup or backlog cannot be treated as success',async()=>
  const ports=create7735FixedArchiveIo({io,assertOwnerCas:()=>true});
  await assert.rejects(ports.archiveStage(pinned));
  await assert.rejects(ports.archiveBacklog(pinned));
+ assert.equal(io.renames.length,0);
+});
+
+test('fixed archive destinations are read back without writes or assuming success',()=>{
+ const io=source(),result=inspect7735FixedArchiveReadback({io});
+ assert.equal(result.status,'OBSERVED');
+ assert.equal(result.originalBackupAbsent,false);
+ assert.equal(result.originalBacklogAbsent,false);
+ assert.equal(result.stage,null);
+ assert.equal(result.backlog,null);
  assert.equal(io.renames.length,0);
 });
