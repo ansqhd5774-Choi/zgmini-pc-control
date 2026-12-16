@@ -2221,3 +2221,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product fixed-tree MJS coverage 2176/2176, remaining 0. Controller 292/1309, remaining 1017. Inventory coverage only.
 - [Batch440 상세 원장](./shared-skill-new-paths-batch440-6869.md).
 - Stored response freshness, source identity, publication timing and retired adapters. Supplier restrictions preserved. Tests executed 0.
+
+## 최신 집계 — Batch441
+
+- 전체 2492, MJS 2476, 비-MJS 16, Controller 300, Product 2192.
+- MJS 2476/3,485 = 71.05%, 잔여 1009. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Controller fixed commit/tree binding verified; initial SHA comparison mismatch resolved. Product 2176/2176, Controller 300/1309.
+- [Batch441 상세 원장](./shared-skill-new-paths-batch441-6869.md).
+- Diagnostic/queue contracts, advisory owner reviews, API metrics, ledger identity, receipt/archive and resume validation. Authority boundaries preserved. Tests executed 0.
