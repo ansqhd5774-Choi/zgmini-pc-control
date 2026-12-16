@@ -90,4 +90,17 @@ test('public QFR B admission requires exact public Owner request, snapshot-pinne
   route.includes('/comments?')?[]:githubGet(route)}),/PUBLICATION_EXPLICIT_B_APPROVAL_NOT_FOUND/);
  const unsafe={...environment,GITHUB_WORKFLOW_REF:environment.GITHUB_WORKFLOW_REF.replace('qfr-r4-publication-b-once','pc-publication-b')};
  await assert.rejects(admitPublicQfrPublication({environment:unsafe,githubGet}),/PUBLICATION_PUBLIC_QFR_OWNER_ORIGIN_INVALID/);
+ const noPinDoc={...doc};delete noPinDoc.qfrSource;
+ const noPinRaw=Buffer.from(JSON.stringify(noPinDoc)),noPinHash=sha256(noPinRaw);
+ const noPinEvent={...event,issue:{...event.issue,body:JSON.stringify({...request,
+  approvalManifestSha256:noPinHash})}};
+ const noPinPath=path.join(dir,'event-no-pin.json');fs.writeFileSync(noPinPath,JSON.stringify(noPinEvent));
+ const noPinEnv={...environment,GITHUB_EVENT_PATH:noPinPath};
+ const noPinGet=async route=>route.startsWith('contents/')
+  ?{encoding:'base64',content:noPinRaw.toString('base64')}
+  :route==='issues/84'?{user:{login:actor,id:327938088},title:'QFR 2026-Q3 단일 D1 게시 B급 승인 요청',
+   body:[doc.publisherSha,doc.operationalSha].join(' ')}
+  :[{user:{login:actor},body:`ZGMINI_B_PUBLICATION_APPROVED ${id} ${noPinHash}`}];
+ await assert.rejects(admitPublicQfrPublication({environment:noPinEnv,githubGet:noPinGet}),
+  /PUBLICATION_QFR_SOURCE_PIN_REQUIRED/);
 });
