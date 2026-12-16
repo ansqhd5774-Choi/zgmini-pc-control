@@ -621,6 +621,23 @@ export async function runOperation(request,context){
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
  if(request.operation==='process-inventory-readonly'){const result=await inspectProcessInventoryReadonly(context.processInventoryOptions??{}),native=nativeCoreForDataRoot(dataRoot);return native&&native.mode!=='LEGACY'?{...result,nativeCore:native}:result;}
  if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
+ if(request.operation==='cline-development-isolated-verify'){
+  const {runIsolatedClineVerify}=await import('./cline-development-isolated-verify.mjs');
+  return runIsolatedClineVerify({
+   request:{
+    schema:'ZGMINI_CLINE_ISOLATED_VERIFY_V1',
+    requestId:request.requestId,
+    sourceRepository:request.sourceRepository,
+    sourceSha:request.sourceSha,
+    targetBranch:request.sourceBranch,
+    allowedFiles:request.allowedFiles,
+    testFiles:request.testFiles,
+    proposal:request.proposal
+   },
+   repoRoot:context.isolatedRepoRoot??workspace,
+   ...(context.isolatedVerifyOptions??{})
+  });
+ }
  if(request.operation==='cline-development-proposal'){
   const scope=context.approvedDevelopmentScope;
   const timing={};
