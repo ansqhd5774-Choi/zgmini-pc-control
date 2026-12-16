@@ -2405,3 +2405,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 476/1309.
 - [Batch463 상세 원장](./shared-skill-new-paths-batch463-6869.md).
 - Bounded response, configuration profiles and byte patch, parent reservation and paired receipt. Quote ambiguity, mutable authorization, control/run binding and changed-key semantics recorded. Tests executed 0.
+
+## 최신 집계 — Batch464
+
+- 전체 2676, MJS 2660, 비-MJS 16, Controller 484, Product 2192.
+- MJS 2660/3,485 = 76.33%, 잔여 825. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 484/1309.
+- [Batch464 상세 원장](./shared-skill-new-paths-batch464-6869.md).
+- ACL backup, target-specific source installation, rollback and paired readback. Candidate SHA equality, report binding and delivery classification limitations recorded. Tests executed 0.
