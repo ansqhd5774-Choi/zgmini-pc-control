@@ -47,7 +47,7 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   Object.values(plan.pinned??{}).length===4&&
   Object.values(plan.pinned).every(x=>SHA.test(x)),
   'ARCHIVE_PLAN_UNVERIFIED');
- for(const name of ['observe','acquire','journal','archiveStage','archiveBacklog','verifyPost','release'])
+ for(const name of ['observe','acquire','assertOwned','journal','archiveStage','archiveBacklog','verifyPost','release'])
   need(typeof ports[name]==='function','ARCHIVE_PORT_NOT_CONFIGURED');
  let held=false,started=false;
  try{
@@ -56,7 +56,16 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
    JSON.stringify(before.pinned)===JSON.stringify(plan.pinned),
    'ARCHIVE_PRELOCK_CAS_CHANGED');
   await ports.acquire();held=true;
-  const locked=prepare7735ArchivePlan(await ports.observe());
+  // The installed Owner must prove its exact exclusive lease; the post-lock
+  // observation is required to see the lock as held. Treat an absent, foreign,
+  // or ambiguous lock as drift. Never turn it off in the underlying runtime.
+  need(await ports.assertOwned()===true,'ARCHIVE_OWNER_LOCK_UNVERIFIED');
+  const lockedSnapshot=await ports.observe();
+  need(lockedSnapshot?.local?.installLockHeld===true&&
+   lockedSnapshot?.local?.installLockRecoveryRequired===false,
+   'ARCHIVE_POSTLOCK_OWNER_READBACK_UNVERIFIED');
+  const locked=prepare7735ArchivePlan({...lockedSnapshot,
+   local:{...lockedSnapshot.local,installLockHeld:false}});
   need(locked.status==='EVIDENCE_READY'&&
    JSON.stringify(locked.pinned)===JSON.stringify(plan.pinned),
    'ARCHIVE_POSTLOCK_CAS_CHANGED');
