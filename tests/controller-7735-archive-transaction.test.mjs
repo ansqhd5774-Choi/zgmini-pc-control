@@ -224,7 +224,7 @@ test('unknown, omitted, nonterminal backlog or lease blocks recovery SUCCESS',as
   x=>{delete x.originalArtifacts;},
   x=>{x.originalArtifacts.status='UNVERIFIED';},
   x=>{x.originalArtifacts.backlog.file='PRESENT';},
-  x=>{x.originalArtifacts.lease.directory='PRESENT';},
+  x=>{x.originalArtifacts.lease.directory='ABSENT';},
   x=>{delete x.originalArtifacts.artifacts.originalHost;},
  ]){
   const p=ports(),old=p.verifyPost;
