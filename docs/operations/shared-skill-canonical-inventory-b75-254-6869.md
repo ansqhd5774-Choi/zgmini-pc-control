@@ -2453,3 +2453,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 524/1309.
 - [Batch469 상세 원장](./shared-skill-new-paths-batch469-6869.md).
 - DOL manual, history repair, bounded admission/claim, overlay approval and paired reporting. Backup, transaction, remote delivery and mock limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch470
+
+- 전체 2724, MJS 2708, 비-MJS 16, Controller 532, Product 2192.
+- MJS 2708/3,485 = 77.70%, 잔여 777. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 532/1309.
+- [Batch470 상세 원장](./shared-skill-new-paths-batch470-6869.md).
+- Multi-core research models, capacity simulation, resource/epoch CAS, fencing and generation fixtures. Prototype version overlap, trusted proof/durable store and synthetic benchmark limitations recorded. Tests executed 0.
