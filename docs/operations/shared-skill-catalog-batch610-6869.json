@@ -1,4 +1,7 @@
 {
+  "documentStatus": "DEPRECATED_RESEARCH_REFERENCE_ONLY",
+  "supersededBy": "docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md",
+  "canonicalIndexTarget": "skills/SKILL_INDEX.json",
   "schema": "RESEARCH_POINTER_INDEX_R0_1",
   "notExecutionPolicy": true,
   "source": {
