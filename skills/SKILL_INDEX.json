@@ -1,0 +1,2206 @@
+{
+  "schema": "ZGMINI_SHARED_SKILL_INDEX_R2",
+  "guideline": "docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md",
+  "scope": "Branch-only candidate index; not execution policy or runtime authorization",
+  "skills": [
+    {
+      "id": "GH-SOURCE-AUDIT-R1",
+      "name": "소스 커밋·브랜치 확인",
+      "category": "GH",
+      "purpose": "GitHub 원격 커밋과 브랜치 HEAD 일치 검증",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'source-audit' (L48–53)",
+        "commit": "e38c6acd1643e284df157905ce77838298163dbc"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "source-audit",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "PASS",
+        "code": "SOURCE_COMMIT_READONLY_VERIFIED",
+        "sourceSha": "40 lowercase hex",
+        "changedFileCount": "number|null; response files length only",
+        "executedCandidateCode": "false"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": 2,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "source-audit",
+        "sourceBlob": "c8b2c192e4bde2390b2627561f175fb50c298a24",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Existing current authorized route only; historical source reference is not a request to install or execute old Controller. Verify relevant installed compatibility before applying to current environment; no new gate.",
+        "outputNote": "Exact successful result payload: status PASS, code SOURCE_COMMIT_READONLY_VERIFIED, sourceSha, changedFileCount number|null (response page only; not total PR files), executedCandidateCode false. Transport envelope separate.",
+        "githubApiCallsScope": "Operation body only; request intake, transport and result readback excluded.",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "SOURCE_SHA_MISMATCH",
+          "SOURCE_BRANCH_HEAD_CHANGED",
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "SOURCE_COMMIT_LOOKUP_FAILED / SOURCE_BRANCH_LOOKUP_FAILED: classify HTTP/network cause first; reconcile original receipt; no duplicate submission. Source mismatch requires correct intended identity, not retry."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/113#issuecomment-6602437136",
+        "evidenceNote": "Historical actual production success applies to exact executed source commit only (2026-11-03, #113, 4.434s). Registered source deliberately pinned to actualExecutionSha, not a rollback or deployment instruction. Pinned 2026-12-12 comparison is static compatibility evidence only; installed/current route compatibility remains UNKNOWN.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/41626464872-1-seat-5.json",
+            "jsonBlob": "91f010abee2629b32f15fc339190d4d2a3c7f967",
+            "txtPath": "results/41626464872-1-seat-5.txt",
+            "txtBlob": "f9d2f511c64c804ff5287e05a9b0edb48bb6f3c6",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "e38c6acd1643e284df157905ce77838298163dbc",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION"
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "checks": {
+            "branchEqual": true,
+            "needEqual": true,
+            "registryEqual": true,
+            "sourceRepositoryEqual": true
+          },
+          "scope": "source-audit branch, need helper, registry entry, source repository and reviewed seven-field request contract; not entire runtime or installed version"
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-PROCESS-INVENTORY-R1",
+      "name": "PC 프로세스 조회",
+      "category": "PC",
+      "purpose": "고정 Windows 프로세스 조사",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'process-inventory-readonly' (L467); inspectProcessInventoryReadonly in controller/process-inventory-readonly.mjs L157",
+        "commit": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "process-inventory-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "PASS or STATE_UNKNOWN",
+        "code": "PROCESS_INVENTORY_COLLECTED or existing diagnostic code",
+        "snapshot": "totalProcessCount, selectedProcessCount, processCounts[], processes[], processListTruncated",
+        "nativeCore": "optional separate observation"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "process-inventory-readonly",
+        "sourceBlob": "164d3211491d5b0c4f6607019486d510bc5f90c0",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Use existing compatible authorized route only; historical source is not installation/rollback instruction.",
+        "outputNote": "Historical public snapshot contains counts and PID/PPID, not executable names; list truncated. Not proof of all processes, Runner identity/connectivity, six-seat Drain or protected state equality (null).",
+        "handlerBlob": "c51f23c49f4ef534c44f8d504ee023ff8bbdf55c",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7543#issuecomment-7725103651",
+        "evidenceNote": "Exact historical registered pc-job execution #7543, 2026-12-15, 4.790s. Original request and seven JSON/TXT scalars match; return contract COMPLETE, no operational/provider/D1 writes, firstFail null. Scope bounded count and PID/PPID snapshot only; current installed compatibility unknown. Duplicate reused receipt not counted.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/49474350210-1-seat-2.json",
+            "jsonBlob": "d802254eec021fe98e3a98b6130acbf11d188ada",
+            "txtPath": "results/49474350210-1-seat-2.txt",
+            "txtBlob": "8eac9cd415785d80dbc1689ccc94ab71d8c0f4ca",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "priorStandaloneEvidence": {
+            "checkedDate": "2026-12-16",
+            "receiptPair": {
+              "jsonPath": "results/pc-process-inventory-47621601964-1-operating.json",
+              "jsonBlob": "b422550229d930e1eb47a4a964061aa2bf559386",
+              "txtPath": "results/pc-process-inventory-47621601964-1-operating.txt",
+              "txtBlob": "fae5e32743115783028e07dfa1451aec4376c575",
+              "scalarComparison": "MATCH"
+            },
+            "actualExecutionSha": null,
+            "registeredSourceCompatibility": "UNVERIFIED",
+            "status": "HISTORICAL_SCOPE_ONLY"
+          }
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "handlerBlobEqual": true,
+          "registryEntryEqual": true,
+          "scope": "Selected comparison; result projection and installed compatibility not certified.",
+          "historicalResult": {
+            "totalProcessCount": 660,
+            "selectedProcessCount": 180,
+            "processListTruncated": true,
+            "processNamePresent": false,
+            "protectedStateUnchanged": null,
+            "returnContract": "COMPLETE",
+            "durationMs": 4790
+          }
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-SERVICE-TASK-INVENTORY-R1",
+      "name": "서비스·예약 작업 조회",
+      "category": "PC",
+      "purpose": "고정 Windows 서비스·예약 작업 조사",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'process-service-task-inventory-readonly' (L348); inspectServiceTaskInventoryReadonly in controller/process-inventory-readonly.mjs L128",
+        "commit": "af660c82d22bf2ebb6b765acbc3490b55f9a39d9"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "process-service-task-inventory-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "PASS or STATE_UNKNOWN",
+        "code": "SERVICE_TASK_INVENTORY_COLLECTED or existing diagnostic code",
+        "snapshot": "bounded services[], tasks[], startup[]; name/state in verified historical public projection",
+        "returnContract": "technical evidence completeness separate from execution status"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "process-service-task-inventory-readonly",
+        "sourceBlob": "ffa23156935bd9e1117bb935ae47de5fdff8026e",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Historical source reference only; existing currently compatible authorized route; never install or restore old Controller to match evidence.",
+        "outputNote": "Verified #7420 scope: one service and 16 tasks with names/states; no taskFingerprints in this historical schema. Not proof of Runner connectivity, current task state, later fingerprint projection or independent Watchdog delivery.",
+        "handlerBlob": "25c105aadd5d86c8e5f05cf38cfd19ac57badc44",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7420#issuecomment-7703221263",
+        "evidenceNote": "Exact historical pc-job executed version only; request and seven JSON/TXT scalars matched; COMPLETE, firstFail null, protected state unchanged, zero operational/provider/D1 writes. Historical bounded name/state collection succeeded in 7.778s. Later #7545 and #7687 return gaps remain distinct; no claim of current compatibility or corrected deployment.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/49315179160-1-seat-3.json",
+            "jsonBlob": "6585868824c3a4ef0779a123d78546b31f1066b7",
+            "txtPath": "results/49315179160-1-seat-3.txt",
+            "txtBlob": "e8ccf03df381a0197ad59c7b425b931044cb6a85",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "af660c82d22bf2ebb6b765acbc3490b55f9a39d9",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "historicalResult": {
+            "serviceCount": 1,
+            "taskCount": 16,
+            "startupCount": 0,
+            "returnContract": "COMPLETE",
+            "protectedStateUnchanged": true,
+            "durationMs": 7778
+          }
+        },
+        "priorEvidence": {
+          "status": "CANDIDATE",
+          "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6107#issuecomment-7455200877",
+          "evidenceNote": "Registered pc-job #7545 execution PASS, but technical return contract INCOMPLETE; no promotion. Previous redacted independent A evidence retained. Investigate existing correction evidence rather than replay.",
+          "historicalReview": {
+            "checkedDate": "2026-12-16",
+            "receiptPair": null,
+            "actualExecutionSha": "801fdd5c223855b8866f18e113edb4c3d43c9b06",
+            "registeredSourceCompatibility": "UNVERIFIED",
+            "status": "HISTORICAL_SCOPE_ONLY"
+          },
+          "additionalReview": {
+            "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7545#issuecomment-7725150051",
+            "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+            "receiptPair": {
+              "jsonPath": "results/49474672805-1-seat-5.json",
+              "jsonBlob": "6b5fbef881eced98ec15d181552fa03b886c1225",
+              "txtPath": "results/49474672805-1-seat-5.txt",
+              "txtBlob": "a9bcd55453894b579caa347092fb37c26a8e2057",
+              "scalarComparison": "MATCH"
+            },
+            "requestMatch": true,
+            "executionStatus": "PASS",
+            "returnContract": "INCOMPLETE",
+            "missingFields": [
+              "/snapshot/taskFingerprints/0/state"
+            ],
+            "decision": "CANDIDATE_RETAINED_PENDING_COMPLETE_RESULT_EVIDENCE"
+          }
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "registryEntryEqual": true,
+          "handlerBlobEqual": false,
+          "registeredPriorHandlerBlob": "c51f23c49f4ef534c44f8d504ee023ff8bbdf55c",
+          "laterIncomplete": [
+            {
+              "issue": 7545,
+              "missingFields": 1
+            },
+            {
+              "issue": 7687,
+              "missingFields": 18
+            },
+            {
+              "issue": 7502,
+              "missingFields": 17
+            }
+          ],
+          "correction": {
+            "pr": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7709",
+            "mergeCommit": "813ee3aa8ca92b61a4bc41deb86ac08ff90fbd5e",
+            "status": "MERGED_SOURCE_ONLY_AS_VERIFIED",
+            "installedReturnVerification": "UNKNOWN"
+          },
+          "scope": "Historical bounded name/state observation only; do not use as proof of newer fingerprint or independent A projection. No new request or duplicate fix."
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-SOURCE-PREFLIGHT-R1",
+      "name": "PC 정적 소스 사전 진단",
+      "category": "PC",
+      "purpose": "고정 Task launcher 경로 추적, 설정·저장 체크포인트·과거 checkout 후보의 구분; 실제 실행 원본 인증 아님",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'pc-source-preflight' (L229); inspectPcSource in controller/pc-source-readonly.mjs L190–367",
+        "commit": "182bb46f2838306ba40d8b4ec32bac40ab75b69a"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "pc-source-preflight",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "PASS for historical static diagnosis only",
+        "code": "PC_SOURCE_READONLY_DIAGNOSIS (historical receipt); other codes possible",
+        "evidenceLevel": "STATIC_LAUNCHER_TRACE_ONLY",
+        "runtimeSourceVerified": "false",
+        "sourceResolved": "boolean; false in verified receipt",
+        "sourceHead": "string|null",
+        "tracedLaunchers": "array of path/hash observations",
+        "historicalCheckoutCandidate": "conditional historical candidate; not live runtime"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "pc-source-preflight",
+        "sourceBlob": "63a5135ce67d5339b70e6509e44974ccf480b3ba",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Historical source reference only. Use existing currently compatible authorized route, never install old Controller to match evidence.",
+        "outputNote": "Historical result traced 11 launchers but sourceResolved=false and sourceHead=null. No resolved current source, Native selected/active verification or publication success established.",
+        "handlerBlob": "0ada3d48e4d0f83a57ee82d44eb82733b163deaf",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4010#issuecomment-7199127084",
+        "evidenceNote": "Historical operational static diagnosis only, exact actualExecutionSha #4010, 4.421s. Original request identity matched receipt; JSON/TXT scalar pair matched; firstFail null, protected state unchanged, operationalWrites=0. Current Native branch not certified by this evidence.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/45867543323-1-seat-2.json",
+            "jsonBlob": "b169dde97a44900ef4a4da0ec4090e3518a1af56",
+            "txtPath": "results/45867543323-1-seat-2.txt",
+            "txtBlob": "63315dbd85c297bde820499011586426f05ca1f4",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "182bb46f2838306ba40d8b4ec32bac40ab75b69a",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION"
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": false,
+          "handlerBlobEqual": false,
+          "registryEntryEqual": true,
+          "scope": "Newer dispatcher adds nativeCoreForDataRoot selected/active branch; handler adds inventory options and fixed credit source probe. Native behavior requires separate evidence.",
+          "historicalResult": {
+            "sourceResolved": false,
+            "runtimeSourceVerified": false,
+            "tracedLauncherCount": 11,
+            "durationMs": 4421
+          }
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-SOURCE-ORIGIN-R1",
+      "name": "PC 소스 위치 확인",
+      "category": "PC",
+      "purpose": "승인된 범위의 후보 소스와 설정 식별",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'pc-source-origin-readonly' (L615)",
+        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "pc-source-origin-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "existing result status; PASS alone is insufficient",
+        "code": "PC_SOURCE_ORIGIN_CANDIDATE_INVENTORY or existing diagnostic code",
+        "runtimeSourceVerified": "false for static inventory; current Native projection separate",
+        "configApprovedSha": "string|null",
+        "candidates": "array",
+        "candidateCount": "number",
+        "configMatchCount": "number",
+        "configMatchingCandidate": "string|null",
+        "inventoryTruncated": "boolean"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "pc-source-origin-readonly",
+        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
+        "outputNote": "Do not use PASS as proof of source location. Require relevant nontruncated inventory and unique config match for candidate identity; active runtime needs independent evidence. Historical receipt returned zero candidates and truncation.",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4096#issuecomment-7203566263",
+        "evidenceNote": "Fifteen historical result receipts show zero candidates, zero config matches and truncation. One other request cancelled. #2738 merged source correction, but no complete functional operational receipt found. Candidate retained; no current incident inferred.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/45896972985-1-seat-1.json",
+            "jsonBlob": "5527e05f636c251fd448a26071ba98d385670399",
+            "txtPath": "results/45896972985-1-seat-1.txt",
+            "txtBlob": "affc0cc9746409eaf3ea5638438179a7dd8c6e72",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "3c7d4cfefacf072fd35cb19706b352c64c5e4fd2",
+          "registeredSourceCompatibility": "UNVERIFIED",
+          "status": "HISTORICAL_SCOPE_ONLY"
+        },
+        "compatibilityReview": {
+          "historicalCommit": "3c7d4cfefacf072fd35cb19706b352c64c5e4fd2",
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "registryEntryEqual": true,
+          "handlerBlobEqual": false,
+          "historicalHandlerBlob": "75522f10f27f97c8453fa9ed7a4fa0b97e2a543b",
+          "registeredHandlerBlob": "9a571c299837ef07ce0b71f775055a9bbc48ec14",
+          "historicalResult": {
+            "candidateCount": 0,
+            "configMatchCount": 0,
+            "inventoryTruncated": true,
+            "runtimeSourceVerified": false,
+            "durationMs": 4777
+          },
+          "additionalReceipts": [
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/3999#issuecomment-7198657113",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true,
+              "scope": "bot comment result; not independent file pair reverified"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/3024#issuecomment-7105167524",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true,
+              "scope": "bot comment result; not independent file pair reverified"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2725#issuecomment-7078440665",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true,
+              "scope": "bot comment result; not independent file pair reverified"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2128#issuecomment-6970971063",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true,
+              "scope": "bot comment result; not independent file pair reverified"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1790#issuecomment-6921504340",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true,
+              "scope": "bot comment result; not independent file pair reverified"
+            }
+          ],
+          "priorCorrection": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2725#issuecomment-7095426274",
+          "decision": "CANDIDATE_RETAINED_INCOMPLETE_FUNCTIONAL_EVIDENCE"
+        },
+        "followupReview": {
+          "checkedDate": "2026-12-16",
+          "searchScope": "19 issue search matches; 17 direct operation request issues, 2 related design/issues; earlier six receipts plus nine additional result comments and one cancelled request checked",
+          "additionalIncompleteReceipts": [
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1332#issuecomment-6831375053",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/819#issuecomment-6714219623",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/678#issuecomment-6708959882",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/634#issuecomment-6699881317",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/530#issuecomment-6690721523",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/400#issuecomment-6643819841",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/190#issuecomment-6613302570",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/150#issuecomment-6611913932",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/86#issuecomment-6598288161",
+              "candidateCount": 0,
+              "configMatchCount": 0,
+              "inventoryTruncated": true
+            }
+          ],
+          "cancelled": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2200#issuecomment-6986169943",
+          "correction": {
+            "pr": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/2738",
+            "merged": true,
+            "mergeCommit": "05f42a94ee9e0dca12c57a7255b8de7020bfcd13",
+            "mainHandlerBlob": "9a571c299837ef07ce0b71f775055a9bbc48ec14",
+            "installedFunctionalEvidence": "NOT_FOUND"
+          },
+          "relatedNativeComparison": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7370",
+          "decision": "CANDIDATE_RETAINED; no duplicate development or replay; existing Native comparison work remains independently owned"
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "WR-INSTALL-PREIMAGE-R1",
+      "name": "Writer 설치 전 원본 검증",
+      "category": "WR",
+      "purpose": "승인 manifest 범위의 설치 전 원본 해시 검증",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'writer-install-preimage-readonly' (L363); inspectWriterInstallPreimage in controller/writer-install-preimage-readonly.mjs L226–347",
+        "commit": "fd0b6ddaefcf3399efc9f6322f699216ad353bee"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": true,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "writer-install-preimage-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity",
+        "preimageManifestPath": "approved scoped manifest path; existing contract",
+        "preimageManifestSha256": "64 lowercase hex; exact manifest bytes"
+      },
+      "outputs": {
+        "status": "PASS for historical scoped observation",
+        "code": "WRITER_APPROVED_PREIMAGE_READONLY",
+        "scopedPreimage": "manifestPath, manifestSha256, files[] (path, expectedEffect, exists, sha256, state, trackedDirty, existingAdditionCollision)",
+        "runtimeSourceVerified": "false in historical receipt; no live runtime certification"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "writer-install-preimage-readonly",
+        "sourceBlob": "067cc043d17c604ebe3b805a6ee30cfa64ea06ed",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "Existing scoped manifest required; no additional Owner gate.",
+        "executionNote": "Historical source reference only; use existing currently authorized compatible route, never install old Controller to match evidence.",
+        "outputNote": "Historical receipt verifies one scoped M file PRESENT and clean, not all files, native AFTER preview, installation or publication. PASS is observation, not permission or proof of source consistency.",
+        "handlerBlob": "9af4a568e6e67521fe90e6476b02c734db703ef0",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6860#issuecomment-7644349411",
+        "evidenceNote": "Exact historical executed version only, #6860; original nine-field request matches receipt requestId, operation, candidate source and scoped manifest path/hash. Return contract COMPLETE, firstFail null, protected state unchanged, operationalWrites 0. Current compatibility UNKNOWN; later insertion contract and handler changed.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/48930540027-1-seat-5.json",
+            "jsonBlob": "2f24f359ba23af725f221f5a686e2c2c0a114eaf",
+            "txtPath": "results/48930540027-1-seat-5.txt",
+            "txtBlob": "1aa3e9b11760fb82294bf18782259d68f5649c0e",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "fd0b6ddaefcf3399efc9f6322f699216ad353bee",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION"
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "registryEntryEqual": true,
+          "preimageInputFieldsAndPatternsEqual": true,
+          "unchangedDependencyBlobs": {
+            "controller/fixed-readonly-bytes.mjs": "94927a3f937a44f40e9867ca83aa54f8763e8cfa",
+            "controller/pc-source-readonly.mjs": "a543c74b0e13a1d65127bd93b03f51e083bc9802"
+          },
+          "changedModules": {
+            "controller/writer-install-preimage-readonly.mjs": [
+              "9af4a568e6e67521fe90e6476b02c734db703ef0",
+              "cc3d8c1c68a16434e358d2c213823ec41b48ec2d"
+            ],
+            "controller/preimage-manifest-contract.mjs": [
+              "d5b31d26aabc997228a4de470347b99267e4c584",
+              "95ec61a6291e1426befbca89c96f11863c0a57ba"
+            ]
+          },
+          "scope": "Static selected comparisons only; insertion contract version added, not current runtime certification."
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "WR-CORE-STATUS-R1",
+      "name": "Core 상태 확인",
+      "category": "WR",
+      "purpose": "Core 선택·실행·완료 상태 구분",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'core-status' (L311–337); coreSourceContextForDataRoot in controller/core-source-context.mjs; native probe in controller/core-native-readonly.mjs",
+        "commit": "801fdd5c223855b8866f18e113edb4c3d43c9b06"
+      },
+      "effectClass": "WRITE_LOCAL",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "core-status",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "PASS or STATE_UNKNOWN; outer result separate",
+        "code": "CORE_READONLY_DIAGNOSIS or CORE_READONLY_TASK_OBSERVATION_UNVERIFIED; public projection may redact",
+        "nativeCore": "selected, active, completed source identities and verification states; public NATIVE_SUMMARY projection",
+        "publication": "completed.allBusinessDataVerified and publicationExit independent",
+        "processExit": "processExitTimeVerified separately"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "core-status",
+        "sourceBlob": "a12b98308f54e8f1cd7e9e4137dd6b09bce3c097",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Historical source reference only; existing independent Controller A route was used, not proof of general pc-job route. Use current compatible authorized route; no rollback or installation.",
+        "outputNote": "Historical public projection confirms selected, active and completed lineage; no exact OS exit timestamp or business publication success. Private raw result not recovered here. Stage-marker writes confined to existing private workspace.",
+        "handlerBlob": "fb168d3cc88363772c8de45715696acef1bb9b95",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6067#issuecomment-7451001926",
+        "evidenceNote": "Exact historical executed version #6067, independent Watchdog A; original request and public JSON/TXT scalars match, Native selected/active/completed verified, taskOriginVerified true, all three source and manifest identities match. Publication not verified, processExitTimeVerified=false; public result code redacted, NATIVE_SUMMARY only. No claim of current compatibility or full private result.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/906067-1-seat-1.json",
+            "jsonBlob": "307c225a758ad0d0f5dc6e464329411238b463b1",
+            "txtPath": "results/906067-1-seat-1.txt",
+            "txtBlob": "384a5bead33e5005ffbeeb36f0c766d458be37fc",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "801fdd5c223855b8866f18e113edb4c3d43c9b06",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION"
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "registryEntryEqual": true,
+          "dispatcherBranchReview": "same observed core-status body apart from blank line",
+          "changedModules": {
+            "controller/core-native-readonly.mjs": [
+              "fb168d3cc88363772c8de45715696acef1bb9b95",
+              "0f85f2d68b89815c543db1c5dcea463973dc7151"
+            ],
+            "controller/core-source-context.mjs": [
+              "4883af2058f1854f8fafb06c9225fe2abe26edbd",
+              "8b98ad6db7d6348524c7326b7fdaeb7c108da058"
+            ]
+          },
+          "unchangedDependencyBlobs": {
+            "controller/fixed-readonly-bytes.mjs": "94927a3f937a44f40e9867ca83aa54f8763e8cfa"
+          },
+          "historicalResult": {
+            "route": "INDEPENDENT_WATCHDOG",
+            "selected": "VERIFIED",
+            "active": "VERIFIED",
+            "completed": "VERIFIED",
+            "taskOriginVerified": true,
+            "lineageVerified": true,
+            "publicationExit": 1,
+            "allBusinessDataVerified": false,
+            "processExitTimeVerified": false,
+            "operationalWrites": 0
+          },
+          "scope": "Static selected comparison; newer Native task binding changes are not certified by this receipt."
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-SHARED-RESOURCE-OBSERVE-R1",
+      "name": "공유 자원 상태 관측",
+      "category": "PC",
+      "purpose": "두 번의 고정 Windows 표본으로 공유 자원 관측",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'shared-resource-release-readonly' (L737); inspectSharedResourceReleaseReadonly in controller/shared-resource-release-readonly.mjs L127",
+        "commit": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "shared-resource-release-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "PASS or STATE_UNKNOWN",
+        "code": "SHARED_RESOURCE_READONLY_SNAPSHOT or diagnostic code",
+        "sampleCount": "2 on successful observation",
+        "sourceStable": "boolean",
+        "taskXmlStable": "boolean",
+        "resources": "bounded observation map: writer-source, controller-install, pc-job-heavy-memory, result-upload",
+        "releaseVerified": "false",
+        "runtimeSourceVerified": "false",
+        "approvalVerified": "false",
+        "ownerReplanAuthorized": "false"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "shared-resource-release-readonly",
+        "sourceBlob": "164d3211491d5b0c4f6607019486d510bc5f90c0",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Historical source reference only; use existing current compatible authorized route, never install old Controller to match evidence.",
+        "outputNote": "PASS validates observation only, not all resources idle or release/admission permission. Historical writer-source busy; other three resources UNVERIFIED. Fresh observations required for current resource decisions under existing policy.",
+        "handlerBlob": "94e46e9328697fb076cd397011498161d5427f3e",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7560#issuecomment-7726557169",
+        "evidenceNote": "Exact historical registered pc-job executed version only, 2026-12-15, 10.775s. Original request and seven JSON/TXT scalars matched, COMPLETE, firstFail null, protected state unchanged, operational/provider/D1 writes zero. Two samples successful; writer-source OBSERVED_BUSY, three other resources UNVERIFIED. No release authorization or current installation certification.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/49483693487-1-seat-5.json",
+            "jsonBlob": "b621adbd33d556bf1b03063e5fdfa163060aa067",
+            "txtPath": "results/49483693487-1-seat-5.txt",
+            "txtBlob": "f7ca87e1a00e81fc7eb3bf2e081a0c5cc591dabb",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "historicalResult": {
+            "sampleCount": 2,
+            "sourceStable": true,
+            "taskXmlStable": true,
+            "writerSourceState": "OBSERVED_BUSY",
+            "unverifiedResourceCount": 3,
+            "releaseVerified": false,
+            "runtimeSourceVerified": false,
+            "approvalVerified": false,
+            "ownerReplanAuthorized": false,
+            "returnContract": "COMPLETE",
+            "durationMs": 10775
+          }
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "handlerBlobEqual": true,
+          "registryEntryEqual": true,
+          "additionalEvidence": [
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7573#issuecomment-7727661450",
+              "status": "PASS",
+              "scope": "bot comment only; two samples, writer busy, no release permission"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7577#issuecomment-7727697116",
+              "status": "STATE_UNKNOWN",
+              "code": "SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE",
+              "scope": "later historical probe unavailable; not current outage"
+            }
+          ],
+          "scope": "Selected static comparison only, dependencies and installed compatibility not certified. No replay or release action."
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-CONTROLLER-AUDIT-R1",
+      "name": "Controller 운영 증거 조회",
+      "category": "PC",
+      "purpose": "Watchdog·Supervisor·6좌석과 고정 역사 원장 확인",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'controller-operating-audit-readonly' (L683); inspectControllerOperatingAuditReadonly",
+        "commit": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "controller-operating-audit-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "PASS or STATE_UNKNOWN",
+        "code": "OPERATING_AUDIT_READONLY_VERIFIED or OPERATING_AUDIT_EVIDENCE_INCOMPLETE",
+        "watchdogReady": "boolean",
+        "standbyPairReady": "boolean",
+        "supervisorVerified": "boolean; six local child PIDs and correlated heartbeat",
+        "localPostcheckLedgerVerified": "boolean; fixed historical ledger",
+        "localRunnerSmokeLedgerVerified": "boolean; fixed historical ledger",
+        "controllerFileEvidence": "separate bounded common.mjs and engine.mjs pin comparison; not part of overall PASS predicate"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "controller-operating-audit-readonly",
+        "sourceBlob": "164d3211491d5b0c4f6607019486d510bc5f90c0",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Historical exact source reference; use existing currently compatible authorized route only; no old Controller install or rollback.",
+        "outputNote": "Historical #7574 verifies local Watchdog, two standbys, Supervisor six children, two fixed old ledgers and separately two pinned files. Not live GitHub Runner connectivity, Drain, current install authorization or full protected-state equality (null).",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7574#issuecomment-7727690252",
+        "evidenceNote": "Exact historical registered pc-job version only; 2026-12-15, 0.514s, original request and seven JSON/TXT scalars matched, return COMPLETE, firstFail null, zero operational/provider/D1 writes. Five audit predicates true; two file pins separately match. protectedStateUnchanged=null. Current installed compatibility unknown.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/49491500776-1-seat-3.json",
+            "jsonBlob": "eccb12e1f8586bb8d446f9b4d43df29b782d0850",
+            "txtPath": "results/49491500776-1-seat-3.txt",
+            "txtBlob": "0c34ca59a174c7f6a47e92a006c3b88d9484fcf2",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "historicalResult": {
+            "watchdogReady": true,
+            "standbyPairReady": true,
+            "supervisorVerified": true,
+            "localPostcheckLedgerVerified": true,
+            "localRunnerSmokeLedgerVerified": true,
+            "controllerFilePinsMatched": 2,
+            "protectedStateUnchanged": null,
+            "returnContract": "COMPLETE",
+            "durationMs": 514
+          }
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "registryEntryEqual": true,
+          "helperEqual": false,
+          "changes": "Watchdog freshness limit 60s to 120s, bounded lease metadata and separate file pin checks added; overall PASS predicate does not include file pin check.",
+          "additionalEvidence": [
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7728#issuecomment-7763503992",
+              "status": "PASS",
+              "actualExecutionSha": "0d335722bb1d86dafeea886ff951df2236ec5c2b",
+              "scope": "Independent A comment, complete projection; separate version not certified here"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7387#issuecomment-7702306844",
+              "status": "STATE_UNKNOWN",
+              "scope": "Historical watchdog/standby incomplete; preserve original result"
+            }
+          ],
+          "scope": "Historical local audit only; no current six Runner online or all files proof, no replay."
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "WR-CORE-RUNTIME-SOURCE-R1",
+      "name": "Core 실행 소스 관측 (092, 현행 지침상 Legacy 용도 제한)",
+      "category": "WR",
+      "purpose": "고정 Task/process chain의 제한적 소스 관측; 현행 GENERAL_CHAT_START에 따라 Native Runtime 검증 제출에는 사용하지 않는다",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'core-runtime-source-readonly' (L723); inspectCoreRuntimeSource in controller/core-runtime-source-readonly.mjs L254",
+        "commit": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "core-runtime-source-readonly",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "PASS or STATE_UNKNOWN",
+        "code": "CORE_RUNTIME_SOURCE_VERIFIED or existing diagnostic code",
+        "runtimeSourceVerified": "boolean; historical observation only",
+        "activeCoreSourceVerified": "boolean",
+        "sourceIdentity": "bounded source identity and optional manifest projection",
+        "collectionWriterSameCycleVerified": "independent boolean"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "core-runtime-source-readonly",
+        "sourceBlob": "164d3211491d5b0c4f6607019486d510bc5f90c0",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Historical source reference only. Current main GENERAL_CHAT_START.md explicitly forbids submitting 092/core-runtime-source-readonly as Native Runtime verification. Use approved Native-capable core-status and immutable-core-release runbook instead. No rollback, new gate or operational policy override.",
+        "outputNote": "Historical #7561 returned Native identity and bounded manifest projection despite current guidance restriction. 3402 manifest entries reported verified, only 28 projected; same-cycle linkage false. Not full file-by-file remote evidence or current Native certification.",
+        "handlerBlob": "2f2b6c883561cb773441e56e56d455e9f03a1e19",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7561#issuecomment-7726616533",
+        "evidenceNote": "Exact historical execution only, 5.728s, request and seven JSON/TXT scalars matched, COMPLETE, firstFail null, zero operational/provider/D1 writes. Historical Native observation does not override main guidance prohibiting 092 as Native Runtime verification. Current installed compatibility UNKNOWN; protectedStateUnchanged null.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/49484119572-1-seat-5.json",
+            "jsonBlob": "f2832585b4338638d7cadbbe3ee08eb03e86eee6",
+            "txtPath": "results/49484119572-1-seat-5.txt",
+            "txtBlob": "a71162799c485bf4c024e824c799d15592587305",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "historicalResult": {
+            "runtimeSourceVerified": true,
+            "activeCoreSourceVerified": true,
+            "manifestInventoryVerified": true,
+            "manifestFileCount": 3402,
+            "projectedFiles": 28,
+            "collectionWriterSameCycleVerified": false,
+            "protectedStateUnchanged": null,
+            "durationMs": 5728
+          }
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "handlerBlobEqual": true,
+          "registryEntryEqual": true,
+          "scope": "Selected static comparison only; current policy and installed dependency compatibility not superseded.",
+          "legacyEvidence": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4127#issuecomment-7204091399",
+          "policyRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/GENERAL_CHAT_START.md",
+          "nativeAlternative": "WR-CORE-STATUS-R1",
+          "nativeVerificationUse": "PROHIBITED_BY_CURRENT_GENERAL_CHAT_START"
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-RUNNER-SMOKE-R1",
+      "name": "Runner 실행 경로 확인",
+      "category": "PC",
+      "purpose": "고정 실행 경로 영수증 확인; 전체 Runner online 상태와 다름",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/operations.mjs",
+        "entry": "request.operation === 'runner-smoke' (L562)",
+        "commit": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "literal ZGMINI_PC_JOB_V1",
+        "requestId": "string; existing unique request identity",
+        "chatId": "string; existing chat identity",
+        "operation": "runner-smoke",
+        "sourceRepository": "literal policy.sourceRepository",
+        "sourceBranch": "string; validated branch",
+        "sourceSha": "40 lowercase hex; exact source identity"
+      },
+      "outputs": {
+        "status": "PASS",
+        "code": "RUNNER_COMMAND_EXECUTED",
+        "seat": "number",
+        "resource": {
+          "totalMiB": "integer; os.totalmem floor MiB",
+          "freeMiB": "integer; os.freemem floor MiB"
+        },
+        "execution": "CMD_TO_PINNED_NODE (source field, not returned in cited public projection)",
+        "providerCalls": "0",
+        "d1Writes": "0"
+      },
+      "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated pc-job route",
+          "installed compatible Controller and existing policy",
+          "tools/pc-job-request.mjs (or equivalent existing connector route)"
+        ],
+        "resource": "light",
+        "operationId": "runner-smoke",
+        "sourceBlob": "846d6987ea0695590c182b1ba3d5e2ba24bac514",
+        "installedCompatibility": "UNKNOWN",
+        "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
+        "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
+        "executionNote": "Historical reference only; #7243 uses independent Watchdog A route, not proof of GitHub Runner online. Use existing current compatible authorized route; no rollback or installation.",
+        "outputNote": "Public independent receipt confirms handler invocation and bounded RAM snapshot, not actual CMD launch trace, all six Runner connectivity, free memory admission or full protected-state equality.",
+        "runCommandScope": "Public pc-job CLI submission template only; independent Watchdog receipts use distinct existing authorized route. Submission is not runtime success. Never replay historical request IDs or install historical pins.",
+        "sourceVersionScope": "Historical verification, not current installed compatibility or deployment instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7243#issuecomment-7693585764",
+        "evidenceNote": "Exact historical independent Watchdog execution SHA only; original issue and receipt linked, PASS, COMPLETE, DELIVERED. Public operation evidence contains seat 1, totalMiB=24314, freeMiB=3288, providerCalls=0 and d1Writes=0. No independent raw private receipt, measured duration or explicit operationalWrites field in public projection; no claim of current compatibility.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "actualExecutionSha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "route": "INDEPENDENT_WATCHDOG",
+          "receiptPair": null,
+          "delivery": {
+            "kind": "INLINE",
+            "status": "DELIVERED",
+            "reportedSha256": "e771bab9203e52841861da027a7285b40a411c00cc8fbb29822ff4a903807f5c",
+            "digestIndependentlyRecomputed": false
+          },
+          "historicalResult": {
+            "seat": 1,
+            "totalMiB": 24314,
+            "freeMiB": 3288,
+            "returnContract": "COMPLETE",
+            "providerCalls": 0,
+            "d1Writes": 0
+          }
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "registryEntryEqual": true,
+          "scope": "Static operation branch comparison only; projection and current installed compatibility separate.",
+          "priorGap": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7122",
+          "correction": {
+            "pr": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7123",
+            "mergeCommit": "43a31a1b98022001a84d59c8c39aba02f63094a3",
+            "status": "MERGED"
+          },
+          "additionalEvidence": [
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7206#issuecomment-7692203184",
+              "status": "PASS",
+              "scope": "same historical SHA, memory values returned"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7143#issuecomment-7674636100",
+              "status": "PASS",
+              "scope": "memory values returned; separate execution version"
+            }
+          ]
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "effectClass": "READ_ONLY",
+      "idempotent": true,
+      "requiresApproval": false,
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Re-read existing result once; no new operational request or replay."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      },
+      "id": "PC-RUNNER-STATUS-R1",
+      "name": "전용 Runner 상태 원장 조회",
+      "category": "PC",
+      "purpose": "기존 maintenance-full-status-readonly 결과의 전용 6석 online/busy 확인",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "tools/pc-process-inventory-readonly.mjs",
+        "entry": "sanitizeDedicatedRunnerEvidence / sanitizeMaintenanceStatus",
+        "commit": "8535b43e342b7520c538fa438d85f5ce606e8b52"
+      },
+      "inputs": {
+        "resultPath": "existing approved operating inventory result path",
+        "observationWindow": "incident-specific freshness"
+      },
+      "outputs": {
+        "queryState": "string",
+        "allSixOnline": "boolean|null",
+        "returnedRowCount": "number",
+        "runners": "bounded name/status/busy rows",
+        "observedAtUtc": "ISO timestamp"
+      },
+      "runCommand": "Existing authenticated GitHub file read of exact results/pc-process-inventory-<run>-<attempt>-operating.json; inspect maintenance.dedicatedRunnerEvidence",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": 1,
+        "dependencies": [
+          "existing authorized GitHub result read",
+          "existing maintenance-full-status-readonly result"
+        ],
+        "sourceBlob": "55faef11382c309fb5297d499659e4d73530fe55",
+        "scope": "Existing receipt read only; exact historical workflow checkout and projection source verified, installed maintenance producer version separate; no new PC request. Current direct Runner API unavailable."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49749810859",
+        "evidenceNote": "Historical workflow checkout and bounded receipt projection verified, exact run head SHA; JSON/TXT identity and status match. Six online, two busy; TXT does not carry individual Runner rows. No current connection claim.",
+        "historicalReview": {
+          "actualExecutionSha": "8535b43e342b7520c538fa438d85f5ce606e8b52",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_WORKFLOW_VERSION",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_WORKFLOW_HEAD",
+          "receiptPair": {
+            "jsonPath": "results/pc-process-inventory-49749810859-1-operating.json",
+            "jsonBlob": "d6084752404bc60a12f417ca224cb9b74bf16364",
+            "txtPath": "results/pc-process-inventory-49749810859-1-operating.txt",
+            "txtBlob": "ff9c6b3bb1901337d3678527055d8fb61ee6946d",
+            "scalarComparison": "MATCH_IDENTITY_STATUS; individual runner rows JSON only"
+          },
+          "historicalResult": {
+            "observedAtUtc": "2026-12-16T08:06:38.300Z",
+            "online": 6,
+            "busy": 2,
+            "maintenanceSourceSha": "23e4b9d41c450a7769ca71e8ced905f1c6cd96c8"
+          },
+          "workflowBlob": "6a48971ef4a1c61263b704bfdc5c28ebb21586a6"
+        }
+      }
+    },
+    {
+      "effectClass": "READ_ONLY",
+      "idempotent": true,
+      "requiresApproval": false,
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Re-read existing result once; no new operational request or replay."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      },
+      "id": "MON-BLOCKED-CHECK-R1",
+      "name": "기존 유지보수 차단 영수증 조회",
+      "category": "MON",
+      "purpose": "정확한 기존 요청의 terminal status/code와 후속 이력 구분",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "tools/update.mjs",
+        "entry": "waitForDrain (L1621–1645); existing maintenance result contract",
+        "commit": "acbae5bb9cb4031c332446d16eccf4e911d4ad10"
+      },
+      "inputs": {
+        "requestId": "existing maintenance request ID",
+        "resultPath": "existing exact JSON path",
+        "incidentWindow": "requested observation scope"
+      },
+      "outputs": {
+        "status": "string",
+        "code": "string",
+        "firstFail": "string|null",
+        "lastPass": "string|null",
+        "actualControllerSha": "string|null",
+        "targetControllerSha": "string|null",
+        "protectedStateUnchanged": "boolean|null",
+        "workflowEnabled": "boolean|null"
+      },
+      "runCommand": "Existing authenticated GitHub file read of results/maintenance-<requestId>.json and corresponding issue result; compare identity and terminal fields",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing maintenance result and exact issue"
+        ],
+        "scope": "Historical receipt only, not current lease or root cause; no new B or maintenance effect."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7726#issuecomment-7763337638",
+        "evidenceNote": "JSON/TXT and issue terminal fields match BLOCKED/DRAIN_WAIT_TIMEOUT; exact maintenance producer not established, candidate retained. Later #7807 success does not rewrite historical failure.",
+        "receiptReview": {
+          "txtBlob": "420ac90b14eb9c60d97e90cd98d1c954d437842b",
+          "status": "BLOCKED",
+          "code": "DRAIN_WAIT_TIMEOUT",
+          "protectedStateUnchanged": null,
+          "followupIssue": 7807
+        }
+      }
+    },
+    {
+      "effectClass": "READ_ONLY",
+      "idempotent": true,
+      "requiresApproval": false,
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Re-read existing result once; no new operational request or replay."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      },
+      "id": "MON-PROVIDER-HEALTH-R1",
+      "name": "공급자 기능별 공개 집계 조회",
+      "category": "MON",
+      "purpose": "기존 공개 API의 기능별 API/HTTP 정상·부분·장애·미확인 수와 관측시각 확인",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini",
+        "path": "worker/api-connection-health.mjs",
+        "entry": "summarizeFunctionalConnectionCounts",
+        "commit": "39ee397f725a2f7e729efcf22624fed114365e9f"
+      },
+      "inputs": {
+        "url": "https://zgmini.kr/api/api-connection-health"
+      },
+      "outputs": {
+        "functional": "inventoryComplete, source, observedAt, api/http {normal,failed,partial,unknown,total} or absent"
+      },
+      "runCommand": "HTTP GET https://zgmini.kr/api/api-connection-health (existing public read-only route)",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": 0,
+        "dependencies": [
+          "existing public API"
+        ],
+        "sourceBlob": "9b1138ae9c14c7f39fe09a20126d8d57d5eb226f",
+        "scope": "Functional only; source age <=2h per inspected code; missing/stale is UNKNOWN, never transport fallback or provider collection."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/acbae5bb9cb4031c332446d16eccf4e911d4ad10/results/provider-health-regression-recovery-20261209.json",
+        "evidenceNote": "Historical actual aggregate 14/14 and 22/22, PC/mobile PASS; exact Worker active version not established; no current GET performed.",
+        "receiptReview": {
+          "blob": "7e139ef450ace6d15ecdf16dfd766fce77060eef",
+          "observedAt": "2026-12-08T22:07:44.235Z",
+          "apiNormal": 14,
+          "httpNormal": 22,
+          "activeWorkerVersion": "UNVERIFIED",
+          "decision": "CANDIDATE_RETAINED"
+        }
+      }
+    },
+    {
+      "id": "GH-PR-FILES-SHA-R1",
+      "name": "병합 PR 수정 파일 및 Blob SHA 대조",
+      "category": "GH",
+      "purpose": "기존 GitHub API와 고정 병합 커밋 파일 조회로 실제 변경 경로와 내용 식별",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini",
+        "path": "app/sector-fear-greed/sector-detail-charts.tsx",
+        "entry": "Historical target evidence only; actual reusable method is existing GitHub REST PR metadata/files and commit-pinned file read",
+        "commit": "31d02514310f61b710b8dc45ba22f62418169be4"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": true,
+      "requiresApproval": false,
+      "inputs": {
+        "repository": "authorized repository full name",
+        "prNumber": "positive integer",
+        "expectedMergeSha": "optional exact 40hex target"
+      },
+      "outputs": {
+        "merged": "boolean",
+        "mergeCommitSha": "40hex|null",
+        "changedFiles": "integer",
+        "files": "path/status/blobSha/mergeBlobSha/match",
+        "complete": "boolean; exact count and unique paths",
+        "scope": "single-page added/modified files only verified"
+      },
+      "runCommand": "Existing GitHub GET /repos/{owner}/{repo}/pulls/{number}; GET /repos/{owner}/{repo}/pulls/{number}/files?per_page=100&page=1; fetch each applicable file at exact merge_commit_sha",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authenticated GitHub connector"
+        ],
+        "scope": "Verified single-page added/modified files; multi-page, removed/renamed, >3000 GitHub PR file limit and concurrent edits not certified. Fail closed if count mismatch; no automatic continuation beyond verified scope. Source.commit is target evidence pin, not connector implementation SHA.",
+        "historicalCallCount": 5
+      },
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Re-read missing exact response once; do not infer deployment or DOM from source."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini/pull/2366/files",
+        "evidenceNote": "2026-12-16 actual existing GitHub read path: metadata + one files page + three commit-pinned file reads. All 3 paths and blob SHAs matched; no connector source SHA exposed. Exact target evidence pin only, not historical producer execution SHA.",
+        "historicalReview": {
+          "status": "VERIFIED_EXISTING_API_METHOD_SINGLE_PAGE",
+          "targetMergeSha": "31d02514310f61b710b8dc45ba22f62418169be4",
+          "connectorImplementationSha": "NOT_EXPOSED",
+          "changedFiles": 3,
+          "matchedFiles": 3,
+          "files": [
+            {
+              "path": "app/sector-fear-greed/sector-detail-charts.tsx",
+              "blob": "af480dadb0349d03e4e0ec85918ad5e6fd7f2628"
+            },
+            {
+              "path": "app/sector-fear-greed/sector-detail.css",
+              "blob": "139679db43e8ccf4747c5c23420b166467a4958e"
+            },
+            {
+              "path": "tests/sector-detail-rotation-overlay-r1.test.mjs",
+              "blob": "6b027b25476a0628869e0def59699c1878d40233"
+            }
+          ]
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "CF-W05-VERSION-PARITY-R1",
+      "name": "Cloudflare 빌드·활성 버전 동일성 검증",
+      "category": "CF",
+      "purpose": "기존 승인 W05 A급 경로로 GitHub 공식 build와 활성 Worker 버전 귀속 대조",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/w05-build-active-version-parity.mjs",
+        "entry": "inspectW05BuildActiveParity",
+        "commit": "29e4c7bb418c8e424b5738afb431c0df91f011e9"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "ZGMINI_PC_JOB_V1",
+        "requestId": "unique authorized request",
+        "chatId": "existing chat identity",
+        "operation": "w05-cloudflare-build-active-parity-readonly",
+        "sourceRepository": "ansqhd5774-Choi/zgmini",
+        "sourceBranch": "validated branch",
+        "sourceSha": "exact 40hex target"
+      },
+      "outputs": {
+        "status": "PASS or STATE_UNKNOWN",
+        "code": "existing diagnostic code",
+        "buildActiveVersionMatch": "boolean; false on UNKNOWN is not proven mismatch",
+        "sourceShaVerified": "boolean",
+        "cloudflareBuildActive": "safe projection of comparisonOutcome, verificationReason, sourceShaAttested, operationalVersionParityAttested"
+      },
+      "runCommand": "Existing authorized pc-job route; no new submission under #6869 design scope",
+      "constraints": {
+        "timeoutSec": 90,
+        "githubApiCalls": null,
+        "dependencies": [
+          "installed compatible allowlisted Controller",
+          "existing official W05 OAuth route"
+        ],
+        "resource": "light",
+        "sourceBlob": "1edc7447ce6c60300d7f08ff919584b7612f812d",
+        "scope": "No arbitrary URL/token, no Cloudflare writes, historical pin not installation instruction"
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "LOGIC_OR_ENV_ERROR",
+          "POLICY_BLOCKED"
+        ],
+        "fallback": "Reuse exact receipt; UNKNOWN remains UNKNOWN; existing parent #7716 owns investigation."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7838#issuecomment-7773299420",
+        "evidenceNote": "Two independent historical executions #7821 and #7838 returned STATE_UNKNOWN; reused receipts not counted. Structural MISMATCH is not attested actual parity mismatch. #7839 source fix merged, not installed proof.",
+        "historicalReview": {
+          "actualExecutionSha": "29e4c7bb418c8e424b5738afb431c0df91f011e9",
+          "receiptPair": {
+            "jsonBlob": "5057d2cc233499067884c4ee2de5612d9afa9d27",
+            "txtBlob": "f34685ccea48dd1510b29f9a5253dbc39dadbb97",
+            "scalarComparison": "MATCH"
+          },
+          "result": {
+            "status": "UNVERIFIED",
+            "comparisonOutcome": "MISMATCH",
+            "verificationReason": "STRUCTURAL_CANDIDATE_ONLY",
+            "sourceShaAttested": false,
+            "operationalVersionParityAttested": false
+          },
+          "priorIssue": 7821,
+          "followupPR": 7839,
+          "decision": "CANDIDATE_RETAINED"
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "UI-LIVE-DOM-CHECK-R1",
+      "name": "운영 홈 공급자 상태 팝업 PC·모바일 검증",
+      "category": "UI",
+      "purpose": "기존 고정 홈 공급자 상태 팝업의 실제 공개 API와 DOM, pointer/touch 조작, 넘침을 대조",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini",
+        "path": "tests/functional-provider-production-ui-readonly.mjs",
+        "entry": "standalone Playwright script",
+        "commit": "39ee397f725a2f7e729efcf22624fed114365e9f"
+      },
+      "effectClass": "WRITE_LOCAL",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "route": "fixed https://zgmini.kr/",
+        "viewports": "fixed 1440x900 and 390x844",
+        "expectedFeature": "fixed provider health popup, not arbitrary route or selectors"
+      },
+      "outputs": {
+        "sourceSha256": "64hex",
+        "results": "viewport,interaction,checkedAt,status,response,popup,overflow",
+        "artifacts": "local screenshots and result.json"
+      },
+      "runCommand": "node tests/functional-provider-production-ui-readonly.mjs (existing compatible authorized local environment only; historical pin is evidence not deployment instruction)",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": 0,
+        "dependencies": [
+          "existing Node.js and Playwright/browser environment"
+        ],
+        "sourceBlob": "ebe8de066ec6ff9d4e8f2d8b3bbd3dd9200f9c5f",
+        "scope": "WRITE_LOCAL because screenshots and result JSON are written. No provider collection or production data writes. Fixed home popup only; not sector detail, arbitrary DOM checker, or bundle/version proof. Current script compatibility and environment availability unverified. Do not provision new browser or bypass existing policy."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "LOGIC_OR_ENV_ERROR",
+          "POLICY_BLOCKED"
+        ],
+        "fallback": "Preserve failure screenshot and exact stage; inspect actual API/DOM mismatch under existing route. No repeated browser launch or redeployment merely for failure."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/provider-health-regression-recovery-20261209.json",
+        "evidenceNote": "Historical real production PC/mobile popup PASS. Exact historical script SHA256 independently recomputed from fetched UTF-8 source; matches recorded digest. Summary receipt does not include full raw API body or independently establish Worker build identity.",
+        "historicalReview": {
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_SCRIPT_BYTES",
+          "actualExecutionSha": "39ee397f725a2f7e729efcf22624fed114365e9f",
+          "registeredSourceCompatibility": "EXACT_SCRIPT_BYTES_AT_PIN_NOT_WHOLE_CHECKOUT_IDENTITY",
+          "scriptSha256": "8af596b1bf5af9376eab077c30ae3da2b68c46dcad935b24557387ba043c1cd8",
+          "receiptBlob": "7e139ef450ace6d15ecdf16dfd766fce77060eef",
+          "viewportResults": [
+            {
+              "width": 1440,
+              "height": 900,
+              "checkedAt": "2026-12-08T22:08:39.167Z",
+              "interaction": "MOUSE_HOVER_OPEN_ESCAPE_CLOSE",
+              "status": "PASS",
+              "overflow": false
+            },
+            {
+              "width": 390,
+              "height": 844,
+              "checkedAt": "2026-12-08T22:08:41.418Z",
+              "interaction": "FIRST_TOUCH_OPEN_SECOND_TOUCH_CLOSE",
+              "status": "PASS",
+              "overflow": false
+            }
+          ],
+          "activeWorkerVersion": "UNVERIFIED"
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "GH-WRITER-SOURCE-TEST-R1",
+      "name": "Writer 관련 기존 CI 테스트 증거 확인",
+      "category": "GH",
+      "purpose": "정확한 후보 SHA의 기존 Node CI와 관련 테스트 단계 성공 여부를 확인; 새로운 CI 실행 아님",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini",
+        "path": ".github/workflows/node.js.yml",
+        "entry": "jobs.check / Provider connection regression tests / PC publication recovery tests / Regression tests",
+        "commit": "39ee397f725a2f7e729efcf22624fed114365e9f"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": true,
+      "requiresApproval": false,
+      "inputs": {
+        "repository": "authorized source repository",
+        "targetSha": "exact tested 40hex SHA",
+        "runId": "existing run",
+        "jobId": "existing job",
+        "requiredSteps": "scope-specific exact named steps"
+      },
+      "outputs": {
+        "exactTestedSha": "40hex",
+        "testResults": "named step conclusions and job conclusion",
+        "workflowBlob": "git blob SHA",
+        "scopeVerified": "boolean"
+      },
+      "runCommand": "Existing GitHub GET commit check-runs and fetch_workflow_run_jobs; fetch workflow at exact tested SHA; match check run/job and relevant successful steps. No workflow dispatch.",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing authorized GitHub reads"
+        ],
+        "sourceBlob": "5519688ba80313a897426958af7ae59da5131685",
+        "scope": "Existing evidence review only, not local test executor or arbitrary Writer coverage. Historical tested commit and actual scope must match; skipped required step is not PASS. Connector implementation SHA not exposed."
+      },
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Read existing exact result once; never trigger CI automatically; unmatched SHA/scope or missing required step is UNKNOWN."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini/actions/runs/48169278914/job/147842530788",
+        "evidenceNote": "Actual GitHub read confirms exact SHA check-run and matching job, workflow blob and successful provider, regression and PC publication steps. This is verified CI evidence retrieval, not operational Writer test execution.",
+        "historicalReview": {
+          "status": "VERIFIED_EXISTING_CI_EVIDENCE_READ",
+          "testedSha": "39ee397f725a2f7e729efcf22624fed114365e9f",
+          "runId": 48169278914,
+          "jobId": 147842530788,
+          "requiredSteps": [
+            {
+              "name": "Provider connection regression tests",
+              "conclusion": "success"
+            },
+            {
+              "name": "Regression tests",
+              "conclusion": "success"
+            },
+            {
+              "name": "PC publication recovery tests",
+              "conclusion": "success"
+            }
+          ],
+          "jobConclusion": "success",
+          "connectorImplementationSha": "NOT_EXPOSED"
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "PC-WRITER-INSTALL-R1",
+      "name": "기존 독립 B Native Writer 선택 설치",
+      "category": "PC",
+      "purpose": "기존 승인 범위의 불변 Core 선택 설치 계약 재사용",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "docs/operations/immutable-core-release.md",
+        "entry": "일반 ChatGPT의 실제 검증된 요청 경로 / Native effect",
+        "commit": "55b0ed04606a8ddae86189cb182868a60e04f33e"
+      },
+      "effectClass": "WRITE_PROD",
+      "idempotent": false,
+      "requiresApproval": true,
+      "inputs": {
+        "schema": "ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1",
+        "requestId": "new authorized UUID",
+        "chatId": "UUID",
+        "operation": "pc-writer-source-install",
+        "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+        "preimageIssueNumber": "exact authorized A",
+        "effectSha256": "exact effect Git blob bytes SHA256"
+      },
+      "outputs": {
+        "requestId": "UUID",
+        "status": "SUCCEEDED or existing terminal state",
+        "code": "existing result code",
+        "writerSourceSha": "actual overlay SHA",
+        "writerCandidateSourceSha": "candidate SHA",
+        "nativeRegistrationVerified": "boolean",
+        "runtimeVerified": "boolean; separate from registration",
+        "automaticRetryAllowed": "false"
+      },
+      "runCommand": "Existing authorized independent B issue contract only; three existing labels pc-maintenance, pc-independent, pc-writer-b-install; do not submit under design scope",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": null,
+        "dependencies": [
+          "existing A and immutable effect approval",
+          "existing installed compatible maintenance receiver",
+          "existing CAS/Claim/journal and protection contracts"
+        ],
+        "sourceBlob": "518e6d3c3cfbbe2500eee7aee1167f1ffa559e5b",
+        "scope": "Runbook reference pin only; actual historical installer/receiver source SHA not established. Never replay successful request or use historical pin as installation instruction."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "POLICY_BLOCKED",
+          "LOGIC_OR_ENV_ERROR"
+        ],
+        "fallback": "Reconcile exact original Claim/journal and receipts; no duplicate B, no forced restart. Registration success does not prove business publication."
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6498#issuecomment-7532824873",
+        "evidenceNote": "Actual historical registration SUCCEEDED and approved manifests/hash matched. Exact B installer execution SHA absent (actualControllerSha=null); A execution SHA is not B SHA. Candidate retained, no production composition.",
+        "historicalReview": {
+          "requestId": "19800000-6496-4db6-9c31-202612090001",
+          "preimageIssue": 6496,
+          "installIssue": 6498,
+          "actualInstallerSha": null,
+          "preimageExecutionSha": "ab9cf2d5acab3d6601627214627616047ed91cf8",
+          "receiptPair": {
+            "jsonBlob": "0084cad29046c8fa70313d1b9440942f385cdcad",
+            "txtBlob": "7fa1d74ffbce0c628e7e3e5a27bac13b6dd7873e"
+          },
+          "effectSha256": "aa7bc359c87232503a6bc80b65e863db7d3e8f6e87cff47abd03c10b80d4fd6e",
+          "preimageSha256": "ac044a79e5a0f3a01849f5690eeec995767182b1898cbb6cdb08ed1b13cc1c78",
+          "candidateAfterMatches": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "writerSourceSha": "4eccbd2aaee6da90c81dd7ba62a66a0511279620",
+          "writerCandidateSourceSha": "39ee397f725a2f7e729efcf22624fed114365e9f",
+          "nativeRegistrationVerified": true,
+          "runtimeVerified": false,
+          "automaticRetryAllowed": false,
+          "decision": "CANDIDATE_RETAINED_EXACT_INSTALLER_UNVERIFIED"
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [
+          "WR-INSTALL-PREIMAGE-R1"
+        ],
+        "typicalNext": [
+          "WR-CORE-STATUS-R1"
+        ],
+        "replaces": null
+      }
+    },
+    {
+      "id": "WR-LAST-RUN-INSPECT-R1",
+      "name": "Writer 최근 저장 결과 및 게시 영수증 관측",
+      "category": "WR",
+      "purpose": "기존 ER1 고정 읽기 경로로 최근 Writer source/cycle/status, 로컬 출력과 저장된 D1 readback 메타데이터를 관측",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/writer-publication-evidence-readonly.mjs",
+        "entry": "inspectWriterPublicationEvidence",
+        "commit": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "ZGMINI_PC_JOB_V1",
+        "requestId": "unique existing authorized request",
+        "chatId": "validated chat identity",
+        "operation": "writer-publication-evidence-readonly",
+        "sourceRepository": "ansqhd5774-Choi/zgmini",
+        "sourceBranch": "validated branch",
+        "sourceSha": "exact requested source SHA; not necessarily observed Writer source"
+      },
+      "outputs": {
+        "status": "PASS or existing diagnostic state",
+        "code": "ER1_WRITER_METADATA_READONLY or existing code",
+        "writer": "at,source,coreCycleId,nativeRunId,mode,status",
+        "ledger": "state,status,at,sourceMatchesWriter",
+        "output": "state,bodySha256",
+        "d1": "matchedToLocal,observedAt,d1BodySha256,productionVerified,publicApiUiVerified",
+        "localOutputVerified": "boolean",
+        "w05Sidecars": "saved report only",
+        "sqliteOpened": "boolean"
+      },
+      "runCommand": "Existing authorized pc-job writer-publication-evidence-readonly; reuse matching existing receipt first; no submission under design scope",
+      "constraints": {
+        "timeoutSec": 60,
+        "githubApiCalls": null,
+        "dependencies": [
+          "compatible installed Controller",
+          "existing fixed file/SQLite read-only scope"
+        ],
+        "resource": "light",
+        "sourceBlob": "5a83812b2b2bf81e35ecae4d3004b29143608b4a",
+        "scope": "Historical exact execution only; local read-only SQLite and saved D1 metadata, no fresh D1/API or full Native cycle proof. Latest Writer may be another lane; compare actual source/cycle to S5, never substitute requested source. No replay or historical source installation."
+      },
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "LOGIC_OR_ENV_ERROR",
+          "POLICY_BLOCKED"
+        ],
+        "fallback": "Reread exact original receipt once, no effect resubmission. If source/cycle mismatch or return incomplete preserve UNKNOWN, do not treat saved matchedToLocal as fresh publication."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7576#issuecomment-7727691691",
+        "evidenceNote": "Historical #7576 PASS with COMPLETE receipt and seven scalar fields matched. Writer VERIFIED_WITH_GAPS, ledger PARTIAL, local output verified and saved D1 hash match; fresh production/API verification false. nativeRunId null. #7549/#7645 PASS but INCOMPLETE preserved separately.",
+        "historicalReview": {
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "dispatcherBlob": "164d3211491d5b0c4f6607019486d510bc5f90c0",
+          "dispatcherLine": 745,
+          "receiptPair": {
+            "jsonBlob": "7eceeb206bfeb57f86546ce2f2380e86731d86b9",
+            "txtBlob": "a6f64ffbdf10a0bc5d0f40a4bb2e2e92a57986a5",
+            "scalarComparison": "7/7 MATCH"
+          },
+          "result": {
+            "writerSource": "72e78ff9fa311840b573973198db2a48fdda76ad",
+            "coreCycleId": "700d75df-14d3-4855-a61b-91a964e19bbe",
+            "nativeRunId": null,
+            "writerStatus": "VERIFIED_WITH_GAPS",
+            "ledgerStatus": "PARTIAL",
+            "localOutputVerified": true,
+            "savedD1Matched": true,
+            "productionVerified": false,
+            "publicApiUiVerified": false,
+            "returnContract": "COMPLETE",
+            "operationalWrites": 0,
+            "providerCalls": 0,
+            "d1Writes": 0
+          },
+          "limitations": [
+            "Not all business publication success",
+            "Not current deployed source or same Native Core cycle",
+            "Other historical returns INCOMPLETE"
+          ]
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [
+          "WR-CORE-STATUS-R1"
+        ],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "UI-MARKET-SCORE-CHECK-R1",
+      "name": "고용 R54 저장 이벤트·D1·공개 시장 점수 대조",
+      "category": "UI",
+      "purpose": "기존 고정 W04 R54 경로로 로컬 저장 이벤트와 D1 current/day, 공개 market-score의 고용 점수 및 평가시각 일치 확인",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "controller/market-r54-d1-api-readback-readonly.mjs",
+        "entry": "inspectR54PublicReadback",
+        "commit": "2f3ebcf3518a5e9b694bafbb7e6331840a6a4a25"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "schema": "ZGMINI_PC_JOB_V1",
+        "requestId": "unique authorized request",
+        "chatId": "validated chat identity",
+        "operation": "market-r54-d1-api-readback-readonly",
+        "sourceRepository": "ansqhd5774-Choi/zgmini",
+        "sourceBranch": "validated branch",
+        "sourceSha": "exact requested source SHA"
+      },
+      "outputs": {
+        "status": "PASS/PARTIAL/STATE_UNKNOWN",
+        "code": "existing diagnostic code",
+        "local": "eventVerified, currentStoredAt, asOfDate, score, methodologyVersion, eventCalculatedAt, trendLastDate",
+        "d1": "currentMatched/dayMatched and stored timestamps",
+        "api": "httpStatus, asOfDate, score, methodologyVersion, trendLastDate, matched"
+      },
+      "runCommand": "Existing authorized pc-job market-r54-d1-api-readback-readonly only; no submission under design scope",
+      "constraints": {
+        "timeoutSec": 90,
+        "githubApiCalls": null,
+        "dependencies": [
+          "compatible installed Controller",
+          "existing approved D1 client and fixed local event evidence"
+        ],
+        "resource": "light",
+        "sourceBlob": "06ab7000a9f3cae8bd8529e314869f4d0f3e31d2",
+        "scope": "Historical fixed employment R54 only; two fixed D1 SELECT queries and one public GET at inspected handler level, not total transport requests. Legacy checkout/config.source dependency requires current compatibility; historical pin not installation instruction. No generic domain, Native compatibility, byte equality of full response, actual DOM, or same Core cycle proof."
+      },
+      "failureRecovery": {
+        "retryableErrors": [
+          "TRANSPORT_ERROR"
+        ],
+        "maxRetries": 1,
+        "nonRetryableErrors": [
+          "LOGIC_OR_ENV_ERROR",
+          "POLICY_BLOCKED"
+        ],
+        "fallback": "Read original result once; no new submission. Preserve PARTIAL/UNKNOWN and compare exact event scope; do not replay installation."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2808#issuecomment-7090172582",
+        "evidenceNote": "Historical actual execution #2808 PASS; exact controller source and seven receipt scalars match. Local R54 event, D1 current/day and public API score/date/method/event/trend projection match. No whole payload byte equivalence or DOM proof.",
+        "historicalReview": {
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "actualExecutionSha": "2f3ebcf3518a5e9b694bafbb7e6331840a6a4a25",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "dispatcherBlob": "d4317c7a7ab06bd08cca67da676c056137747c7d",
+          "dispatcherLine": 206,
+          "receiptPair": {
+            "jsonBlob": "e2f18a22957a454566d5cba2992ae68524924bba",
+            "txtBlob": "6489ceba988dcdc444987f5faac275276772748c",
+            "scalarComparison": "7/7 MATCH"
+          },
+          "result": {
+            "asOfDate": "2026-11-23",
+            "score": 43.159125188536954,
+            "methodologyVersion": "EMPLOYMENT_R54_STORED_4FACTOR_R1",
+            "eventCalculatedAt": "2026-11-23T02:35:44.189Z",
+            "localEventVerified": true,
+            "d1CurrentMatched": true,
+            "d1DayMatched": true,
+            "apiHttpStatus": 200,
+            "apiMatched": true,
+            "protectedStateUnchanged": true,
+            "operationalWrites": 0,
+            "providerCalls": 0,
+            "d1Writes": 0,
+            "durationMs": 38145
+          },
+          "limitations": [
+            "Not all 12 market domains",
+            "Current installed Native compatibility unverified",
+            "No browser interaction",
+            "No exact same-cycle proof with S6"
+          ]
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [
+          "WR-LAST-RUN-INSPECT-R1"
+        ],
+        "typicalNext": [],
+        "replaces": null
+      }
+    }
+  ]
+}

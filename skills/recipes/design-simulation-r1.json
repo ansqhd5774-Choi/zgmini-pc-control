@@ -1,0 +1,137 @@
+{
+  "schema": "ZGMINI_SHARED_SKILL_RECIPE_DESIGN_SIMULATION_R1",
+  "date": "2026-12-16",
+  "sourcePins": [
+    {
+      "path": "skills/SKILL_INDEX.json",
+      "blob": "caa552fc6aa551c797146fa678bc39170d6cb1c8"
+    },
+    {
+      "path": "skills/recipes/diag-ops-incident-r1.json",
+      "blob": "e6ff45cacd7c2447a8ffb7b5fb03b6d7a17e039f"
+    },
+    {
+      "path": "skills/recipes/diag-live-ui-r1.json",
+      "blob": "d98cfdc8bd4e94649332c58589130bbfb30f88d8"
+    },
+    {
+      "path": "skills/recipes/deploy-writer-verify-r1.json",
+      "blob": "9ad449c0a0a3ac51b246448e584f86b5166d0814"
+    }
+  ],
+  "scope": "In-memory synthetic decision-model simulation based on existing design rules; not repository runtime, actual operator reuse, deployed executor or operational verification.",
+  "method": "Eight deterministic cases compared expected and actual outputs. No external effect functions called. The reference model is authored for these cases; it does not establish actual execution engine correctness.",
+  "results": [
+    {
+      "id": "T01",
+      "description": "completed matching checkpoint",
+      "expected": "REUSE_CHECKPOINT",
+      "actual": "REUSE_CHECKPOINT",
+      "status": "PASS"
+    },
+    {
+      "id": "T02",
+      "description": "transport failure; first and second reconciliation",
+      "expected": [
+        "REREAD_ORIGINAL",
+        "STOP_RECONCILE"
+      ],
+      "actual": [
+        "REREAD_ORIGINAL",
+        "STOP_RECONCILE"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "T03",
+      "description": "malformed request before and after admission",
+      "expected": [
+        "CORRECT_FAILED_STEP_ONLY",
+        "RECONCILE_BEFORE_CORRECTION"
+      ],
+      "actual": [
+        "CORRECT_FAILED_STEP_ONLY",
+        "RECONCILE_BEFORE_CORRECTION"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "T04",
+      "description": "policy and logic failures",
+      "expected": [
+        "STOP_POLICY",
+        "STOP_ROOT_CAUSE"
+      ],
+      "actual": [
+        "STOP_POLICY",
+        "STOP_ROOT_CAUSE"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "T05",
+      "description": "verified installation followed by publication delay",
+      "expected": [
+        "SKIP_VERIFIED_INSTALL",
+        "DESIGN_ONLY_NO_EXECUTION"
+      ],
+      "actual": [
+        "SKIP_VERIFIED_INSTALL",
+        "DESIGN_ONLY_NO_EXECUTION"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "T06",
+      "description": "unregistered steps and all disabled",
+      "expected": true,
+      "actual": true,
+      "status": "PASS"
+    },
+    {
+      "id": "T07",
+      "description": "stale or mismatched historical checkpoint",
+      "expected": [
+        "UNKNOWN_STALE_OR_MISMATCH",
+        "UNKNOWN_STALE_OR_MISMATCH"
+      ],
+      "actual": [
+        "UNKNOWN_STALE_OR_MISMATCH",
+        "UNKNOWN_STALE_OR_MISMATCH"
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": "T08",
+      "description": "UI symbol absent/present/unknown identity; branches remain disabled",
+      "expected": [
+        "S3A",
+        "S3B",
+        "S3A",
+        true
+      ],
+      "actual": [
+        "S3A",
+        "S3B",
+        "S3A",
+        true
+      ],
+      "status": "PASS"
+    }
+  ],
+  "summary": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "operationalRuns": 0,
+    "productionWrites": 0,
+    "actualEfficiencyMeasured": false
+  },
+  "limitations": [
+    "T05 verifies only the modeled skip decision; not actual B receipt validation or publication recovery.",
+    "No parallel execution certified.",
+    "No actual runtime or production skill promotion.",
+    "Missing skills remain disabled."
+  ],
+  "followup": "Resolve missing reusable skill contracts; verify real operator reuse under existing workflow before claiming R2 DoD."
+}

@@ -1,0 +1,173 @@
+{
+  "schema": "ZGMINI_SHARED_SKILL_RECIPE_DRAFT_R1",
+  "id": "diag-live-ui-r1",
+  "status": "DESIGN_ONLY",
+  "purpose": "Diagnose a missing deployed UI feature without duplicate source fixes or deployment",
+  "index": "../SKILL_INDEX.json",
+  "indexBlob": "9cbd3508c3d533312266b0f5de54a9d5970c80d3",
+  "execution": {
+    "enabled": false,
+    "automaticComposition": false,
+    "parallel": [],
+    "productionWrites": false
+  },
+  "inputs": {
+    "targetRoute": "exact user-visible route",
+    "targetMergeSha": "exact merged commit",
+    "prNumber": "existing PR",
+    "feature": "expected symbol and rendered behavior",
+    "observationWindow": "post-deployment observation"
+  },
+  "steps": [
+    {
+      "stepId": "S1",
+      "skillId": "GH-PR-FILES-SHA-R1",
+      "status": "REGISTERED_VERIFIED_BOUNDED",
+      "dependsOn": [],
+      "existingReference": "Single-page added/modified PR files and fixed merge Blob comparison verified; if count mismatch or unsupported status, preserve UNKNOWN.",
+      "evidence": "https://github.com/ansqhd5774-Choi/zgmini/pull/2366",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput"
+      ],
+      "effectClass": "READ_ONLY",
+      "keyOutput": [
+        "merged",
+        "mergeCommitSha",
+        "changedFiles",
+        "files",
+        "complete"
+      ]
+    },
+    {
+      "stepId": "S2",
+      "skillId": null,
+      "requiredSkill": "CF-LIVE-BUNDLE-DIFF-R1",
+      "status": "UNREGISTERED",
+      "dependsOn": [
+        "S1"
+      ],
+      "existingReference": "No reusable generic bundle inspector established; require exact public route served asset evidence, symbol match alone not DOM proof",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput"
+      ],
+      "discoveryReview": {
+        "date": "2026-12-16",
+        "decision": "UNREGISTERED_NO_REUSABLE_IMPLEMENTATION_FOUND",
+        "searched": [
+          {
+            "repo": "ansqhd5774-Choi/zgmini",
+            "commit": "44cbcfa1447472f6c2e5adf320d78f293465d443",
+            "scope": "complete tree path filter for bundle/asset/live check or verify; issue search live bundle and 번들 심볼",
+            "found": [
+              "scripts/ci-bundle-baseline-resolve.mjs",
+              "scripts/ci-bundle-size.mjs",
+              "tests/ci-bundle-baseline-resolve.test.mjs",
+              "tests/ci-bundle-size.test.mjs"
+            ],
+            "limitation": "CI bundle size and baseline tools are not proof of live route-served JS symbols; no full content search claimed"
+          },
+          {
+            "repo": "ansqhd5774-Choi/zgmini-pc-control",
+            "commit": "f16cedad09611818ffa262a8210c7405702f5a57",
+            "scope": "complete tree path filter and issue search",
+            "found": [
+              "tools/independent-cas-bundle-verifier.mjs"
+            ],
+            "limitation": "Controller source bundle verification is not public live JS verification"
+          }
+        ],
+        "requiredEvidence": [
+          "exact target route HTTP response",
+          "actual referenced JS asset URL and body digest",
+          "literal feature pattern observation and asset coverage",
+          "observation time and cache metadata where returned"
+        ],
+        "nonInference": "Absent literal can be minification, split/lazy chunk, or incomplete asset coverage; do not infer deployment mismatch or redeploy.",
+        "fallback": "Continue main task using existing approved route-specific live UI and W05 evidence independently; no invented bundle inspector or automatic execution. Do not repeat this discovery without new relevant evidence."
+      }
+    },
+    {
+      "stepId": "S3A",
+      "skillId": null,
+      "requiredSkill": "CF-W05-VERSION-PARITY-R1",
+      "status": "REGISTERED_CANDIDATE_DISABLED",
+      "dependsOn": [
+        "S2"
+      ],
+      "condition": "symbol absent or bundle identity unresolved",
+      "existingReference": "CF-W05-VERSION-PARITY-R1 is indexed CANDIDATE, not eligible for composition. #7821/#7838 STATE_UNKNOWN; #7839 source merge only. Structural MISMATCH is not attested parity mismatch; #7716 owns followup.",
+      "evidence": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7838#issuecomment-7773299420",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput"
+      ]
+    },
+    {
+      "stepId": "S3B",
+      "skillId": "UI-LIVE-DOM-CHECK-R1",
+      "status": "REGISTERED_VERIFIED_FIXED_SCOPE_ONLY",
+      "dependsOn": [
+        "S2"
+      ],
+      "condition": "symbol present AND target route is fixed home provider popup; otherwise no compatible registered UI checker",
+      "existingReference": "Exact historical fixed home provider popup script bytes and PC/mobile success verified. Other routes require separate validated existing test; cannot use this skill for sector detail or arbitrary DOM.",
+      "evidence": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/provider-health-regression-recovery-20261209.json",
+      "checkpoint": [
+        "stepId",
+        "skillId",
+        "status",
+        "keyOutput"
+      ],
+      "effectClass": "WRITE_LOCAL",
+      "keyOutput": [
+        "sourceSha256",
+        "results",
+        "artifacts"
+      ]
+    }
+  ],
+  "historicalCase": {
+    "issue": "https://github.com/ansqhd5774-Choi/zgmini/issues/2362",
+    "homeOnlyPr": 2364,
+    "detailRoutePr": 2366,
+    "detailMergeSha": "31d02514310f61b710b8dc45ba22f62418169be4",
+    "observedProblem": "Home component success did not prove detail route; stale browser tab cannot certify post-deploy DOM",
+    "scope": "Reference only, do not reopen, change or claim current status"
+  },
+  "decision": {
+    "missingSymbol": "Inspect exact route source and active build evidence; no automatic redeploy",
+    "presentSymbol": "Inspect fresh exact route DOM, data, interaction and viewport",
+    "unknown": "Preserve UNKNOWN; no source/deploy inference"
+  },
+  "resumeFrom": {
+    "policy": "Reconcile checkpoint identity, route, merge SHA, deployment and observation time before reuse; resume missing step only",
+    "transport": "At most one result re-read, no duplicate effect",
+    "input": "Correct route or SHA",
+    "logic": "Stop and isolate actual mismatch",
+    "policyBlocked": "No bypass"
+  },
+  "verification": {
+    "status": "DESIGN_ONLY",
+    "actualOperationalRuns": 0,
+    "parallelVerified": false,
+    "partialRecoveryVerified": false,
+    "metrics": null,
+    "missingSkills": [
+      "CF-LIVE-BUNDLE-DIFF-R1"
+    ],
+    "candidateSkills": [
+      "CF-W05-VERSION-PARITY-R1"
+    ],
+    "scopeLimitations": [
+      "UI-LIVE-DOM-CHECK-R1 only verified for fixed home provider popup; generic route coverage remains unverified."
+    ]
+  }
+}
