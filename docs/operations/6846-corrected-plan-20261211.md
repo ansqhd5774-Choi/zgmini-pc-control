@@ -284,3 +284,7 @@ The earlier `71 modules / 1,376 ledger entries` remains a historical monitor obs
 - Therefore no denominator conversion, 71→85 substitution, 1,325→1,376 reconciliation, or PASS promotion is justified. Keep A-grade at 1/5 until the exact monitor/original ledger source, scope/version, pagination and row identity can be recovered and compared.
 
 Next evidence must be a bounded read-only original source/ledger definition or an existing A receipt that explicitly exposes the denominator, page/window/cursor and unique row identity. No bulk A execution, new polling, or synthetic records.
+
+
+### Exact historic monitor snapshot (from the pre-R3-14 ledger)
+#6850 was recorded as current PASS **4/71**, prior-inclusive PASS **13/71**, observed **15/71**, and ledger **178 valid / 1,376 total** at the original observation. These are the exact values to reconcile, not a current inventory. The source result and row identity mapping remain unavailable. Do not infer that 1,198 rows are failures; excluded, absent, partial, stale and unobserved states have not been resolved.
