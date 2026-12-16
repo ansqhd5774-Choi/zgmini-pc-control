@@ -14,11 +14,12 @@
 | PC-SHARED-RESOURCE-OBSERVE-R1 | 공유 자원 상태 관측 | `shared-resource-release-readonly` | READ_ONLY | PROD_VERIFIED |
 | PC-CONTROLLER-AUDIT-R1 | Controller 운영 증거 조회 | `controller-operating-audit-readonly` | READ_ONLY | PROD_VERIFIED |
 | WR-CORE-RUNTIME-SOURCE-R1 | Core 실행 소스 관측 (092, 현행 지침상 Legacy 용도 제한) | `core-runtime-source-readonly` | READ_ONLY | PROD_VERIFIED |
-| PC-RUNNER-SMOKE-R1 | Runner 실행 경로 확인 | `runner-smoke` | READ_ONLY | CANDIDATE |
+| PC-RUNNER-SMOKE-R1 | Runner 실행 경로 확인 | `runner-smoke` | READ_ONLY | PROD_VERIFIED |
 
 - 검색: 작업 목적에 맞는 행을 찾고 JSON의 해당 항목과 원본 경로를 확인한다. 없으면 본업을 계속한다.
 - 실행: 기존 pc-job 계약 및 인증·CAS·Claim·자원 조건을 유지한다. 제출은 실제 성공이 아니다. 원본 요청의 결과를 회수하며 효과가 불명확할 때 재제출하지 않는다.
-- 검증: 9개 PROD_VERIFIED는 각각 실제 운영 성공의 정확한 실행 SHA 및 관측 범위에 한정한다. #7543은 제한된 프로세스 수·PID/PPID만, #7420은 서비스 1개·Task 16개 이름/상태만, #7560은 두 표본 관측만, #7574는 Watchdog·Supervisor 로컬 6 child 및 고정 원장 2개와 별도 파일 핀 2개만 입증한다. #7560은 자원 해제·승인 권한이 아니며 #7574는 GitHub Runner 연결/Drain 또는 전체 보호 상태 검증이 아니다. #7577 probe unavailable, #7387 감사 불완전, #7545/#7687 반환 INCOMPLETE 및 #7709 소스 병합 이력을 보존한다. 최신 설치본 호환은 UNKNOWN; 구형 Controller 설치·롤백을 지시하지 않는다. 나머지 2개 CANDIDATE. core-status의 private workspace stage 쓰기를 WRITE_LOCAL로 보수 분류했다. 병렬·멱등성은 확인 전 비허용으로 기록했다.
+- 검증: 10개 PROD_VERIFIED는 각각 실제 운영 성공의 정확한 실행 SHA 및 관측 범위에 한정한다. #7543은 제한된 프로세스 수·PID/PPID만, #7420은 서비스 1개·Task 16개 이름/상태만, #7560은 두 표본 관측만, #7574는 Watchdog·Supervisor 로컬 6 child 및 고정 원장 2개와 별도 파일 핀 2개만 입증한다. #7560은 자원 해제·승인 권한이 아니며 #7574는 GitHub Runner 연결/Drain 또는 전체 보호 상태 검증이 아니다. #7577 probe unavailable, #7387 감사 불완전, #7545/#7687 반환 INCOMPLETE 및 #7709 소스 병합 이력을 보존한다. 최신 설치본 호환은 UNKNOWN; 구형 Controller 설치·롤백을 지시하지 않는다. 나머지 1개 CANDIDATE. core-status의 private workspace stage 쓰기를 WRITE_LOCAL로 보수 분류했다. 병렬·멱등성은 확인 전 비허용으로 기록했다.
+- Runner smoke: #7243 독립 Watchdog A의 실행 성공 및 메모리 수치 반환만 입증. #7122 반환 누락과 #7123 병합 이력을 보존하며 GitHub Runner 전체 연결·CMD 실행 추적·현재 메모리 admission으로 확대하지 않는다.
 - 092 제한: #7561의 역사적 Native 관측 PASS와 현행 [GENERAL_CHAT_START](../docs/GENERAL_CHAT_START.md)의 실행 지침을 분리한다. 092를 Native Runtime 검증으로 제출하지 않는다. Native 지원 설치본의 `core-status` 및 불변 Core 운영 정본을 우선 적용한다. #7561의 3402개 manifest 검증 보고는 28개 반환 파일의 제한된 증거이며 전체 원격 파일 대조나 동일 cycle 게시 성공이 아니다.
 - 지침의 예시 CF/UI/WR/MON 스킬은 원본·실증 확인 후 등록하며 가상의 명령이나 증거를 만들지 않는다.
-- R2.0 1단계 기준: 11개 등록, 2개 색인 브랜치 작성; main 반영 0, PROD_VERIFIED 9 (정확한 역사적 실행 버전 한정), 독립 세션 재사용 실증 0/2. 2단계 운영 레시피 및 실측은 미완료.
+- R2.0 1단계 기준: 11개 등록, 2개 색인 브랜치 작성; main 반영 0, PROD_VERIFIED 10 (정확한 역사적 실행 버전 한정), 독립 세션 재사용 실증 0/2. 2단계 운영 레시피 및 실측은 미완료.
