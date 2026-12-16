@@ -195,3 +195,6 @@ import './w05-7716-fixed-drain-ledger.test.mjs';
 
 // #7735: blocked Drain archive plans never authorize writes.
 import './controller-7735-stage-archive-preflight.test.mjs';
+
+// #7735 original failed Stage source/approval hash is readonly.
+import './controller-7735-stage-content-readonly.test.mjs';
