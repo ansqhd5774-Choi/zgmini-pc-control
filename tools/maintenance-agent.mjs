@@ -734,25 +734,35 @@ function commentMarker(id,revision=0){return `<!-- zgmini-pc-maintenance-result:
 const receiptSuffix=entry=>entry?.continuation?.revision===1?'-continuation-1':'';
 // No new authority: the successor is a distinct, already authenticated Owner
 // request for the identical manifest. Only an untouched validation failure
-// with fresh clean/absent readbacks can qualify; unknown is never false.
+// or a cleanly resumed waitForDrain timeout with fresh clean/absent readbacks
+// can qualify; unknown is never false.
 export function verifiedUntouchedControllerSuccessor({previous,current,priorRequest,priorIssueNumber,priorFailureCode,manifest}={}){
- const clean=s=>s&&s.actualControllerSha===manifest?.installedSha&&s.controlSensitiveClean===true&&
+ const cleanBase=s=>s&&s.actualControllerSha===manifest?.installedSha&&s.controlSensitiveClean===true&&
   s.installLock?.held===false&&!s.installLock.recoveryRequired&&
   !['installedReadbackCode','ledgerReadbackCode','lockReadbackCode','artifactReadbackCode'].some(k=>s[k])&&
-  s.artifacts?.status==='OBSERVED'&&s.artifacts.backlog?.file==='ABSENT'&&
-  s.artifacts.lease?.directory==='ABSENT'&&
+  s.artifacts?.status==='OBSERVED'&&s.artifacts.lease?.directory==='ABSENT'&&
   ['backupRoot','stageRoot','snapshotRoot','stagedHost','originalHost','protectedBefore','previousHost']
    .every(k=>s.artifacts.artifacts?.[k]==='ABSENT');
  const l=previous?.ledger;
- return Boolean(clean(previous)&&clean(current)&&current.ledger===null&&
+ const common=Boolean(cleanBase(previous)&&cleanBase(current)&&
+  current.artifacts?.backlog?.file==='ABSENT'&&current.ledger===null&&
   l?.schema==='ZGMINI_PC_UPDATE_RESULT_V1'&&l.requestId===priorRequest?.requestId&&
   l.issueNumber===priorIssueNumber&&l.status==='BLOCKED'&&l.phase==='BLOCKED'&&
   typeof priorFailureCode==='string'&&/^[A-Z][A-Z0-9_]{1,99}$/.test(priorFailureCode)&&l.code===priorFailureCode&&
-  l.substate==='PREVALIDATION_UNTOUCHED_VERIFIED'&&l.failureOperation==='validate'&&
-  l.mutationStarted===false&&l.affectedScope==='REQUEST_ONLY'&&l.intakePaused===false&&
-  l.workflowEnabled===true&&l.installedShaBefore===manifest?.installedSha&&
+  l.intakePaused===false&&l.workflowEnabled===true&&l.installedShaBefore===manifest?.installedSha&&
   l.actualInstalledSha===manifest?.installedSha&&l.targetSha===manifest?.targetSha&&
   l.fingerprint===sha256(JSON.stringify({issue:priorRequest,manifest,targetSha:manifest.targetSha})));
+ if(!common)return false;
+ const untouchedValidation=previous.artifacts.backlog?.file==='ABSENT'&&
+  l.substate==='PREVALIDATION_UNTOUCHED_VERIFIED'&&l.failureOperation==='validate'&&
+  l.mutationStarted===false&&l.affectedScope==='REQUEST_ONLY';
+ const previousBacklogClean=previous.artifacts.backlog?.file==='ABSENT'||
+  (previous.artifacts.backlog?.file==='PRESENT'&&
+   (previous.artifacts.backlog.openWindows==null||previous.artifacts.backlog.openWindows===0));
+ const cleanDrainTimeout=previousBacklogClean&&
+  l.code==='DRAIN_WAIT_TIMEOUT'&&l.failureOperation==='waitForDrain'&&
+  l.mutationStarted===true&&l.affectedScope==='SHARED_INTAKE';
+ return untouchedValidation||cleanDrainTimeout;
 }
 // An exact Owner-approved continuation of a proven PRE_INSTALL rejection.
 // Unknown outcomes, journals, staging and active leases never qualify.
@@ -1585,6 +1595,25 @@ export function createMaintenanceAgent({
     catch{/* Reconcile a lost response; never retry the PC or blindly post. */}
     return {...outcome,feedback:present(await issueDetails(issue.number))?'VERIFIED':'COMMENT_OUTCOME_UNKNOWN'};
   }
+  const notifiedDuplicateIssues=new Set();
+  async function commentDuplicateSuppressedOnce(issue,request,original){
+    if(!Number.isSafeInteger(issue?.number)||issue.number<=0||!REQUEST_ID.test(request?.requestId??''))return;
+    const marker=`<!-- zgmini-pc-duplicate-suppressed:${issue.number}:${request.requestId} -->`;
+    if(notifiedDuplicateIssues.has(marker))return;
+    const originalIssue=Number.isSafeInteger(original?.issueNumber)&&original.issueNumber>0
+      ?String(original.issueNumber):'UNKNOWN';
+    const originalRequest=REQUEST_ID.test(original?.requestId??'')?original.requestId:'UNKNOWN';
+    const body=[marker,'STATUS: BLOCKED','CODE: DUPLICATE_EFFECT_SUPPRESSED',
+      `ORIGINAL_ISSUE: ${originalIssue}`,`ORIGINAL_REQUEST_ID: ${originalRequest}`,
+      'EXECUTION_STARTED: false','PC_OPERATIONAL_EFFECTS: 0'].join('\n');
+    const fresh=await issueDetails(issue.number);
+    if(!issueIsTrusted(fresh,{allowedActors,title:issue.title,label}))return;
+    const present=(fresh.comments??[]).some(c=>typeof c?.body==='string'&&c.body.includes(marker)&&
+      allowedActors.some(a=>a.toLowerCase()===String(c.author?.login??'').toLowerCase()));
+    if(present){notifiedDuplicateIssues.add(marker);return;}
+    await github(['issue','comment',String(issue.number),'--repo',repo,'--body',body]);
+    notifiedDuplicateIssues.add(marker);
+  }
   // Separate fixed recovery lane. This deliberately does not reuse the
   // original #2960 controller-update request or its durable request ledger.
   // Check the *structure* of the exact already approved installed recovery
@@ -2371,10 +2400,14 @@ export function createMaintenanceAgent({
     // before the first package/updater action. Never release by timeout.
     const effect=await claimControllerEffect(request,issue,approved,{continuationAuthorized:continuation!==null,
       ownerSuccessor:publicOwnerVerified&&issue.author.login===CONTROL_ACTOR,preflight});
-    if(!effect.created)return {status:"BLOCKED",code:"DUPLICATE_EFFECT_SUPPRESSED",
-      requestId:request.requestId,originalIssueNumber:effect.record.issueNumber,
-      originalRequestId:effect.record.requestId,executionStarted:false,
-      operationalWrites:0};
+    if(!effect.created){
+      try{await commentDuplicateSuppressedOnce(issue,request,effect.record);}
+      catch{/* Best-effort notice never alters DUPLICATE_EFFECT_SUPPRESSED or retries execution. */}
+      return {status:"BLOCKED",code:"DUPLICATE_EFFECT_SUPPRESSED",
+        requestId:request.requestId,originalIssueNumber:effect.record.issueNumber,
+        originalRequestId:effect.record.requestId,executionStarted:false,
+        operationalWrites:0};
+    }
     // Request values never choose a path or command. Only a pinned manifest is
     // stored under this trusted maintenance root for the separate updater.
     const packageFile=path.join(approvedDir,request.requestId+".json");
