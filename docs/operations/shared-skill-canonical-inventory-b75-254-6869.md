@@ -2333,3 +2333,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 404/1309.
 - [Batch454 상세 원장](./shared-skill-new-paths-batch454-6869.md).
 - ER1 one-shot admission, bundle validation, result recovery and historical publication adapters. Duplicate keys, write counters and remote readback limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch455
+
+- 전체 2604, MJS 2588, 비-MJS 16, Controller 412, Product 2192.
+- MJS 2588/3,485 = 74.26%, 잔여 897. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 412/1309.
+- [Batch455 상세 원장](./shared-skill-new-paths-batch455-6869.md).
+- Historical publication versions, scoped resume and forecast orchestration. Date/count validation and uncertain staging effects recorded. Tests executed 0.
