@@ -113,7 +113,7 @@ test('provider activity projection preserves only bounded public host and HTTP s
  assert.equal(normalized.value.hosts[0].host,'api.bls.gov');
  assert.deepEqual(normalized.value.hosts[0].lastRunStatuses,{'404':1,'200':1});
  assert.deepEqual(normalized.value.http,sample.http);
- assert.doesNotMatch(JSON.stringify(normalized),/DO_NOT_PUBLISH|requestUrl|private\\/path|secret=yes|commandLine/);
+ assert.doesNotMatch(JSON.stringify(normalized),/DO_NOT_PUBLISH|requestUrl|private|secret=yes|commandLine/);
 });
 test('provider projection rejects non-public hostnames and unregistered status/count keys',()=>{
  const out=projectTechnicalEvidence({hosts:[{host:'runner.internal',
