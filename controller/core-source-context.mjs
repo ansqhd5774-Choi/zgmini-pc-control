@@ -125,6 +125,15 @@ export function projectTechnicalEvidence(value){
       (pointer.endsWith('/historyMode')&&v==='STORED_DAILY_R65'))return v;
    missing.push(pointer);return undefined;
   }
+  // Exact local CNN current-feed fields needed by fear-greed-archive-status.
+  // Keep this scoped to one fixed evidence path; never broaden generic status,
+  // score, or storedAt disclosure for unrelated operations.
+  if(pointer==='/local/currentPublic/status')
+   return v==='verified'?v:(missing.push(pointer),undefined);
+  if(pointer==='/local/currentPublic/score')
+   return typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100?v:(missing.push(pointer),undefined);
+  if(pointer==='/local/currentPublic/storedAt')
+   return Number.isSafeInteger(v)&&v>0?v:(missing.push(pointer),undefined);
   // Explicitly expose only the bounded name/state fields of the fixed
   // service/task inventory. Generic identifiers and free-form strings remain
   // redacted; this lets the owner verify retired-task absence without exposing
@@ -142,6 +151,54 @@ export function projectTechnicalEvidence(value){
     :['Ready','Running','Disabled','Queued','Unknown'];
    return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
   }
+  // Process inventory names are a fixed executable allowlist, never arbitrary host strings.
+  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryIndexValid&&inventoryField==='name'&&['processCounts','processes'].includes(inventoryGroup)){
+   const allowed=['Runner.Listener.exe','Runner.Worker.exe','node.exe','wscript.exe','cscript.exe','powershell.exe','pwsh.exe','cmd.exe','conhost.exe','git.exe','gh.exe','python.exe','pythonw.exe','dism.exe','dismhost.exe','oscdimg.exe','wrangler.exe'];
+   return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
+  }
+  // Only the single fixed retired-task fingerprint is eligible for name/state disclosure.
+  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryIndexValid&&inventoryGroup==='taskFingerprints'&&inventoryField==='name')
+   return v==='ZGMINI-PC-GetMarketHistory-ETF'?v:(missing.push(pointer),undefined);
+  if(pointerParts.length===5&&pointerParts[1]==='snapshot'&&inventoryIndexValid&&inventoryGroup==='taskFingerprints'&&inventoryField==='state'){
+   const allowed=['Ready','Running','Disabled','Queued','Unknown'];
+   return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
+  }
+  // Provider activity is a fixed local JSONL projection. Preserve only validated
+  // public DNS hostnames, fixed response-code keys and bounded counters; never
+  // pass through URLs, paths, request payloads or arbitrary host labels.
+  const providerParts=pointer.split('/');
+  const providerIndexValid=/^[0-9]+$/.test(providerParts[2]??'');
+  const providerHost=v=>typeof v==='string'&&/^(?=.{4,180}$)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(v)&&
+   !/(?:^|\.)(?:localhost|local|internal|test|invalid)$/i.test(v)&&
+   !/^\d+(?:\.\d+){3}$/.test(v);
+  const providerCount=v=>Number.isSafeInteger(v)&&v>=0&&v<=1000000000;
+  const providerBuckets=['ok2xx','client4xx','server5xx','networkError','quotaGuard','other'];
+  const providerCodes=/^(?:[1-5][0-9]{2}|NETWORK_ERROR|PROVIDER_QUOTA_GUARD)$/;
+  if(providerParts.length===4&&providerParts[1]==='hosts'&&providerIndexValid&&providerParts[3]==='host')
+   return providerHost(v)?v:(missing.push(pointer),undefined);
+  if(providerParts.length===4&&providerParts[1]==='hosts'&&providerIndexValid&&providerParts[3]==='monitoringState'){
+   const allowed=['normal','failed','unknown'];
+   return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
+  }
+  if(providerParts.length===4&&providerParts[1]==='hosts'&&providerIndexValid&&providerParts[3]==='lastOutcome'){
+   const allowed=['success','failure','mixed'];
+   return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
+  }
+  if(providerParts.length===4&&providerParts[1]==='hosts'&&providerIndexValid&&providerParts[3]==='lastRunRequests')
+   return providerCount(v)?v:(missing.push(pointer),undefined);
+  if(providerParts.length===5&&providerParts[1]==='hosts'&&providerIndexValid&&
+     ['statusCounts','lastRunResponses'].includes(providerParts[3])){
+   return providerBuckets.includes(providerParts[4])&&providerCount(v)?v:(missing.push(pointer),undefined);
+  }
+  if(providerParts.length===5&&providerParts[1]==='hosts'&&providerIndexValid&&providerParts[3]==='lastRunStatuses'){
+   return providerCodes.test(providerParts[4])&&providerCount(v)?v:(missing.push(pointer),undefined);
+  }
+  if(providerParts.length===3&&providerParts[1]==='http'){
+   const allowed=['normal','failed','unknown','total'];
+   return allowed.includes(providerParts[2])&&providerCount(v)?v:(missing.push(pointer),undefined);
+  }
+  if(['/hostsReturned','/omittedHosts'].includes(pointer))
+   return providerCount(v)?v:(missing.push(pointer),undefined);
   if(typeof v==='boolean')return v;
   if(typeof v==='number'&&Number.isFinite(v)&&numericKey(key))return v;
   if(typeof v==='string'){
@@ -149,6 +206,11 @@ export function projectTechnicalEvidence(value){
    if(key==='markerPrefix'&&/^zgmini-operation-evidence:[1-9][0-9]*:[a-f0-9]{64}:$/.test(v))return v;
    if(/^(?:source|head|sourceHead|approvedConfigSource|checkpointSource)$/i.test(key)&&/^[a-f0-9]{40}$/.test(v))return v;
    if(hashKey(key)||key.includes('/')){if(/^(?:[a-f0-9]{40}|[a-f0-9]{64}|sha1:[a-f0-9]{40}|sha256:[a-f0-9]{64})$/.test(v))return v;if(hashKey(key)){missing.push(pointer);return undefined;}}
+   if(key==='stage'){
+    if(publicTechnicalCode(v))return v;
+    if(typeof v==='string'&&v.length<=100&&/^[a-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*(?::[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)?$/.test(v))return v;
+    missing.push(pointer);return undefined;
+   }
    if(enumKey(key)){const code=publicTechnicalCode(v);if(code)return code;missing.push(pointer);return undefined;}
    if(identifierKey(key)&&v.length<=160&&/^[A-Za-z0-9][A-Za-z0-9_./-]*$/.test(v)&&!v.includes('..'))return v;
    if(pathKey(key)&&relative(v))return v;
