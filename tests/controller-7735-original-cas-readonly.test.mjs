@@ -86,7 +86,7 @@ function fixture(){
 test('fixed original CAS probe matches approved package, request/effect claim, Backlog proof and installed Host',()=>{
  const f=fixture();
  const result=inspect7735OriginalCasReadonly({readBytes:f.readBytes,backlogContent:f.backlogContent});
- assert.equal(result.status,'OBSERVED');
+ assert.equal(result.status,'OBSERVED',JSON.stringify(result));
  assert.equal(result.code,'ORIGINAL_B_EFFECT_AND_BACKLOG_BYTES_READONLY_VERIFIED');
  assert.equal(result.approvedPackage.status,'MATCHED');
  assert.equal(result.approvedPackage.allowFileCount,3);
