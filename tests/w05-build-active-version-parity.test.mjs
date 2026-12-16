@@ -36,3 +36,59 @@ test('reject truncated and duplicate check-run lists',()=>{
  assert.equal(normalizeW05CloudflareChecks({expectedSha:sha,checkResponse:{total_count:2,check_runs:raw.check_runs}}).length,0);
  assert.equal(normalizeW05CloudflareChecks({expectedSha:sha,checkResponse:{total_count:2,check_runs:[...raw.check_runs,...raw.check_runs]}}).length,0);
 });
+
+
+import {observeW05BuildActiveCandidate} from '../controller/w05-build-active-version-parity.mjs';
+test('fixed Github GET + injected Cloudflare readonly report yields candidate only',async()=>{
+ const calls=[];
+ const result=await observeW05BuildActiveCandidate({expectedSha:sha,
+  githubFetch:async(url,options)=>{
+   calls.push({url,method:options.method,redirect:options.redirect});
+   return {status:200,json:async()=>raw};
+  },
+  cloudflareRead:async()=>active
+ });
+ assert.deepEqual(result,{status:'MATCH',reason:'STRUCTURAL_CANDIDATE_ONLY'});
+ assert.deepEqual(calls,[{url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini/commits/'+sha+'/check-runs?per_page=100',
+  method:'GET',redirect:'error'}]);
+ assert.doesNotMatch(JSON.stringify(result),new RegExp(one));
+});
+test('failed Check response never calls Cloudflare and cannot claim MATCH',async()=>{
+ let called=0;
+ const result=await observeW05BuildActiveCandidate({expectedSha:sha,
+  githubFetch:async()=>({status:403,json:async()=>raw}),
+  cloudflareRead:async()=>{called++;return active;}
+ });
+ assert.deepEqual(result,{status:'UNKNOWN',reason:'CHECK_HTTP_UNVERIFIED'});
+ assert.equal(called,0);
+});
+test('rejects incomplete Github data before any Cloudflare call',async()=>{
+ let called=0;
+ const result=await observeW05BuildActiveCandidate({expectedSha:sha,
+  githubFetch:async()=>({status:200,json:async()=>({total_count:2,check_runs:raw.check_runs})}),
+  cloudflareRead:async()=>{called++;return active;}
+ });
+ assert.equal(result.status,'UNKNOWN');
+ assert.equal(called,0);
+});
+test('Github transport failure is bounded UNKNOWN',async()=>{
+ const result=await observeW05BuildActiveCandidate({expectedSha:sha,
+  githubFetch:async()=>{throw Error('transport');},
+  cloudflareRead:async()=>active
+ });
+ assert.equal(result.status,'UNKNOWN');
+});
+test('Cloudflare reader failure is bounded UNKNOWN',async()=>{
+ const result=await observeW05BuildActiveCandidate({expectedSha:sha,
+  githubFetch:async()=>({status:200,json:async()=>raw}),
+  cloudflareRead:async()=>{throw Error('cloudflare');}
+ });
+ assert.deepEqual(result,{status:'UNKNOWN',reason:'CLOUDFLARE_READ_UNVERIFIED'});
+});
+test('untrusted SHA and absent readers never perform requests',async()=>{
+ let called=0;
+ const reader=async()=>{called++;return active;};
+ assert.equal((await observeW05BuildActiveCandidate({expectedSha:'bad',githubFetch:reader,cloudflareRead:reader})).status,'UNKNOWN');
+ assert.equal((await observeW05BuildActiveCandidate({expectedSha:sha,githubFetch:reader,cloudflareRead:null})).status,'UNKNOWN');
+ assert.equal(called,0);
+});
