@@ -40,3 +40,16 @@
 | 7. 운영 PC 독립 B 설치 및 실측 비교 | PENDING | 별도 정규 설치·readback; 무단 배포 금지 |
 
 **현재 판정:** #2335 100% 완료 유지. #7716은 증거 강화 별도 과제이며, 실제 source code/CI/PC 실측 PASS를 아직 주장하지 않음.
+
+
+## 2026-12-16 후속 검증 — 정확 PR HEAD/기술 계약 재확인
+
+- Draft [PR #7718](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7718) 정확 HEAD `1685d72dead771e90897130e67820619141b874d`의 `pull_request` GitHub Actions 3개 **completed/success**:
+  - [Development lifecycle advisory](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49742031576)
+  - [Intake focused regression](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49742031884)
+  - [ZGMINI Agent Handoff PR Evidence CI](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/49742031937)
+- `main...branch` 조회: branch ahead 3 commits, behind 1 commit. 변경 파일 **3개 추가만**: 격리 비교 후보 모듈, 해당 테스트, 본 원장. 기존 설치된 W05, 공개 projection, 운영 설정을 수정하지 않음.
+- GitHub 공식 REST Check Run 스키마는 `head_sha`, `name`, `app`, `status`, `conclusion`, `output.title/summary/text` 등을 제공하나 **보편적인 versionIds 필드는 없음**. Cloudflare 공식 Git integration 문서는 Check의 Details에서 Build ID와 Worker Script를 확인한다고 안내하며, Build ID를 Worker Version ID로 간주해서는 안 됨. 실제 해당 Cloudflare Check의 신뢰된 Version 필드/형식은 아직 조회 증명되지 않음.
+- 따라서 후보 `compareW05BuildActiveCandidate`의 `checkRuns[].versionIds`는 **현재 테스트 fixture용 계약**이다. 신뢰된 API 추출·인증이 연결되지 않았고, `MATCH`도 `STRUCTURAL_CANDIDATE_ONLY`이므로 운영 PASS로 사용 금지.
+- 현재 단계 상태: 1~4 DONE / 5 PARTIAL(공식 스키마·기존 API 활용 코드 조사, 정확 Cloudflare Check Version provenance 미검증) / 6 PARTIAL(격리 함수·테스트·PR CI 3 PASS, 실제 인증 연결 없음) / 7 NOT_STARTED(운영 설치·실측 없음).
+- 재개 조건: 신뢰된 Check Run에서 정확 SHA+발행 App+유일한 Worker Version ID를 어떤 필드로 받는지 검증. Check 출력의 Build ID만 존재하면 `UNKNOWN`으로 중단. 인증·CAS·비밀정보 보호를 우회하지 않고, #2335 완료와 분리 유지.
