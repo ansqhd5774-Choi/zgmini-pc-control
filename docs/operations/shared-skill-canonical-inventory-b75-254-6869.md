@@ -2933,3 +2933,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1004/1309.
 - [Batch529 상세 원장](./shared-skill-new-paths-batch529-6869.md).
 - W04 repair preview, memory recheck, selective Controller pin and private evidence fixtures. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch530
+
+- 전체 3204, MJS 3188, 비-MJS 16, Controller 1012, Product 2192.
+- MJS 3188/3,485 = 91.48%, 잔여 297. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1012/1309.
+- [Batch530 상세 원장](./shared-skill-new-paths-batch530-6869.md).
+- W04 minimal overlay, historical source CI, conditional source approval, R54 public/stored readback and lineage fixtures. Prior import findings retained; tests executed 0.
