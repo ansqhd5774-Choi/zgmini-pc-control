@@ -473,6 +473,7 @@ function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecord
    const installedSame=installedControllerVerified(recovery);
    const workflow=workflowState();
    return {
+    originalArtifacts:recovery.artifacts,
     originalStageAbsent:!fs.existsSync(STAGE),
     originalBackupRootAbsent:!fs.existsSync(BACKUP),
     originalBacklogAbsent:!fs.existsSync(BACKLOG),
@@ -512,17 +513,23 @@ function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecord
    const cas=inspect7735OriginalCasReadonly({backlogContent:archived.backlog});
    const casSame=exactCas(cas,approval);
    const protectionSame=JSON.stringify(verifiedProtectedSnapshot())===initialProtection;
-   return fixedPathsAbsent()&&!fs.existsSync(BACKUP)&&
-    recovery.actualControllerSha===BEFORE&&
-    installedControllerVerified(recovery)&&protectionSame&&
-    digest(Buffer.from(JSON.stringify(recovery.ledger??null)))===originalLedgerDigest&&
-    casSame&&cas.requestLedger?.sha256===approval.originalRequestLedgerSha256&&
-    cas.effectClaim?.sha256===approval.originalEffectClaimSha256&&
-    cas.effectClaim?.effectKeySha256===approval.originalEffectKeySha256&&
-    cas.successor?.requestLedger==='ABSENT'&&cas.successor?.effectClaim==='ABSENT'&&
-    archived.stage.treeSha256===pinned.stageTree&&
-    archived.stage.hostSha256===pinned.stageHost&&
-    archived.backlog.backlogSha256===pinned.backlog&&workflowState()==='active';
+   const ledgerSame=digest(Buffer.from(JSON.stringify(recovery.ledger??null)))===originalLedgerDigest;
+   const installedSame=installedControllerVerified(recovery)&&recovery.actualControllerSha===BEFORE;
+   const workflow=workflowState();
+   return {
+    originalArtifacts:recovery.artifacts,
+    installLeaseAbsent:maintenanceLockStatus(MAINT,'controller-install').held===false,
+    installedControllerUnchanged:installedSame,
+    protectedStateUnchanged:protectionSame,
+    originalLedgerUnchanged:ledgerSame&&casSame&&
+     cas.requestLedger?.sha256===approval.originalRequestLedgerSha256,
+    effectClaimUnchanged:casSame&&cas.effectClaim?.sha256===approval.originalEffectClaimSha256&&
+     cas.effectClaim?.effectKeySha256===approval.originalEffectKeySha256,
+    archivedStageAndHostVerified:archived.stage.treeSha256===pinned.stageTree&&
+     archived.stage.hostSha256===pinned.stageHost,
+    archivedBacklogVerified:archived.backlog.backlogSha256===pinned.backlog,
+    intakeActive:workflow==='active'
+   };
   }
  };
  return {ports,effects};
