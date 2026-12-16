@@ -3189,3 +3189,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1260/1309.
 - [Batch561 상세 원장](./shared-skill-new-paths-batch561-6869.md).
 - Writer preview transport, Task evidence/receiver tests and incident 1063 admission/approval. Preview upload ACK is not remote byte readback. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch562
+
+- 전체 3460, MJS 3444, 비-MJS 16, Controller 1268, Product 2192.
+- MJS 3444/3,485 = 98.82%, 잔여 41. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1268/1309.
+- [Batch562 상세 원장](./shared-skill-new-paths-batch562-6869.md).
+- Incident 1063 recovery core/lock/report/Windows and release journal/worktree. Prior findings retained; tests executed 0.
