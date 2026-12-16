@@ -20,7 +20,7 @@
   "controllerOnlyInstall": true,
   "selectiveSource": {
     "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
-    "branch": "codex/7716-live-build-source-selective-b-20261217",
+    "branch": "codex/7716-w05-live-build-target-20261217",
     "mainSha": "61f9ca903cbd10228dc558207756e37f2ba6ecbd",
     "customPaths": [
       "controller/w05-active-build-source-candidate.mjs",
