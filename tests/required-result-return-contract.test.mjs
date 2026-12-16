@@ -180,3 +180,20 @@ test('Controller PC Job projection retains bounded Writer stages and redacts arb
  assert.ok(out.returnContract.missingFields.includes('/failures/2/stage'));
  assert.equal(JSON.stringify(out).includes('private response body'),false);
 });
+
+test('fear-greed archive currentPublic projection preserves only bounded status, score and storedAt fields',()=>{
+ const sample={status:'PASS',local:{status:'READ',currentPublic:{
+  status:'verified',score:24.8,observedAt:'2026-12-16T09:16:16.000Z',storedAt:1797412576000
+ }}};
+ const out=projectTechnicalEvidence(sample);
+ assert.deepEqual(out.value.local.currentPublic,sample.local.currentPublic);
+ assert.equal(out.returnContract.status,'COMPLETE');
+ const bad=projectTechnicalEvidence({local:{currentPublic:{
+  status:'private-status',score:100.1,observedAt:'2026-12-16T09:16:16.000Z',storedAt:'not-a-timestamp'
+ }}});
+ assert.deepEqual(bad.value.local.currentPublic,{observedAt:'2026-12-16T09:16:16.000Z'});
+ assert.equal(bad.returnContract.status,'INCOMPLETE');
+ assert.deepEqual(bad.returnContract.missingFields,[
+  '/local/currentPublic/status','/local/currentPublic/score','/local/currentPublic/storedAt'
+ ]);
+});
