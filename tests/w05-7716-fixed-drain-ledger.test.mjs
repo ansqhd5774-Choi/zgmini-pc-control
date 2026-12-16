@@ -1,4 +1,5 @@
 import test from 'node:test';
+import './controller-7735-original-cas-readonly.test.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {project7716DrainLedgerReadonly,inspect7716DrainLedgerReadonly,project7716RecoveryArtifactsReadonly} from '../tools/pc-process-inventory-readonly.mjs';
