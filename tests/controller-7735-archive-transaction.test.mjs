@@ -41,10 +41,11 @@ function snapshot(){
    originalStageHostDigest:digests.stageHost,
    originalManifestSha256:digests.originalManifest}};
 }
-function ports(sample=()=>snapshot()){
- const calls=[];
- return {calls,observe:async()=>{calls.push('observe');return sample();},
+function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=true;return x;}){
+ const calls=[];let seen=0;
+ return {calls,observe:async()=>{calls.push('observe');return sample(++seen);},
   acquire:async()=>{calls.push('acquire');},
+  assertOwned:async()=>{calls.push('assertOwned');return true;},
   journal:async step=>{calls.push('journal:'+step);},
   archiveStage:async()=>{calls.push('archiveStage');return {
    sourceAbsent:true,archiveByteVerified:true,
@@ -85,7 +86,7 @@ test('an injected Owner adapter can only progress through journal and two CAS re
  assert.equal(out.status,'PASS');
  assert.equal(out.effectClaimRemoved,false);
  assert.equal(out.controllerInstalled,false);
- assert.deepEqual(p.calls,['observe','acquire','observe','journal:PREPARED',
+ assert.deepEqual(p.calls,['observe','acquire','assertOwned','observe','journal:PREPARED',
   'archiveStage','journal:STAGE_ARCHIVED','archiveBacklog',
   'journal:BACKLOG_ARCHIVED','verifyPost','journal:COMPLETE',
   'release:false']);
@@ -105,10 +106,10 @@ test('pre-lock drift rejects before any acquisition',async()=>{
 });
 test('post-lock drift releases lock with no staging',async()=>{
  let n=0;
- const p=ports(()=>{n++;const s=snapshot();if(n===2)s.runner.originalOwnerAlive=true;return s;});
+ const p=ports(()=>{n++;const s=snapshot();if(n===2){s.runner.originalOwnerAlive=true;s.local.installLockHeld=true;}return s;});
  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
   /ARCHIVE_POSTLOCK_CAS_CHANGED/);
- assert.deepEqual(p.calls,['observe','acquire','observe','release:false']);
+ assert.deepEqual(p.calls,['observe','acquire','assertOwned','observe','release:false']);
 });
 test('stage failure preserves lock and does not attempt backlog mutation',async()=>{
  const p=ports();p.archiveStage=async()=>{p.calls.push('archiveStage');return {
@@ -140,4 +141,21 @@ test('unexpected adapter error never leaks secret',async()=>{
  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
   /ARCHIVE_UNVERIFIED/);
  assert.ok(p.calls.includes('release:true'));
+});
+
+test('foreign or missing owner lock fails before any staging',async()=>{
+ for(const proof of [false,null]){
+  const p=ports();p.assertOwned=async()=>{p.calls.push('assertOwned');return proof;};
+  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+   /ARCHIVE_OWNER_LOCK_UNVERIFIED/);
+  assert.ok(!p.calls.includes('archiveStage'));
+  assert.ok(p.calls.includes('release:false'));
+ }
+});
+test('post-acquisition lock MUST be observable as held',async()=>{
+ const p=ports(()=>snapshot());
+ await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+  /ARCHIVE_POSTLOCK_OWNER_READBACK_UNVERIFIED/);
+ assert.ok(!p.calls.includes('journal:PREPARED'));
+ assert.ok(p.calls.includes('release:false'));
 });
