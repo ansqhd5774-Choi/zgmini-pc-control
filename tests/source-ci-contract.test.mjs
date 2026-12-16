@@ -213,3 +213,7 @@ import './controller-7735-fixed-archive-io.test.mjs';
 
 // #7735 independent desktop Owner admission, reserved CAS and durable ordered journal.
 import './controller-7735-owner-reservation.test.mjs';
+
+// #7735 fixed Windows Desktop Owner archive executor: fixed source, archive and
+// journal adapters remain fail-closed outside the authenticated Owner session.
+import './controller-7735-owner-archive-executor.test.mjs';
