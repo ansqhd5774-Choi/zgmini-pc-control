@@ -83,6 +83,8 @@ export async function admitPublicQfrPublication({environment=process.env,githubG
   const bytes=Buffer.from(found.content.replace(/\\s/g,''),'base64');
   const validated=validatePublicationApproval(request,bytes);
   const approval=validated.approval;
+  if(request.operation==='census-qfr-margin-once'&&!approval.qfrSource)
+    throw Error('PUBLICATION_QFR_SOURCE_PIN_REQUIRED');
   if(approval.approval.issueNumber===event.issue.number)
     throw Error('PUBLICATION_SELF_APPROVAL_NOT_ALLOWED');
   const approvalIssue=await githubGet(`issues/${approval.approval.issueNumber}`);
