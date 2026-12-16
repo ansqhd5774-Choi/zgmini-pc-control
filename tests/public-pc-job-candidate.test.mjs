@@ -380,3 +380,10 @@ test('hosted contract denial identifies the exact rejected condition without cha
 });
 
 test('title mismatch is a precise fixed reason without leaking a supplied title',()=>{const x=good();x.event.issue.title='#1883 private-title-do-not-print';const r=assessPublicPcJobCandidate(x);assert.equal(r.code,'PUBLIC_PC_JOB_ISSUE_IDENTITY_DENIED');assert.equal(r.contractReason,'TITLE_MISMATCH');assert.equal(r.executionAuthorized,false);assert.doesNotMatch(JSON.stringify(r),/private-title/);});
+
+ test('installed isolated Cline A shape is source-only candidate; malformed variants denied',()=>{
+ const q={...request(),requestId:'cline-iso-recipe-test',operation:'cline-development-isolated-verify',sourceBranch:'fix/recipe-test',allowedFiles:['lib/example.mjs'],testFiles:['tests/example.test.mjs'],proposal:{schema:'ZGMINI_CLINE_PATCH_V2',requestId:'cline-iso-recipe-test',sourceSha:'a'.repeat(40),changes:[{path:'lib/example.mjs',beforeSha256:'b'.repeat(64),edits:[{oldText:'a',newText:'b'}]}]}};
+ const x=good();x.event.issue.body=JSON.stringify(q);const yes=assessPublicPcJobCandidate(x);assert.equal(yes.status,'CANDIDATE_ONLY');assert.equal(yes.executionAuthorized,false);assert.equal(yes.selfHostedAuthorized,false);assert.equal(yes.controllerBAuthorized,false);assert.equal(yes.operationalWrites,0);
+ for(const change of [p=>delete p.proposal,p=>p.extra=true,p=>p.sourceBranch='main',p=>p.testFiles=['tools/example.mjs'],p=>p.proposal.requestId='other-id',p=>p.sourceRepository='other/repo',p=>p.operation='controller-update']){const p=structuredClone(q);change(p);const bad=good();bad.event.issue.body=JSON.stringify(p);deny(bad,'PUBLIC_PC_JOB_CONTRACT_DENIED');}
+ const foreign=structuredClone(x);foreign.event.sender.id=9;deny(foreign,'PUBLIC_PC_JOB_ISSUE_IDENTITY_DENIED');
+ });
