@@ -127,3 +127,25 @@
 ## 2026-12-16 Native-mode classification decision
 - The current Controller is Native-mode. #7649 Legacy-only proof returned the expected missing nested invocation evidence; #7651 independently verified Native selected/active/completed lineage.
 - Do not change producer/consumer schemas merely to fabricate a Legacy receipt in Native mode. Current Native monitoring uses core-status. Historical Legacy receipt acceptance remains a separate gate.
+
+
+## 2026-12-16 — Archive / R38 next actionable evidence
+
+### Archive #6876
+- [x] Recheck current Controller Main and installed baseline after #7642.
+- [x] Compare historic R3/R8 branches and PR #7166 against current Main.
+- [x] Mark old R3/R8 selective overlays and PR #7166 as stale; no merge/replay/install.
+- [ ] Receive the exact Owner-PC TEMP result for a freshly pinned candidate based on the current installed Controller SHA. The previous R3 packet is tied to an obsolete preimage and cannot be used.
+- [ ] Only after current-preimage TEMP verification, exact-head CI and source/pin parity are complete, reconsider a selective install. Any B requires its own manifest/approval, queue preflight and explicit effect scope.
+- [ ] After any approved deployment, independently verify actual SHA/postcheck and only then test Archive/Native invocation binding and natural execution. No Archive retirement without history/publication preservation proof.
+
+### R38 #2269
+- [x] Revalidate immutable packet Blob `78c6284a04ed8d50816e5bae573ecd68e398cfe0` and perform static read-only-scope inspection.
+- [x] Recheck R38 branch against current Main: 5 ahead / 50 behind. Do not bulk sync the 50 unrelated Main commits.
+- [ ] Owner-PC run the pinned packet from branch `fix/2269-earnings-r38-native-compatibility-20261212` after locally verifying the exact Blob.
+- [ ] Set `$env:ZGMINI_PC_HOME='E:\ZGmini\data\pc-writer'` for the Native runtime path.
+- [ ] Capture complete JSON/stdout including config summary, all three sidecar filenames/SHA256/size/mtime, R22 lock metadata, and recent Core/dispatch evidence. Use `-IncludeSource` only for the three sidecar source bodies; redact secrets before posting.
+- [ ] Reconcile exact R20/R21/R22 source bytes against manifest/pin, R21 append/readback, R22 lock owner/staleness and R23 receipt lineage before choosing any code change.
+- [ ] No source branch rebase, collector, forced SEC scan, Task/schedule, sidecar install, DB/D1/provider or production-data change until evidence and effect approval.
+
+**Current external dependency:** Owner-PC must return the immutable read-only packet output. GitHub-hosted CI or old source fixtures cannot replace installed-PC inventory.
