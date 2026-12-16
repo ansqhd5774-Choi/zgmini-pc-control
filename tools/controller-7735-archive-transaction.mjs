@@ -11,8 +11,8 @@ const fail=code=>Object.assign(Error(code),{code});
 const need=(condition,code)=>{if(!condition)throw fail(code);};
 const bounded=e=>CODE.test(e?.code??'')?e.code:'ARCHIVE_UNVERIFIED';
 
-export function prepare7735ArchivePlan(snapshot){
- const gate=assess7735ArchivePreflight(snapshot);
+export function prepare7735ArchivePlan(snapshot,{ownerLockVerified=false}={}){
+ const gate=assess7735ArchivePreflight(snapshot,{ownerLockVerified});
  if(gate.status!=='EVIDENCE_READY')
   return Object.freeze({schema:'ZGMINI_7735_ARCHIVE_TRANSACTION_PLAN_V1',
    status:'BLOCKED',code:CODE.test(gate.code)?gate.code:'ARCHIVE_INPUT_UNVERIFIED',
@@ -64,8 +64,7 @@ export async function coordinate7735ArchivePlan(plan,ports={}){
   need(lockedSnapshot?.local?.installLockHeld===true&&
    lockedSnapshot?.local?.installLockRecoveryRequired===false,
    'ARCHIVE_POSTLOCK_OWNER_READBACK_UNVERIFIED');
-  const locked=prepare7735ArchivePlan({...lockedSnapshot,
-   local:{...lockedSnapshot.local,installLockHeld:false}});
+  const locked=prepare7735ArchivePlan(lockedSnapshot,{ownerLockVerified:true});
   need(locked.status==='EVIDENCE_READY'&&
    JSON.stringify(locked.pinned)===JSON.stringify(plan.pinned),
    'ARCHIVE_POSTLOCK_CAS_CHANGED');
