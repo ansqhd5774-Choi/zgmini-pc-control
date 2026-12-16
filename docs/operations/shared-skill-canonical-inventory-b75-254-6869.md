@@ -2429,3 +2429,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 500/1309.
 - [Batch466 상세 원장](./shared-skill-new-paths-batch466-6869.md).
 - Patch and import preflight, diagnostic projection, lock/claim and Git overlay. Scratch binding, ref CAS and fixture cleanup limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch467
+
+- 전체 2700, MJS 2684, 비-MJS 16, Controller 508, Product 2192.
+- MJS 2684/3,485 = 77.02%, 잔여 801. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 508/1309.
+- [Batch467 상세 원장](./shared-skill-new-paths-batch467-6869.md).
+- Git fixture, Windows probe, Task XML, install orchestration and result upload. Regex scope, fixture cleanup and mock/authority limitations recorded. Tests executed 0.
