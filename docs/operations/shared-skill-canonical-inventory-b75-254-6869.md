@@ -3213,3 +3213,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 1284/1309.
 - [Batch564 상세 원장](./shared-skill-new-paths-batch564-6869.md).
 - All eight are full-source test fixtures: R2 approval deltas, W01 two-branch preview, W04 BED/ETA538/R54 scope. Prior findings retained; tests executed 0.
+
+## 최신 집계 — Batch565
+
+- 전체 3484, MJS 3468, 비-MJS 16, Controller 1292, Product 2192.
+- MJS 3468/3,485 = 99.51%, 잔여 17. 신규 8개, 중복 0, source SHA and content equality 8/8.
+- Product 2176/2176, Controller 1292/1309.
+- [Batch565 상세 원장](./shared-skill-new-paths-batch565-6869.md).
+- W04/W06 approval and quota fixtures, Windows adapter and guards. Prior findings retained; tests executed 0.
