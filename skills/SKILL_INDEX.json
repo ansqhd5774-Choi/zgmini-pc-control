@@ -1739,6 +1739,87 @@
         "typicalNext": [],
         "replaces": null
       }
+    },
+    {
+      "id": "UI-LIVE-DOM-CHECK-R1",
+      "name": "운영 홈 공급자 상태 팝업 PC·모바일 검증",
+      "category": "UI",
+      "purpose": "기존 고정 홈 공급자 상태 팝업의 실제 공개 API와 DOM, pointer/touch 조작, 넘침을 대조",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini",
+        "path": "tests/functional-provider-production-ui-readonly.mjs",
+        "entry": "standalone Playwright script",
+        "commit": "39ee397f725a2f7e729efcf22624fed114365e9f"
+      },
+      "effectClass": "WRITE_LOCAL",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "route": "fixed https://zgmini.kr/",
+        "viewports": "fixed 1440x900 and 390x844",
+        "expectedFeature": "fixed provider health popup, not arbitrary route or selectors"
+      },
+      "outputs": {
+        "sourceSha256": "64hex",
+        "results": "viewport,interaction,checkedAt,status,response,popup,overflow",
+        "artifacts": "local screenshots and result.json"
+      },
+      "runCommand": "node tests/functional-provider-production-ui-readonly.mjs (existing compatible authorized local environment only; historical pin is evidence not deployment instruction)",
+      "constraints": {
+        "timeoutSec": null,
+        "githubApiCalls": 0,
+        "dependencies": [
+          "existing Node.js and Playwright/browser environment"
+        ],
+        "sourceBlob": "ebe8de066ec6ff9d4e8f2d8b3bbd3dd9200f9c5f",
+        "scope": "WRITE_LOCAL because screenshots and result JSON are written. No provider collection or production data writes. Fixed home popup only; not sector detail, arbitrary DOM checker, or bundle/version proof. Current script compatibility and environment availability unverified. Do not provision new browser or bypass existing policy."
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "LOGIC_OR_ENV_ERROR",
+          "POLICY_BLOCKED"
+        ],
+        "fallback": "Preserve failure screenshot and exact stage; inspect actual API/DOM mismatch under existing route. No repeated browser launch or redeployment merely for failure."
+      },
+      "verification": {
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/provider-health-regression-recovery-20261209.json",
+        "evidenceNote": "Historical real production PC/mobile popup PASS. Exact historical script SHA256 independently recomputed from fetched UTF-8 source; matches recorded digest. Summary receipt does not include full raw API body or independently establish Worker build identity.",
+        "historicalReview": {
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_SCRIPT_BYTES",
+          "actualExecutionSha": "39ee397f725a2f7e729efcf22624fed114365e9f",
+          "registeredSourceCompatibility": "EXACT_SCRIPT_BYTES_AT_PIN_NOT_WHOLE_CHECKOUT_IDENTITY",
+          "scriptSha256": "8af596b1bf5af9376eab077c30ae3da2b68c46dcad935b24557387ba043c1cd8",
+          "receiptBlob": "7e139ef450ace6d15ecdf16dfd766fce77060eef",
+          "viewportResults": [
+            {
+              "width": 1440,
+              "height": 900,
+              "checkedAt": "2026-12-08T22:08:39.167Z",
+              "interaction": "MOUSE_HOVER_OPEN_ESCAPE_CLOSE",
+              "status": "PASS",
+              "overflow": false
+            },
+            {
+              "width": 390,
+              "height": 844,
+              "checkedAt": "2026-12-08T22:08:41.418Z",
+              "interaction": "FIRST_TOUCH_OPEN_SECOND_TOUCH_CLOSE",
+              "status": "PASS",
+              "overflow": false
+            }
+          ],
+          "activeWorkerVersion": "UNVERIFIED"
+        }
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
     }
   ]
 }
