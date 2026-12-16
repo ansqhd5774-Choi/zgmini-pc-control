@@ -244,3 +244,32 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 - The change remains source/test only. No Owner archive filesystem adapter, archive authorization, Stage/Backlog move, claim/lease mutation, Controller install, Task, Runner or production effect was added.
 
 **Integrated score remains 20/35 = 57.1%; no operational G5 changed.**
+
+## R3-14 — 2026-12-17 KST: shared Controller recovery completion and current boundaries
+
+This update supersedes only the stale shared-intake recovery blockers in R3-13. Earlier execution records and evidence remain historical and unchanged.
+
+### Shared Controller recovery: resolved for the successor installation
+- The original #7726 request remains a preserved terminal `BLOCKED / DRAIN_WAIT_TIMEOUT` record; it was not replayed. The intervening #7735 Owner-archive workaround/source-only path was not used to move or delete Stage/Backlog files.
+- PR #7802 merged the narrow `verifiedUntouchedControllerSuccessor` correction: when the original waitForDrain request timed out before backup/transition, intake was restored, only pre-staging artifacts and a closed Backlog remained, and the real backup/transition/lease artifacts were absent, a normal successor could proceed. This removes the stale “must archive Stage/Backlog first” blocker; it does not weaken the six-seat drain or authorize unrelated file movement.
+- The successor maintenance request #7807 (`pc-update-77160000-0000-4000-8000-202612160004`) completed `SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`, target=actual Controller SHA `32ffa23f39c49a369be5e2569b01229cb75264b7`, protected state unchanged, Workflow enabled and report upload verified. The read-only postcheck #7813 returned `PASS / CORE_READONLY_DIAGNOSIS`; duplicate seat reuse is not a second execution. The source receiver fixes #7732/#7802/#7805/#7808 and receiver update #7809 were applied as recorded in #7735.
+- Therefore #7726/#7731 shared recovery is no longer a blocker to independent follow-on work. Do not repeat Owner `--prepare`, recreate the archive workaround, replay #7726/#7731, or resubmit #7807.
+
+### Exact current Controller projection boundary
+- Current installed Controller execution SHA recorded by #7807/#7813: `32ffa23f39c49a369be5e2569b01229cb75264b7`.
+- Git tree comparison for `controller/core-source-context.mjs`: installed-commit tree blob `5186a74c6724f77833c4fcc65e623eacfbd88604`; current Main blob `80246875a7d5236eca60672dd46d92aed0d809e8`. They differ. This proves the installed source commit tree predates the latest Runner/Provider projection code; it is not an on-disk Windows byte readback.
+- The former direct-child candidate based on `0d335722...` is stale after #7807. Any future selective candidate must be rebased from the exact current installed preimage and retain the one-file scope, manifest/source hash checks, CAS, backup/rollback, maintenance lease and postcheck. No new Controller B was created or authorized by this documentation update.
+
+### 7-track score and remaining distinctions
+- Overall remains **20/35 = 57.1%**: Legacy 4/5, Archive 1/5, R38 1/5, Runner06 4/5, Provider 4/5, Cline 5/5, A-grade 1/5.
+- #7813 is a successful Core read-only postcheck, not by itself a Runner06-specific Listener/process-name/lifetime proof. Keep Runner06 G5 UNKNOWN until the existing bounded inventory evidence binds the exact Listener identity and fresh heartbeat/lifetime.
+- #7714 remains a historical host-level Provider read; it cannot attribute four route-level failures. #7717 projection source is in Main, but the #7807 installed Controller tree still has a different `core-source-context.mjs` blob. Keep Provider G5 OPEN and the historic SEC 2 / Federal Reserve 2 failures preserved; no retries or alert deletion.
+- Archive #6876 and R38 zgmini#2269 remain independent OPEN workstreams. Do not combine their execution, approval, source or receipt lineage with the resolved #7726 Controller recovery.
+
+### Next actions
+1. Continue Archive only from #6876's exact installed-source and same-run Task→VBS→Core→Archive evidence; preserve V3, Task/VBS and checked-history until consumer ownership and ledger attribution are established.
+2. Continue R38 only from the exact Owner-PC installed R20/R21/R22 source/manifest/lock and same-run R23 dispatch/append/readback evidence; no sidecar execution or inferred PASS.
+3. Refresh Runner/Provider evidence only through the existing approved bounded read-only path after any exact installed-preimage update; no new B without its own exact effect approval and complete rollback contract.
+4. Keep A-grade 71/1376 as an evidence-definition/sample task, not a bulk execution request. Cline #6568 remains complete.
+
+No production data, Task/schedule, Provider, DB/D1, Cloudflare, Archive or R38 execution/write was performed by this update.
