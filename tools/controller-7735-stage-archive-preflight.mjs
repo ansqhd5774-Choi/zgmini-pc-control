@@ -12,7 +12,7 @@ const HAS_SHA=/^[a-f0-9]{64}$/;
 
 export function assess7735ArchivePreflight({
  original,local,approval,stage,runner
-}={}){
+}={}, {ownerLockVerified=false}={}){
  const blocked=(code)=>Object.freeze({schema:'ZGMINI_7735_STAGE_ARCHIVE_PREFLIGHT_V1',
   status:'BLOCKED',code,originalRequestId:ORIGINAL,
   archiveAuthorized:false,executionAuthorized:false,operationalWrites:0});
@@ -36,7 +36,8 @@ export function assess7735ArchivePreflight({
   local.controllerFilesVerified!==true||local.protectedStateUnchanged!==true||
   local.supervisorIdentityVerified!==true||local.maintenanceFilesVerified!==true||
   local.sourceClean!==true||local.workflowState!=='active'||
-  local.installLockHeld!==false||local.installLockRecoveryRequired!==false)
+  (ownerLockVerified===true?local.installLockHeld!==true:local.installLockHeld!==false)||
+  local.installLockRecoveryRequired!==false)
   return blocked('CONTROLLER_OR_PROTECTION_UNVERIFIED');
  // No archiving while another updater owns the same scope. 6 idle Runners
  // is NOT necessary for read-only planning, but an executor needs fresh CAS.
