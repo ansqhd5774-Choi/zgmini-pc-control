@@ -2461,3 +2461,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 532/1309.
 - [Batch470 상세 원장](./shared-skill-new-paths-batch470-6869.md).
 - Multi-core research models, capacity simulation, resource/epoch CAS, fencing and generation fixtures. Prototype version overlap, trusted proof/durable store and synthetic benchmark limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch471
+
+- 전체 2732, MJS 2716, 비-MJS 16, Controller 540, Product 2192.
+- MJS 2716/3,485 = 77.93%, 잔여 769. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 540/1309.
+- [Batch471 상세 원장](./shared-skill-new-paths-batch471-6869.md).
+- CI triage/metrics, unstarted and pin-failure receipts, shared route admission and Sidecar approval. Bounded history, concurrent delivery and imported validation limitations recorded. Tests executed 0.
