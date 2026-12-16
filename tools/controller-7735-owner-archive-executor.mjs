@@ -115,7 +115,7 @@ function loadApproval(){
   approval.stageTreeSha256==='8367753445005f2fe5ae8e09bf59a2c8ba439956921255d0fc0880ac2bb48d04'&&
   approval.stageHostSha256==='a2f0bb5a9e4d105a552b47ee6cd23d211afe43ac1d32d9098358cf3a9b91533e'&&
   approval.backlogSha256==='1597797972c493bc06452a099b1593442a1eef4b17ccb1b97bcf7b17d4a367a9'&&
-  approval.effectClaimSha256==='ef8e0a727da0a4afa4f5f8d8ac1b74af5dd2cc8eabd2dac857574383721a51aea0b',
+  approval.effectClaimSha256==='ef8e0a727da0a4afa4d8eac1b74af5dd2cc8eabd2dac857574383721a51aea0b',
   'ARCHIVE_APPROVAL_SCOPE_MISMATCH');
  return {bytes,approval};
 }
@@ -217,6 +217,7 @@ function stageProof(backlogProof,cas){
   originalBacklogClosed:true,originalBacklogReplayCount:0};
 }
 function statusEvidence({ownerLockHeld=false,protectionBaseline}={}){
+ const sourceHead=verifyCheckout();
  const recovery=readMaintenanceRecoveryStatus(ID);
  need(recovery?.status==='STATUS'&&!recovery.installedReadbackCode&&
   !recovery.ledgerReadbackCode&&!recovery.lockReadbackCode&&!recovery.artifactReadbackCode,
@@ -257,7 +258,7 @@ function statusEvidence({ownerLockHeld=false,protectionBaseline}={}){
   controllerFilesVerified:installed.host.controllerSourceSha===OLD,
   protectedStateUnchanged:protectedMatches,
   supervisorIdentityVerified:supervisorVerified,
-  maintenanceFilesVerified:maintenanceVerified,sourceClean:true,
+  maintenanceFilesVerified:maintenanceVerified,sourceClean:/^[a-f0-9]{40}$/.test(sourceHead),
   workflowState,installLockHeld:ownerLockHeld,installLockRecoveryRequired:
    recovery.installLock?.recoveryRequired===true||lockRecovery};
  const runner={originalOwnerAlive:false,
@@ -296,7 +297,7 @@ export function project7735OwnerArchiveResult(result){
   code:result?.code??'OWNER_ARCHIVE_UNVERIFIED',requestId:ID,issueNumber:ISSUE,
   stageArchived:result?.status==='PASS',backlogArchived:result?.status==='PASS',
   controllerInstalled:false,effectClaimRemoved:false,originalRequestRetried:false,
-  workerVersionAttested:false,operationalWrites:result?.status==='PASS'?2:0,
+  workerVersionAttested:false,operationalWrites:result?.status==='PASS'?8:0,
   providerCalls:0,d1Writes:0});
 }
 export async function execute7735OwnerArchive({
