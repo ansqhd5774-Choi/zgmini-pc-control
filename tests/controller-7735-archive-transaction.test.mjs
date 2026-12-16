@@ -20,11 +20,11 @@ function snapshot(){
   artifacts:{status:'OBSERVED',artifacts:{backupRoot:'PRESENT',
    stageRoot:'PRESENT',stagedHost:'PRESENT',snapshotRoot:'ABSENT',
    originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
-   backlog:{file:'PRESENT',openWindows:0},lease:{directory:'ABSENT'}}},
+   backlog:{file:'PRESENT',openWindows:0},lease:{directory:'ABSENT',ownerFile:'ABSENT',recoveryMarker:'ABSENT'}}},
   local:{installedSha:PRE,controllerFilesVerified:true,
    protectedStateUnchanged:true,supervisorIdentityVerified:true,
    maintenanceFilesVerified:true,sourceClean:true,workflowState:'active',
-   installLockHeld:false,installLockRecoveryRequired:false},
+   installLockHeld:false,installLockRecoveryRequired:false,installLockOwnerVerified:false},
   runner:{originalOwnerAlive:false,controllerInstallerActive:false,
    originalRequestReplaying:false,effectClaimMatchesOriginal:true},
   approval:{requestId:ID,targetSha:TARGET,originalPackageAuthentic:true,
@@ -42,10 +42,10 @@ function snapshot(){
    originalManifestSha256:digests.originalManifest}};
 }
 function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=true;return x;}){
- const calls=[];let seen=0;
- return {calls,observe:async()=>{calls.push('observe');return sample(++seen);},
-  acquire:async()=>{calls.push('acquire');},
-  assertOwned:async()=>{calls.push('assertOwned');return true;},
+ const calls=[];let seen=0,lockHeld=false;
+ return {calls,observe:async()=>{calls.push('observe');const x=sample(++seen);if(lockHeld){x.local.installLockHeld=true;x.local.installLockOwnerVerified=true;x.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};}return x;},
+  acquire:async()=>{calls.push('acquire');lockHeld=true;},
+  assertOwned:async()=>{calls.push('assertOwned');return lockHeld;},
   journal:async step=>{calls.push('journal:'+step);},
   archiveStage:async()=>{calls.push('archiveStage');return {
    sourceAbsent:true,archiveByteVerified:true,
@@ -57,8 +57,9 @@ function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=
    archivedStageAndHostVerified:true,archivedBacklogVerified:true,
    installedControllerUnchanged:true,protectedStateUnchanged:true,
    originalLedgerUnchanged:true,effectClaimUnchanged:true,
-   intakeActive:true,installLeaseAbsent:true};},
-  release:async({retain})=>{calls.push('release:'+retain);}};
+   intakeActive:true,ownerLockStillHeld:true};},
+  release:async({retain})=>{calls.push('release:'+retain);if(!retain)lockHeld=false;},
+  verifyReleased:async()=>{calls.push('verifyReleased');return !lockHeld;}};
 }
 test('preflight is only evidence-ready, never permission to move real files',()=>{
  const plan=prepare7735ArchivePlan(snapshot());
@@ -97,7 +98,7 @@ test('an injected Owner adapter can only progress through journal and two CAS re
  assert.deepEqual(p.calls,['observe','acquire','assertOwned','observe','journal:PREPARED',
   'archiveStage','journal:STAGE_ARCHIVED','archiveBacklog',
   'journal:BACKLOG_ARCHIVED','verifyPost','journal:COMPLETE',
-  'release:false']);
+  'release:false','verifyReleased']);
 });
 test('rejects missing ports before lock acquisition or mutations',async()=>{
  const plan=prepare7735ArchivePlan(snapshot());
