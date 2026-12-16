@@ -126,7 +126,9 @@ test('pre-lock drift rejects before any acquisition',async()=>{
 });
 test('post-lock drift releases lock with no staging',async()=>{
  let n=0;
- const p=ports(()=>{n++;const s=snapshot();if(n===2){s.runner.originalOwnerAlive=true;s.local.ownerReservationHeld=true;}return s;});
+ const p=ports(()=>{n++;const s=snapshot();if(n===2){s.runner.originalOwnerAlive=true;s.local.ownerReservationHeld=true;
+ s.local.installLockHeld=true;
+ s.original.artifacts.lease={directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'};}return s;});
  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
   /ARCHIVE_POSTLOCK_CAS_CHANGED/);
  assert.deepEqual(p.calls,['observe','acquire','assertOwned','observe','release:false']);
@@ -222,7 +224,9 @@ test('unknown, omitted, nonterminal backlog or lease blocks recovery SUCCESS',as
   x=>{delete x.originalArtifacts;},
   x=>{x.originalArtifacts.status='UNVERIFIED';},
   x=>{x.originalArtifacts.backlog.file='PRESENT';},
-  x=>{x.originalArtifacts.lease.directory='PRESENT';},
+  x=>{x.originalArtifacts.lease.directory='ABSENT';},
+  x=>{x.originalArtifacts.lease.ownerFile='ABSENT';},
+  x=>{x.originalArtifacts.lease.recoveryMarker='PRESENT';},
   x=>{delete x.originalArtifacts.artifacts.originalHost;},
  ]){
   const p=ports(),old=p.verifyPost;
