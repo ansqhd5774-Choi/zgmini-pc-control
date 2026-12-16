@@ -1,0 +1,23 @@
+# ZGMINI 공통 스킬 색인 R2.0
+
+현행 [R2.0 지침](../docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md) · 단일 정본 [SKILL_INDEX.json](SKILL_INDEX.json). 이 표는 JSON의 빠른 열람용 요약이며 독립 실행 정책이 아니다. 현재 브랜치 전용 후보 11개; 기존 운영 경로를 바꾸지 않는다. 기존 증거와 원본은 재사용하고 새 실행 또는 조합 승격으로 해석하지 않는다.
+
+| 스킬 ID | 목적 | 기존 operation | 효과 | 검증 |
+|---|---|---|---|---|
+| GH-SOURCE-AUDIT-R1 | 소스 커밋·브랜치 확인 | `source-audit` | READ_ONLY | CANDIDATE |
+| PC-PROCESS-INVENTORY-R1 | PC 프로세스 조회 | `process-inventory-readonly` | READ_ONLY | CANDIDATE |
+| PC-SERVICE-TASK-INVENTORY-R1 | 서비스·예약 작업 조회 | `process-service-task-inventory-readonly` | READ_ONLY | CANDIDATE |
+| PC-SOURCE-PREFLIGHT-R1 | PC 소스 사전 확인 | `pc-source-preflight` | READ_ONLY | CANDIDATE |
+| PC-SOURCE-ORIGIN-R1 | PC 소스 위치 확인 | `pc-source-origin-readonly` | READ_ONLY | CANDIDATE |
+| WR-INSTALL-PREIMAGE-R1 | Writer 설치 전 원본 검증 | `writer-install-preimage-readonly` | READ_ONLY | CANDIDATE |
+| WR-CORE-STATUS-R1 | Core 상태 확인 | `core-status` | WRITE_LOCAL | CANDIDATE |
+| PC-SHARED-RESOURCE-OBSERVE-R1 | 공유 자원 상태 관측 | `shared-resource-release-readonly` | READ_ONLY | CANDIDATE |
+| PC-CONTROLLER-AUDIT-R1 | Controller 운영 증거 조회 | `controller-operating-audit-readonly` | READ_ONLY | CANDIDATE |
+| WR-CORE-RUNTIME-SOURCE-R1 | Core 실제 실행 소스 확인 | `core-runtime-source-readonly` | READ_ONLY | CANDIDATE |
+| PC-RUNNER-SMOKE-R1 | Runner 실행 경로 확인 | `runner-smoke` | READ_ONLY | CANDIDATE |
+
+- 검색: 작업 목적에 맞는 행을 찾고 JSON의 해당 항목과 원본 경로를 확인한다. 없으면 본업을 계속한다.
+- 실행: 기존 pc-job 계약 및 인증·CAS·Claim·자원 조건을 유지한다. 제출은 실제 성공이 아니다. 원본 요청의 결과를 회수하며 효과가 불명확할 때 재제출하지 않는다.
+- 검증: 7개 역사 증거 링크, 4개 소스 참조; 현재 설치본 호환 및 정확한 실행 증거 대조가 미완료이므로 11개 모두 CANDIDATE. 테스트/운영 성공을 임의 승격하지 않는다. core-status의 private workspace stage 쓰기를 WRITE_LOCAL로 보수 분류했다. 병렬·멱등성은 확인 전 비허용으로 기록했다.
+- 지침의 예시 CF/UI/WR/MON 스킬은 원본·실증 확인 후 등록하며 가상의 명령이나 증거를 만들지 않는다.
+- R2.0 1단계 기준: 11개 후보 등록, 2개 색인 브랜치 작성; main 반영 0, PROD_VERIFIED 0, 독립 세션 재사용 실증 0/2. 2단계 운영 레시피 및 실측은 미완료.
