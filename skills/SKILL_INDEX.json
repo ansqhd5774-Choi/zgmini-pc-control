@@ -1056,14 +1056,14 @@
     },
     {
       "id": "WR-CORE-RUNTIME-SOURCE-R1",
-      "name": "Core 실제 실행 소스 확인",
+      "name": "Core 실행 소스 관측 (092, 현행 지침상 Legacy 용도 제한)",
       "category": "WR",
-      "purpose": "고정 Windows Task·프로세스 체인으로 소스 관측; 현재 Native 호환 별도 확인",
+      "purpose": "고정 Task/process chain의 제한적 소스 관측; 현행 GENERAL_CHAT_START에 따라 Native Runtime 검증 제출에는 사용하지 않는다",
       "source": {
         "repo": "ansqhd5774-Choi/zgmini-pc-control",
         "path": "controller/operations.mjs",
-        "entry": "request.operation === 'core-runtime-source-readonly' (L582)",
-        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        "entry": "request.operation === 'core-runtime-source-readonly' (L723); inspectCoreRuntimeSource in controller/core-runtime-source-readonly.mjs L254",
+        "commit": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f"
       },
       "effectClass": "READ_ONLY",
       "idempotent": false,
@@ -1078,9 +1078,12 @@
         "sourceSha": "40 lowercase hex; exact source identity"
       },
       "outputs": {
-        "status": "existing operation result status; not submission receipt",
-        "code": "CORE_RUNTIME_SOURCE_VERIFIED / STATE_UNKNOWN (legacy classifier)",
-        "detail": "runtimeSourceVerified: boolean; activeCoreSourceVerified: conditional"
+        "status": "PASS or STATE_UNKNOWN",
+        "code": "CORE_RUNTIME_SOURCE_VERIFIED or existing diagnostic code",
+        "runtimeSourceVerified": "boolean; historical observation only",
+        "activeCoreSourceVerified": "boolean",
+        "sourceIdentity": "bounded source identity and optional manifest projection",
+        "collectionWriterSameCycleVerified": "independent boolean"
       },
       "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
       "constraints": {
@@ -1093,12 +1096,13 @@
         ],
         "resource": "light",
         "operationId": "core-runtime-source-readonly",
-        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "sourceBlob": "164d3211491d5b0c4f6607019486d510bc5f90c0",
         "installedCompatibility": "UNKNOWN",
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
-        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
-        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+        "executionNote": "Historical source reference only. Current main GENERAL_CHAT_START.md explicitly forbids submitting 092/core-runtime-source-readonly as Native Runtime verification. Use approved Native-capable core-status and immutable-core-release runbook instead. No rollback, new gate or operational policy override.",
+        "outputNote": "Historical #7561 returned Native identity and bounded manifest projection despite current guidance restriction. 3402 manifest entries reported verified, only 28 projected; same-cycle linkage false. Not full file-by-file remote evidence or current Native certification.",
+        "handlerBlob": "2f2b6c883561cb773441e56e56d455e9f03a1e19"
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -1110,9 +1114,43 @@
         "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
       },
       "verification": {
-        "status": "CANDIDATE",
-        "evidenceRef": null,
-        "evidenceNote": "Pinned source only; historical result not established in this registration."
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7561#issuecomment-7726616533",
+        "evidenceNote": "Exact historical execution only, 5.728s, request and seven JSON/TXT scalars matched, COMPLETE, firstFail null, zero operational/provider/D1 writes. Historical Native observation does not override main guidance prohibiting 092 as Native Runtime verification. Current installed compatibility UNKNOWN; protectedStateUnchanged null.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "receiptPair": {
+            "jsonPath": "results/49484119572-1-seat-5.json",
+            "jsonBlob": "f2832585b4338638d7cadbbe3ee08eb03e86eee6",
+            "txtPath": "results/49484119572-1-seat-5.txt",
+            "txtBlob": "a71162799c485bf4c024e824c799d15592587305",
+            "scalarComparison": "MATCH"
+          },
+          "actualExecutionSha": "2be76cef5a08720a6cc38e674a5ecdc0df8ed97f",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "historicalResult": {
+            "runtimeSourceVerified": true,
+            "activeCoreSourceVerified": true,
+            "manifestInventoryVerified": true,
+            "manifestFileCount": 3402,
+            "projectedFiles": 28,
+            "collectionWriterSameCycleVerified": false,
+            "protectedStateUnchanged": null,
+            "durationMs": 5728
+          }
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "handlerBlobEqual": true,
+          "registryEntryEqual": true,
+          "scope": "Selected static comparison only; current policy and installed dependency compatibility not superseded.",
+          "legacyEvidence": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4127#issuecomment-7204091399",
+          "policyRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/GENERAL_CHAT_START.md",
+          "nativeAlternative": "WR-CORE-STATUS-R1",
+          "nativeVerificationUse": "PROHIBITED_BY_CURRENT_GENERAL_CHAT_START"
+        }
       },
       "composition": {
         "canRunInParallel": false,
