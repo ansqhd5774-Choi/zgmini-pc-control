@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {create7735OwnerReservation,classify7735OwnerReservation} from '../tools/controller-7735-owner-reservation.mjs';
+import {create7735OwnerReservation,classify7735OwnerReservation,verify7735OwnerApprovalEvidence} from '../tools/controller-7735-owner-reservation.mjs';
 
 const W=path.win32;
 const ID='pc-update-77160000-0000-4000-8000-202612160001';
@@ -9,12 +9,30 @@ const root='E:\\ZGmini\\automation\\pc-maintenance';
 const reservation=W.join(root,'leases','controller-recovery');
 const jr=W.join(root,'recovery');
 const sha='a'.repeat(64);
+const pins={
+ manifest:'93cfc22e4bc7685045854a4b501361bdd602da4c231d2d44c62490bab111a2d2',
+ tree:'8367753445005f2fe5ae8e09bf59a2c8ba439956921255d0fc0880ac2bb48d04',
+ host:'a2f0bb5a9e4d105a552b47ee6cd23d211afe43ac1d32d9098358cf3a9b91533e',
+ backlog:'1597797972c493bc06452a099b1593442a1eef4b17ccb1b97bcf7b17d4a367a9'
+};
+const evidence=()=>({
+ stage:{status:'OBSERVED',sourcePinned:true,stageFileCount:140,
+  stageTreeSha256:pins.tree,stageHostSha256:pins.host},
+ backlog:{status:'OBSERVED',backlogSha256:pins.backlog,closedWindows:1,replayCount:0},
+ originalCas:{schema:'ZGMINI_7735_ORIGINAL_CAS_CONTENT_A_V1',
+  status:'OBSERVED',approvedPackage:{status:'MATCHED',manifestSha256:pins.manifest},
+  effectClaim:{status:'MATCHED',sha256:sha},
+  successor:{requestLedger:'ABSENT',effectClaim:'ABSENT'}},
+ protectedSnapshot:{status:'VERIFIED',sha256:sha},
+ originalController:{status:'VERIFIED',sourceSha:'0d335722bb1d86dafeea886ff951df2236ec5c2b'},
+ reader:{trustedSourceShaVerified:true}
+});
 const approval={schema:'ZGMINI_7735_ARCHIVE_APPROVAL_V1',requestId:ID,
  sourceBranch:'main',singleUse:true,preserveOriginalBytes:true,
  allowControllerInstall:false,allowClaimDeletion:false,
  allowOtherTaskChanges:false,archiveScope:'FIXED_BACKUP_AND_BACKLOG_ONLY',
- originalManifestSha256:sha,stageTreeSha256:sha,stageHostSha256:sha,
- backlogSha256:sha,effectClaimSha256:sha,protectedSnapshotSha256:sha};
+ originalManifestSha256:pins.manifest,stageTreeSha256:pins.tree,stageHostSha256:pins.host,
+ backlogSha256:pins.backlog,effectClaimSha256:sha,protectedSnapshotSha256:sha};
 const platform='win32',host='PC',environment={};
 function memoryIO(){
  const dirs=new Set([root,W.join(root,'leases'),jr]),files=new Map();
@@ -42,6 +60,7 @@ function setup(overrides={}){
   io,platform,host,environment,approval,
   verifyOwner:()=>{steps.push('owner');},
   verifyApproval:()=>{steps.push('approval');return true;},
+  readVerifiedEvidence:()=>{steps.push('evidence');return evidence();},
   verifyLiveCas:phase=>{steps.push('cas:'+phase);return true;},
   nonceFactory:()=> '00000000-0000-4000-8000-202612160001',
   ...overrides
@@ -85,7 +104,7 @@ test('acquire creates a durable and exact Owner record, with no raw private outp
  p.acquire();
  assert.deepEqual(io.calls.slice(0,5),['mkdir','open','write','fsync','close']);
  assert.equal(p.assertOwned(),true);
- assert.deepEqual(steps.slice(0,4),['owner','approval','cas:ADMISSION','cas:OWNED']);
+ assert.deepEqual(steps.slice(0,4),['owner','approval','evidence','cas:ADMISSION']);
  const bytes=io.readFileSync(W.join(reservation,'owner.json')).toString();
  assert.equal(JSON.parse(bytes).requestId,ID);
  assert.doesNotMatch(bytes,/privateToken|sourcePath/);
@@ -121,4 +140,35 @@ test('lost Owner nonce or unexpected recovery marker fails closed',()=>{
  const h=setup();h.p.acquire();
  h.io.files.set(W.join(reservation,'RECOVERY_REQUIRED.json'),Buffer.from('{}'));
  assert.throws(()=>h.p.release({retain:false}),/ARCHIVE_RECOVERY_MARKER_PRESENT/);
+});
+
+test('approval SHA format alone cannot authorize: exact original stage/backlog/claim CAS required',()=>{
+ assert.equal(verify7735OwnerApprovalEvidence(approval,evidence()),true);
+ const attempts=[
+  {a:{...approval,stageTreeSha256:'f'.repeat(64)}},
+  {a:{...approval,originalManifestSha256:'f'.repeat(64)}},
+  {a:{...approval,effectClaimSha256:'f'.repeat(64)}},
+  {a:{...approval,protectedSnapshotSha256:'f'.repeat(64)}},
+  {e:x=>{x.stage.stageFileCount=139;}},
+  {e:x=>{x.backlog.replayCount=1;}},
+  {e:x=>{x.originalCas.successor.requestLedger='MATCHED';}},
+  {e:x=>{x.originalCas.effectClaim.status='UNVERIFIED';}},
+  {e:x=>{x.protectedSnapshot.status='UNVERIFIED';}},
+  {e:x=>{x.reader.trustedSourceShaVerified=false;}},
+  {e:x=>{x.originalController.sourceSha='9e5e8f419a95cc72c088cf48ff709626cca69e6c';}}
+ ];
+ for(const t of attempts){
+  const live=evidence();t.e?.(live);
+  assert.equal(verify7735OwnerApprovalEvidence(t.a??approval,live),false);
+ }
+});
+test('forged 64-byte approval pins fail BEFORE reservation mkdir',()=>{
+ const {p,io}=setup({approval:{...approval,backlogSha256:'f'.repeat(64)}});
+ assert.throws(()=>p.acquire(),/ARCHIVE_APPROVAL_EVIDENCE_CAS_MISMATCH/);
+ assert.equal(io.calls.length,0);
+});
+test('verified evidence missing is a strict no-write barrier',()=>{
+ const {p,io}=setup({readVerifiedEvidence:undefined});
+ assert.throws(()=>p.acquire(),/ARCHIVE_APPROVAL_EVIDENCE_CAS_MISMATCH/);
+ assert.equal(io.calls.length,0);
 });

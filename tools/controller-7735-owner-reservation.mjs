@@ -15,6 +15,53 @@ const ROOT='E:\\ZGmini\\automation\\pc-maintenance';
 const RESERVATION=W.join(ROOT,'leases','controller-recovery');
 const JOURNAL_ROOT=W.join(ROOT,'recovery');
 const SHA=/^[a-f0-9]{64}$/;
+const PINS=Object.freeze({
+ originalManifest:'93cfc22e4bc7685045854a4b501361bdd602da4c231d2d44c62490bab111a2d2',
+ stageTree:'8367753445005f2fe5ae8e09bf59a2c8ba439956921255d0fc0880ac2bb48d04',
+ stageHost:'a2f0bb5a9e4d105a552b47ee6cd23d211afe43ac1d32d9098358cf3a9b91533e',
+ backlog:'1597797972c493bc06452a099b1593442a1eef4b17ccb1b97bcf7b17d4a367a9'
+});
+// The original effect claim is incident-specific, not a fabricated literal.
+// Bind the immutable approval to fresh independently verified CAS evidence.
+export function verify7735OwnerApprovalEvidence(approval,evidence){
+ const cas=evidence?.originalCas;
+ return approval?.schema==='ZGMINI_7735_ARCHIVE_APPROVAL_V1'&&
+  approval.requestId===ID&&approval.sourceBranch==='main'&&
+  approval.singleUse===true&&approval.preserveOriginalBytes===true&&
+  approval.allowControllerInstall===false&&
+  approval.allowClaimDeletion===false&&
+  approval.allowOtherTaskChanges===false&&
+  approval.archiveScope==='FIXED_BACKUP_AND_BACKLOG_ONLY'&&
+  approval.originalManifestSha256===PINS.originalManifest&&
+  approval.stageTreeSha256===PINS.stageTree&&
+  approval.stageHostSha256===PINS.stageHost&&
+  approval.backlogSha256===PINS.backlog&&
+  evidence?.stage?.status==='OBSERVED'&&
+  evidence.stage.sourcePinned===true&&
+  evidence.stage.stageFileCount===140&&
+  evidence.stage.stageTreeSha256===PINS.stageTree&&
+  evidence.stage.stageHostSha256===PINS.stageHost&&
+  evidence?.backlog?.status==='OBSERVED'&&
+  evidence.backlog.backlogSha256===PINS.backlog&&
+  evidence.backlog.closedWindows===1&&
+  evidence.backlog.replayCount===0&&
+  cas?.schema==='ZGMINI_7735_ORIGINAL_CAS_CONTENT_A_V1'&&
+  cas.status==='OBSERVED'&&
+  cas.approvedPackage?.status==='MATCHED'&&
+  cas.approvedPackage.manifestSha256===PINS.originalManifest&&
+  cas.effectClaim?.status==='MATCHED'&&
+  SHA.test(cas.effectClaim.sha256??'')&&
+  cas.effectClaim.sha256===approval.effectClaimSha256&&
+  cas.successor?.requestLedger==='ABSENT'&&
+  cas.successor?.effectClaim==='ABSENT'&&
+  evidence?.protectedSnapshot?.status==='VERIFIED'&&
+  SHA.test(evidence.protectedSnapshot.sha256??'')&&
+  evidence.protectedSnapshot.sha256===approval.protectedSnapshotSha256&&
+  evidence?.originalController?.status==='VERIFIED'&&
+  evidence.originalController.sourceSha==='0d335722bb1d86dafeea886ff951df2236ec5c2b'&&
+  evidence?.reader?.trustedSourceShaVerified===true;
+}
+
 const PHASES=['PREPARED','STAGE_ARCHIVED','BACKLOG_ARCHIVED','COMPLETE'];
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const stop=code=>{throw Object.assign(Error(code),{code});};
@@ -73,6 +120,7 @@ export function classify7735OwnerReservation({
 export function create7735OwnerReservation({
  io=fs,platform=process.platform,host=os.hostname(),environment=process.env,
  approval,verifyOwner=verifyRecoveryOperator,verifyApproval,verifyLiveCas,
+ readVerifiedEvidence,
  nonceFactory=randomUUID
 }={}){
  let nonce=null,owner=null,held=false,mutated=false,phaseIndex=-1;
@@ -83,6 +131,9 @@ export function create7735OwnerReservation({
   verifyOwner(0,{sourceDesktopAncestry:true});
   need(typeof verifyApproval==='function'&&verifyApproval(approval)===true,
    'ARCHIVE_INDEPENDENT_APPROVAL_REQUIRED');
+  need(typeof readVerifiedEvidence==='function'&&
+   verify7735OwnerApprovalEvidence(approval,readVerifiedEvidence())===true,
+   'ARCHIVE_APPROVAL_EVIDENCE_CAS_MISMATCH');
   need(typeof verifyLiveCas==='function'&&verifyLiveCas('ADMISSION')===true,
    'ARCHIVE_LIVE_CAS_UNVERIFIED');
   need(classify7735OwnerReservation({platform,host,environment,approval,
