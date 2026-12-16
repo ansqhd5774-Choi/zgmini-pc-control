@@ -2509,3 +2509,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 580/1309.
 - [Batch476 상세 원장](./shared-skill-new-paths-batch476-6869.md).
 - Sidecar successor/Windows IO, Task CMD approval, source provenance, CAS and launcher chain. Shallow freeze, supplied observation and actual Windows verification limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch477
+
+- 전체 2780, MJS 2764, 비-MJS 16, Controller 588, Product 2192.
+- MJS 2764/3,485 = 79.31%, 잔여 721. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 588/1309.
+- [Batch477 상세 원장](./shared-skill-new-paths-batch477-6869.md).
+- Task CMD reporting/source pin/Windows adapter, Task creation and finalization. HEAD-relative read race, dynamic import and delegated recovery evidence limitations recorded. Tests executed 0.
