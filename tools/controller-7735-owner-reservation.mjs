@@ -128,7 +128,10 @@ export function create7735OwnerReservation({
   need(platform==='win32'&&host.toUpperCase()==='PC'&&
    !environment?.GITHUB_ACTIONS&&!environment?.RUNNER_NAME,
    'ARCHIVE_DESKTOP_OWNER_ONLY');
-  verifyOwner(0,{sourceDesktopAncestry:true});
+  // The production operator verifier throws on failure and returns undefined
+  // on success. An injected verifier that explicitly denies must not pass.
+  const ownerProof=verifyOwner(0,{sourceDesktopAncestry:true});
+  need(ownerProof===undefined||ownerProof===true,'ARCHIVE_OWNER_ATTESTATION_DENIED');
   need(typeof verifyApproval==='function'&&verifyApproval(approval)===true,
    'ARCHIVE_INDEPENDENT_APPROVAL_REQUIRED');
   need(typeof readVerifiedEvidence==='function'&&
