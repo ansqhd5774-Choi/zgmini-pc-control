@@ -80,6 +80,14 @@ test('missing or altered backlog proof refuses plan',()=>{
   assert.equal(prepare7735ArchivePlan(x).status,'BLOCKED');
  }
 });
+test('post-lock CAS is validated against the observed held lock, not a rewritten unlocked snapshot',async()=>{
+ const x=snapshot();x.local.installLockHeld=true;
+ assert.equal(prepare7735ArchivePlan(x).status,'BLOCKED');
+ assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'EVIDENCE_READY');
+ x.local.installLockRecoveryRequired=true;
+ assert.equal(prepare7735ArchivePlan(x,{ownerLockVerified:true}).status,'BLOCKED');
+});
+
 test('an injected Owner adapter can only progress through journal and two CAS readbacks',async()=>{
  const p=ports();
  const out=await coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p);
