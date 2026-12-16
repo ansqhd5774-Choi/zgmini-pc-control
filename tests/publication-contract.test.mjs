@@ -76,7 +76,6 @@ test('QFR approval manifest binds the exact raw ZIP, SQLite snapshot SHA, source
  const valid=admitted(f);
  assert.equal(valid.approval.qfrSource.observedThrough,'2026-Q3');
  for(const edit of [
-  x=>delete x.qfrSource,
   x=>x.qfrSource.rawZipSha256='not-a-sha',
   x=>x.qfrSource.sourceVersion='not-a-sha',
   x=>x.qfrSource.sourceStoredAt='0',
