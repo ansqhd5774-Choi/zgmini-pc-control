@@ -1,5 +1,26 @@
 # #7716 W05 Build ↔ Active Version 내부 비교 — 설계·검증 원장 (2026-12-16)
 
+## 최종 실PC 증거 — 2026-12-17 01:15 KST (현재 판정 정본)
+
+**SOURCE_ATTESTATION_PASS**. 아래 과거 `BUILDS_AUTH_BLOCKED / OPERATIONAL_PARITY_UNVERIFIED`는 Builds API 전용 경로의 당시 기록이다. Builds API 권한 확대를 출처 검증의 필수 Gate로 재사용하지 않는다.
+
+- 기존 W05의 source 검증·Wrangler OAuth·고정 GET으로 활성 Deployment/Version/100% 트래픽/도메인 조회 성공.
+- 인증된 `gh api --hostname github.com`으로 정확 커밋 `44cbcfa1447472f6c2e5adf320d78f293465d443`의 공식 Cloudflare Check를 조회. 고정 저장소·Worker 이름·App ID/slug·정확 head SHA·completed/success·유일한 Version ID 검증.
+- 동일 Version과 비교한 뒤 W05를 다시 읽어 Deployment ID와 전체 Version 집합 불변 확인. **현재 활성 코드 ↔ 해당 Git 커밋 연결 PASS**. 날짜가 가깝다는 이유나 최신 빌드라는 이유로 일치시킨 것이 아니다.
+- [실측 JSON](../../results/7716-live-source-attestation-20261217.json), 관련 회귀검사 54/54 PASS. 운영 설치·재배포·토큰 변경·D1 쓰기 없음.
+
+### 재사용 실행 경로
+
+운영 PC의 인증된 Codex/터미널에서 검증한 이 저장소 checkout을 작업 폴더로 사용한다. 기존 Node·GitHub CLI·Wrangler OAuth를 재사용한다.
+
+```powershell
+& 'E:\ZGmini\runtime\node.exe' tools/w05-live-source-attestation.mjs 44cbcfa1447472f6c2e5adf320d78f293465d443
+```
+
+새 배포 검증에는 대상의 정확한 40자리 커밋 SHA를 전달한다. 성공은 `PASS / OFFICIAL_CHECK_AND_STABLE_ACTIVE_VERSION_MATCH`, `sourceShaAttested=true`, `trafficPercentage=100`이다. 잘못된 SHA·불완전 Check·신뢰되지 않은 App·분할 트래픽·조회 실패·중간 배포 전환은 UNKNOWN, 다른 Version은 MISMATCH이며 **사이트 기능 장애와 구분**한다. 실패 시 재배포·토큰 변경·무조건 반복 실행하지 않는다. 인증정보와 원본 API 응답은 출력하지 않는다.
+
+**한계:** 이 증거는 기록된 시각의 운영 배포에 대한 것이다. 이후 배포까지 보장하지 않는다. 기존 원격 `w05-cloudflare-build-active-parity-readonly`의 Builds API 전용 구현·401/403과 공개 projection은 변경하지 않았으며, 그 경로 자체의 복구를 선언하지 않는다. 별도의 인증된 로컬 대조 경로로 #7716의 출처 검증 목표를 충족했다. 신규 Controller 설치나 동일 실패 A 재접수는 필요 없다.
+
 ## 목적·범위
 - 원본 기능 이슈: [zgmini #2335](https://github.com/ansqhd5774-Choi/zgmini/issues/2335) **CLOSED**, 핵심 기능 및 사용자의 PC/모바일 전구간 확인 완료.
 - 별도 검증 이슈: [zgmini-pc-control #7716](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7716).
