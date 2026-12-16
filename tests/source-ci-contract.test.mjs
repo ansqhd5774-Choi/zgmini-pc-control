@@ -213,3 +213,6 @@ import './controller-7735-fixed-archive-io.test.mjs';
 
 // #7735 independent desktop Owner admission, reserved CAS and durable ordered journal.
 import './controller-7735-owner-reservation.test.mjs';
+
+// #7735 Owner recovery and exclusive shared install lease cross-CAS.
+import './controller-7735-shared-owner-lease.test.mjs';
