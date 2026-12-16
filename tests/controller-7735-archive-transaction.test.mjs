@@ -6,6 +6,16 @@ const PRE='0d335722bb1d86dafeea886ff951df2236ec5c2b';
 const TARGET='9e5e8f419a95cc72c088cf48ff709626cca69e6c';
 const digests={stageTree:'a'.repeat(64),stageHost:'b'.repeat(64),
  originalManifest:'c'.repeat(64),backlog:'d'.repeat(64)};
+const originalKeys=['backupRoot','stageRoot','snapshotRoot','stagedHost',
+ 'originalHost','protectedBefore','previousHost'];
+const originalArtifactReadback=(lease)=>({schema:'ZGMINI_PC_UPDATE_ARTIFACT_READBACK_V1',
+ status:'OBSERVED',
+ artifacts:Object.fromEntries(originalKeys.map(k=>[k,'ABSENT'])),
+ backlog:{file:'ABSENT',windows:1,openWindows:0,replayCount:0},
+ lease:{directory:lease,ownerFile:lease==='PRESENT'?'PRESENT':'ABSENT',
+  recoveryMarker:'ABSENT',ownerMarkerMatch:null},
+ operationalWrites:0,originalRequestRetried:false,recoveryComplete:false,
+ installSuccessProven:false});
 const files=[{path:'controller/operations.mjs',sha256:'e'.repeat(64),
  exactPinnedBytes:true,safeFile:true,nonHardlinked:true},
  {path:'config/operations.json',sha256:'f'.repeat(64),
@@ -57,9 +67,15 @@ function ports(sample=(n)=>{const x=snapshot();if(n===2){x.local.installLockHeld
    archivedStageAndHostVerified:true,archivedBacklogVerified:true,
    installedControllerUnchanged:true,protectedStateUnchanged:true,
    originalLedgerUnchanged:true,effectClaimUnchanged:true,
-   intakeActive:true,ownerLockStillHeld:true};},
+   intakeActive:true,ownerLockStillHeld:true,
+   originalArtifacts:originalArtifactReadback('PRESENT')};},
   release:async({retain})=>{calls.push('release:'+retain);},
-  verifyReleased:async()=>{calls.push('verifyReleased');return true;}};
+  verifyReleased:async()=>{calls.push('verifyReleased');return {
+   originalArtifacts:originalArtifactReadback('ABSENT'),installLeaseAbsent:true,
+   installedControllerUnchanged:true,protectedStateUnchanged:true,
+   originalLedgerUnchanged:true,effectClaimUnchanged:true,
+   archivedStageAndHostVerified:true,archivedBacklogVerified:true,
+   intakeActive:true};}};
 }
 test('preflight is only evidence-ready, never permission to move real files',()=>{
  const plan=prepare7735ArchivePlan(snapshot());
