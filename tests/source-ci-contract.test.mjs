@@ -216,3 +216,7 @@ import './controller-7735-owner-reservation.test.mjs';
 
 // #7735 Owner recovery and exclusive shared install lease cross-CAS.
 import './controller-7735-shared-owner-lease.test.mjs';
+
+ 
+// #7735 fixed Windows Desktop Owner executor, release CAS and exact Main checkout.
+import './controller-7735-owner-archive-executor.test.mjs';
