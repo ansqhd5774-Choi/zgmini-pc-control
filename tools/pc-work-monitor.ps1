@@ -180,6 +180,21 @@ function Convert-MonitorProcess($Process, $Metrics, $ProgressRecord, [datetime]$
         Progress=$progress; ReportState=$reportState; HeartbeatAt=$heartbeat
     }
 }
+function Get-ZgMaintenanceProcessState($Record,$RawProcesses,[string]$MonitorRoot) {
+    $ReceiverPid=0
+    if ($null -eq $RawProcesses -or @($RawProcesses).Count -eq 0 -or
+        ![int]::TryParse([string]$Record.pid,[ref]$ReceiverPid) -or $ReceiverPid -lt 1) { return 'UNVERIFIED' }
+    $Matches=@($RawProcesses | Where-Object { $_.ProcessId -eq $ReceiverPid })
+    if ($Matches.Count -eq 0) { return 'EXITED' }
+    if ($Matches.Count -ne 1) { return 'UNVERIFIED' }
+    $P=$Matches[0]
+    $At=[DateTimeOffset]::MinValue
+    if (!$P.CreationDate -or ![DateTimeOffset]::TryParse([string]$Record.at,[ref]$At)) { return 'UNVERIFIED' }
+    $Expected=(Join-Path $MonitorRoot 'automation\pc-maintenance\tools\maintenance-agent.mjs').ToLowerInvariant()
+    if ($P.Name -ne 'node.exe' -or ([datetime]$P.CreationDate).ToUniversalTime() -gt $At.UtcDateTime -or
+        @((Get-MonitorActionPaths ([string]$P.CommandLine))) -notcontains $Expected) { return 'IDENTITY_MISMATCH' }
+    return 'RUNNING'
+}
 function Get-PCWorkSnapshot {
     $now=Get-Date
     $os=Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
@@ -212,7 +227,10 @@ function Get-PCWorkSnapshot {
             $state=Get-MonitorText $record.Value.state 45; if (!$state) {$state=Get-MonitorText $record.Value.status 45}
             if (!$state) {$state=Get-MonitorText $record.Value.mode 45}
             if (!$state) {$state='상태 미제공'}
-            [pscustomobject]@{Name=$pair[0];State=$state;Code=(Get-MonitorText $record.Value.code 90);AgeSeconds=[Math]::Round(($now.ToUniversalTime()-$record.Modified).TotalSeconds)}
+            $ProcessState=if ($pair[0] -eq '유지보수') { Get-ZgMaintenanceProcessState $record.Value $raw $Root } else { $null }
+            $ServiceCode=Get-MonitorText $record.Value.code 90
+            if (!$ServiceCode -and $pair[0] -eq '유지보수' -and $state -eq 'PUBLIC_SOURCE_ONLY') { $ServiceCode='PUBLIC_B_EFFECT_HELD' }
+            [pscustomobject]@{Name=$pair[0];State=$state;Code=$ServiceCode;AgeSeconds=[Math]::Round(($now.ToUniversalTime()-$record.Modified).TotalSeconds);ProcessState=$ProcessState}
         } else { [pscustomobject]@{Name=$pair[0];State='기록 없음/읽기 불가';Code='';AgeSeconds=$null} }
     })
     $historyFiles=@()
@@ -296,10 +314,14 @@ function Get-ZgComponentHealth($Service) {
         $Code -match '(^|_)(UNKNOWN|UNAVAILABLE|STALE)($|_)'
     )
 
-    $Status = '확인 불가'
+    $Status = '미등록 상태'
     $Category = 'WARNING'
+    $Detail = if ($State -match '^[A-Z][A-Z0-9_:-]{1,60}$') { '현재 상태: '+$State } else { '상태 식별값 미제공' }
 
-    if ($null -eq $Age -or $Age -lt 0) {
+    if ($Service.Name -eq '유지보수' -and $Service.ProcessState -eq 'EXITED') {
+        $Status='수신기 종료';$Category='FAULT';$Code='MAINTENANCE_RECEIVER_EXITED'
+    }
+    elseif ($null -eq $Age -or $Age -lt 0) {
         $Status = '상태 기록 확인 불가'
     }
     elseif ($Age -gt (Get-ZgHealthAgeLimit $Service.Name)) {
@@ -315,6 +337,14 @@ function Get-ZgComponentHealth($Service) {
     elseif ($Failure) {
         $Status = '장애'
         $Category = 'FAULT'
+    }
+    elseif ($Service.Name -eq '유지보수' -and $State -eq 'PUBLIC_SOURCE_ONLY') {
+        if ($Service.ProcessState -eq 'RUNNING') {
+            $Status='수신 정상·공개 기본 제한';$Category='OK'
+            $Detail='수신기 생존·최신 기록 확인. 개별 요청의 차단/실패는 해당 요청 결과로 판정.'
+        } else {
+            $Status='수신기 생존 미확인';$Code='MAINTENANCE_RECEIVER_IDENTITY_UNVERIFIED'
+        }
     }
     elseif ($State -match '^(OFF|DISABLED)$') {
         $Status = 'OFF'
@@ -361,6 +391,7 @@ function Get-ZgComponentHealth($Service) {
         State      = $State
         Code       = $Code
         AgeSeconds = $Age
+        Detail     = $Detail
     }
 }
 
@@ -453,7 +484,7 @@ function Get-ZgObservationDuration($Row) {
         $script:ZgHealthObservations[$Key].FirstSeen
 
     return (
-        '관측 {0}분 {1}초' -f
+        '경고 관측 {0}분 {1}초' -f
         [math]::Floor($Elapsed.TotalMinutes),
         $Elapsed.Seconds
     )
@@ -831,6 +862,7 @@ function Get-ZgV8BaseRows($Snapshot) {
     foreach ($Service in $Snapshot.Services) {
         $H = Get-ZgComponentHealth $Service
         $Detail = if ($null -ne $H.AgeSeconds) { "$($H.AgeSeconds)초 전" } else { '기록 없음' }
+        if ($H.Detail) { $Detail += ' | '+$H.Detail }
         if ($H.Status -eq '일시정지' -and $Snapshot.InstallLeasePresent) { $Detail += ' | 설치 잠금' }
         $Code = if ($H.Category -in @('FAULT','WARNING','HISTORICAL')) { $H.Code } else { '' }
         New-ZgHealthRow $H.Name $H.Status $H.Category $Detail $Code $H.AgeSeconds
