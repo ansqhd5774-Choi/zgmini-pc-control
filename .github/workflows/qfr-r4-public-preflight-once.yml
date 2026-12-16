@@ -57,7 +57,7 @@ jobs:
           repository: ansqhd5774-Choi/zgmini
           ref: de5bfda89812d1b75e9112c68e81d23dafa3d9d2
           path: qfr-candidate
-          fetch-depth: 1
+          fetch-depth: 0
           persist-credentials: false
       - name: Run fixed QFR R4 read-only local and dual-source preflight
         if: steps.request.outcome == 'success' && steps.source.outcome == 'success'
