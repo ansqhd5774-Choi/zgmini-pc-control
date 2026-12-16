@@ -7,7 +7,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {admitPublication,admitPublicQfrPublication} from './publication-preflight.mjs';
 import {parseBeaMfgResult} from './publication-bea-mfg-result.mjs';
 import {CONTROL_REPOSITORY,sha256,validateSourceCheckpoints,
-  validatePublisherFileDigests,validatePublicationReadback,
+  validatePublisherFileDigests,validatePublicationReadback,validateQfrApprovedSource,
   classifyPublicationLedger} from './publication-contract.mjs';
 
 const ROOT='E:\\ZGmini';
@@ -448,10 +448,7 @@ async function execute(){
     const mfgPin=mfg?parseBeaMfgResult(preflightEvidence,{phase:'PREFLIGHT',
       expectedSha:invocation.sourceSha256}):null;
     const qfrPin=qfr?validateQfrStoredPreflight(preflightEvidence,invocation.snapshotKey):null;
-    if(qfr&&(qfrPin.rawZipSha256!==validated.approval.qfrSource.rawZipSha256
-      ||qfrPin.sourceVersion!==validated.approval.qfrSource.sourceVersion
-      ||qfrPin.sourceStoredAt!==Number(validated.approval.qfrSource.sourceStoredAt)))
-      throw Error('PUBLICATION_QFR_APPROVED_SOURCE_MISMATCH');
+    if(qfr)validateQfrApprovedSource(validated.approval.qfrSource,qfrPin);
     const servicePin=service?validateWpsfd42ServicePreflight(preflightEvidence,invocation.snapshotKey):null;
     if(bea)validateBeaStoredPreflight(preflightEvidence,invocation.sourceSha256,
       {native,expectedKey:invocation.snapshotKey});
