@@ -1,6 +1,6 @@
 # #6846 정정 계획 R3-04 — 2026-12-16 KST
 
-> R3-03을 대체하는 최신 총괄 계획이다. 과거 계획·실행 기록·원자료는 보존한다. 상위 #6846은 2026-12-12 CLOSED이나 후속 #6876, zgmini#2269은 OPEN이다. PR #7630/#7631/#7640은 Main MERGED이며 Legacy B 요청 #7642는 처리 대기다. 부모 종료를 전체 완료로 해석하지 않는다.
+> R3-03을 대체하는 최신 총괄 계획이다. 과거 계획·실행 기록·원자료는 보존한다. 상위 #6846은 2026-12-12 CLOSED이나 후속 #6876, zgmini#2269은 OPEN이다. PR #7630/#7631/#7640은 Main MERGED, #7642 Controller B 및 #7647 postcheck는 PASS, #7649는 Native mode에서 Legacy proof N/A로 분류됐다. 부모 종료를 전체 완료로 해석하지 않는다.
 >
 > **통합 진행률: 20/35 관문 = 57.1%.** 동일 가중치 7개 트랙 × 5개 관문(증거·원인 / 설계·소스 / 회귀 CI / Main 반영 및 필요한 운영 승인·적용 / 실제 운영·자연 실행 PASS). 상세 근거는 6846-progress-ledger-20261215.md, 실행 체크리스트는 6846-remaining-work-20261215.md 참조.
 
@@ -49,7 +49,7 @@ CNN 수집·계산·게시·차트 수정 및 신규 백필은 범위에서 제�
 
 ## 4. 실행 우선순위
 
-1. **P0 — Legacy 운영 확인:** 최신 성공 B #7618/#7619/#7620으로 installed SHA `bf85f35fa76b058d800231666ef71f74defa2289`를 확인했다. 이 preimage의 직접 자식 target `501284a28dd1411c94721bc2c00fcf5e68463934`는 Reader 1파일만 변경한다. Manifest/pin의 원격 digest와 parity를 확인한 뒤 #7634로 단회 B 요청을 접수했다. 현재 #7634 progress/result 댓글은 아직 없어 실행 상태는 PENDING이다. 중복 요청을 만들지 않고 #7634 terminal result를 확인한다. 성공 시 target=actual·보호 상태·workflow·report upload, postcheck `core-status PASS`를 확인한 뒤 새 고유 read-only A 1회만 실행한다. #7524/#7184 재실행 금지.
+1. **P0 — Legacy proof 분류 완료 / 과거 증거 보류:** B #7642는 target=actual `501284a28dd1411c94721bc2c00fcf5e68463934`, 보호 상태 불변·Workflow 활성·JSON/TXT 확인으로 SUCCEEDED; #7647 post-install `core-status` PASS. A #7649는 `LEGACY_RECEIPT_ENVELOPE_INVOCATION_MISSING` 반환. #7651이 현재 `nativeCore.mode=NATIVE` 및 Native lineage PASS를 재확인했으므로 Legacy 전용 검증은 현재 모드에서 N/A다. #7650은 분류 완료로 종료. 과거 Legacy G5 증거는 UNKNOWN 유지하며 #7649/#7524/#7184/#7634를 replay하지 않는다.
 2. **P1 — Archive #6876:** 기존 exact read-only Owner-PC inventory / receipt 출력을 회수한다. Native와 Legacy의 same-invocation/source/cycle/parent-child/exit/result lineage를 확인하고 중복 Archive 억제 여부를 결정한다. 증거 없으면 UNKNOWN 및 보류 유지.
 3. **P1 — R38 #2269:** 기존 read-only 패킷의 최신 Blob을 재확인한 후 Owner-PC에서 ZGMINI_PC_HOME=E:\ZGmini\data\pc-writer를 지정하여 R20/R21/R22 inventory, manifest, lock, receipt를 확인한다. 결과에 따라 Native 독립 실행/발행 권한을 설계한다.
 4. **P2 — Runner 06:** 소스 및 lifetime/cache 회귀시험은 Main에 반영됐다. 자연 발생 연결/heartbeat/Listener lifetime의 현행 증거를 read-only로 확보한다. 실시간 PASS가 아니면 UNKNOWN 유지.
