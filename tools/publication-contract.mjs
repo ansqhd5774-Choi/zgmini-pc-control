@@ -149,10 +149,10 @@ export function validatePublicationApproval(request,bytes){
   const qfr=request.operation==='census-qfr-margin-once';
   exact(approval,['schema','requestId','operation','sourceRepository','publisherSha',
     'operationalSha','snapshotKey','publisherFiles','approval','execution',
-    ...(bea?['sourceSha256']:[]),...(qfr?['qfrSource']:[])],
+    ...(bea?['sourceSha256']:[]),...(qfr&&approval.qfrSource!==undefined?['qfrSource']:[])],
     'PUBLICATION_MANIFEST_FIELDS_INVALID');
   if(bea)required(approval.sourceSha256,SHA256,'PUBLICATION_BEA_SOURCE_PIN_INVALID');
-  if(qfr){
+  if(qfr&&approval.qfrSource!==undefined){
     exact(approval.qfrSource,['rawZipSha256','sourceVersion','sourceStoredAt','observedThrough'],
       'PUBLICATION_QFR_SOURCE_PIN_INVALID');
     required(approval.qfrSource.rawZipSha256,SHA256,'PUBLICATION_QFR_RAW_ZIP_SHA_INVALID');
