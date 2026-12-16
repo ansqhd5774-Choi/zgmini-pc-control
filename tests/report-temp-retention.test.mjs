@@ -196,7 +196,7 @@ test('verified completed core-status stage is cleaned; incomplete or unknown mar
    fs.writeFileSync(path.join(f.workspace,'core-status-readonly-stage.json'),JSON.stringify({stage}));
    const result=cleanupVerifiedJobTemps(options);
    if(stage==='CORE_STATUS_DONE'){
-    assert.deepEqual(result,{status:'CLEANED',files:6});
+    assert.deepEqual(result,{status:'CLEANED',files:7});
     assert.equal(fs.existsSync(f.workspace),false);
    }else{
     assert.equal(result.code,'WORKSPACE_STAGE_UNVERIFIED');
@@ -235,20 +235,34 @@ test('reuse cleanup requires exact private payload proof and original report, re
 });
 
 test('Cline proposal cleanup requires exact private delivery and matching local artifact',()=>{
- for(const variant of ['verified','pending','wrong-hash','changed-file','extra-file']){
+ for(const variant of ['verified','pending','wrong-hash','changed-file','extra-file','wrong-receipt']){
   const f=fixture();
   try{
    const bytes=Buffer.from('verified proposal fixture\\n','utf8');
    const sha256=createHash('sha256').update(bytes).digest('hex');
    const proposal={status:'PROPOSAL_STORED',fileName:'CLINE_PROPOSAL.json',
     proposalOnly:true,sha256,bytes:bytes.length};
-   const report={...f.report,operation:'cline-development-proposal',proposal};
+   const report={...f.report,operation:'cline-development-proposal',
+    requestedSourceSha:'a'.repeat(40),result:{...f.report.result,proposal}};
    const options=rewriteFixture(f,report);
    fs.writeFileSync(f.ledger,JSON.stringify({payloadSha:'b'.repeat(64),report}));
    fs.writeFileSync(path.join(f.workspace,'worker-result.json'),JSON.stringify(report.result));
    fs.writeFileSync(path.join(f.workspace,'CLINE_PROPOSAL.json'),bytes);
+   const privateReceipt={
+    schema:'ZGMINI_CLINE_DELIVERY_RECEIPT_V1',status:'DELIVERED',
+    code:'DEV_PRIVATE_DELIVERY_VERIFIED',
+    requestId:report.requestId,sourceSha:report.requestedSourceSha,
+    sha256,bytes:bytes.length,
+    repository:'ansqhd5774-Choi/zgmini-private-results',proposalOnly:true,
+    path:'cline-development/'+report.requestId+'/'+report.requestedSourceSha+'/'+sha256+'.json'
+   };
+   fs.writeFileSync(path.join(f.workspace,'CLINE_DELIVERY.json'),JSON.stringify(privateReceipt));
    if(variant==='changed-file')fs.writeFileSync(path.join(f.workspace,'CLINE_PROPOSAL.json'),'altered');
    if(variant==='extra-file')fs.writeFileSync(path.join(f.workspace,'RECOVERY_REQUIRED.json'),'keep');
+   if(variant==='wrong-receipt'){
+    privateReceipt.requestId='other';
+    fs.writeFileSync(path.join(f.workspace,'CLINE_DELIVERY.json'),JSON.stringify(privateReceipt));
+   }
    const delivery={status:'DELIVERED',code:'DEV_PRIVATE_DELIVERY_VERIFIED',
     receiptPersisted:true,requestId:report.requestId,sha256,bytes:bytes.length};
    if(variant==='pending')delivery.status='PENDING';
@@ -260,7 +274,8 @@ test('Cline proposal cleanup requires exact private delivery and matching local 
    }else{
     assert.equal(result.code,variant==='pending'||variant==='wrong-hash'
      ?'DEV_PRIVATE_DELIVERY_UNVERIFIED':variant==='changed-file'
-      ?'DEV_PROPOSAL_LOCAL_MISMATCH':'WORKSPACE_FILES_UNEXPECTED');
+      ?'DEV_PROPOSAL_LOCAL_MISMATCH':variant==='wrong-receipt'
+       ?'DEV_PRIVATE_RECEIPT_MISMATCH':'WORKSPACE_FILES_UNEXPECTED');
     assert.equal(fs.existsSync(f.workspace),true);
     assert.equal(fs.existsSync(f.pointer),true);
    }
