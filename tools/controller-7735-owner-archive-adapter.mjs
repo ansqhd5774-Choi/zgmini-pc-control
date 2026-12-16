@@ -325,7 +325,10 @@ function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecord
  const isLockOwned=()=>{
   if(!lock)return false;
   try{
-   const record=stableJson(path.win32.join(MAINT,'leases','controller-install','owner.json'),MAINT,32768).value;
+   const leaseDir=path.win32.join(MAINT,'leases','controller-install');
+   const leaseEntries=safeDirectory(leaseDir,MAINT).sort();
+   if(JSON.stringify(leaseEntries)!==JSON.stringify(['owner.json']))return false;
+   const record=stableJson(path.win32.join(leaseDir,'owner.json'),MAINT,32768).value;
    const state=maintenanceLockStatus(MAINT,'controller-install');
    return state.held===true&&state.recoveryRequired===false&&
     record.pid===lock.owner.pid&&record.nonce===lock.owner.nonce&&
@@ -424,6 +427,7 @@ function makeArchivePorts({approval,approvalSha,effects={renames:0,journalRecord
    need(lock&&isLockOwned(),'ARCHIVE_STAGE_OWNER_MISSING');
    need(pinned.stageTree===approval.expectedStageTreeSha256&&
     pinned.stageHost===approval.expectedStageHostSha256,'ARCHIVE_STAGE_PLAN_MISMATCH');
+   safeDirectory(ARCHIVE,CONTROL);
    need(!fs.existsSync(ARCHIVE_BACKUP),'ARCHIVE_STAGE_TARGET_EXISTS');
    const backupEntries=safeDirectory(BACKUP,CONTROL).sort();
    need(JSON.stringify(backupEntries)===JSON.stringify(['stage']),
