@@ -2845,3 +2845,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 916/1309.
 - [Batch518 상세 원장](./shared-skill-new-paths-batch518-6869.md).
 - Rollback stalled claim, RUM selective pins, runner history/watchdog and backlog-only fixtures. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch519
+
+- 전체 3116, MJS 3100, 비-MJS 16, Controller 924, Product 2192.
+- MJS 3100/3,485 = 88.95%, 잔여 385. 신규 8개, 중복 0, two source SHA checks against fixed tree 8/8.
+- Product 2176/2176, Controller 924/1309.
+- [Batch519 상세 원장](./shared-skill-new-paths-batch519-6869.md).
+- S6 backlog transaction/readback, CAS approval/handoff, SEC structural insertion and sector readback fixtures. Prior import findings retained; tests executed 0.
