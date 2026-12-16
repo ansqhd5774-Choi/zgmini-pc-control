@@ -2373,3 +2373,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 444/1309.
 - [Batch459 상세 원장](./shared-skill-new-paths-batch459-6869.md).
 - Archive provenance, source closure, preflight and lease/claim/readback. Ambiguous acquisition and journal status limitations recorded. Tests executed 0.
+
+## 최신 집계 — Batch460
+
+- 전체 2644, MJS 2628, 비-MJS 16, Controller 452, Product 2192.
+- MJS 2628/3,485 = 75.41%, 잔여 857. 신규 8개, 중복 0, source double-fetch text/SHA 8/8 and pinned tree SHA recorded.
+- Product 2176/2176, Controller 452/1309.
+- [Batch460 상세 원장](./shared-skill-new-paths-batch460-6869.md).
+- Task/lock ownership, Event129/WMI and VBS chain evidence. XML ambiguity, freshness and witness binding limitations recorded. Tests executed 0.
