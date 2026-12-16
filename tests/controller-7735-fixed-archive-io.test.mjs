@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {create7735FixedArchiveIo} from '../tools/controller-7735-fixed-archive-io.mjs';
+import {create7735FixedArchiveIo,inspect7735FixedArchiveReadback} from '../tools/controller-7735-fixed-archive-io.mjs';
 const W=path.win32,ID='pc-update-77160000-0000-4000-8000-202612160001';
 const C='E:\\ZGmini\\automation\\pc-control';
 const M='E:\\ZGmini\\automation\\pc-maintenance';
