@@ -85,3 +85,14 @@ test('loss of owner proof blocks release and preserves lock',()=>{
  assert.throws(()=>lease.acquire(),/ARCHIVE_RECOVERY_OWNER_CAS_UNVERIFIED/);
  assert.equal(calls.includes('installRelease'),false);
 });
+
+test('shared owner lease exposes a read-only proof of both held leases',()=>{
+ const {lease,state}=fixture();
+ assert.equal(lease.isHeld(),false);
+ lease.acquire();
+ assert.equal(lease.isHeld(),true);
+ assert.equal(state.held,true);
+ lease.release({retain:false});
+ assert.equal(lease.isHeld(),false);
+ assert.equal(state.held,false);
+});
