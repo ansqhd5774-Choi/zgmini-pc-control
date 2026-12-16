@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Reuse existing Native Writer scoped activation and publication verification; prevent repeated installation when publication readback is delayed",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "03585fe69f48f7b6ba7fa650b729885f669f2218",
+  "indexBlob": "e632eb5891aff8d53952c8dda76942f9c346d9e0",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
@@ -149,20 +149,20 @@
     },
     {
       "stepId": "S6",
-      "skillId": null,
-      "requiredSkill": "WR-LAST-RUN-INSPECT-R1",
-      "status": "UNREGISTERED",
+      "skillId": "WR-LAST-RUN-INSPECT-R1",
+      "status": "REGISTERED_VERIFIED_SAVED_METADATA_ONLY",
       "dependsOn": [
         "S5"
       ],
       "effectClass": "READ_ONLY",
       "keyOutput": [
-        "source",
-        "coreCycleId",
-        "publicationStatus",
-        "d1Readback"
+        "writer",
+        "ledger",
+        "output",
+        "d1",
+        "localOutputVerified"
       ],
-      "note": "Existing protected evidence only; distinguish Korea/shared last-run from matching Core cycle.",
+      "note": "Historical fixed saved metadata only. Compare writer.source and writer.coreCycleId to S5 exact completed lineage; mismatch/unknown means no same-cycle success. Saved D1 match is not fresh D1/API verification. No new request or install.",
       "checkpoint": [
         "stepId",
         "skillId",
@@ -227,7 +227,6 @@
     "partialRecoveryVerified": false,
     "metrics": null,
     "missingSkills": [
-      "WR-LAST-RUN-INSPECT-R1",
       "UI-MARKET-SCORE-CHECK-R1"
     ],
     "candidateSkills": [
