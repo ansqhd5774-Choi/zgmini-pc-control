@@ -2877,3 +2877,11 @@ Static-only; tests not executed; no CSV download/forecast score/stage/publicatio
 - Product 2176/2176, Controller 948/1309.
 - [Batch522 상세 원장](./shared-skill-new-paths-batch522-6869.md).
 - Supervisor orphan private WMI, read-only nonce/seat, six-B source admission and birth-bound observation fixtures. Prior import findings retained; tests executed 0.
+
+## 최신 집계 — Batch523
+
+- 전체 3148, MJS 3132, 비-MJS 16, Controller 956, Product 2192.
+- MJS 3132/3,485 = 89.87%, 잔여 353. 신규 8개, 중복 0, two source SHA checks against fixed tree and direct returned-content equality 8/8.
+- Product 2176/2176, Controller 956/1309.
+- [Batch523 상세 원장](./shared-skill-new-paths-batch523-6869.md).
+- Supervisor orphan source/binary/isolated console and status fixtures, W06 finalization/flow/recovery fixtures. Prior import findings retained; tests executed 0.
