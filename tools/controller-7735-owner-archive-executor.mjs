@@ -373,7 +373,7 @@ export async function execute7735OwnerArchive({
     need(status?.status==='STATUS'&&!status.installedReadbackCode&&
      !status.ledgerReadbackCode&&!status.lockReadbackCode&&!status.artifactReadbackCode&&
      status.actualControllerSha===OLD&&
-     status.installLock?.held===!(phase==='ADMISSION'||phase==='RELEASED')&&
+     status.installLock?.held===!(phase==='ADMISSION'||phase==='RELEASED'||phase==='JOURNAL_COMPLETE')&&
      status.installLock?.recoveryRequired===false&&
      ((phase==='ADMISSION'||phase==='RELEASED')||
       status.installLock?.ownerPid===process.pid)&&
@@ -395,7 +395,7 @@ export async function execute7735OwnerArchive({
      'ARCHIVE_ORIGINAL_EFFECT_CAS_CHANGED');
     const lockPath=safeExists(RESERVATION);
     const lockOwned=reservation?.isHeld?.()===true;
-    const admission=phase==='ADMISSION',released=phase==='RELEASED';
+    const admission=phase==='ADMISSION',released=phase==='RELEASED'||phase==='JOURNAL_COMPLETE';
     if(admission)need(!lockPath.exists&&!lockOwned,
       'ARCHIVE_RESERVATION_ALREADY_PRESENT');
     else need(lockPath.exists&&lockOwned,'ARCHIVE_RECOVERY_RESERVATION_NOT_OWNED');
@@ -486,29 +486,36 @@ export async function execute7735OwnerArchive({
      originalLedgerUnchanged:unchanged&&status.ledger?.status==='BLOCKED'&&status.ledger?.requestId===ID,
      effectClaimUnchanged:unchanged,
      intakeActive:verifyWorkflow(),
-     installLeaseHeld:status.installLock?.held===true&&
+     installLeaseOwned:status.installLock?.held===true&&
       status.installLock?.ownerPid===process.pid&&status.installLock?.recoveryRequired===false
     };
    },
    release:async options=>sharedLease.release(options),
-   verifyRelease:async()=>{
+   verifyReleased:async()=>{
     need(verifyLiveCas('RELEASED'),'ARCHIVE_RELEASE_LIVE_CAS_UNVERIFIED');
     const status=readMaintenanceRecoveryStatus(ID),artifacts=status.artifacts;
     const archived=inspect7735FixedArchiveReadback();
+    const installed=verifyInstalledController();
     const unchanged=hashPathStable(path.win32.join(MAINT,'approved',ID+'.json'))===initial.cas.approvedPackage.sha256&&
      hashPathStable(path.win32.join(MAINT,'requests',digest(Buffer.from(ID))+'.json'))===initial.cas.requestLedger.sha256&&
      hashPathStable(path.win32.join(MAINT,'requests','effect-'+initial.cas.effectClaim.effectKeySha256+'.json'))===initial.cas.effectClaim.sha256;
-    return status.installLock?.held===false&&status.installLock?.recoveryRequired===false&&
-     status.actualControllerSha===OLD&&status.ledger?.requestId===ID&&status.ledger?.status==='BLOCKED'&&
-     artifacts?.status==='OBSERVED'&&
-     Object.values(artifacts.artifacts??{}).every(v=>v==='ABSENT')&&
-     artifacts.backlog?.file==='ABSENT'&&artifacts.lease?.directory==='ABSENT'&&
-     reservation.isHeld()===true&&
-     archived.stage?.status==='OBSERVED'&&archived.backlog?.status==='OBSERVED'&&
-     unchanged&&JSON.stringify(protectedSnapshot())===JSON.stringify(protectionBaseline)&&
-     verifyInstalledController().host.controllerSourceSha===OLD&&verifyMaintenance()&&
-     verifySupervisor()&&verifyWorkflow();
-   }
+    return {
+     installLockHeld:status.installLock?.held===true,
+     installLockRecoveryRequired:status.installLock?.recoveryRequired===true,
+     originalArtifacts:{status:artifacts.status,artifacts:artifacts.artifacts,
+      backlog:artifacts.backlog,lease:artifacts.lease},
+     archivedStageAndHostVerified:archived.stage?.status==='OBSERVED'&&
+      archived.stage.treeSha256===staticApproval.stageTreeSha256&&
+      archived.stage.hostSha256===staticApproval.stageHostSha256,
+     archivedBacklogVerified:archived.backlog?.status==='OBSERVED'&&
+      archived.backlog.sha256===staticApproval.backlogSha256,
+     installedControllerUnchanged:installed.host.controllerSourceSha===OLD,
+     protectedStateUnchanged:JSON.stringify(protectedSnapshot())===JSON.stringify(protectionBaseline),
+     originalLedgerUnchanged:unchanged&&status.ledger?.status==='BLOCKED'&&status.ledger?.requestId===ID,
+     effectClaimUnchanged:unchanged,intakeActive:verifyWorkflow(),
+     ownerRecoveryReservationRetained:reservation.isHeld()===true
+    };
+   }}
   };
   const result=await coordinate7735ArchivePlan(plan,ports);
   return project7735OwnerArchiveResult(result);
