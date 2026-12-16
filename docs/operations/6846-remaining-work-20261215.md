@@ -191,3 +191,18 @@
 - [ ] After B terminal result: verify target=actual, protected state, Workflow/report upload, run independent postcheck, then one fresh read-only A to confirm Runner process/task fields and Provider public host/status/counters reach the full technical envelope.
 
 **No B installation request has been submitted.** No provider retry, DB/D1, Task/schedule, Alert/UI or production data effects. Overall remains 20/35 = 57.1%.
+
+## 2026-12-16 — Archive live A, bounded source projection and current B blocker
+
+- [x] Run the existing registered read-only `fear-greed-archive-status` once as #7745; retain the exact operation PASS / technical return INCOMPLETE distinction. [Receipt](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7745#issuecomment-7766003503)
+- [x] Identify why `local.currentPublic.status` was omitted: generic technical projection did not permit the fixed CNN feed's lowercase `verified`, bounded score or integer `storedAt` at this exact path.
+- [x] Merge PR #7747, exact HEAD CI 3/3 SUCCESS; add only path-specific allowlists and positive/negative tests. No generic status disclosure expansion.
+- [x] Identify installed V3 SHA256 `894411dea16462c4ee305f7ec80102d81662063f5f76c8a8384f04977e860ac3` was missing from the Archive reader's static source-attribution list; merge PR #7752, exact HEAD CI 4/4 SUCCESS. This recognizes a known historical source only; it does not authorize execution or bypass sidecar guards.
+- [x] Establish current installed-Controller preimage `0d335722bb1d86dafeea886ff951df2236ec5c2b` and prepare direct-child single-file candidate `c892133bde10ffa3e0e1201b2f7f5df4ba26ec65`; exactly one path changed, Blob identical to latest Main. Keep branch for later exact application.
+- [ ] Do not submit a new Controller B while #7726/#7731 shared-intake recovery remains unresolved through #7735. Preserve six-seat drain; no quorum reduction, forced stop, lease deletion or duplicate B.
+- [ ] Once the existing shared Controller maintenance path is safely available, complete the exact one-file manifest/pin/CAS/backup/rollback/lease/postcheck contract for the direct-child candidate, then install once. Do not reuse #7706 Watchdog-only approval.
+- [ ] After successful installation only, perform one new read-only A for the fixed local archive status and confirm `currentPublic.status`, score and storedAt are present and returnContract COMPLETE; concurrently verify Runner process/service/task and Provider public projection fields. Original #7745 must not be replayed or upgraded retrospectively.
+- [ ] Continue R38 independently: R20/R21/R22 source bodies remain uninspected; the installed R38 auto-dispatch file hash observed by #7745 is presence evidence only. R23 execution/append/readback remains UNKNOWN; do not execute sidecars or infer dispatch from Native Core COMPLETE.
+- [ ] Archive remains OPEN until same-run Task→VBS→Core/sidecar identity, actual ledger consumer and history divergence cause are resolved. Preserve V3/Task/VBS and all original/checked-history data.
+
+**Progress remains 20/35 = 57.1%.** Source merges and CI do not satisfy installed Runtime G5.
