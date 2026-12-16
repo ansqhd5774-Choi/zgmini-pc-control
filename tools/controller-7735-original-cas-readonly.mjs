@@ -146,7 +146,8 @@ export function project7735OriginalCasEvidence({
 /** Fixed paths and IDs only. Every existing file is opened twice through the
  * symlink/hardlink-safe byte reader. No input can select a path or request ID.
  */
-export function inspect7735OriginalCasReadonly({readBytes=readFixedReadonlyBytes}={}){
+export function inspect7735OriginalCasReadonly({readBytes=readFixedReadonlyBytes,
+ backlogContent=inspect7735BacklogBytesReadonly()}={}){
  try{
   const approvedPackage=readPath('approved/'+ORIGINAL+'.json',MAINT,readBytes,262144);
   const packageData=parseJson(approvedPackage),issue=packageData?.issue;
@@ -168,6 +169,6 @@ export function inspect7735OriginalCasReadonly({readBytes=readFixedReadonlyBytes
   const successorEffectClaim=key?readPath('requests/effect-'+effectKey+'-successor-'+originalHash+'.json',MAINT,readBytes,131072):
    {state:'UNVERIFIED'};
   return project7735OriginalCasEvidence({approvedPackage,requestLedger,effectClaim,
-   backlogContent:inspect7735BacklogBytesReadonly(),host,successorRequestLedger,successorEffectClaim});
+   backlogContent,host,successorRequestLedger,successorEffectClaim});
  }catch{return unknown('ORIGINAL_CAS_FIXED_READ_FAILED');}
 }
