@@ -87,3 +87,12 @@ test('fixed probe reads only exact two recovery ids and reports no secrets',()=>
  assert.equal(x.originalArtifacts.noResidualArtifactsObserved,false);
  assert.doesNotMatch(JSON.stringify(x),/PRIVATE|token/);
 });
+
+test('fixed #7716 PC probe binds immutable staged-content observation only',()=>{
+ const val={status:'OBSERVED',code:'PINNED_STAGE_CONTENT_READONLY_VERIFIED',
+  stageTreeSha256:'a'.repeat(64),archiveAuthorized:false,executionAuthorized:false,operationalWrites:0};
+ const x=inspect7716DrainLedgerReadonly({readBytes:()=>({ok:false}),
+  readRecovery:()=>null,readStageContent:()=>val});
+ assert.deepEqual(x.originalStageContent,val);
+ assert.equal(x.status,'UNVERIFIED');
+});
