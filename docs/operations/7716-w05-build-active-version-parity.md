@@ -53,3 +53,14 @@
 - 따라서 후보 `compareW05BuildActiveCandidate`의 `checkRuns[].versionIds`는 **현재 테스트 fixture용 계약**이다. 신뢰된 API 추출·인증이 연결되지 않았고, `MATCH`도 `STRUCTURAL_CANDIDATE_ONLY`이므로 운영 PASS로 사용 금지.
 - 현재 단계 상태: 1~4 DONE / 5 PARTIAL(공식 스키마·기존 API 활용 코드 조사, 정확 Cloudflare Check Version provenance 미검증) / 6 PARTIAL(격리 함수·테스트·PR CI 3 PASS, 실제 인증 연결 없음) / 7 NOT_STARTED(운영 설치·실측 없음).
 - 재개 조건: 신뢰된 Check Run에서 정확 SHA+발행 App+유일한 Worker Version ID를 어떤 필드로 받는지 검증. Check 출력의 Build ID만 존재하면 `UNKNOWN`으로 중단. 인증·CAS·비밀정보 보호를 우회하지 않고, #2335 완료와 분리 유지.
+
+
+## 최신 실행 원장 — 2026-12-16 (본 절 우선)
+- 원본 [PR #7718](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7718) Draft 유지. 격리 코드/테스트 최신 소스 SHA `adb34d08471aa52b8191432902f8069df0088147`.
+- **공식 Check 신뢰 원본:** GitHub API의 zgmini 커밋 50511618… check-runs 15건 중 Cloudflare Check Run 153130858459 정확 1건, App ID 85455/slug cloudflare-workers-and-pages, completed/success, output.summary에 Version ID `7a3c3762-c0d6-4e18-8e69-0677f7956a42`; Build ID는 `72d0659d-f365-4be8-a074-af8bfb83c53d`로 구분.
+- **격리 구현:** `normalizeW05CloudflareChecks()`는 정확 SHA/App/이름/상태/유일한 Version ID 확인. `observeW05BuildActiveCandidate()`는 고정 GitHub GET만 사용하고 주입된 Cloudflare 읽기 반환과 비교. 실패·누락 시 `UNKNOWN`, 식별자 비공개. 이 새 함수는 실제 설치된 W05 operation에 **미연결**.
+- **회귀 테스트 추가:** 고정 GET 주소/방식, 인증 실패, 전송 실패, 중복·잘린 Check, 활성 버전 미검증, 클라우드 조회 오류, 정보 비노출.
+- **수정 금지 기존 코드:** 기존 `w05-cloudflare-deployment-readonly.mjs`, `common.mjs` 공개 비식별 projection, `config/operations.json`, Workflow/UI/D1/Cloudflare 배포 모두 변경 0건. PR에는 격리 모듈·테스트·이 문서 3개 파일만.
+- **운영 상태:** 구성/테스트 코드는 후보. 결과의 `STRUCTURAL_CANDIDATE_ONLY`를 생산 배포 동일성 PASS로 승격 금지. 실제 PC 설치·호출 및 같은 시점 활성 Version 증거 없음.
+- **단계:** 1~5 DONE, 6 PARTIAL(격리 소스·테스트 추가, 최신 정확 HEAD CI 별도 회수), 7 NOT_STARTED(정규 B 적용 및 실PC 비교). 완료 기준이 아닌 단계별 현황.
+- **다음:** GitHub CI 최신 HEAD 회수, 설치 파일 해시/기존 CAS 계약 확인, 필요시 최소 정규 B 적용과 비식별 실PC readback. 실패·정보 부재는 `UNKNOWN` 유지.
