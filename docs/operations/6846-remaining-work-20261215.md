@@ -264,3 +264,6 @@ The earlier checklist sections below are historical snapshots. The following sta
 - [ ] Recover the 1,376-row ledger source and verify page count, cursor, time window, duplicates, exclusions, valid-row rule and unique row IDs.
 - [ ] Classify each module with current PASS / historical PASS / observed / FAILED / BLOCKED / UNKNOWN / NOT_OBSERVED and bind timestamps, requestId and evidence references.
 - No bulk execution or synthetic data. Keep A-grade at 1/5 until these source populations and counts reconcile.
+
+
+Exact historic values to preserve while reconciling: #6850 current PASS **4/71**, prior-inclusive PASS **13/71**, observed **15/71**, ledger valid **178/1,376**. Do not convert the remaining 1,198 rows into FAILED/NOT_OBSERVED without retrieving the original row-state and query contract. The #6737 R2 84/84 / 1,325/1,325 scope and current 85 A-operation registry are distinct populations.
