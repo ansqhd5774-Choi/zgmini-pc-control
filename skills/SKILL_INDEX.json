@@ -1167,8 +1167,8 @@
       "source": {
         "repo": "ansqhd5774-Choi/zgmini-pc-control",
         "path": "controller/operations.mjs",
-        "entry": "request.operation === 'runner-smoke' (L547)",
-        "commit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57"
+        "entry": "request.operation === 'runner-smoke' (L562)",
+        "commit": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575"
       },
       "effectClass": "READ_ONLY",
       "idempotent": false,
@@ -1183,9 +1183,16 @@
         "sourceSha": "40 lowercase hex; exact source identity"
       },
       "outputs": {
-        "status": "existing operation result status; not submission receipt",
+        "status": "PASS",
         "code": "RUNNER_COMMAND_EXECUTED",
-        "detail": "seat: number; resource: object; execution: CMD_TO_PINNED_NODE"
+        "seat": "number",
+        "resource": {
+          "totalMiB": "integer; os.totalmem floor MiB",
+          "freeMiB": "integer; os.freemem floor MiB"
+        },
+        "execution": "CMD_TO_PINNED_NODE (source field, not returned in cited public projection)",
+        "providerCalls": "0",
+        "d1Writes": "0"
       },
       "runCommand": "node tools/pc-job-request.mjs --submit <validated-request.json>",
       "constraints": {
@@ -1198,12 +1205,12 @@
         ],
         "resource": "light",
         "operationId": "runner-smoke",
-        "sourceBlob": "56d08ee9fe8d7fd5192f93931ab429443246996d",
+        "sourceBlob": "846d6987ea0695590c182b1ba3d5e2ba24bac514",
         "installedCompatibility": "UNKNOWN",
         "idempotencyNote": "Not certified for replay; existing request identity/Claim/receipt reconciliation governs. Observation may change.",
         "approvalNote": "No additional Owner approval for existing A scope; preserve authentication, admission and applicable policy.",
-        "executionNote": "Template only; prepare exact compact JSON and use existing authorized route. Not a request to execute.",
-        "outputNote": "Selected output semantics; complete machine field schema and current-version evidence pending."
+        "executionNote": "Historical reference only; #7243 uses independent Watchdog A route, not proof of GitHub Runner online. Use existing current compatible authorized route; no rollback or installation.",
+        "outputNote": "Public independent receipt confirms handler invocation and bounded RAM snapshot, not actual CMD launch trace, all six Runner connectivity, free memory admission or full protected-state equality."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -1215,9 +1222,55 @@
         "fallback": "Reconcile original request/result pair; correct input only under existing intake contract; no duplicate effect."
       },
       "verification": {
-        "status": "CANDIDATE",
-        "evidenceRef": null,
-        "evidenceNote": "Pinned source only; historical result not established in this registration."
+        "status": "PROD_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7243#issuecomment-7693585764",
+        "evidenceNote": "Exact historical independent Watchdog execution SHA only; original issue and receipt linked, PASS, COMPLETE, DELIVERED. Public operation evidence contains seat 1, totalMiB=24314, freeMiB=3288, providerCalls=0 and d1Writes=0. No independent raw private receipt, measured duration or explicit operationalWrites field in public projection; no claim of current compatibility.",
+        "historicalReview": {
+          "checkedDate": "2026-12-16",
+          "actualExecutionSha": "c2ebff1f2f3548f07cc4e994ffb9c6a16fc74575",
+          "registeredSourceCompatibility": "EXACT_HISTORICAL_EXECUTION_SHA",
+          "status": "PROD_VERIFIED_EXACT_HISTORICAL_VERSION",
+          "route": "INDEPENDENT_WATCHDOG",
+          "receiptPair": null,
+          "delivery": {
+            "kind": "INLINE",
+            "status": "DELIVERED",
+            "reportedSha256": "e771bab9203e52841861da027a7285b40a411c00cc8fbb29822ff4a903807f5c",
+            "digestIndependentlyRecomputed": false
+          },
+          "historicalResult": {
+            "seat": 1,
+            "totalMiB": 24314,
+            "freeMiB": 3288,
+            "returnContract": "COMPLETE",
+            "providerCalls": 0,
+            "d1Writes": 0
+          }
+        },
+        "compatibilityReview": {
+          "comparedCommit": "484f239bbe4ebdb8a9a42bf437098486dedf6b57",
+          "dispatcherBranchEqual": true,
+          "registryEntryEqual": true,
+          "scope": "Static operation branch comparison only; projection and current installed compatibility separate.",
+          "priorGap": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7122",
+          "correction": {
+            "pr": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7123",
+            "mergeCommit": "43a31a1b98022001a84d59c8c39aba02f63094a3",
+            "status": "MERGED"
+          },
+          "additionalEvidence": [
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7206#issuecomment-7692203184",
+              "status": "PASS",
+              "scope": "same historical SHA, memory values returned"
+            },
+            {
+              "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7143#issuecomment-7674636100",
+              "status": "PASS",
+              "scope": "memory values returned; separate execution version"
+            }
+          ]
+        }
       },
       "composition": {
         "canRunInParallel": false,
