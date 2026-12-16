@@ -52,7 +52,7 @@ const node='E:/ZGmini/runtime/node.exe';
 // aliases still block drain. Keep archives in place; never delete to pass a gate.
 export function blockingControllerLeaseEntries(entries){
  if(!Array.isArray(entries))throw Object.assign(Error('CONTROLLER_LEASE_INVENTORY_UNVERIFIED'),{code:'CONTROLLER_LEASE_INVENTORY_UNVERIFIED'});
- const archived=/^supervisor\.dead-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+ const archived=/^supervisor\.dead-(?:[0-9]{10,16}-)?[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
  return entries.filter(e=>e?.name!=='supervisor'&&!(archived.test(e?.name??'')&&e.isDirectory?.()===true&&e.isSymbolicLink?.()===false));
 }
 export function verifyStagedControllerImports(stageRoot,{nodeBin=process.execPath,timeoutMs=15000}={}){
