@@ -186,3 +186,6 @@ test('reusable evidence discovery fails closed on incomplete run listing',async(
  const {discoverReusableRegressionArtifactEvidence}=await import('../ci-approval/source-ci-contract.mjs');
  assert.equal(await discoverReusableRegressionArtifactEvidence({headSha:artifactRun.head_sha,listRuns:async()=>({workflow_runs:null})}),null);
 });
+
+// #7716: exercise the scoped W05 readonly parity contract in the existing source CI.
+import './w05-build-active-version-parity.test.mjs';
