@@ -192,3 +192,6 @@ import './w05-build-active-version-parity.test.mjs';
 
 // #7716 fixed original Drain/receiver read-only evidence regression.
 import './w05-7716-fixed-drain-ledger.test.mjs';
+
+// #7735: blocked Drain archive plans never authorize writes.
+import './controller-7735-stage-archive-preflight.test.mjs';
