@@ -18,6 +18,7 @@ import {inspect7735OriginalCasReadonly} from './controller-7735-original-cas-rea
 import {prepare7735ArchivePlan,coordinate7735ArchivePlan} from './controller-7735-archive-transaction.mjs';
 import {create7735FixedArchiveIo,inspect7735FixedArchiveReadback} from './controller-7735-fixed-archive-io.mjs';
 import {create7735OwnerReservation} from './controller-7735-owner-reservation.mjs';
+import {create7735SharedOwnerLease} from './controller-7735-shared-owner-lease.mjs';
 
 const ID='pc-update-77160000-0000-4000-8000-202612160001';
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
@@ -282,13 +283,15 @@ function statusEvidence({ownerLockHeld=false,protectionBaseline}={}){
   ownerReservationHeld:ownerLockHeld,installLockRecoveryRequired:
    recovery.installLock?.recoveryRequired===true||lockRecovery};
  let originalOwnerAlive=null;
- if(recovery.installLock?.held===false)originalOwnerAlive=false;
+ if(recovery.installLock?.held===false||
+  (ownerLockHeld===true&&recovery.installLock?.ownerPid===process.pid))originalOwnerAlive=false;
  else if(recovery.installLock?.held===true&&Number.isSafeInteger(recovery.installLock.ownerPid)){
   try{process.kill(recovery.installLock.ownerPid,0);originalOwnerAlive=true;}
   catch(error){originalOwnerAlive=error?.code==='ESRCH'?false:null;}
  }
  const runner={originalOwnerAlive,
-  controllerInstallerActive:recovery.installLock?.held===true,
+  controllerInstallerActive:recovery.installLock?.held===true&&
+   !(ownerLockHeld===true&&recovery.installLock?.ownerPid===process.pid),
   originalRequestReplaying:recovery.ledger?.status==='RUNNING',
   effectClaimMatchesOriginal:cas?.status==='OBSERVED'&&cas.effectClaim?.status==='MATCHED'};
  const stageInput=stageDetails??{files:[],exactRequestNamespace:false,
@@ -323,7 +326,7 @@ export function project7735OwnerArchiveResult(result){
   code:result?.code??'OWNER_ARCHIVE_UNVERIFIED',requestId:ID,issueNumber:ISSUE,
   stageArchived:result?.status==='PASS',backlogArchived:result?.status==='PASS',
   controllerInstalled:false,effectClaimRemoved:false,originalRequestRetried:false,
-  workerVersionAttested:false,operationalWrites:result?.status==='PASS'?8:0,
+  workerVersionAttested:false,operationalWrites:result?.status==='PASS'?12:0,
   providerCalls:0,d1Writes:0});
 }
 export async function execute7735OwnerArchive({
@@ -338,7 +341,7 @@ export async function execute7735OwnerArchive({
  try{
   const sourceSha=verifyCheckout();
   const {approval:staticApproval}=loadApproval();
-  let protectionBaseline=null,baselineCaptured=false,reservation=null,archiveIo=null,initialCas=null;
+  let protectionBaseline=null,baselineCaptured=false,reservation=null,sharedLease=null,archiveIo=null,initialCas=null;
   const initial=statusEvidence({ownerLockHeld:false});
   protectionBaseline=initial.protection;baselineCaptured=true;initialCas=initial.cas;
   need(initial.snapshot.original.requestId===ID&&
@@ -389,8 +392,21 @@ export async function execute7735OwnerArchive({
      'ARCHIVE_ORIGINAL_EFFECT_CAS_CHANGED');
     const lockPath=safeExists(RESERVATION);
     const lockOwned=reservation?.isHeld?.()===true;
-    if(['ADMISSION'].includes(phase))need(!lockPath.exists,'ARCHIVE_RESERVATION_ALREADY_PRESENT');
-    else need(lockOwned,'ARCHIVE_RECOVERY_RESERVATION_NOT_OWNED');
+    const admission=phase==='ADMISSION',released=phase==='RELEASED';
+    if(admission)need(!lockPath.exists&&!lockOwned,
+      'ARCHIVE_RESERVATION_ALREADY_PRESENT');
+    else need(lockPath.exists&&lockOwned,'ARCHIVE_RECOVERY_RESERVATION_NOT_OWNED');
+    if(admission||released){
+     need(status.installLock?.held===false&&
+      status.installLock?.recoveryRequired===false,
+      'ARCHIVE_INSTALL_LEASE_STATE_UNEXPECTED');
+    }else{
+     need(sharedLease?.isHeld?.()===true&&
+      status.installLock?.held===true&&
+      status.installLock?.ownerPid===process.pid&&
+      status.installLock?.recoveryRequired===false,
+      'ARCHIVE_SHARED_INSTALL_LEASE_NOT_OWNED');
+    }
     const states=expectedArchiveState(phase);
     const backupState=safeExists(BACKUP),archiveBackupState=safeExists(ARCHIVED_BACKUP);
     const backlogState=safeExists(BACKLOG),archiveBacklogState=safeExists(ARCHIVED_BACKLOG);
@@ -431,12 +447,13 @@ export async function execute7735OwnerArchive({
   };
   reservation=create7735OwnerReservation({approval:dynamicApproval,
    verifyApproval,readVerifiedEvidence,verifyLiveCas});
+  sharedLease=create7735SharedOwnerLease({reservation});
   archiveIo=create7735FixedArchiveIo({assertOwnerCas:phase=>reservation.ownerCas(phase)});
   const ports={
    observe:async()=>statusEvidence({ownerLockHeld:reservation.isHeld(),
     protectionBaseline}).snapshot,
-   acquire:async()=>{reservation.acquire();},
-   assertOwned:async()=>reservation.assertOwned(),
+   acquire:async()=>sharedLease.acquire(),
+   assertOwned:async()=>sharedLease.assertOwned(),
    journal:async phase=>reservation.journal(phase),
    archiveStage:p=>archiveIo.archiveStage(p),
    archiveBacklog:p=>archiveIo.archiveBacklog(p),
@@ -466,11 +483,29 @@ export async function execute7735OwnerArchive({
      originalLedgerUnchanged:unchanged&&status.ledger?.status==='BLOCKED'&&status.ledger?.requestId===ID,
      effectClaimUnchanged:unchanged,
      intakeActive:verifyWorkflow(),
-     installLeaseAbsent:status.installLock?.held===false&&
-      status.installLock?.recoveryRequired===false
+     installLeaseHeld:status.installLock?.held===true&&
+      status.installLock?.ownerPid===process.pid&&status.installLock?.recoveryRequired===false
     };
    },
-   release:async options=>reservation.release(options)
+   release:async options=>sharedLease.release(options),
+   verifyRelease:async()=>{
+    need(verifyLiveCas('RELEASED'),'ARCHIVE_RELEASE_LIVE_CAS_UNVERIFIED');
+    const status=readMaintenanceRecoveryStatus(ID),artifacts=status.artifacts;
+    const archived=inspect7735FixedArchiveReadback();
+    const unchanged=hashPathStable(path.win32.join(MAINT,'approved',ID+'.json'))===initial.cas.approvedPackage.sha256&&
+     hashPathStable(path.win32.join(MAINT,'requests',digest(Buffer.from(ID))+'.json'))===initial.cas.requestLedger.sha256&&
+     hashPathStable(path.win32.join(MAINT,'requests','effect-'+initial.cas.effectClaim.effectKeySha256+'.json'))===initial.cas.effectClaim.sha256;
+    return status.installLock?.held===false&&status.installLock?.recoveryRequired===false&&
+     status.actualControllerSha===OLD&&status.ledger?.requestId===ID&&status.ledger?.status==='BLOCKED'&&
+     artifacts?.status==='OBSERVED'&&
+     Object.values(artifacts.artifacts??{}).every(v=>v==='ABSENT')&&
+     artifacts.backlog?.file==='ABSENT'&&artifacts.lease?.directory==='ABSENT'&&
+     reservation.isHeld()===true&&
+     archived.stage?.status==='OBSERVED'&&archived.backlog?.status==='OBSERVED'&&
+     unchanged&&JSON.stringify(protectedSnapshot())===JSON.stringify(protectionBaseline)&&
+     verifyInstalledController().host.controllerSourceSha===OLD&&verifyMaintenance()&&
+     verifySupervisor()&&verifyWorkflow();
+   }
   };
   const result=await coordinate7735ArchivePlan(plan,ports);
   return project7735OwnerArchiveResult(result);
