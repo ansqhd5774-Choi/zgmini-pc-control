@@ -56,12 +56,22 @@ function ports(sample=(n)=>{const x=snapshot();if(n===2)x.local.installLockHeld=
    originalArtifacts:{status:'OBSERVED',artifacts:{backupRoot:'ABSENT',
     stageRoot:'ABSENT',snapshotRoot:'ABSENT',stagedHost:'ABSENT',
     originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
-    backlog:{file:'ABSENT'},lease:{directory:'ABSENT'}},
+    backlog:{file:'ABSENT'},lease:{directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'ABSENT'}},
    originalStageAbsent:true,originalBackupRootAbsent:true,originalBacklogAbsent:true,
    archivedStageAndHostVerified:true,archivedBacklogVerified:true,
    installedControllerUnchanged:true,protectedStateUnchanged:true,
    originalLedgerUnchanged:true,effectClaimUnchanged:true,
-   intakeActive:true,installLeaseAbsent:true};},
+   intakeActive:true,installLeaseOwned:true};},
+  verifyReleased:async()=>{calls.push('verifyReleased');return {
+   installLockHeld:false,installLockRecoveryRequired:false,
+   originalArtifacts:{status:'OBSERVED',artifacts:{backupRoot:'ABSENT',
+    stageRoot:'ABSENT',snapshotRoot:'ABSENT',stagedHost:'ABSENT',
+    originalHost:'ABSENT',protectedBefore:'ABSENT',previousHost:'ABSENT'},
+    backlog:{file:'ABSENT'},lease:{directory:'ABSENT'}},
+   archivedStageAndHostVerified:true,archivedBacklogVerified:true,
+   installedControllerUnchanged:true,protectedStateUnchanged:true,
+   originalLedgerUnchanged:true,effectClaimUnchanged:true,
+   intakeActive:true,ownerRecoveryReservationRetained:true};},
   release:async({retain})=>{calls.push('release:'+retain);}};
 }
 test('preflight is only evidence-ready, never permission to move real files',()=>{
@@ -100,8 +110,8 @@ test('an injected Owner adapter can only progress through journal and two CAS re
  assert.equal(out.controllerInstalled,false);
  assert.deepEqual(p.calls,['observe','acquire','assertOwned','observe','journal:PREPARED',
   'archiveStage','journal:STAGE_ARCHIVED','archiveBacklog',
-  'journal:BACKLOG_ARCHIVED','verifyPost','journal:COMPLETE',
-  'release:false']);
+  'journal:BACKLOG_ARCHIVED','verifyPost','release:false',
+  'verifyReleased','journal:COMPLETE']);
 });
 test('rejects missing ports before lock acquisition or mutations',async()=>{
  const plan=prepare7735ArchivePlan(snapshot());
@@ -226,4 +236,39 @@ test('unknown, omitted, nonterminal backlog or lease blocks recovery SUCCESS',as
   assert.equal(p.calls.includes('journal:COMPLETE'),false);
   assert.equal(p.calls.includes('release:true'),true);
  }
+});
+
+test('under-lock final CAS requires the actual install lease, not absence',async()=>{
+ const p=ports(),old=p.verifyPost;
+ p.verifyPost=async()=>{const x=await old();x.originalArtifacts.lease.directory='ABSENT';return x;};
+ await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+  /ARCHIVE_SUCCESSOR_ARTIFACT_GATE_UNVERIFIED/);
+ assert.equal(p.calls.includes('verifyReleased'),false);
+ assert.equal(p.calls.includes('release:true'),true);
+});
+test('post-release proof requires install lease ABSENT before COMPLETE',async()=>{
+ for(const mutate of [
+  x=>{x.installLockHeld=true;},
+  x=>{x.originalArtifacts.lease.directory='PRESENT';},
+  x=>{x.ownerRecoveryReservationRetained=false;},
+  x=>{x.effectClaimUnchanged=false;},
+  x=>{x.originalArtifacts.backlog.file='PRESENT';}
+ ]){
+  const p=ports(),old=p.verifyReleased;
+  p.verifyReleased=async()=>{const x=await old();mutate(x);return x;};
+  await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+   /ARCHIVE_RELEASE_READBACK_UNVERIFIED/);
+  assert.equal(p.calls.includes('release:false'),true);
+  assert.equal(p.calls.includes('release:true'),false);
+  assert.equal(p.calls.includes('journal:COMPLETE'),false);
+ }
+});
+test('release uncertainty never retries a non-idempotent lease release',async()=>{
+ const p=ports();p.release=async({retain})=>{p.calls.push('release:'+retain);
+  throw Error('UNKNOWN_RESULT');};
+ await assert.rejects(coordinate7735ArchivePlan(prepare7735ArchivePlan(snapshot()),p),
+  /ARCHIVE_UNVERIFIED/);
+ assert.equal(p.calls.filter(v=>v==='release:false').length,1);
+ assert.equal(p.calls.includes('release:true'),false);
+ assert.equal(p.calls.includes('journal:COMPLETE'),false);
 });
