@@ -23,7 +23,7 @@ test('#7716 selected Controller B only adds exact W05 diagnostic projection modu
  assert.deepEqual(manifest.selectiveSource.customPaths,['controller/common.mjs']);
  assert.equal(manifest.backup.rollback.sha,installed);
  assert.equal(manifest.postOperation,'core-status');
- assert.equal(manifest.approval.ref,'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7824');
+ assert.equal(manifest.approval.ref,'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7830');
 });
 test('#7716 selected Controller overlay cannot silently add unrelated files',()=>{
  assert.throws(()=>validateControllerOnlyInstallDelta(['controller/common.mjs','controller/operations.mjs'],manifest.allowFiles),/ALLOWFILE_DIFF_MISMATCH/);
