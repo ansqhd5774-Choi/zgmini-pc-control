@@ -88,6 +88,14 @@ test('admission is non-authorizing and rejects missing desktop/approval gate',()
   ownerVerified:true,sourceVerified:true,...change});
   assert.equal(x.status,'BLOCKED');}
 });
+test('explicit false/null Desktop Owner proof cannot authorize reservation',()=>{
+ for(const answer of [false,null,0,'DENIED']){
+  const {p,io,steps}=setup({verifyOwner:()=>{steps.push('denied');return answer;}});
+  assert.throws(()=>p.acquire(),/ARCHIVE_OWNER_ATTESTATION_DENIED/);
+  assert.equal(io.calls.length,0);
+  assert.deepEqual(steps,['denied']);
+ }
+});
 test('operator and independent approval run before any filesystem mutation',()=>{
  for(const overrides of [
   {verifyOwner:()=>{throw Error('no Desktop ancestry');}},
