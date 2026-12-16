@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Reuse existing Native Writer scoped activation and publication verification; prevent repeated installation when publication readback is delayed",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "3412d8f9bc2fae814a174c2d414de37c8a38fa90",
+  "indexBlob": "03585fe69f48f7b6ba7fa650b729885f669f2218",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
@@ -95,7 +95,7 @@
       "stepId": "S4",
       "skillId": null,
       "requiredSkill": "PC-WRITER-INSTALL-R1",
-      "status": "UNREGISTERED",
+      "status": "REGISTERED_CANDIDATE_DISABLED",
       "dependsOn": [
         "S3"
       ],
@@ -108,7 +108,7 @@
         "status",
         "code"
       ],
-      "existingReference": "docs/operations/immutable-core-release.md",
+      "existingReference": "Indexed PC-WRITER-INSTALL-R1 remains CANDIDATE. Existing authorized B contract, #6498 registration and manifest hashes verified; exact B installer source SHA not available. No new submission or automatic effect.",
       "note": "Existing independent B 7-field request, exact effect Git blob SHA256, existing A and three labels. No automatic submission, no replay, no rollback or installation of historical pins. SUCCEEDED/WRITER_NATIVE_CORE_REGISTERED means registration only.",
       "checkpoint": [
         "stepId",
@@ -227,9 +227,11 @@
     "partialRecoveryVerified": false,
     "metrics": null,
     "missingSkills": [
-      "PC-WRITER-INSTALL-R1",
       "WR-LAST-RUN-INSPECT-R1",
       "UI-MARKET-SCORE-CHECK-R1"
+    ],
+    "candidateSkills": [
+      "PC-WRITER-INSTALL-R1"
     ]
   }
 }
