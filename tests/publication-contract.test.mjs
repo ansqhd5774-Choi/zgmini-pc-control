@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {sha256,operationSpec,validatePublicationRequest,validatePublicationApproval,
   validateBApprovalComment,validateSourceCheckpoints,classifyPublicationLedger,
-  validatePublicationReadback,validatePublisherFileDigests,CONTROL_REPOSITORY,SOURCE_REPOSITORY,
+  validatePublicationReadback,validatePublisherFileDigests,validateQfrApprovedSource,CONTROL_REPOSITORY,SOURCE_REPOSITORY,
   ACTOR,REQUEST_SCHEMA,APPROVAL_SCHEMA} from '../tools/publication-contract.mjs';
 
 const UUID='4d352dc8-7cf5-4b49-bb8f-39398dc9be51';
@@ -184,6 +184,24 @@ test('only exact single-key D1 readback (or identical prior stored) can pass',()
   assert.throws(()=>validatePublicationReadback(v,d),/PUBLICATION_D1_READBACK_NOT_VERIFIED/);}
 });
 
+test('QFR Owner B manifest must match the exact live SQLite source preflight before APPLY',()=>{
+ const approved={rawZipSha256:'e'.repeat(64),sourceVersion:'f'.repeat(64),
+  sourceStoredAt:'1797362659837',observedThrough:'2026-Q3'};
+ const preflight={rawZipSha256:'e'.repeat(64),sourceVersion:'f'.repeat(64),
+  sourceStoredAt:1797362659837,observedThrough:'2026-Q3'};
+ assert.equal(validateQfrApprovedSource(approved,preflight),true);
+ for(const edit of [
+  x=>x.rawZipSha256='d'.repeat(64),
+  x=>x.sourceVersion='d'.repeat(64),
+  x=>x.sourceStoredAt='1797362659838',
+  x=>x.observedThrough='2026-Q2',
+  x=>delete x.sourceStoredAt
+ ]){
+  const wrong={...approved};edit(wrong);
+  assert.throws(()=>validateQfrApprovedSource(wrong,preflight),
+   /PUBLICATION_QFR_APPROVED_SOURCE_(INVALID|MISMATCH)/);
+ }
+});
 test('BEA source SHA is immutable manifest-pinned while QFR rejects unexpected source pin',()=>{
  const missing=fixture('bea-unit-profit-once');
  delete missing.approval.sourceSha256;repin(missing);
