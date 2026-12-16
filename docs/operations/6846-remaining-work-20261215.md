@@ -227,3 +227,19 @@
 - [ ] Obtain a fresh Windows Desktop Owner read-only CAS receipt on current Main before any effect request. No move/delete until the distinct archive approval and adapter preflight both pass.
 
 **No Stage/Backlog move, deletion, Claim/lease mutation, Controller install, Runner stop, Task/schedule, DB/D1/Provider or production-data effect.** #7735 remains OPEN; overall 20/35 = 57.1%.
+
+## 2026-12-16 — #7735 archive source components and Owner reservation integrity
+
+- [x] Main PR #7776: Owner lock retention after uncertain ownership/readback or journal/partial archive state; exact-head CI 3/3 SUCCESS.
+- [x] Main PR #7777: require the original BackupRoot to be absent after Stage archival; Stage movement that leaves BackupRoot behind cannot pass successor admission.
+- [x] Main PR #7779: final successor readback now covers the exact seven original artifact paths plus original Backlog and install Lease absence.
+- [x] Main PR #7780: fixed Windows Stage/Backlog archive IO with pinned paths, same-volume rename and post-rename byte/tree readback; still injected ports, not registered as a receiver operation.
+- [x] Main PR #7782: Windows Desktop Owner reservation and durable phase journal ports; source-only, no execution entrypoint/receiver registration.
+- [x] Main PR [#7785](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7785) merged as `e62cdb617ba3a9b01d6f358d46aa58a20d7b3a21`; exact-head Intake, Agent Handoff and Development CI 3/3 SUCCESS. Owner reservation readback rejects linked/non-regular/multi-link or changed Owner files and unexpected directory entries. Recovery-marker handling remains explicit.
+- [ ] Run latest Main `tools/controller-7735-owner-prepare-readonly.mjs --prepare` once on the actual Windows PC Desktop Owner. This must not run on GitHub Actions or a PC Runner.
+- [ ] Use the fresh receipt and current original Effect Claim / protected-state CAS to determine readiness. Prior #7766 and inventory receipts are not fresh authorization to move files.
+- [ ] Compose and independently verify the existing transaction (#7753), fixed archive IO (#7780) and Owner reservation/journal (#7782) with the actual existing maintenance Writer/install exclusion contract. Do not add a second lease or receiver operation that bypasses the shared maintenance lock.
+- [ ] Establish exact one-use archive-effect approval and live CAS before any Stage/Backlog rename. Original #7726 Controller-update approval is not itself proof of the separately scoped archive effect.
+- [ ] Only after all of the above, execute the fixed archive transaction once on the Desktop Owner, retaining the Owner/recovery lock on uncertain outcomes; verify original paths absent, archived bytes exact, original claims/ledger/protected state unchanged, installed Controller unchanged, intake active, and no install lease.
+- **Current classification:** source components and CI are advanced; actual Windows Owner prepare receipt and archive transaction execution remain NOT DONE. No Stage/Backlog move, Claim/lease mutation, Controller install, Runner stop, Task/schedule, DB/D1, Provider, Cloudflare or production-data effect is claimed.
+- **Overall index:** remains 20/35 = 57.1%; source-only merges do not satisfy an operational G5 item.
