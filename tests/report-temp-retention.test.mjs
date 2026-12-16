@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {cleanupVerifiedJobTemps} from '../controller/report-temp-retention.mjs';
 
 function fixture(){
@@ -229,6 +230,41 @@ test('reuse cleanup requires exact private payload proof and original report, re
     assert.equal(fs.existsSync(f.pointer),true);
    }
    assert.deepEqual(JSON.parse(fs.readFileSync(f.ledger,'utf8')),{payloadSha:'b'.repeat(64),report:prior});
+  }finally{f.dispose();}
+ }
+});
+
+test('Cline proposal cleanup requires exact private delivery and matching local artifact',()=>{
+ for(const variant of ['verified','pending','wrong-hash','changed-file','extra-file']){
+  const f=fixture();
+  try{
+   const bytes=Buffer.from('verified proposal fixture\\n','utf8');
+   const sha256=createHash('sha256').update(bytes).digest('hex');
+   const proposal={status:'PROPOSAL_STORED',fileName:'CLINE_PROPOSAL.json',
+    proposalOnly:true,sha256,bytes:bytes.length};
+   const report={...f.report,operation:'cline-development-proposal',proposal};
+   const options=rewriteFixture(f,report);
+   fs.writeFileSync(f.ledger,JSON.stringify({payloadSha:'b'.repeat(64),report}));
+   fs.writeFileSync(path.join(f.workspace,'worker-result.json'),JSON.stringify(report.result));
+   fs.writeFileSync(path.join(f.workspace,'CLINE_PROPOSAL.json'),bytes);
+   if(variant==='changed-file')fs.writeFileSync(path.join(f.workspace,'CLINE_PROPOSAL.json'),'altered');
+   if(variant==='extra-file')fs.writeFileSync(path.join(f.workspace,'RECOVERY_REQUIRED.json'),'keep');
+   const delivery={status:'DELIVERED',code:'DEV_PRIVATE_DELIVERY_VERIFIED',
+    receiptPersisted:true,requestId:report.requestId,sha256,bytes:bytes.length};
+   if(variant==='pending')delivery.status='PENDING';
+   if(variant==='wrong-hash')delivery.sha256='f'.repeat(64);
+   const result=cleanupVerifiedJobTemps({...options,developmentDelivery:delivery});
+   if(variant==='verified'){
+    assert.deepEqual(result,{status:'CLEANED',files:6});
+    assert.equal(fs.existsSync(f.workspace),false);
+   }else{
+    assert.equal(result.code,variant==='pending'||variant==='wrong-hash'
+     ?'DEV_PRIVATE_DELIVERY_UNVERIFIED':variant==='changed-file'
+      ?'DEV_PROPOSAL_LOCAL_MISMATCH':'WORKSPACE_FILES_UNEXPECTED');
+    assert.equal(fs.existsSync(f.workspace),true);
+    assert.equal(fs.existsSync(f.pointer),true);
+   }
+   assert.equal(fs.existsSync(f.ledger),true);
   }finally{f.dispose();}
  }
 });
