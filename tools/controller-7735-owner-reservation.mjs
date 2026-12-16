@@ -94,7 +94,11 @@ export function create7735OwnerReservation({
   const directory=fixed(RESERVATION);
   strictDir(io,directory);
   const names=io.readdirSync(directory);
-  need(Array.isArray(names)&&names.length===1&&names[0]==='owner.json',
+  const allowedNames=['owner.json'];
+  if(Array.isArray(names)&&names.length===2&&names.includes('RECOVERY_REQUIRED.json'))
+   allowedNames.push('RECOVERY_REQUIRED.json');
+  need(Array.isArray(names)&&
+   JSON.stringify([...names].sort())===JSON.stringify(allowedNames.sort()),
    'ARCHIVE_RECOVERY_RESERVATION_CONTENT_CHANGED');
   const ownerFile=fixed(W.join(directory,'owner.json'));
   const before=io.lstatSync(ownerFile);
