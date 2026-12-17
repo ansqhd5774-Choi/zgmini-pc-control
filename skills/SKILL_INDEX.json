@@ -2489,6 +2489,60 @@
         "typicalNext": [],
         "replaces": null
       }
+    },
+    {
+      "id": "CF-LIVE-BUNDLE-DIFF-R1",
+      "name": "공개 스크립트 후보 문자열 관측",
+      "category": "CF",
+      "purpose": "공개 HTML의 동일 출처 스크립트 후보 본문과 문자열 관측",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "tools/check-live-bundle.mjs",
+        "entry": "inspectLiveBundle",
+        "commit": "958ae8f162c0e1885d67abe25ede77bc3d4c79d1"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "route": "authorized public HTTPS route",
+        "pattern": "literal search string"
+      },
+      "outputs": {
+        "observation": "heuristic candidate observation only",
+        "deploymentParity": "UNKNOWN",
+        "domBehavior": "UNKNOWN"
+      },
+      "runCommand": "Import inspectLiveBundle from pinned module; authorized public route only; no automatic execution",
+      "constraints": {
+        "timeoutSec": 15,
+        "githubApiCalls": 0,
+        "dependencies": [
+          "Node.js fetch"
+        ],
+        "scope": "Heuristic same-origin script candidates; no deployment or DOM proof; no credentials",
+        "sourceBlob": "450cd946f6e430897c32c58c64bb49751d8b4220"
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "LOGIC_OR_ENV_ERROR",
+          "POLICY_BLOCKED"
+        ],
+        "fallback": "Retain partial evidence; UNKNOWN is not mismatch"
+      },
+      "verification": {
+        "status": "CANDIDATE",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7948",
+        "evidenceNote": "Source merged; independent latest test receipt and operational observation not established. No automatic composition."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
+        "typicalNext": [],
+        "replaces": null
+      }
     }
   ]
 }
