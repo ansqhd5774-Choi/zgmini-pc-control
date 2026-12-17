@@ -388,6 +388,12 @@ export async function inspectCnnReferencePointReadback(dataRoot,referencePoint,{
 // Development-only entrypoint; not registered as an operating operation.
 export async function inspectCnnArchiveParity(dataRoot,{fileSystem=fs}={}){
  if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))return {status:'UNKNOWN',code:'CNN_DATA_ROOT_INVALID'};
- try{return await readD1(dataRoot,fileSystem,null,{archiveOnly:true});}
+ try{return mapCnnArchiveResult(await readD1(dataRoot,fileSystem,null,{archiveOnly:true}));}
  catch(error){return {status:'UNKNOWN',code:'CNN_APPROVED_D1_READ_UNVERIFIED',...classifyCnnD1ReadFailure(error)};}
+}
+
+export function mapCnnArchiveResult(result){
+ const verdicts={PASS:'PASS',MISMATCH:'FAIL',INVALID:'FAIL',BACKLOG:'STATE_UNKNOWN',RECONCILE_REQUIRED:'STATE_UNKNOWN',REMOTE_ONLY:'STATE_UNKNOWN',PENDING:'STATE_UNKNOWN',LIMIT_EXCEEDED:'BLOCKED',UNKNOWN:'STATE_UNKNOWN'};
+ const raw=Object.hasOwn(verdicts,result?.status)?result.status:'UNKNOWN';
+ return {...result,status:verdicts[raw],code:'CNN_ARCHIVE_PARITY_'+raw,archiveVerdict:raw,providerCalls:0,d1Writes:0,operationalWrites:0};
 }
