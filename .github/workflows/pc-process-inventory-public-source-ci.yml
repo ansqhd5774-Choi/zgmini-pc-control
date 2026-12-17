@@ -181,7 +181,7 @@ jobs:
       - name: Verify CNN exact readback and native SQLite regression
         shell: pwsh
         run: |
-          node --test tests/cnn-public-d1-api-readback-readonly.test.mjs
+          node --test tests/cnn-public-d1-api-readback-readonly.test.mjs tests/cnn-2060-archive-sqlite-readonly.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'CNN exact readback source tests failed' }
       - name: Verify fixed QFR public R2 append and R3 readback contract
         shell: pwsh
