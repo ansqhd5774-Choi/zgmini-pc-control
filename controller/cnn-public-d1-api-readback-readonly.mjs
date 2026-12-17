@@ -1,6 +1,7 @@
 // CNN #1521: fixed, read-only SQLite->D1->public GET evidence for 1D/1W.
 // No supplier access, arbitrary SQL, writes, deployment, or raw payload in receipts.
 import fs from 'node:fs';
+import {verifyArchiveFromFile} from './cnn-archive-sqlite-readonly.mjs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -139,7 +140,7 @@ export function classifyCnnD1ReadFailure(error){
  const safeError=CNN_D1_SAFE_ERRORS.has(code)?code:null;
  return {failurePhase,...(safeError?{safeError}:{})};
 }
-async function readD1(dataRoot,fileSystem,day,{pointOnly=false,marketOnly=false}={}){
+async function readD1(dataRoot,fileSystem,day,{pointOnly=false,marketOnly=false,archiveOnly=false}={}){
  let phase='CONFIG_READ';
  try{
  const cfg=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','config.json'),
@@ -177,6 +178,7 @@ async function readD1(dataRoot,fileSystem,day,{pointOnly=false,marketOnly=false}
  phase='D1_SELECT';
  // Fixed public market current/day only; same authenticated client.
  // No caller-controlled SQL, DB, URL or table selection.
+ if(archiveOnly)return await verifyArchiveFromFile({sqlitePath:path.join(dataRoot,'pc-writer','storage','core.sqlite'),d1Client:remote,core:c.core});
  if(marketOnly)return await readFixedMarketSnapshotPair((sql,params)=>remote.query(c.core,sql,params),day);
  for(const [kind,feed] of pointOnly?[FEEDS[0],['current','fear-greed']]:FEEDS){
   const rows=(await remote.query(c.core,SQL,[feed,kind==='current'?'current':day])).results;
@@ -381,4 +383,11 @@ export async function inspectCnnReferencePointReadback(dataRoot,referencePoint,{
   code:pass?'CNN_REFERENCE_ARCHIVES_MATCHED':'CNN_REFERENCE_ARCHIVES_UNVERIFIED',
   localReadCompleted:local!==null,d1ReadCompleted:remote!==null,
   ...(failure?{d1Failure:failure}:{})};
+}
+
+// Development-only entrypoint; not registered as an operating operation.
+export async function inspectCnnArchiveParity(dataRoot,{fileSystem=fs}={}){
+ if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))return {status:'UNKNOWN',code:'CNN_DATA_ROOT_INVALID'};
+ try{return await readD1(dataRoot,fileSystem,null,{archiveOnly:true});}
+ catch(error){return {status:'UNKNOWN',code:'CNN_APPROVED_D1_READ_UNVERIFIED',...classifyCnnD1ReadFailure(error)};}
 }
