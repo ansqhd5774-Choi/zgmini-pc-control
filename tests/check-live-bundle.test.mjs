@@ -13,8 +13,9 @@ const mock = (html, scripts = {}) => async url => {
 test('records referenced script evidence without claiming deployment parity', async () => {
   const js = 'const rotation = 1;';
   const result = await inspectLiveBundle({route, pattern:'rotation', fetchImpl:mock('<script src="/a.js"></script>', {'https://example.com/a.js':js})});
-  assert.equal(result.observation,'PRESENT_IN_REFERENCED_SCRIPT');
+  assert.equal(result.observation,'PRESENT_IN_HEURISTIC_SCRIPT_CANDIDATE');
   assert.equal(result.assets[0].sha256,createHash('sha256').update(js).digest('hex'));
+  assert.equal(result.pattern,'rotation');
   assert.equal(result.route.cacheControl,'no-cache');
   assert.equal(result.deploymentParity,'UNKNOWN');
   assert.equal(result.domBehavior,'UNKNOWN');
@@ -89,4 +90,12 @@ test('hashes original bytes rather than decoded replacement characters', async (
   const raw = Uint8Array.of(0xff,0xfe,0x61);
   const result = await inspectLiveBundle({route,pattern:'a',fetchImpl:mock('<script src="/a.js"></script>',{'https://example.com/a.js':raw})});
   assert.equal(result.assets[0].sha256,createHash('sha256').update(raw).digest('hex'));
+});
+
+ test('non-active markup is only heuristic evidence, never DOM or deployment proof', async () => {
+  const result = await inspectLiveBundle({route,pattern:'rotation',fetchImpl:mock('<template><script src="/a.js"></script></template>',{'https://example.com/a.js':'rotation'})});
+  assert.equal(result.observation,'PRESENT_IN_HEURISTIC_SCRIPT_CANDIDATE');
+  assert.equal(result.coverage,'HEURISTIC_SAME_ORIGIN_SCRIPT_TAG_TEXT_ONLY');
+  assert.equal(result.domBehavior,'UNKNOWN');
+  assert.equal(result.deploymentParity,'UNKNOWN');
 });
