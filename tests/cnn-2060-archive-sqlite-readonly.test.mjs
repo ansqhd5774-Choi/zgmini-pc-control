@@ -149,12 +149,12 @@ for(const [side,attempt,phase] of [['local',1,'LOCAL_FIRST_SCAN'],['remote',1,'R
   const calls={local:0,remote:0};
   const read=key=>async()=>{if(++calls[key]===attempt&&key===side)throw Error('private fixture failure');return rows;};
   const result=mapCnnArchiveResult(await inspectArchiveSamples(read('local'),read('remote')));
-  assert.equal(result.failurePhase,phase);assert.equal(result.diagnosticCode,'CNN_ARCHIVE_READ_FAILED');
+  assert.equal(result.diagnostic.phase,phase);assert.equal(result.diagnostic.code,'CNN_ARCHIVE_READ_FAILED');
   const receipt=publicPcReportProjection({schema:'ZGMINI_PC_RESULT_V1',jobId:'run-123-1-seat-1',requestId:'pc-2060-archive-test',operation:'cnn-archive-parity-readonly',seat:1,status:result.status,code:result.code,result});
-  assert.equal(receipt.result.failurePhase,phase);assert.equal(receipt.result.diagnosticCode,'CNN_ARCHIVE_READ_FAILED');assert.equal(JSON.stringify(receipt).includes('private fixture failure'),false);
+  assert.equal(receipt.result.diagnostic.phase,phase);assert.equal(receipt.result.diagnostic.code,'CNN_ARCHIVE_READ_FAILED');assert.equal(JSON.stringify(receipt).includes('private fixture failure'),false);
  });
 }
 test('archive changed sample returns explicit phase',async()=>{
  let n=0;const result=await inspectArchiveSamples(async()=>rows,async()=>++n===1?rows:[row(rows[0].snapshot_key,101),...rows.slice(1)]);
- assert.equal(result.status,'UNKNOWN');assert.equal(result.failurePhase,'SAMPLE_CHANGED');
+ assert.equal(result.status,'UNKNOWN');assert.equal(result.diagnostic.phase,'SAMPLE_CHANGED');
 });
