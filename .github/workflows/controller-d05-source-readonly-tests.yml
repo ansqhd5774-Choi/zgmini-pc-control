@@ -25,6 +25,8 @@ on:
       - 'tests/d05-lineage-readonly.test.mjs'
       - 'tests/sector-r3-dated-ledger-readonly.test.mjs'
       - 'tests/sector-r3-d1-api-readback-readonly.test.mjs'
+      - 'tests/sector-rotation-r2-api-readonly.test.mjs'
+      - 'controller/sector-rotation-r2-api-readonly.mjs'
       - 'config/operations.json'
       - '.github/workflows/controller-d05-source-readonly-tests.yml'
 
@@ -67,4 +69,4 @@ jobs:
           package-manager-cache: false
       - name: Run D05 read-only fixture tests on hosted Windows
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
-        run: node --test --test-concurrency=1 tests/ionq-d1-readback-readonly.test.mjs tests/d05-lineage-readonly.test.mjs tests/sector-r3-dated-ledger-readonly.test.mjs tests/sector-r3-d1-api-readback-readonly.test.mjs tests/w05-five-key-controller-readonly.test.mjs tests/core-source-context.test.mjs tests/core-native-readonly.test.mjs tests/core-runtime-source-readonly.test.mjs tests/shared-resource-release-readonly.test.mjs tests/asset-r10-source-readonly.test.mjs tests/release-calendar-runtime-readonly.test.mjs controller/inflation-event129-evidence-readonly.test.mjs tests/pc-source-readonly.test.mjs tests/writer-install-preimage-readonly.test.mjs tests/core-native-manifest-preimage-readonly.test.mjs
+        run: node --test --test-concurrency=1 tests/sector-rotation-r2-api-readonly.test.mjs tests/ionq-d1-readback-readonly.test.mjs tests/d05-lineage-readonly.test.mjs tests/sector-r3-dated-ledger-readonly.test.mjs tests/sector-r3-d1-api-readback-readonly.test.mjs tests/w05-five-key-controller-readonly.test.mjs tests/core-source-context.test.mjs tests/core-native-readonly.test.mjs tests/core-runtime-source-readonly.test.mjs tests/shared-resource-release-readonly.test.mjs tests/asset-r10-source-readonly.test.mjs tests/release-calendar-runtime-readonly.test.mjs controller/inflation-event129-evidence-readonly.test.mjs tests/pc-source-readonly.test.mjs tests/writer-install-preimage-readonly.test.mjs tests/core-native-manifest-preimage-readonly.test.mjs
