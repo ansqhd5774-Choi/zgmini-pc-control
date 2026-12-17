@@ -134,6 +134,12 @@ export function projectTechnicalEvidence(value){
    return typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100?v:(missing.push(pointer),undefined);
   if(pointer==='/local/currentPublic/storedAt')
    return Number.isSafeInteger(v)&&v>0?v:(missing.push(pointer),undefined);
+  // Only V3 Archive's self-reported terminal state is exposed, at this fixed
+  // diagnostic path. It remains an unauthenticated ledger claim, never execution proof.
+  if(/^\/archiveTrace\/sidecar\/candidates\/\d+\/reportedStatus$/.test(pointer)){
+   const allowed=['BLOCKED','LOCAL_STORED','LOCAL_STORED_REMOTE_FAILED','SKIPPED_ACTIVE_CYCLE'];
+   return typeof v==='string'&&allowed.includes(v)?v:(missing.push(pointer),undefined);
+  }
   // Explicitly expose only the bounded name/state fields of the fixed
   // service/task inventory. Generic identifiers and free-form strings remain
   // redacted; this lets the owner verify retired-task absence without exposing
