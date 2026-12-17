@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 const digest = text => createHash('sha256').update(text).digest('hex');
 
-// Only explicitly referenced, same-origin scripts are inspected. No deployment inference.
+// Heuristic HTML text candidates only; not proof of active script references.
 export async function inspectLiveBundle({ route, pattern, fetchImpl = fetch }) {
   const target = new URL(route);
   if (target.protocol !== 'https:' || target.username || target.password) throw new Error('HTTPS route required');
@@ -56,5 +56,5 @@ export async function inspectLiveBundle({ route, pattern, fetchImpl = fetch }) {
     }
   }
   const { body, ...routeEvidence } = page;
-  return { observedAt, route: routeEvidence, assets, skipped, observation: assets.some(a => a.matched === true) ? 'PRESENT_IN_REFERENCED_SCRIPT' : 'UNKNOWN', coverage: 'HEURISTIC_SAME_ORIGIN_SCRIPT_TAG_TEXT_ONLY', deploymentParity: 'UNKNOWN', domBehavior: 'UNKNOWN' };
+  return { observedAt, pattern, route: routeEvidence, assets, skipped, observation: assets.some(a => a.matched === true) ? 'PRESENT_IN_HEURISTIC_SCRIPT_CANDIDATE' : 'UNKNOWN', coverage: 'HEURISTIC_SAME_ORIGIN_SCRIPT_TAG_TEXT_ONLY', deploymentParity: 'UNKNOWN', domBehavior: 'UNKNOWN' };
 }
