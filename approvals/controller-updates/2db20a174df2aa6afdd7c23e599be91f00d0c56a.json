@@ -33,7 +33,7 @@
       "sha": "93027e758fd7233266a2ea4b0fd821c54e6c7f7f"
     }
   },
-  "postOperation": "process-inventory-readonly",
+  "postOperation": "core-status",
   "postSourceBranch": "main",
   "postSourceSha": "a802aac56b4e189217addd334581d090da7e2dcc"
 }
