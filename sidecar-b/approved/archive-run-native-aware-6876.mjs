@@ -81,7 +81,7 @@ async function publish(db,cfg,report){
 }
 // #6876 Native duplicate handling. Legacy retains every original V3 guard.
 const NATIVE_ENTRY='E:/ZGmini/data/pc-writer/core-release-entry.mjs';
-const NATIVE_ENTRY_SHA256='df9dd5040995022e2d34faa73f8de60a972fde9c9e65321777e7828f6287533c';
+const NATIVE_ENTRY_SHA256='81fadba35694a856192c661e304de94e5b8193297bb9c2d9035b4dc03c04b1d5';
 async function nativeArchiveDisposition6876(){
  const st=fs.lstatSync(NATIVE_ENTRY);
  if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>262144||
