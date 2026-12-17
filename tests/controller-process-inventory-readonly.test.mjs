@@ -164,6 +164,14 @@ test('repeated overflow events stop and clean up only once',async()=>{
 });
 
  
+
+ test('fixed process query prioritizes Runner rows before the bounded cutoff',async()=>{
+  let script;
+  const result=await inspectProcessInventoryReadonly({platform:'win32',systemRoot:'C:\\Windows',spawnImpl:(exe,args)=>{script=Buffer.from(args[4],'base64').toString('utf16le');return childFixture(processJson);}});
+  assert.equal(result.status,'PASS');
+  assert.ok(script.includes("Sort-Object @{Expression={if($_.Name -in @('Runner.Listener.exe','Runner.Worker.exe')){0}else{1}}},Name,ProcessId | Select-Object -First 60"));
+ });
+
 // Validate the exact selective deployment tree separately from Main.
 // This hosted source-only test never starts a real PowerShell process.
 test('WP06 exact selective candidate integration and installation contract', {timeout:180000},async()=>{

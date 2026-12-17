@@ -1,0 +1,149 @@
+{
+  "schema": "ZGMINI_FAILURE_RETURN_AUDIT_V1",
+  "cutoff": "2026-12-16T18:31:26.597Z",
+  "sourceCommit": "e6ab8b104ac5402f0f2e9a3298f448475eafcee5",
+  "completedAt": "2026-12-17T12:16:15.144Z",
+  "cutoffMeaning": "created_at upper bound; observed outcomes are not an atomic historical snapshot",
+  "actionScope": {
+    "selectedConclusions": [
+      "failure",
+      "cancelled",
+      "timed_out",
+      "startup_failure",
+      "action_required",
+      "stale"
+    ],
+    "successAndNeutralMetadata": "ENUMERATED_FOR_PRIOR_ATTEMPT_DISCOVERY",
+    "skippedEnumeration": "NOT_CLASSIFIED_AS_FAILURE_NOT_ENUMERATED",
+    "initialAllOutcomesPass": "PARTIAL_SUPERSEDED_BY_STATUS_FILTERED_DATE_PARTITIONED_CENSUS"
+  },
+  "repositories": [
+    {
+      "repo": "zgmini-pc-control",
+      "issues": 4490,
+      "prs": 3449,
+      "comments": 17902,
+      "runs": 44067,
+      "runConclusions": {
+        "failure": 3658,
+        "cancelled": 2965,
+        "startup_failure": 1,
+        "action_required": 3,
+        "success": 37440
+      }
+    },
+    {
+      "repo": "zgmini",
+      "issues": 413,
+      "prs": 1968,
+      "comments": 3431,
+      "runs": 5738,
+      "runConclusions": {
+        "failure": 473,
+        "cancelled": 1049,
+        "success": 4216
+      }
+    }
+  ],
+  "priorAttempts": 31,
+  "priorAttemptUnavailable": 0,
+  "earlierObservedAttempts": 77,
+  "unmatchedEarlierLogRecords": 0,
+  "logs": {
+    "targeted": 8256,
+    "statuses": {
+      "READ": 7714,
+      "UNAVAILABLE_OR_EXPIRED": 539,
+      "READ_FAILED": 3
+    }
+  },
+  "storedResults": {
+    "files": 6681,
+    "json": 3362,
+    "parseFailures": 0,
+    "candidateFiles": 813
+  },
+  "research": {
+    "summaryComments": 208,
+    "failedSummaryComments": 9,
+    "failedIssues": 9,
+    "nullDiagnosticFailureIssues": [
+      7907,
+      7928,
+      7930
+    ]
+  },
+  "canonicalCases": 9005,
+  "caseKinds": {
+    "ACTION_TERMINAL": 8256,
+    "STRUCTURED_RECEIPT_CANDIDATE": 740,
+    "RESEARCH_TERMINAL": 9
+  },
+  "commentCandidateRecords": 4532,
+  "paginationReconciliation": [
+    {
+      "repo": "zgmini",
+      "start": "2026-10-19T10:37:52Z",
+      "end": "2026-10-24T07:17:19Z",
+      "expected": 293,
+      "actual": 292,
+      "recheckedExpected": 292,
+      "recheckedUnique": 292,
+      "added": 0,
+      "resolved": true
+    }
+  ],
+  "limitations": [
+    "API snapshot is non-atomic; created_at upper bound excludes newer records but not later edits or state updates",
+    "Cancelled/skipped outcomes and nested UNKNOWN are not automatically operating failures",
+    "Skipped latest runs and their undiscovered prior attempts are outside the enumerated terminal-failure scope",
+    "Log enum extraction is not full semantic root cause verification; unknown cases remain UNVERIFIED",
+    "Archived/deleted/expired/unavailable logs cannot be recovered by this audit",
+    "Source snapshot only covers retained results at the recorded source commit, not deleted historical files or all external private stores",
+    "Original research exceptions already discarded cannot be reconstructed; no operational reruns were performed"
+  ],
+  "operationalChanges": 0,
+  "operationalReplays": 0,
+  "artifacts": [
+    {
+      "file": "cases.jsonl",
+      "bytes": 6632517,
+      "sha256": "fe5563e1af43707801eceb163ce3fd806f7763ef69a4833171d9a1de6555c628"
+    },
+    {
+      "file": "comment-evidence.jsonl",
+      "bytes": 1336150,
+      "sha256": "9defe8417604e0ffa4c08c88ec69c25a7cc39f57257ff74972e6591a8e34e434"
+    },
+    {
+      "file": "diagnostic-probe.json",
+      "bytes": 2229,
+      "sha256": "1cba85b64af494aad372662cff48566110fc99252656aba57128dd9d017acbfe"
+    },
+    {
+      "file": "issue-pr-inventory.jsonl.gz",
+      "bytes": 374094,
+      "sha256": "ae8ae3a5743be67557fc300117b1edb19eceae103a361cdf808d9fbf1db114d3"
+    },
+    {
+      "file": "latest-source-cross-check.json",
+      "bytes": 1460,
+      "sha256": "760476b1197a223568e395b7da13d5347e2e6871674f36ec79f14a9aa4daccf5"
+    },
+    {
+      "file": "run-inventory.jsonl.gz",
+      "bytes": 1414015,
+      "sha256": "41ba1d0e81cd042a038943f3a5340e8ba8272d3d4c888fc4b7508df023259cee"
+    },
+    {
+      "file": "run-log-audit.jsonl",
+      "bytes": 2137357,
+      "sha256": "65214555ac339164104199bd6b56ccb5e297c7707f128f1449cb7e7e261853d8"
+    },
+    {
+      "file": "stored-receipts.jsonl",
+      "bytes": 494914,
+      "sha256": "7c35ce39f5cd4fe125e32417a06cc5042ff0a5fe60de8823f8a3351aa9ee63db"
+    }
+  ]
+}

@@ -1929,7 +1929,8 @@
         "targetSha": "exact tested 40hex SHA",
         "runId": "existing run",
         "jobId": "existing job",
-        "requiredSteps": "scope-specific exact named steps"
+        "requiredSteps": "scope-specific exact named steps",
+        "event": "exact existing workflow trigger event (e.g. push or pull_request) when using event-filtered run lookup"
       },
       "outputs": {
         "exactTestedSha": "40hex",
@@ -1945,7 +1946,8 @@
           "existing authorized GitHub reads"
         ],
         "sourceBlob": "5519688ba80313a897426958af7ae59da5131685",
-        "scope": "Existing evidence review only, not local test executor or arbitrary Writer coverage. Historical tested commit and actual scope must match; skipped required step is not PASS. Connector implementation SHA not exposed."
+        "scope": "Existing evidence review only, not local test executor or arbitrary Writer coverage. Historical tested commit and actual scope must match; skipped required step is not PASS. Connector implementation SHA not exposed.",
+        "eventLookup": "Connector defaults to pull_request; use the known original event. Empty filtered results do not prove CI absent. For historical run 48169278914, push lookup returned the exact run; retain successful independent reads."
       },
       "failureRecovery": {
         "retryableErrors": [
@@ -1956,7 +1958,7 @@
           "POLICY_BLOCKED",
           "LOGIC_OR_ENV_ERROR"
         ],
-        "fallback": "Read existing exact result once; never trigger CI automatically; unmatched SHA/scope or missing required step is UNKNOWN."
+        "fallback": "Read missing exact result once with the known original event when applicable; never trigger CI automatically; unmatched SHA/scope or missing required step is UNKNOWN."
       },
       "verification": {
         "status": "PROD_VERIFIED",
@@ -2486,6 +2488,60 @@
         "typicalPrev": [
           "GH-PR-FILES-SHA-R1"
         ],
+        "typicalNext": [],
+        "replaces": null
+      }
+    },
+    {
+      "id": "CF-LIVE-BUNDLE-DIFF-R1",
+      "name": "공개 스크립트 후보 문자열 관측",
+      "category": "CF",
+      "purpose": "공개 HTML의 동일 출처 스크립트 후보 본문과 문자열 관측",
+      "source": {
+        "repo": "ansqhd5774-Choi/zgmini-pc-control",
+        "path": "tools/check-live-bundle.mjs",
+        "entry": "inspectLiveBundle",
+        "commit": "958ae8f162c0e1885d67abe25ede77bc3d4c79d1"
+      },
+      "effectClass": "READ_ONLY",
+      "idempotent": false,
+      "requiresApproval": false,
+      "inputs": {
+        "route": "authorized public HTTPS route",
+        "pattern": "literal search string"
+      },
+      "outputs": {
+        "observation": "heuristic candidate observation only",
+        "deploymentParity": "UNKNOWN",
+        "domBehavior": "UNKNOWN"
+      },
+      "runCommand": "Import inspectLiveBundle from pinned module; authorized public route only; no automatic execution",
+      "constraints": {
+        "timeoutSec": 15,
+        "githubApiCalls": 0,
+        "dependencies": [
+          "Node.js fetch"
+        ],
+        "scope": "Heuristic same-origin script candidates; no deployment or DOM proof; no credentials",
+        "sourceBlob": "450cd946f6e430897c32c58c64bb49751d8b4220"
+      },
+      "failureRecovery": {
+        "retryableErrors": [],
+        "maxRetries": 0,
+        "nonRetryableErrors": [
+          "LOGIC_OR_ENV_ERROR",
+          "POLICY_BLOCKED"
+        ],
+        "fallback": "Retain partial evidence; UNKNOWN is not mismatch"
+      },
+      "verification": {
+        "status": "TEST_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6869#issuecomment-7801935179",
+        "evidenceNote": "Exact source/test blobs checked locally; 12/12 mock tests passed, no production or independent reuse evidence."
+      },
+      "composition": {
+        "canRunInParallel": false,
+        "typicalPrev": [],
         "typicalNext": [],
         "replaces": null
       }

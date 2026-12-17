@@ -1,0 +1,1063 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "93027e758fd7233266a2ea4b0fd821c54e6c7f7f",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "a802aac56b4e189217addd334581d090da7e2dcc",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-17T09:17:10.921Z",
+  "finishedAt": "2026-12-17T09:17:12.063Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-50018734329-1-seat-2",
+  "requestId": "pc-6846-provider-projection-postinstall-20261217-01",
+  "operation": "provider-activity-runtime-readonly",
+  "seat": 2,
+  "status": "PASS",
+  "code": "PROVIDER_ACTIVITY_OBSERVED",
+  "result": {
+    "status": "PASS",
+    "code": "PROVIDER_ACTIVITY_OBSERVED",
+    "source": "PC_COLLECTION_EVENTS_FETCH_WRAPPER",
+    "scope": "FIXED_LOCAL_JSONL_ONLY",
+    "evidenceLevel": "FETCH_WRAPPER_HTTP_ONLY_NOT_PARSER_OR_STORAGE_PROOF",
+    "logLinesExamined": 9878,
+    "tailBytes": 3137821,
+    "tailTruncated": false,
+    "linesTruncated": false,
+    "duplicateLines": 0,
+    "observedHostCount": 32,
+    "hostsReturned": 32,
+    "hosts": [
+      {
+        "host": "markets.newyorkfed.org",
+        "requestCount": 275,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T08:51:24.756Z",
+        "last2xxRunAt": "2026-12-17T08:51:24.756Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 3901855,
+        "statusCounts": {
+          "ok2xx": 275,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "www.federalreserve.gov",
+        "requestCount": 971,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T08:51:24.756Z",
+        "last2xxRunAt": "2026-12-17T08:51:24.756Z",
+        "lastRunRequests": 2,
+        "lastRunResponses": {
+          "ok2xx": 2,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 2
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 3600381,
+        "statusCounts": {
+          "ok2xx": 857,
+          "client4xx": 114,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "data.financialresearch.gov",
+        "requestCount": 134,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T08:20:46.747Z",
+        "last2xxRunAt": "2026-12-17T08:20:46.747Z",
+        "lastRunRequests": 2,
+        "lastRunResponses": {
+          "ok2xx": 2,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 2
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 8419038,
+        "statusCounts": {
+          "ok2xx": 134,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "www.newyorkfed.org",
+        "requestCount": 245,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T08:20:46.747Z",
+        "last2xxRunAt": "2026-12-17T08:20:46.747Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 4460572,
+        "statusCounts": {
+          "ok2xx": 207,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 38
+        }
+      },
+      {
+        "host": "api.bls.gov",
+        "requestCount": 137,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T07:52:03.512Z",
+        "last2xxRunAt": "2026-12-17T07:52:03.512Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 6961603,
+        "statusCounts": {
+          "ok2xx": 137,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "oui.doleta.gov",
+        "requestCount": 541,
+        "observedDayCount": 14,
+        "lastAttemptAt": "2026-12-17T07:52:03.512Z",
+        "last2xxRunAt": "2026-12-16T00:22:13.200Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 0,
+          "client4xx": 0,
+          "server5xx": 1,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "502": 1
+        },
+        "monitored": true,
+        "monitoringState": "failed",
+        "reason": "LAST_HTTP_ERROR",
+        "expectedIntervalMs": 1201247,
+        "statusCounts": {
+          "ok2xx": 529,
+          "client4xx": 0,
+          "server5xx": 12,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "api.stlouisfed.org",
+        "requestCount": 4885,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T06:51:51.307Z",
+        "last2xxRunAt": "2026-12-17T06:51:51.307Z",
+        "lastRunRequests": 3,
+        "lastRunResponses": {
+          "ok2xx": 3,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 3
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX_CADENCE_UNVERIFIED",
+        "expectedIntervalMs": 2684446,
+        "statusCounts": {
+          "ok2xx": 4873,
+          "client4xx": 0,
+          "server5xx": 5,
+          "networkError": 7,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "api.earningsapi.com",
+        "requestCount": 210,
+        "observedDayCount": 14,
+        "lastAttemptAt": "2026-12-17T05:22:56.347Z",
+        "last2xxRunAt": "2026-12-17T05:22:56.347Z",
+        "lastRunRequests": 15,
+        "lastRunResponses": {
+          "ok2xx": 15,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 15
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 86402088,
+        "statusCounts": {
+          "ok2xx": 210,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "apps.bea.gov",
+        "requestCount": 92,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T05:22:56.347Z",
+        "last2xxRunAt": "2026-12-17T05:22:56.347Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 21618063,
+        "statusCounts": {
+          "ok2xx": 86,
+          "client4xx": 0,
+          "server5xx": 6,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "www.bea.gov",
+        "requestCount": 105,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T05:22:56.347Z",
+        "last2xxRunAt": "2026-12-17T05:22:56.347Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 12522540,
+        "statusCounts": {
+          "ok2xx": 105,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "api.census.gov",
+        "requestCount": 288,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T04:21:36.972Z",
+        "last2xxRunAt": "2026-12-17T04:21:36.972Z",
+        "lastRunRequests": 4,
+        "lastRunResponses": {
+          "ok2xx": 4,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 4
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 8728667,
+        "statusCounts": {
+          "ok2xx": 286,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 2,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "data.nass.usda.gov",
+        "requestCount": 22,
+        "observedDayCount": 7,
+        "lastAttemptAt": "2026-12-17T03:50:48.534Z",
+        "last2xxRunAt": "2026-12-17T03:50:48.534Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 23305362,
+        "statusCounts": {
+          "ok2xx": 22,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "home.treasury.gov",
+        "requestCount": 54,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T03:50:48.534Z",
+        "last2xxRunAt": "2026-12-17T03:50:48.534Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 21988346,
+        "statusCounts": {
+          "ok2xx": 54,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "ir.eia.gov",
+        "requestCount": 54,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T03:50:48.534Z",
+        "last2xxRunAt": "2026-12-17T03:50:48.534Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 21988346,
+        "statusCounts": {
+          "ok2xx": 54,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "www.bls.gov",
+        "requestCount": 216,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T03:50:48.534Z",
+        "last2xxRunAt": "2026-12-17T03:50:48.534Z",
+        "lastRunRequests": 4,
+        "lastRunResponses": {
+          "ok2xx": 4,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 4
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 21988346,
+        "statusCounts": {
+          "ok2xx": 216,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "www.census.gov",
+        "requestCount": 162,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T03:50:48.534Z",
+        "last2xxRunAt": "2026-12-17T03:50:48.534Z",
+        "lastRunRequests": 3,
+        "lastRunResponses": {
+          "ok2xx": 3,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 3
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 21988346,
+        "statusCounts": {
+          "ok2xx": 162,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "www.cftc.gov",
+        "requestCount": 55,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T03:50:48.534Z",
+        "last2xxRunAt": "2026-12-17T03:50:48.534Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 21968701,
+        "statusCounts": {
+          "ok2xx": 55,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "www.eia.gov",
+        "requestCount": 162,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T03:50:48.534Z",
+        "last2xxRunAt": "2026-12-17T03:50:48.534Z",
+        "lastRunRequests": 3,
+        "lastRunResponses": {
+          "ok2xx": 3,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 3
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 21988346,
+        "statusCounts": {
+          "ok2xx": 162,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "www.nass.usda.gov",
+        "requestCount": 54,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T03:50:48.534Z",
+        "last2xxRunAt": "2026-12-17T03:50:48.534Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 21988346,
+        "statusCounts": {
+          "ok2xx": 54,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "www.treasurydirect.gov",
+        "requestCount": 108,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T03:50:48.534Z",
+        "last2xxRunAt": "2026-12-17T03:50:48.534Z",
+        "lastRunRequests": 2,
+        "lastRunResponses": {
+          "ok2xx": 2,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 2
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 21988346,
+        "statusCounts": {
+          "ok2xx": 108,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "www.usda.gov",
+        "requestCount": 54,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T03:50:48.534Z",
+        "last2xxRunAt": "2026-12-17T03:50:48.534Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 21988346,
+        "statusCounts": {
+          "ok2xx": 54,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "www.sec.gov",
+        "requestCount": 156,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T02:21:39.797Z",
+        "last2xxRunAt": "2026-12-17T02:21:39.797Z",
+        "lastRunRequests": 4,
+        "lastRunResponses": {
+          "ok2xx": 4,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 4
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX_CADENCE_UNVERIFIED",
+        "expectedIntervalMs": 8122824,
+        "statusCounts": {
+          "ok2xx": 156,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "marketparquet.com",
+        "requestCount": 28,
+        "observedDayCount": 14,
+        "lastAttemptAt": "2026-12-17T01:20:34.045Z",
+        "last2xxRunAt": "2026-12-17T01:20:34.045Z",
+        "lastRunRequests": 2,
+        "lastRunResponses": {
+          "ok2xx": 2,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 2
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 86402966,
+        "statusCounts": {
+          "ok2xx": 28,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "raw.githubusercontent.com",
+        "requestCount": 14,
+        "observedDayCount": 14,
+        "lastAttemptAt": "2026-12-17T01:20:34.045Z",
+        "last2xxRunAt": "2026-12-17T01:20:34.045Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 86402966,
+        "statusCounts": {
+          "ok2xx": 14,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "data.bis.org",
+        "requestCount": 134,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-17T00:51:06.774Z",
+        "last2xxRunAt": "2026-12-17T00:51:06.774Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX_CADENCE_UNVERIFIED",
+        "expectedIntervalMs": 5021614,
+        "statusCounts": {
+          "ok2xx": 133,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 1,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "data-dbg.krx.co.kr",
+        "requestCount": 137,
+        "observedDayCount": 14,
+        "lastAttemptAt": "2026-12-16T23:37:06.106Z",
+        "last2xxRunAt": "2026-12-16T23:37:06.106Z",
+        "lastRunRequests": 5,
+        "lastRunResponses": {
+          "ok2xx": 5,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 5
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX_CADENCE_UNVERIFIED",
+        "expectedIntervalMs": 3600471,
+        "statusCounts": {
+          "ok2xx": 135,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 2,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "ecos.bok.or.kr",
+        "requestCount": 20,
+        "observedDayCount": 10,
+        "lastAttemptAt": "2026-12-16T23:37:06.106Z",
+        "last2xxRunAt": "2026-12-16T23:37:06.106Z",
+        "lastRunRequests": 2,
+        "lastRunResponses": {
+          "ok2xx": 2,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 2
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 86397992,
+        "statusCounts": {
+          "ok2xx": 20,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "thedocs.worldbank.org",
+        "requestCount": 66,
+        "observedDayCount": 15,
+        "lastAttemptAt": "2026-12-16T19:53:46.774Z",
+        "last2xxRunAt": "2026-12-16T19:53:46.774Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX_CADENCE_UNVERIFIED",
+        "expectedIntervalMs": 8369470,
+        "statusCounts": {
+          "ok2xx": 66,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "data.sec.gov",
+        "requestCount": 232,
+        "observedDayCount": 14,
+        "lastAttemptAt": "2026-12-16T18:53:57.468Z",
+        "last2xxRunAt": "2026-12-16T18:53:57.468Z",
+        "lastRunRequests": 9,
+        "lastRunResponses": {
+          "ok2xx": 7,
+          "client4xx": 2,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 7,
+          "404": 2
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 26745586,
+        "statusCounts": {
+          "ok2xx": 182,
+          "client4xx": 50,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "en.wikipedia.org",
+        "requestCount": 25,
+        "observedDayCount": 13,
+        "lastAttemptAt": "2026-12-16T18:53:57.468Z",
+        "last2xxRunAt": "2026-12-16T18:53:57.468Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "RECENT_2XX",
+        "expectedIntervalMs": 29270660,
+        "statusCounts": {
+          "ok2xx": 25,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "cdn.www.census.gov",
+        "requestCount": 4,
+        "observedDayCount": 3,
+        "lastAttemptAt": "2026-12-12T16:21:49.920Z",
+        "last2xxRunAt": "2026-12-12T16:21:49.920Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "normal",
+        "reason": "MONTHLY_BFS_2XX_IN_OBSERVED_WINDOW",
+        "expectedIntervalMs": null,
+        "statusCounts": {
+          "ok2xx": 4,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      },
+      {
+        "host": "production.dataviz.cnn.io",
+        "requestCount": 150,
+        "observedDayCount": 3,
+        "lastAttemptAt": "2026-12-07T12:01:40.295Z",
+        "last2xxRunAt": "2026-12-07T12:01:40.295Z",
+        "lastRunRequests": 1,
+        "lastRunResponses": {
+          "ok2xx": 1,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        },
+        "lastRunStatuses": {
+          "200": 1
+        },
+        "monitored": true,
+        "monitoringState": "unknown",
+        "reason": "NO_VERIFIED_SCHEDULE_OVER_36H",
+        "expectedIntervalMs": 1197326,
+        "statusCounts": {
+          "ok2xx": 150,
+          "client4xx": 0,
+          "server5xx": 0,
+          "networkError": 0,
+          "quotaGuard": 0,
+          "other": 0
+        }
+      }
+    ],
+    "http": {
+      "normal": 30,
+      "failed": 1,
+      "unknown": 1,
+      "total": 32
+    },
+    "monitoredHostCount": 32,
+    "omittedHosts": 0,
+    "allActiveEndpointsVerified": false,
+    "activeEndpointCount": null,
+    "missingCollectorCoverage": [],
+    "providerCalls": 0,
+    "operationalWrites": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 12,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "93027e758fd7233266a2ea4b0fd821c54e6c7f7f",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "0a1db69deb848e812c044f012fd65d8ec043e4930de1345a24f60c99da151c1e",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}

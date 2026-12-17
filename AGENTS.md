@@ -1,5 +1,7 @@
 ## 공통 스킬 재사용 — 2026-12-17 (#6869)
 
+**GitHub CLI 설치 확인 증거:** 운영 Windows PC에서 `C:\Program Files\GitHub CLI\gh.exe` / `2.102.0` 실행과 인증된 저장소 조회를 2026-12-17 직접 확인했다. 일반챗의 도구 미제공·다른 환경·PATH·인증 오류를 운영 PC의 `미설치`로 보고하지 않는다. [설치 증거와 환경별 판정 정본](docs/operations/github-cli-environment-evidence.md)을 재사용하고 실제 환경 변경 근거가 없으면 재설치·매 작업 사전점검을 요구하지 않는다.
+
 [공통 R2 지침](docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md) · [마스터 색인](skills/SKILL_INDEX.json) · [빠른 열람표](skills/SKILL_INDEX.md).
 
 새 스크립트·조회기를 작성하기 전에 해당 업무에 적합한 기존 스킬을 최대 1회 빠르게 찾는다. 적합한 스킬이 없거나 조회할 수 없으면 기존 허용 경로로 본업을 계속한다. PROD_VERIFIED는 해당 증거의 고정 범위에 한정하며 현행 설치 호환성·입력·권한·효과를 구분한다. 과거 실행 ID 재사용·후보 자동 실행·DESIGN_ONLY 레시피 자동 조합·새 승인 Gate는 금지한다. 기존 유효 결과를 재사용하고 실패 단계만 기존 정책에 따라 처리한다. 실제 본업에서 재사용한 경우 #6869의 기존 실증 기록에 스킬 ID·원 업무 증거·실측 지표를 남긴다. 색인 등록은 다른 GPT 자동 학습 또는 운영 실행을 의미하지 않는다.

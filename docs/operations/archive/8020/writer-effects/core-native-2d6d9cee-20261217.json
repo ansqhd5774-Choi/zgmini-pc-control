@@ -1,0 +1,16 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "2d6d9cee5b2209836211647244872b287c424f3d",
+  "preimageIssueNumber": 8010,
+  "preimageRequestId": "pc-2387-native-install-20261217-01",
+  "preimageManifestPath": "approvals/writer-preimage/core-native-2d6d9cee-20261217.json",
+  "preimageManifestSha256": "7081af769a6804691b2e269477cc79ac22639fb3",
+  "preimageExecutionSha": "2d6d9cee5b2209836211647244872b287c424f3d",
+  "files": [
+    {"path": "scripts/pc-writer/quota-fetch.mjs", "change": "M", "afterSha256": "a3997481f82875776fb4c8d8d6cd2b617f6037b7"},
+    {"path": "scripts/pc-writer/sector-fear-greed-r3-etf-incremental.mjs", "change": "M", "afterSha256": "edd0a0efaab08f690284340faec70c3654630752"},
+    {"path": "scripts/pc-writer/sector-provisional-cycle.mjs", "change": "M", "afterSha256": "9e45e775011161e866492930af7bcf4032785682"}
+  ]
+}

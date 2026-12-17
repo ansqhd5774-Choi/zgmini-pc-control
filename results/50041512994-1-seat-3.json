@@ -1,0 +1,278 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "2db20a174df2aa6afdd7c23e599be91f00d0c56a",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "ef7c4b1687e3cbdb55710a7a3d02a0697909f662",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-17T11:23:52.947Z",
+  "finishedAt": "2026-12-17T11:23:53.939Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-50041512994-1-seat-3",
+  "requestId": "pc-2211-writer-publication-20261217-01",
+  "operation": "writer-publication-evidence-readonly",
+  "seat": 3,
+  "status": "PASS",
+  "code": "ER1_WRITER_METADATA_READONLY",
+  "result": {
+    "status": "PASS",
+    "code": "ER1_WRITER_METADATA_READONLY",
+    "observedAt": "2026-12-17T11:23:53.143Z",
+    "evidenceLevel": "LOCAL_WRITER_AND_OUTPUT_READONLY",
+    "writer": {
+      "at": "2026-12-17T11:21:29.387Z",
+      "source": "df58f832cdfb1296cfd7d9166a9a3d007ba09e17",
+      "coreCycleId": "3db8be1d-af59-4b45-a298-f0e054186903",
+      "nativeRunId": null,
+      "mode": "PUBLISH",
+      "status": "VERIFIED"
+    },
+    "er1Future": {
+      "status": "NO_NEW_OUTPUT",
+      "months": [
+        {
+          "status": "UNCHANGED",
+          "sqliteDays": null,
+          "privateDays": null
+        },
+        {
+          "status": "SAVED_MONTH_INCOMPLETE",
+          "sqliteDays": null,
+          "privateDays": null,
+          "scoreableIssuers": null
+        }
+      ],
+      "failures": []
+    },
+    "er1DecemberInput": {
+      "status": "PASS",
+      "code": "ER1_DEC31_FIXED_METADATA_READONLY",
+      "sqlite": {
+        "state": "READ",
+        "missingDays": [],
+        "invalidDays": []
+      },
+      "privateDays": {
+        "state": "READ",
+        "missingDays": [],
+        "invalidDays": []
+      },
+      "symbols": {
+        "TOL": {
+          "state": "SHAPE_VALID",
+          "validFolders": [],
+          "emptyFolders": [],
+          "invalidFolders": []
+        },
+        "CASY": {
+          "state": "SHAPE_VALID",
+          "validFolders": [],
+          "emptyFolders": [],
+          "invalidFolders": []
+        }
+      },
+      "sourceEligibilityVerified": false,
+      "actualValuesVerified": false,
+      "monthlyCalculationVerified": false,
+      "providerCalls": 0,
+      "dbWrites": 0,
+      "d1Writes": 0,
+      "operationalWrites": 0
+    },
+    "ledger": {
+      "state": "READY",
+      "status": "VERIFIED",
+      "at": "2026-12-17T11:22:53.494Z",
+      "sourceMatchesWriter": true
+    },
+    "w05Sidecars": {
+      "evidenceLevel": "SAVED_LOCAL_WRITER_REPORT_NOT_FRESH_D1_API",
+      "writerAt": "2026-12-17T11:21:29.387Z",
+      "keys": {
+        "wpsfd42": {
+          "status": "ALREADY_STORED",
+          "failureReason": null,
+          "readbackAtWriter": true
+        },
+        "qfr": {
+          "status": "ALREADY_STORED",
+          "failureReason": null,
+          "readbackAtWriter": true
+        },
+        "bea": {
+          "status": "SKIPPED_SOURCE_STALE",
+          "sourceVersion": null,
+          "sourceStoredAt": null,
+          "publishedAt": null,
+          "failureReason": null,
+          "readbackAtWriter": false
+        }
+      },
+      "providerCalls": 0,
+      "productionVerified": false,
+      "publicApiUiVerified": false
+    },
+    "companySecEvidence": {
+      "source": "df58f832cdfb1296cfd7d9166a9a3d007ba09e17",
+      "at": "2026-12-17T11:21:29.387Z",
+      "coreCycleId": "3db8be1d-af59-4b45-a298-f0e054186903",
+      "nativeRunId": null,
+      "mode": "PUBLISH",
+      "writerStatus": "VERIFIED",
+      "sourceMatch": null,
+      "runMatch": null,
+      "stale": false,
+      "globalCoverageVerified": false,
+      "freshD1Verified": false,
+      "state": "RECORDED_NOT_FRESHNESS_VERIFIED",
+      "status": "BATCH_COMPLETE",
+      "unresolvedLedgerCount": 0,
+      "confirmedWrites": 0,
+      "d1Writes": 0,
+      "blockedCount": 0,
+      "stopped": null,
+      "resultDetails": [
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        },
+        {
+          "d1Writes": 0,
+          "providerCalls": 0
+        }
+      ],
+      "failures": null,
+      "failuresTruncated": false,
+      "histogram": {},
+      "rotation": {
+        "cursorPresent": {
+          "pending": false,
+          "normal": true
+        }
+      },
+      "directory": {
+        "status": "UNCHANGED",
+        "d1Writes": 0,
+        "confirmedWrites": null,
+        "reason": null
+      }
+    },
+    "output": {
+      "state": "READ",
+      "bodySha256": "8f29ef6448826b56dbfd74fd38cfb73c9163266801161eece10a4c6d27be49cc"
+    },
+    "d1": {
+      "matchedToLocal": true,
+      "productionVerified": false,
+      "publicApiUiVerified": false,
+      "observedAt": "2026-12-17T11:22:21.221Z",
+      "d1BodySha256": "8f29ef6448826b56dbfd74fd38cfb73c9163266801161eece10a4c6d27be49cc"
+    },
+    "localOutputVerified": true,
+    "globalLedgerVerified": true,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "sqliteOpened": true,
+    "w01": {
+      "status": "READY",
+      "asOfDate": "2026-12-17",
+      "missingFactors": [],
+      "reasons": {}
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 58,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "2db20a174df2aa6afdd7c23e599be91f00d0c56a",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "3869cfd0f82bfe4c204c9c2c376c397bb2b62fc36daf617ee0a1415b9b5dec21",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}

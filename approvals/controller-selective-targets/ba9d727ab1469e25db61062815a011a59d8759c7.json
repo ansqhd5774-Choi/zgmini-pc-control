@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "2db20a174df2aa6afdd7c23e599be91f00d0c56a",
+  "targetSha": "ba9d727ab1469e25db61062815a011a59d8759c7",
+  "sourceMainSha": "516ad1e54d665e7362d2a89dbbe9fb80bfed16b2",
+  "targetBranch": "codex/6869-cline-projection-selective-20261217",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/core-source-context.mjs",
+      "sha256": "0a45f241982409636006ec02751d9cd6b776b90a513bd57452c124b30e5b6137"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/516ad1e54d665e7362d2a89dbbe9fb80bfed16b2"
+}

@@ -1,5 +1,8 @@
 # #6846 통합 진행원장 — 2026-12-16 KST
 
+> **2026-12-17 종결 정정 (우선 적용):** #6846 담당 범위는 R10-07에 따라 2026-12-12 100% 종료되었으며 12/17 재개는 철회했다. 아래 20/35 및 잔여 목록은 역사적 후속 조사 집계이며 #6846의 재개·추가 실행·완료 Gate 근거가 아니다. #6876 및 zgmini#2269는 독립 담당 범위로 유지한다. 기존 유효 증거와 설치는 보존한다. [원래 종료 원장](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846#issuecomment-7646850018) · [정정 기록](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846#issuecomment-7802336010)
+
+
 > 현재 정합 원장이다. 과거 댓글·운영 증거는 보존하며 현재 판정을 별도로 기록한다. #6846 본 이슈는 2026-12-12 CLOSED이나 후속 작업은 계속 OPEN이다.
 >
 > **20/35 = 57.1%.** 7개 트랙 × 5개 동일 관문. 기존 #6876 연구 하위 단계의 8/14(57.14%)는 별도 지표이며 전체 #6846 지수와 혼합하지 않는다.
@@ -245,3 +248,17 @@ No production data, Task/schedule, Provider, DB/D1, Cloudflare or archive/sideca
 
 
 Exact #6850 snapshot recovered from the prior Main ledger: current PASS **4/71**; prior-inclusive PASS **13/71**; observed **15/71**; valid ledger rows **178/1,376**. The difference between total and valid rows is not classified as failure or exclusion without the original query/page/cursor and row-state schema. #6737 R2's 84/84 and 1,325/1,325 are a separate population, and current 85 operation registrations are a third.
+
+
+## 2026-12-17 — Archive reader install and postcheck; invocation/history gap remains
+
+- [x] PR #7927 merged at `6052f8342a123350cfeba1eab1f964edf2e025a1`: recognize the three exact V3 terminal status strings in the bounded, unauthenticated sidecar status enum and add non-disclosure/readonly regression. No sidecar execution or history mutation.
+- [x] PR #7929 exact installed-preimage B manifest/pin registered and merged at `de21e1736105fea4c774e3575b0cf68a043154e2`; preflight, focused regression, lifecycle and Agent Handoff source CI all SUCCESS.
+- [x] Existing B #7931 completed `SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`; requestId `pc-update-68460000-0000-4000-8000-202612170002`; exact target=actual Controller SHA `93027e758fd7233266a2ea4b0fd821c54e6c7f7f`; protected state unchanged; Workflow enabled; recoverySha null; JSON/TXT upload verified.
+- [x] New installed-version A #7938 `fear-greed-archive-status` PASS on actual execution SHA `93027e758fd7233266a2ea4b0fd821c54e6c7f7f`; technical return COMPLETE (63/63 protected fields), protected-state digest unchanged, effects 0. Current public status `verified`, score 21.9142857142857, observedAt 2026-12-16T18:20:45Z. Original feed latest 2026-12-16 (2,627 points); checked-history latest 2026-11-30 (161 points).
+- [ ] Archive alignment remains `HISTORY_DIVERGENCE` because current storedAt is newer than checked-history latest. Existing 11/30 checked-history and 12/16 current/composite data are preserved; no backfill or new checked-history production was performed.
+- [ ] Sidecar ledger remains UNATTESTED: post-install A returned no attributable code/lastPass/firstFail/reason or actual/approved SHA relation; only bounded timestamp/digest and a generic reason-presence hint. The new enum recognizes known V3 values but the current stored record has not been proven to contain one of them.
+- [ ] Same-run Task→VBS→Native Core→Archive invocation identity remains unproven. R5-12 established that a Native release receipt runId joins its completed receipt but does not bind the current outer VBS invocation. The V3 sidecar records no coreCycleId/nativeRunId. Do not infer linkage from timestamps.
+- No V3 execution logic, Task XML, VBS, sidecar bytes, config, scheduler, Native Core, SQLite, Provider, D1, public publication or historical rows were changed. No new B or Archive execution is pending.
+
+**Archive #6876 remains OPEN. Integrated progress remains 20/35 = 57.1%; no category is promoted until the same-run identity and checked-history gap are resolved under the existing R5-13 approval/legacy-restore constraints.**

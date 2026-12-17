@@ -4,7 +4,7 @@
   "status": "DESIGN_ONLY",
   "purpose": "Diagnose a missing deployed UI feature without duplicate source fixes or deployment",
   "index": "../SKILL_INDEX.json",
-  "indexBlob": "fe7684386ebff66e816b6469b280c5cabb036e1c",
+  "indexBlob": "c0096a4de09d82ba43d7cec8344f4d1978ab2866",
   "execution": {
     "enabled": false,
     "automaticComposition": false,
@@ -43,13 +43,13 @@
     },
     {
       "stepId": "S2",
-      "skillId": null,
+      "skillId": "CF-LIVE-BUNDLE-DIFF-R1",
       "requiredSkill": "CF-LIVE-BUNDLE-DIFF-R1",
-      "status": "UNREGISTERED",
+      "status": "REGISTERED_TEST_VERIFIED_DISABLED",
       "dependsOn": [
         "S1"
       ],
-      "existingReference": "No reusable generic bundle inspector established; require exact public route served asset evidence, symbol match alone not DOM proof",
+      "existingReference": "Registered heuristic same-origin script candidate inspector; mock tests only. No production, deployment parity, or DOM proof.",
       "checkpoint": [
         "stepId",
         "skillId",
@@ -89,8 +89,11 @@
           "observation time and cache metadata where returned"
         ],
         "nonInference": "Absent literal can be minification, split/lazy chunk, or incomplete asset coverage; do not infer deployment mismatch or redeploy.",
-        "fallback": "Continue main task using existing approved route-specific live UI and W05 evidence independently; no invented bundle inspector or automatic execution. Do not repeat this discovery without new relevant evidence."
-      }
+        "fallback": "Continue main task using existing approved route-specific live UI and W05 evidence independently; no invented bundle inspector or automatic execution. Do not repeat this discovery without new relevant evidence.",
+        "historical": true
+      },
+      "evidence": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6869#issuecomment-7801924026",
+      "effectClass": "READ_ONLY"
     },
     {
       "stepId": "S3A",
@@ -182,15 +185,14 @@
     "parallelVerified": false,
     "partialRecoveryVerified": false,
     "metrics": null,
-    "missingSkills": [
-      "CF-LIVE-BUNDLE-DIFF-R1"
-    ],
+    "missingSkills": [],
     "candidateSkills": [
       "CF-W05-VERSION-PARITY-R1"
     ],
     "scopeLimitations": [
       "UI-LIVE-DOM-CHECK-R1 only verified for fixed home provider popup; generic route coverage remains unverified.",
-      "S3C is an operationally verified individual skill, not proof of entire UI recipe; no new gate."
+      "S3C is an operationally verified individual skill, not proof of entire UI recipe; no new gate.",
+      "S2 TEST_VERIFIED only; not eligible for automatic composition or operational proof."
     ]
   },
   "indexPinReview": {

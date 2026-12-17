@@ -1,6 +1,6 @@
 # ZGMINI 공통 스킬 색인 R2.0
 
-현행 [R2.0 지침](../docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md) · 단일 정본 [SKILL_INDEX.json](SKILL_INDEX.json). 이 표는 JSON의 빠른 열람용 요약이며 독립 실행 정책이 아니다. main 공식 등록 23개; 기존 운영 경로를 바꾸지 않는다. 기존 증거와 원본은 재사용하고 새 실행 또는 조합 승격으로 해석하지 않는다.
+현행 [R2.0 지침](../docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md) · 단일 정본 [SKILL_INDEX.json](SKILL_INDEX.json). 이 표는 JSON의 빠른 열람용 요약이며 독립 실행 정책이 아니다. main 공식 등록 24개; 기존 운영 경로를 바꾸지 않는다. 기존 증거와 원본은 재사용하고 새 실행 또는 조합 승격으로 해석하지 않는다.
 
 | 스킬 ID | 목적 | 기존 operation | 효과 | 검증 |
 |---|---|---|---|---|
@@ -26,6 +26,7 @@
 | WR-LAST-RUN-INSPECT-R1 | Writer 최근 저장 결과 및 게시 영수증 관측 | `writer-publication-evidence-readonly` | READ_ONLY | PROD_VERIFIED |
 | UI-MARKET-SCORE-CHECK-R1 | 고용 R54 저장 이벤트·D1·공개 시장 점수 대조 | `market-r54-d1-api-readback-readonly` | READ_ONLY | PROD_VERIFIED |
 | PC-CLINE-ISOLATED-VERIFY-R1 | Cline 격리 패치 적용·회귀시험 | `cline-development-isolated-verify` | WRITE_LOCAL | TEST_VERIFIED |
+| CF-LIVE-BUNDLE-DIFF-R1 | 공개 스크립트 후보 문자열 관측 | `inspectLiveBundle` | READ_ONLY | TEST_VERIFIED |
 | CF-W05-LOCAL-ATTESTATION-R1 | 기존 인증 기반 활성 Worker 출처 검증 | `w05-live-source-attestation.mjs` | READ_ONLY | PROD_VERIFIED |
 
 - 검색: 작업 목적에 맞는 행을 찾고 JSON의 해당 항목과 원본 경로를 확인한다. 없으면 본업을 계속한다.
@@ -36,7 +37,7 @@
 - PC-SOURCE-ORIGIN-R1: 과거 15개 결과가 후보 0·설정 일치 0·탐색 잘림으로 확인되어 CANDIDATE 유지. #2738 소스 수정 병합은 확인했으나 완전한 운영 결과는 미확보. 기존 #7370의 Native 비교 개발과 중복하지 않는다.
 - 실행 명령은 공개 pc-job 제출 템플릿으로만 해석하며 독립 Watchdog A의 실제 실행 경로와 구분한다. 역사적 실행 SHA는 설치·롤백 지시가 아니다.
 - 장애 진단 추가 기술 3개는 기존 원장/공개 API 조회만 참조한다. Runner REST 직접 조회는 현재 연결 도구에서 지원되지 않으므로 기존 maintenance-full-status-readonly 영수증을 사용한다. 공급자 집계는 과거 관측이며 현재 상태가 아니다. Runner 상태 조회는 역사적 workflow checkout 및 영수증 범위에 한해 PROD_VERIFIED. 나머지 두 후보는 정확한 실행 계약 검증 전 자동 조합에 투입하지 않는다. 나머지 예시 스킬은 원본·실증 확인 후 등록한다.
-- R2.0 1단계 기준: 23개 등록; Cline 및 W05 대체 경로 등록, PROD_VERIFIED 17, TEST_VERIFIED 1 (각 증거 범위 한정), 독립 세션 재사용 실증 0/2. 2단계 운영 레시피 및 실측은 미완료.
+- R2.0 1단계 기준: 24개 등록; Cline 및 W05 대체 경로 등록, PROD_VERIFIED 17, TEST_VERIFIED 2 (각 증거 범위 한정), 독립 세션 재사용 실증 0/2. 2단계 운영 레시피 및 실측은 미완료.
 
 - W05 parity: #7821/#7838 실제 판정 STATE_UNKNOWN, #7839 소스 수정은 병합만 확인. STRUCTURAL_CANDIDATE_ONLY의 MISMATCH는 실제 불일치 증명이 아니다. 부모 #7716의 기존 범위를 중복하지 않는다. 2026-12-17 #7854 추가 독립 실행(`79971cd5`)도 STATE_UNKNOWN / CLOUDFLARE_READ_UNVERIFIED, 원본 JSON/TXT 핵심 7개 필드 일치 및 반환 COMPLETE; 재사용 영수증 제외. #7859 설치 SUCCEEDED 및 #7860 Core 사후검사 PASS는 W05 동일성 증명이 아니므로 원격 Builds 경로만 CANDIDATE 유지. #7716은 기존 인증 대체 경로로 CLOSED/COMPLETED; 추가 복구 대상 아님.
 
@@ -61,3 +62,5 @@
 - Cline 2단계: #7889 SUCCEEDED / #7890 PASS, #7891 정본 main 반영. 기존 A급 경로로 즉시 사용 가능; 건별 main 승인 PR 없음. V1/V2 임시 worktree 적용·지정 테스트, cleanupVerified 확인, 운영 쓰기 0, commitOrPr/deployment NOT_EXECUTED. 실제 업무의 첫 패치/시험 영수증은 해당 업무에서 기록하며 설치 재검증을 요구하지 않는다. [조합 실행 순서](recipes/cline-isolated-prepr-r1.json).
 
 - W05 기존 인증 대체 경로: #7716 완료 및 #7879 운영 PASS를 그대로 재사용한다. 원격 Builds 인증 오류는 별도 비차단 상태이며 새로운 권한 승인·재설치·배포·반복 시험을 요구하지 않는다.
+
+- CF-LIVE-BUNDLE-DIFF-R1: #7948 소스 병합 확인. 정확한 소스·시험 Blob 대조 및 로컬 모의시험 12/12 PASS. 실제 운영 검증 미확정. 배포 동일성·DOM 판정 및 자동 조합 금지.

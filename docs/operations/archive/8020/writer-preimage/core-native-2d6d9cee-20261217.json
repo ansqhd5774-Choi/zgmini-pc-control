@@ -1,0 +1,11 @@
+{
+  "schema": "ZGMINI_PC_JOB_V1",
+  "requestId": "pc-2387-native-install-20261217-01",
+  "chatId": "chat-2387-native-install-20261217-01",
+  "operation": "writer-install-preimage-readonly",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "sourceSha": "2d6d9cee5b2209836211647244872b287c424f3d",
+  "preimageManifestPath": "approvals/writer-preimage/core-native-2d6d9cee-20261217.json",
+  "preimageManifestSha256": ""
+}

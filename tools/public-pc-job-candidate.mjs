@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import {CLINE_DEVELOPMENT_CAPABILITIES, validateTargetBranch} from '../controller/cline-development-request-contract.mjs';
 import {pathToFileURL} from 'node:url';
+import {validateIsolatedVerifyRequest} from '../controller/cline-development-isolated-verify.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control', REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi', OWNER_ID=327938088;
@@ -114,16 +115,22 @@ export function assessPublicPcJobCandidate({event,env}={}) {
     typeof request.developmentManifestSha256==='string'&&
     /^[0-9a-f]{64}$/.test(request.developmentManifestSha256)&&
     validateTargetBranch(request.sourceBranch)===null;
+  const isolated=request.operation==='cline-development-isolated-verify';
+  const scopedIsolated=isolated&&issue.title==='pc-job'&&
+    Object.keys(request).length===FIELDS.length+3&&
+    ['allowedFiles','testFiles','proposal'].every(k=>Object.hasOwn(request,k))&&
+    validateIsolatedVerifyRequest({schema:'ZGMINI_CLINE_ISOLATED_VERIFY_V1',requestId:request.requestId,sourceRepository:request.sourceRepository,sourceSha:request.sourceSha,targetBranch:request.sourceBranch,allowedFiles:request.allowedFiles,testFiles:request.testFiles,proposal:request.proposal}).status==='REQUEST_VALID';
+  if(isolated&&!scopedIsolated)return deniedContract('SCOPED_ISOLATED_VERIFY_SHAPE');
   if(development&&!scopedDevelopment)return deniedContract('SCOPED_DEVELOPMENT_SHAPE');
-  if(Object.keys(request).length!==FIELDS.length&&!scopedPreimage&&!scopedDevelopment)
+  if(Object.keys(request).length!==FIELDS.length&&!scopedPreimage&&!scopedDevelopment&&!scopedIsolated)
     return deniedContract(request.operation==='writer-install-preimage-readonly'?
       'SCOPED_PREIMAGE_SHAPE':'FIELD_COUNT');
   if(request.schema!=='ZGMINI_PC_JOB_V1')return deniedContract('SCHEMA');
-  if(!REQUEST_ID.test(request.requestId??''))return deniedContract('REQUEST_ID');
+  if(!scopedIsolated&&!REQUEST_ID.test(request.requestId??''))return deniedContract('REQUEST_ID');
   if(!CHAT_ID.test(request.chatId??''))return deniedContract('CHAT_ID');
   if(!isPublicAReviewScope(issue,request))return deniedContract('OPERATION_OR_TITLE_SCOPE');
   if(request.sourceRepository!==SOURCE_REPO)return deniedContract('SOURCE_REPOSITORY');
-  if(!scopedDevelopment&&request.sourceBranch!=='main')return deniedContract('SOURCE_BRANCH');
+  if(!scopedDevelopment&&!scopedIsolated&&request.sourceBranch!=='main')return deniedContract('SOURCE_BRANCH');
   if(!SHA40.test(request.sourceSha??''))return deniedContract('SOURCE_SHA');
   return {...noAuthority,status:'CANDIDATE_ONLY',code:'PUBLIC_PC_JOB_READONLY_CANDIDATE',
     issueNumber:issue.number,requestDigest:createHash('sha256').update(body).digest('hex')};

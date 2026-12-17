@@ -44,6 +44,8 @@ Config/환경변수 원문, 인증정보, 명령행, 자유 오류 메시지, �
 
 ## 연구 준비 실패의 필수 진단
 
+2026-12-17 [실패 이력·반환 경로 감사](failure-return-audit-20261217.md)에서 이 보강이 연구 **함수 실행 예외**까지 적용된 것은 아님을 확인했다. 원본 `diagnosticCode=null`을 공개 처리만의 문제로 단정하지 않고 생성 단계부터 대조한다. 기존 `returnContract=COMPLETE`는 실제 실패 원인 규명 완료를 뜻하지 않는다. 감사·수정 명세와 실제 코드 수정·운영 적용은 구분한다.
+
 연구 준비의 예외는 기존 `result` → `operationEvidence` → 보호 영수증 → GitHub 댓글 경로로 반환한다. `stage`, `cause.code`, 해당 단계의 선언된 상대 `cause.path`, `executionStarted`, `diagnosticComplete`를 보존한다. 원래 코드가 없으면 `cause.code=UNVERIFIED`, `diagnosticComplete=false`로 표시한다. 전송 완전성과 원인 확인 여부는 서로 다르다. 메시지·stack·절대 error.path·인증정보는 공개하지 않는다.
 
 준비 단계의 조회·소스 확보·파일 접근 실패는 새 오류명마다 별도 반환 기능을 등록하지 않는다. 전달 실패는 보존된 진단만 재전달한다. #7070의 과거 영수증에는 원래 예외가 없으므로 이 변경으로 당시 원인을 복원했다고 주장하거나 해당 연구를 재실행하지 않는다.
