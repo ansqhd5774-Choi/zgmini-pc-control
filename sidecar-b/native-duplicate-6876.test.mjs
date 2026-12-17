@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {NATIVE_DUPLICATE_SCHEMA,NATIVE_DUPLICATE_AFTER,NATIVE_DUPLICATE_ENTRY,NATIVE_STATUS_SCHEMA,NATIVE_STATUS_AFTER,NATIVE_STATUS_ENTRY,V3_AFTER,TARGET,sha256,validateManifest,verifyCandidateBytes,verifyObservation,applyOneFile} from './contract.mjs';
+import path from 'node:path';
+import {NATIVE_DUPLICATE_SCHEMA,NATIVE_DUPLICATE_AFTER,NATIVE_DUPLICATE_ENTRY,NATIVE_STATUS_SCHEMA,NATIVE_STATUS_AFTER,NATIVE_STATUS_ENTRY,nativeSidecarEntrySha256,V3_AFTER,TARGET,sha256,validateManifest,verifyCandidateBytes,verifyObservation,applyOneFile} from './contract.mjs';
 import {classifyProtectedSidecarSnapshot,projectSidecarBManifestPreimageReadonly} from './operating-probe.mjs';
 import {validateArchive6876OwnerRequest,archive6876Terminal,attestArchive6876Closure} from './public-native-duplicate-owner-b-6876.mjs';
 const bytes=fs.readFileSync(new URL('./approved/archive-run-native-aware-6876.mjs',import.meta.url));
@@ -10,6 +11,22 @@ const manifest=()=>({schema:NATIVE_DUPLICATE_SCHEMA,status:'APPROVED_B',requestI
 const observed=m=>({target:TARGET,regularFile:true,realPathMatches:true,beforeSha256:V3_AFTER,head:m.installedHead,configSource:m.installedConfigSource,taskDefinitionSha256:m.taskDefinitionSha256,wrapperSha256:m.wrapperSha256,active:false,leaseOwned:true,sharedInstallLockOwned:true,sourceApproved:true,nativeEntrySha256:NATIVE_DUPLICATE_ENTRY});
 const statusManifest=()=>({...manifest(),schema:NATIVE_STATUS_SCHEMA,beforeSha256:NATIVE_DUPLICATE_AFTER,afterSha256:NATIVE_STATUS_AFTER,approvedContentSha256:NATIVE_STATUS_AFTER});
 const statusBytes=fs.readFileSync(new URL('./approved/archive-run-native-aware-6876-v5.mjs',import.meta.url));
+test('actual operating probe factory reads the fixed entry for both Native schemas before classification',()=>{
+ const source=fs.readFileSync(new URL('./operating-probe.mjs',import.meta.url),'utf8');
+ const match=/export function createOperatingSidecarProbe\([\s\S]+?\n}/.exec(source);assert.ok(match);
+ for(const m of [manifest(),statusManifest()]){
+  const entry=nativeSidecarEntrySha256(m.schema),reads=[];
+  const context={process:{platform:'win32'},need:(ok,code)=>assert.ok(ok,code),path,nativeSidecarEntrySha256,
+   observedHead:()=>m.installedHead,configSource:()=>m.installedConfigSource,taskXML:()=>m.taskDefinitionSha256,
+   WRITER:'E:\\ZGmini\\data\\pc-writer',WRAPPER:'fixed-wrapper',TARGET,SHARED_LOCK:'fixed-lock',DATA:'fixed-data',
+   fileBytes:file=>{reads.push(file);return {digest:file==='fixed-wrapper'?m.wrapperSha256:file===TARGET?m.beforeSha256:entry};},sha256:b=>b.digest,
+   taskQuiet:()=>true,sidecarActive:()=>false,maintenanceLockStatus:()=>({held:false}),fs:{readFileSync:()=>m.requestId},classifyProtectedSidecarSnapshot};
+  const factory=vm.runInNewContext('('+match[0].replace('export function','function')+')',context);
+  const out=factory({manifest:m,requestId:m.requestId,sourceApproved:true})();
+  assert.equal(out.nativeEntrySha256,entry);assert.equal(out.beforeSha256,m.beforeSha256);
+  assert.ok(reads.includes('E:\\ZGmini\\data\\pc-writer\\core-release-entry.mjs'));
+ }
+});
 test('V5 is exactly V4 with the reviewed Native entry pin replaced; historical V4 remains valid',()=>{
  const m=statusManifest();assert.equal(validateManifest(m),m);assert.deepEqual(verifyCandidateBytes(m,statusBytes),statusBytes);
  assert.equal(sha256(statusBytes),NATIVE_STATUS_AFTER);assert.equal(sha256(bytes),NATIVE_DUPLICATE_AFTER);
