@@ -2,6 +2,7 @@
 import {createHash} from 'node:crypto';
 import {buildPcJobIssue,submitPcJob} from '../tools/pc-job-request.mjs';
 import {validateIsolatedVerifyRequest} from '../controller/cline-development-isolated-verify.mjs';
+import {createClineReceiptRecovery} from './recipe-cline-recovery-r1.mjs';
 const operation='cline-development-isolated-verify';
 const sha=v=>createHash('sha256').update(v).digest('hex');
 function checked(request){
@@ -17,7 +18,7 @@ export function verifiedIsolatedResult(request,result){
 // store: trusted private single-writer checkpoint. recover: existing authenticated
 // exact issue/run/result reader, returns {requestBodySha256,result} or null.
 // Reconciliation precedes submission; a persisted intent is never blindly replayed.
-export async function advanceClineVerification({request,sourceEvidence,store,recover,submit=submitPcJob,submitRequested=false}){
+export async function advanceClineVerification({request,sourceEvidence,store,recover=createClineReceiptRecovery(),submit=submitPcJob,submitRequested=false}){
  const identity=checked(request);
  if(sourceEvidence?.status!=='PASS'||sourceEvidence.code!=='SOURCE_COMMIT_READONLY_VERIFIED'||sourceEvidence.sourceSha!==request.sourceSha||sourceEvidence.executedCandidateCode!==false)throw Error('SOURCE_EVIDENCE_UNVERIFIED');
  if(typeof recover!=='function')throw Error('RECOVERY_ADAPTER_REQUIRED');
@@ -27,8 +28,12 @@ export async function advanceClineVerification({request,sourceEvidence,store,rec
  const found=await recover({requestId:request.requestId,requestBodySha256:identity,issueNumber:previous?.issueNumber??null});
  if(found!==null){
   if(found?.requestBodySha256!==identity)return save('RECONCILIATION_REQUIRED');
+  if(found.pending===true&&Number.isSafeInteger(found.issueNumber)&&found.issueNumber>0)return save('SUBMITTED_NOT_EXECUTED',{issueNumber:found.issueNumber});
   if(verifiedIsolatedResult(request,found.result))return save('PASS',{code:found.result.code,cleanupVerified:true,operationalWrites:0});
-  return save('RECONCILIATION_REQUIRED',{code:'ORIGINAL_RESULT_NOT_VERIFIED'});
+  const failure=found.result;
+  const bound=failure?.schema==='ZGMINI_CLINE_ISOLATED_VERIFY_RESULT_V1'&&failure.requestId===request.requestId&&failure.sourceSha===request.sourceSha&&failure.targetBranch===request.sourceBranch;
+  const safeCode=bound&&typeof failure.code==='string'&&/^[A-Z][A-Z0-9_]{0,99}$/.test(failure.code)&&!/(?:DO_NOT_PUBLISH|CANARY|SECRET|TOKEN|PASSWORD|API_KEY|AUTHORIZATION|PRIVATE_KEY)/.test(failure.code)?failure.code:null;
+  return save('RECONCILIATION_REQUIRED',{code:'ORIGINAL_RESULT_NOT_VERIFIED',...(safeCode?{originalResultCode:safeCode}:{})});
  }
  if(previous!==null)return previous.state==='PASS'?save('RECONCILIATION_REQUIRED'):previous;
  if(submitRequested!==true)return {state:'READY_FOR_EXPLICIT_SUBMISSION',automaticRetries:0};
