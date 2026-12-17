@@ -40,3 +40,53 @@ test('rejects invalid protocol and empty pattern', async () => {
   await assert.rejects(inspectLiveBundle({route:'http://example.com',pattern:'x'}),/HTTPS/);
   await assert.rejects(inspectLiveBundle({route,pattern:''}),/literal/);
 });
+
+test('oversize asset preserves error evidence and later assets are inspected', async () => {
+  const result = await inspectLiveBundle({route, pattern:'rotation', fetchImpl:mock(
+    '<script src="/large.js"></script><script src="/a.js"></script>',
+    {'https://example.com/large.js':new Uint8Array(8 * 1024 * 1024 + 1), 'https://example.com/a.js':'rotation'})});
+  assert.equal(result.assets[0].error,'BODY_LIMIT');
+  assert.equal(result.assets[0].matched,null);
+  assert.equal(result.assets[1].matched,true);
+});
+
+test('oversize page returns unknown with reason', async () => {
+  const result = await inspectLiveBundle({route, pattern:'rotation', fetchImpl:mock(new Uint8Array(8 * 1024 * 1024 + 1))});
+  assert.equal(result.route.error,'BODY_LIMIT');
+  assert.equal(result.observation,'UNKNOWN');
+});
+
+test('fetch failure retains route evidence', async () => {
+  const result = await inspectLiveBundle({route, pattern:'rotation', fetchImpl:async()=>{throw new TypeError('network failure');}});
+  assert.equal(result.route.url,route);
+  assert.equal(result.route.error,'FETCH_FAILED');
+  assert.equal(result.observation,'UNKNOWN');
+});
+
+test('asset count capped at 16; all requests share deadline', async () => {
+  const urls = [];
+  const signals = [];
+  const result = await inspectLiveBundle({route, pattern:'rotation', fetchImpl:async(url, options)=>{
+    urls.push(url); signals.push(options.signal);
+    return new Response(url===route ? Array.from({length:17},(_,i)=>'<script src="/'+i+'.js"></script>').join('') : 'rotation');
+  }});
+  assert.equal(result.assets.length,16);
+  assert.equal(urls.length,17);
+  assert.ok(result.skipped.includes('ASSET_LIMIT'));
+  assert.ok(signals.every(signal=>signal===signals[0]));
+});
+
+test('malformed URL and comments are isolated; fragments deduplicated', async () => {
+  const result = await inspectLiveBundle({route, pattern:'rotation',fetchImpl:mock(
+    '<!-- <script src="/hidden.js"></script> --><script src="https://["></script><script data-src="/fake.js"></script><script src="/a.js#one"></script><script src="/a.js#two"></script>',
+    {'https://example.com/a.js':'rotation'})});
+  assert.deepEqual(result.skipped,['INVALID_SCRIPT_URL']);
+  assert.equal(result.assets.length,1);
+  assert.equal(result.assets[0].url,'https://example.com/a.js');
+});
+
+test('hashes original bytes rather than decoded replacement characters', async () => {
+  const raw = Uint8Array.of(0xff,0xfe,0x61);
+  const result = await inspectLiveBundle({route,pattern:'a',fetchImpl:mock('<script src="/a.js"></script>',{'https://example.com/a.js':raw})});
+  assert.equal(result.assets[0].sha256,createHash('sha256').update(raw).digest('hex'));
+});
