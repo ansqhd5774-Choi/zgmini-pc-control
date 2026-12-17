@@ -51,6 +51,7 @@ import {inspectAssetR10SourceBytes} from './asset-r10-source-readonly.mjs';
 import {inspectD05LineageReadonly,summarizeD05LineageOperation} from './d05-lineage-readonly.mjs';
 import {inspectSectorR3DatedLedger} from './sector-r3-dated-ledger-readonly.mjs';
 import {inspectSectorR3D1ApiReadback} from './sector-r3-d1-api-readback-readonly.mjs';
+import {verifyRotationPublicApi} from './sector-rotation-r2-api-readonly.mjs';
 import {inspectReleaseCalendarRuntime} from './release-calendar-runtime-readonly.mjs';
 import {inspectSourceInventory} from './source-inventory-runtime-readonly.mjs';
 import {inspectCompanyUniverseSources} from './company-universe-sources-readonly.mjs';
@@ -916,6 +917,7 @@ export async function runOperation(request,context){
  }
  if(request.operation==='sector-r3-dated-ledger-readonly')return inspectSectorR3DatedLedger(dataRoot);
  if(request.operation==='sector-r3-d1-api-readback-readonly')return inspectSectorR3D1ApiReadback(dataRoot);
+ if(request.operation==='sector-rotation-r2-api-readonly')return verifyRotationPublicApi();
  if(request.operation==='core-runtime-source-readonly')return inspectCoreRuntimeSource();
  if(request.operation==='legacy-core-invocation-proof-readonly')
   return projectLegacyCoreInvocationProof(readLegacyCoreInvocationProof());

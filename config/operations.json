@@ -15,6 +15,7 @@
     "d05-lineage-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "sector-r3-dated-ledger-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "sector-r3-d1-api-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "sector-rotation-r2-api-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "core-runtime-source-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "legacy-core-invocation-proof-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "core-native-release-preimage-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
