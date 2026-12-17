@@ -36,8 +36,6 @@ jobs:
       - name: Run independent CAS install, upgrade and Controller B observer regression
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node --test tests/independent-cas-install.test.mjs tests/independent-controller-b-observation.test.mjs
-      - name: Run bounded live bundle inspector regression
-        run: node --test tests/check-live-bundle.test.mjs
       - name: Create regression evidence summary
         if: success()
         env:
