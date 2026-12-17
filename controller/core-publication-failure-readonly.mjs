@@ -140,6 +140,47 @@ function coreRecordBindingEvidence(record,request,native){
 function sameCoreRecord(record,request,native){
  return Object.values(coreRecordBindingEvidence(record,request,native)).every(Boolean);
 }
+
+const WRITER_CHILD_STATES=new Set(['READY','UNAVAILABLE','OVERSIZED','INVALID']);
+function projectWriterChildError(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ if(typeof value.reason==='string'&&FAILURE_CODES.has(value.reason))return {code:value.reason};
+ if(SHA64.test(value.reasonSha256??''))return {code:'UNCLASSIFIED_FAILURE',tokenSha256:value.reasonSha256};
+ return {code:'UNCLASSIFIED_FAILURE'};
+}
+function projectWriterChildFailure(item){
+ if(item?.reason==='UNCLASSIFIED_FAILURE'&&SHA64.test(item.reasonSha256??'')){
+  const rawId=typeof item.id==='string'?item.id:'';
+  const id=rawId.length<=96&&/^[a-z][a-z0-9:-]{1,95}$/.test(rawId)?rawId:'UNCLASSIFIED_STAGE';
+  return {id,code:'UNCLASSIFIED_FAILURE',failureTokenSha256:item.reasonSha256};
+ }
+ return projectFailure(item);
+}
+function projectWriterChildOutcome(value){
+ if(!value||typeof value!=='object'||Array.isArray(value)||
+  value.schema!=='CORE_WRITER_CHILD_OUTCOME_V1')return null;
+ const receiptState=safeEnum(value.receiptState,WRITER_CHILD_STATES);
+ const coreCycleMatches=value.coreCycleMatches===true;
+ const sourceMatches=value.sourceMatches===true;
+ const bound=coreCycleMatches&&sourceMatches;
+ const failureCount=Number.isSafeInteger(value.failureCount)&&value.failureCount>=0&&value.failureCount<=10000?
+  value.failureCount:null;
+ const failures=bound&&receiptState==='READY'&&Array.isArray(value.failures)?
+  value.failures.slice(0,16).map(projectWriterChildFailure):[];
+ return {
+  receiptState:receiptState??'INVALID',
+  processExitCode:safeExit(value.processExitCode),
+  processSignal:typeof value.processSignal==='string'&&/^SIG[A-Z0-9]{1,12}$/.test(value.processSignal)?value.processSignal:null,
+  processError:projectWriterChildError(value.processError),
+  receiptStatus:safeEnum(value.receiptStatus,WRITER_STATUSES),
+  receiptError:projectWriterChildError(value.receiptError),
+  coreCycleMatches,sourceMatches,bound,
+  failureCount:bound?failureCount:null,
+  failures,
+  failuresTruncated:bound&&value.failuresTruncated===true,
+  stdoutSha256:SHA64.test(value.stdoutSha256??'')?value.stdoutSha256:null,
+ };
+}
 export function inspectCorePublicationFailureReadonly(dataRoot,{
  request,nativeCore=null,readNative=()=>nativeCoreForDataRoot(dataRoot),
  fileSystem=fs,
@@ -157,21 +198,57 @@ export function inspectCorePublicationFailureReadonly(dataRoot,{
  const cycle=readFixedJson(dataRoot,FILES.cycle,fileSystem);
  const completed=readFixedJson(dataRoot,FILES.completed,fileSystem);
  const writer=readFixedJson(dataRoot,FILES.writer,fileSystem);
- for(const item of [cycle,completed,writer]){
+ for(const item of [cycle,completed]){
   if(!item.ok)return unknown('CORE_PUBLICATION_'+item.reason);
  }
- const c=cycle.value,done=completed.value,w=writer.value;
- if(!sameCoreRecord(c,request,native)||!sameCoreRecord(done,request,native))
+ const latestCycle=cycle.value,done=completed.value;
+ const latestLane=safeEnum(latestCycle.lane,new Set(['core','korea']));
+ if(!latestLane)return unknown('CORE_PUBLICATION_LATEST_LANE_UNKNOWN');
+ const c=latestLane==='core'?latestCycle:done;
+ const cycleEvidence=coreRecordBindingEvidence(c,request,native);
+ const completedEvidence=coreRecordBindingEvidence(done,request,native);
+ if(!sameCoreRecord(done,request,native)||
+  (latestLane==='core'&&!sameCoreRecord(latestCycle,request,native)))
   return unknown('CORE_PUBLICATION_CYCLE_BINDING_MISMATCH',{
-   cycle:coreRecordBindingEvidence(c,request,native),
-   completed:coreRecordBindingEvidence(done,request,native),
+   cycle:latestLane==='core'?cycleEvidence:coreRecordBindingEvidence(latestCycle,request,native),
+   completed:completedEvidence,
   });
  const start=safeTime(c.coreCycleStartedAt),end=safeTime(c.at);
- const writerAt=safeTime(w.at),lineageWriter=c.coreResultLineage?.writer;
+ const lineageWriter=c.coreResultLineage?.writer;
+ if(!lineageWriter||lineageWriter.coreCycleId!==request.coreCycleId||
+  lineageWriter.source!==request.expectedNativeSourceSha||
+  !safeTime(lineageWriter.at)||!WRITER_STATUSES.has(lineageWriter.status)||
+  lineageWriter.mode!=='PUBLISH')
+  return unknown('WRITER_RECEIPT_NOT_CORE_BOUND');
+ const latestWriter=writer.ok?writer.value:null;
+ const latestWriterMatches=Boolean(latestWriter&&
+  latestWriter.coreCycleId===request.coreCycleId&&
+  latestWriter.source===request.expectedNativeSourceSha&&
+  latestWriter.at===lineageWriter.at&&latestWriter.status===lineageWriter.status&&
+  latestWriter.mode===lineageWriter.mode);
+ let w,writerReceipt;
+ if(latestWriterMatches){
+  w=latestWriter;
+  writerReceipt={source:'LATEST_WRITER_RECEIPT',bytes:writer.meta.bytes,sha256:writer.meta.sha256};
+ }else{
+  const outcomes=[c.progressive?.finalWriterOutcome,c.progressive?.earlyWriterOutcome];
+  const embedded=outcomes.find(value=>value?.schema==='CORE_WRITER_CHILD_OUTCOME_V1'&&
+   value.receiptState==='READY'&&value.coreCycleMatches===true&&
+   value.sourceMatches===true&&value.receiptStatus===lineageWriter.status);
+  if(!embedded)return unknown('WRITER_RECEIPT_NOT_CORE_BOUND');
+  w={coreCycleId:request.coreCycleId,source:request.expectedNativeSourceSha,
+   at:lineageWriter.at,mode:lineageWriter.mode,status:lineageWriter.status,
+   failures:Array.isArray(embedded.failures)?embedded.failures.map(item=>({
+    id:item.id,reason:item.code??item.reason
+   })):[],error:embedded.receiptError?.code??null};
+  writerReceipt={source:'COMPLETED_CORE_CHILD_OUTCOME',bytes:null,
+   sha256:SHA64.test(embedded.stdoutSha256??'')?embedded.stdoutSha256:null};
+ }
+ const writerAt=safeTime(w.at);
  if(!start||!end||!writerAt||Date.parse(start)>Date.parse(end)||
   Date.parse(writerAt)<Date.parse(start)||Date.parse(writerAt)>Date.parse(end)||
-  w.source!==request.expectedNativeSourceSha||lineageWriter?.source!==w.source||
-  lineageWriter?.at!==w.at||lineageWriter?.status!==w.status||
+  w.source!==request.expectedNativeSourceSha||lineageWriter.source!==w.source||
+  lineageWriter.at!==w.at||lineageWriter.status!==w.status||
   !WRITER_STATUSES.has(w.status)||w.mode!=='PUBLISH')
   return unknown('CORE_PUBLICATION_WRITER_BINDING_MISMATCH');
  if(done.coreCycleId!==c.coreCycleId||done.at!==c.at||
@@ -191,6 +268,7 @@ export function inspectCorePublicationFailureReadonly(dataRoot,{
    'CORE_PUBLICATION_CYCLE_VERIFIED':'CORE_PUBLICATION_FAILURE_STAGE_OBSERVED',
   sourceSha:native.selected.sourceSha,manifestSha256:native.selected.manifestSha256,
   coreCycleId:c.coreCycleId,nativeRunId:native.completed.nativeRunId,
+  latestLane,
   cycle:{status:c.status,collectionStatus:safeEnum(c.collectionStatus,new Set(['COMPLETE','PARTIAL','FAILED'])),
    collectionExit:safeExit(c.collectionExit),publicationExit:safeExit(c.publicationExit),
    at:end,startedAt:start},
@@ -203,12 +281,14 @@ export function inspectCorePublicationFailureReadonly(dataRoot,{
     auxiliaryMs:Number.isSafeInteger(c.progressive.stageTiming.auxiliaryMs)&&c.progressive.stageTiming.auxiliaryMs>=0?c.progressive.stageTiming.auxiliaryMs:null,
     checkpointMs:Number.isSafeInteger(c.progressive.stageTiming.checkpointMs)&&c.progressive.stageTiming.checkpointMs>=0?c.progressive.stageTiming.checkpointMs:null,
     finalPublicationMs:Number.isSafeInteger(c.progressive.stageTiming.finalPublicationMs)&&c.progressive.stageTiming.finalPublicationMs>=0?c.progressive.stageTiming.finalPublicationMs:null,
-   }:null},
+   }:null,
+   earlyWriterOutcome:projectWriterChildOutcome(c.progressive.earlyWriterOutcome),
+   finalWriterOutcome:projectWriterChildOutcome(c.progressive.finalWriterOutcome)},
   writer:{status:w.status,mode:w.mode,at:writerAt,error:typeof w.error==='string'&&FAILURE_CODES.has(w.error)?w.error:null,
    failureCount,failures:failures.slice(0,16),failuresTruncated:failureCount>16,
-   receipt:{bytes:writer.meta.bytes,sha256:writer.meta.sha256}},
+   receipt:writerReceipt},
   receipts:{
-   cycle:{bytes:cycle.meta.bytes,sha256:cycle.meta.sha256,modifiedAt:cycle.meta.modifiedAt},
+   cycle:{source:latestLane==='core'?'LATEST_CORE_CYCLE':'COMPLETED_CORE_RECEIPT',bytes:latestLane==='core'?cycle.meta.bytes:completed.meta.bytes,sha256:latestLane==='core'?cycle.meta.sha256:completed.meta.sha256,modifiedAt:latestLane==='core'?cycle.meta.modifiedAt:completed.meta.modifiedAt},
    completed:{bytes:completed.meta.bytes,sha256:completed.meta.sha256,modifiedAt:completed.meta.modifiedAt},
   },
   providerCalls:0,d1Writes:0,operationalWrites:0,sqliteOpened:false,
