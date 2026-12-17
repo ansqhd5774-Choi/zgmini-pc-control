@@ -139,7 +139,7 @@ export function createOperatingSidecarProbe({manifest,requestId,sourceApproved})
   taskDefinitionSha256:taskXML(),
   wrapperSha256:sha256(fileBytes(WRAPPER,WRITER,131072)),
   targetSha256:sha256(fileBytes(TARGET,WRITER,131072)),
-  ...(manifest.schema===NATIVE_DUPLICATE_SCHEMA?{nativeEntrySha256:sha256(fileBytes(path.win32.join(WRITER,'core-release-entry.mjs'),WRITER,262144))}:{}),
+  ...(nativeSidecarEntrySha256(manifest.schema)?{nativeEntrySha256:sha256(fileBytes(path.win32.join(WRITER,'core-release-entry.mjs'),WRITER,262144))}:{}),
   clean:true,sourceApproved,
   coreQuiet:taskQuiet(),sidecarActive:sidecarActive(),
   maintenanceBusy:maintenanceLockStatus(DATA,'controller-install').held,
