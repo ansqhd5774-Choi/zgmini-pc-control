@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "UPGRADE_ENTRY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "3483dcb2862d8e704fdd5ac20555e9d497321ac2",
+  "preimageIssueNumber": 8028,
+  "preimageRequestId": "pc-6876-entry-preimage-20261218-01",
+  "preimageManifestPath": "approvals/writer-preimage/6876-native-entry-20261218.json",
+  "preimageManifestSha256": "0acc4b6b3867a1c946895add3ed92f87759c9ce6580d7ead3481a2b40e09af76",
+  "preimageExecutionSha": "ba9d727ab1469e25db61062815a011a59d8759c7",
+  "files": [
+    {
+      "path": "scripts/pc-writer/core-release-native.mjs",
+      "change": "M",
+      "afterSha256": "81fadba35694a856192c661e304de94e5b8193297bb9c2d9035b4dc03c04b1d5"
+    }
+  ]
+}
