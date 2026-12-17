@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-17T12:06:02.888Z",
+  "base": "e6ab8b104ac5402f0f2e9a3298f448475eafcee5",
+  "latest": "0ea697b026b0b850ebc6427433b43189306dc614",
+  "checks": [
+    {
+      "file": "tools/independent-cas-operation-handlers.mjs",
+      "baseBlob": "6868c7a2da6e5ca539b202be130d9f3288c74184",
+      "latestBlob": "6868c7a2da6e5ca539b202be130d9f3288c74184",
+      "unchanged": true
+    },
+    {
+      "file": "tools/independent-cas-watchdog-runtime.mjs",
+      "baseBlob": "329a6ed5b32a4cfd7ad87f41bedce5bc4199d879",
+      "latestBlob": "329a6ed5b32a4cfd7ad87f41bedce5bc4199d879",
+      "unchanged": true
+    },
+    {
+      "file": "tools/independent-cas-projection.mjs",
+      "baseBlob": "1c914aff6ccd19129e224380089bbdb0e3c6c466",
+      "latestBlob": "3523a77faa4fa5988e19d1e09c4106edcf970337",
+      "unchanged": false
+    },
+    {
+      "file": "tools/pc-host-inventory-readonly.mjs",
+      "baseBlob": "275894e92af2e75cae65145fe6f13c8bcfa03a5f",
+      "latestBlob": "275894e92af2e75cae65145fe6f13c8bcfa03a5f",
+      "unchanged": true
+    },
+    {
+      "file": "controller/core-source-context.mjs",
+      "baseBlob": "80246875a7d5236eca60672dd46d92aed0d809e8",
+      "latestBlob": "e52a7397b9e7bc34adeb7b77e3d6d36cfb657b7e",
+      "unchanged": false
+    }
+  ],
+  "projectionDelta": "Only Cline isolated result schema-specific evidence validation added; research failure input path unchanged; static diff inspection, not runtime redeployment verification"
+}

@@ -1,0 +1,81 @@
+{
+  "at": "2026-12-16T18:33:51.021Z",
+  "operationalExecution": 0,
+  "isolatedSyntheticFailures": [
+    {
+      "fixture": "ReferenceError",
+      "status": "FAILED",
+      "code": "RESEARCH_FUNCTION_FAILED",
+      "diagnosticCode": null,
+      "privateMessagePublished": false
+    },
+    {
+      "fixture": "SyntaxError",
+      "status": "FAILED",
+      "code": "RESEARCH_FUNCTION_FAILED",
+      "diagnosticCode": null,
+      "privateMessagePublished": false
+    },
+    {
+      "fixture": "ENOENT",
+      "status": "FAILED",
+      "code": "RESEARCH_FUNCTION_FAILED",
+      "diagnosticCode": "Error",
+      "privateMessagePublished": false
+    },
+    {
+      "fixture": "TypeError",
+      "status": "FAILED",
+      "code": "RESEARCH_FUNCTION_FAILED",
+      "diagnosticCode": "TypeError",
+      "privateMessagePublished": false
+    }
+  ],
+  "actualRetainedFailures": [
+    {
+      "issue": 7928,
+      "status": "FAILED",
+      "code": "RESEARCH_FUNCTION_FAILED",
+      "diagnosticCode": null,
+      "resultSha256": "dbc1255bba39c8a1c5b9fadf1840677cee7354b14a89a880932829d92fc0aff6",
+      "bootstrapMatchesAuditedSource": true
+    },
+    {
+      "issue": 7930,
+      "status": "FAILED",
+      "code": "RESEARCH_FUNCTION_FAILED",
+      "diagnosticCode": null,
+      "resultSha256": "85671c91fa199cb7b6992bb73d92efe1a35efc5ec7cba5478abc5b7365ce11b0",
+      "bootstrapMatchesAuditedSource": true
+    }
+  ],
+  "incompleteDiagnosticAcceptedAsComplete": {
+    "value": {
+      "status": "FAIL",
+      "code": "RESEARCH_FUNCTION_FAILED",
+      "diagnosticCode": null
+    },
+    "returnContract": {
+      "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+      "status": "COMPLETE",
+      "missingFields": [],
+      "protectedFieldCount": 0,
+      "executionStatusUnchanged": true
+    }
+  },
+  "controllerMirrorIncompleteDiagnostic": {
+    "value": {
+      "status": "FAIL",
+      "code": "RESEARCH_FUNCTION_FAILED",
+      "diagnosticCode": null
+    },
+    "returnContract": {
+      "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+      "status": "COMPLETE",
+      "missingFields": [],
+      "protectedFieldCount": 0,
+      "executionStatusUnchanged": true
+    }
+  },
+  "additionalPureProjectionObservedAt": "2026-12-17T12:08:15.164Z"
+}
