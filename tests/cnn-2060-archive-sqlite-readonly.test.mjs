@@ -116,3 +116,12 @@ test('2060 local SQLite transaction pins both scans during concurrent fixture WA
   assert.equal(fresh.status,'BACKLOG');
  }finally{writer.close();}
 });
+
+import {mapCnnArchiveResult} from '../controller/cnn-public-d1-api-readback-readonly.mjs';
+import {publicTechnicalCode} from '../controller/core-source-context.mjs';
+for(const [raw,status] of Object.entries({PASS:'PASS',MISMATCH:'FAIL',INVALID:'FAIL',BACKLOG:'STATE_UNKNOWN',RECONCILE_REQUIRED:'STATE_UNKNOWN',REMOTE_ONLY:'STATE_UNKNOWN',PENDING:'STATE_UNKNOWN',LIMIT_EXCEEDED:'BLOCKED',UNKNOWN:'STATE_UNKNOWN'})){
+ test('archive result public technical code '+raw,()=>{
+  const result=mapCnnArchiveResult({status:raw});
+  assert.equal(result.status,status);assert.equal(result.code,'CNN_ARCHIVE_PARITY_'+raw);assert.equal(publicTechnicalCode(result.code),result.code);assert.equal(result.operationalWrites,0);
+ });
+}
