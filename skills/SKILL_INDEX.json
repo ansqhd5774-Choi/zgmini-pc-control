@@ -2533,9 +2533,9 @@
         "fallback": "Retain partial evidence; UNKNOWN is not mismatch"
       },
       "verification": {
-        "status": "CANDIDATE",
-        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/7948",
-        "evidenceNote": "Source merged; independent latest test receipt and operational observation not established. No automatic composition."
+        "status": "TEST_VERIFIED",
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6869#issuecomment-7801935179",
+        "evidenceNote": "Exact source/test blobs checked locally; 12/12 mock tests passed, no production or independent reuse evidence."
       },
       "composition": {
         "canRunInParallel": false,
