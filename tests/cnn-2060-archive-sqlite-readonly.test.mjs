@@ -158,3 +158,21 @@ test('archive changed sample returns explicit phase',async()=>{
  let n=0;const result=await inspectArchiveSamples(async()=>rows,async()=>++n===1?rows:[row(rows[0].snapshot_key,101),...rows.slice(1)]);
  assert.equal(result.status,'UNKNOWN');assert.equal(result.diagnostic.phase,'SAMPLE_CHANGED');
 });
+
+import {archiveFileIdentity} from '../controller/cnn-archive-sqlite-readonly.mjs';
+import {mkdirSync,symlinkSync} from 'node:fs';
+import {dirname} from 'node:path';
+test('archive path identity rejects outside root before D1 access',async t=>{
+ const sqlitePath=temp(t);seed(sqlitePath);const root=join(dirname(sqlitePath),'approved');mkdirSync(root);
+ const {d1Client,calls}=mockD1();const result=await verifyArchiveFromFile({sqlitePath,verifiedRoot:root,d1Client,core:'fixture'});
+ assert.equal(result.status,'UNKNOWN');assert.equal(result.diagnostic.phase,'SQLITE_PATH_CHECK');assert.equal(calls.length,0);
+});
+test('archive path identity accepts fixed regular file and rejects relative path',t=>{
+ const sqlitePath=temp(t);seed(sqlitePath);assert.ok(archiveFileIdentity(sqlitePath,dirname(sqlitePath)).ino>0n);
+ assert.throws(()=>archiveFileIdentity('core.sqlite',dirname(sqlitePath)));
+});
+test('archive path identity rejects symbolic link',t=>{
+ const sqlitePath=temp(t);seed(sqlitePath);const link=join(dirname(sqlitePath),'link.sqlite');
+ try{symlinkSync(sqlitePath,link,'file');}catch(e){if(e.code==='EPERM'||e.code==='EACCES'){t.skip('symlink privilege unavailable');return;}throw e;}
+ assert.throws(()=>archiveFileIdentity(link,dirname(sqlitePath)));
+});
