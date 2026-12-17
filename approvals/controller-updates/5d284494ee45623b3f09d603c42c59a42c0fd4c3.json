@@ -23,7 +23,7 @@
   },
   "checks": {
     "targetSha": "5d284494ee45623b3f09d603c42c59a42c0fd4c3",
-    "status": "PENDING",
+    "status": "PASS",
     "manifestSha256": "907cb54bf706970264464d134380695989fc751ef2527fe04b52fa7e9a09a4ff"
   },
   "backup": {
