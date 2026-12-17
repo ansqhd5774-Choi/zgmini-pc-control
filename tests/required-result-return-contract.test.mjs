@@ -215,3 +215,16 @@ test('isolated Cline result preserves exact stages and flags missing evidence',(
  const other=projectTechnicalEvidence({...sample,schema:'OTHER_RESULT'});
  assert.equal(other.value.targetBranch,undefined);assert.equal(other.value.developmentStages.apply,undefined);
 });
+
+test('projected isolated result satisfies existing recipe success contract',async()=>{
+ const {verifiedIsolatedResult}=await import('../skills/recipe-cline-r1.mjs');
+ const request={requestId:'cline-test-123',sourceSha:sha,sourceBranch:'fix/example'};
+ const result={schema:'ZGMINI_CLINE_ISOLATED_VERIFY_RESULT_V1',status:'PASS',code:'ISOLATED_APPLY_AND_TEST_PASS',requestId:request.requestId,sourceSha:sha,targetBranch:request.sourceBranch,cleanupVerified:true,operationalWrites:0,providerCalls:0,d1Writes:0,testResult:{status:'PASS',executed:true},developmentStages:{proposal:'VERIFIED',apply:'VERIFIED_ISOLATED',test:'PASS',commitOrPr:'NOT_EXECUTED',deployment:'NOT_EXECUTED'}};
+ const projected=publicPcReportProjection({...report(),operation:'cline-development-isolated-verify',result});
+ assert.equal(projected.returnContract.status,'COMPLETE');
+ assert.equal(verifiedIsolatedResult(request,projected.result),true);
+ for(const k of ['targetBranch','cleanupVerified','developmentStages','testResult']){
+  const bad=structuredClone(result);delete bad[k];
+  assert.equal(verifiedIsolatedResult(request,publicPcReportProjection({...report(),result:bad}).result),false);
+ }
+});
