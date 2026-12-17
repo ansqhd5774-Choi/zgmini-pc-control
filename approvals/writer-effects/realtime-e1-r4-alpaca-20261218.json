@@ -1,0 +1,38 @@
+{
+    "schema":  "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+    "mode":  "ACTIVATE",
+    "sourceRepository":  "ansqhd5774-Choi/zgmini",
+    "candidateSourceSha":  "2d6d9cee5b2209836211647244872b287c424f3d",
+    "preimageIssueNumber":  8014,
+    "preimageRequestId":  "pc-realtime-e1-r4-alpaca-preimage-20261218-01",
+    "preimageManifestPath":  "approvals/writer-preimage/realtime-e1-r4-alpaca-20261218.json",
+    "preimageManifestSha256":  "d6fc895502ed9220c980a0d80a8b9efbbe30f181692f96efed52059bae511b03",
+    "preimageExecutionSha":  "2db20a174df2aa6afdd7c23e599be91f00d0c56a",
+    "files":  [
+                  {
+                      "path":  "scripts/pc-writer/quota-fetch.mjs",
+                      "change":  "M",
+                      "afterSha256":  "bb1e27e15a95d8a136997ba97347ae7e3626b2ba9655a402a5ec8c5c996b6b64"
+                  },
+                  {
+                      "path":  "lib/market-score/earnings-e1-r4.mjs",
+                      "change":  "M",
+                      "afterSha256":  "010c496fab4eb079ce60e2f6623084b832ffd7df03dfa9759b685373ed506bb5"
+                  },
+                  {
+                      "path":  "lib/market-score/sec-earnings-e1-r4-provider.mjs",
+                      "change":  "M",
+                      "afterSha256":  "df4ae470148a674f44b297b9c8e31cce50926a99f6fa55ce2db426bbc311f7c3"
+                  },
+                  {
+                      "path":  "lib/market-score/earnings-recession-stored-r4-pc-r1.mjs",
+                      "change":  "M",
+                      "afterSha256":  "5fc6358c244ed11889819af3736a9a76ca1aba2f3becd97603a1aa19ab197807"
+                  },
+                  {
+                      "path":  "scripts/pc-writer/functional-provider-stored-proofs.mjs",
+                      "change":  "M",
+                      "afterSha256":  "644185088cf0ee717bc761032e4b9077a93050a92d14a4eef9009f88da2914c6"
+                  }
+              ]
+}
