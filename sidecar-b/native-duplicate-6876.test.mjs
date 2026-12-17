@@ -2,12 +2,41 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {NATIVE_DUPLICATE_SCHEMA,NATIVE_DUPLICATE_AFTER,NATIVE_DUPLICATE_ENTRY,V3_AFTER,TARGET,sha256,validateManifest,verifyCandidateBytes,verifyObservation,applyOneFile} from './contract.mjs';
+import {NATIVE_DUPLICATE_SCHEMA,NATIVE_DUPLICATE_AFTER,NATIVE_DUPLICATE_ENTRY,NATIVE_STATUS_SCHEMA,NATIVE_STATUS_AFTER,NATIVE_STATUS_ENTRY,V3_AFTER,TARGET,sha256,validateManifest,verifyCandidateBytes,verifyObservation,applyOneFile} from './contract.mjs';
 import {classifyProtectedSidecarSnapshot,projectSidecarBManifestPreimageReadonly} from './operating-probe.mjs';
 import {validateArchive6876OwnerRequest,archive6876Terminal,attestArchive6876Closure} from './public-native-duplicate-owner-b-6876.mjs';
 const bytes=fs.readFileSync(new URL('./approved/archive-run-native-aware-6876.mjs',import.meta.url));
 const manifest=()=>({schema:NATIVE_DUPLICATE_SCHEMA,status:'APPROVED_B',requestId:'11111111-1111-4111-8111-111111111111',target:TARGET,beforeSha256:V3_AFTER,afterSha256:NATIVE_DUPLICATE_AFTER,approvedContentSha256:NATIVE_DUPLICATE_AFTER,approvedSourceSha:'a'.repeat(40),installedHead:'b'.repeat(40),installedConfigSource:'b'.repeat(40),taskDefinitionSha256:'c'.repeat(64),wrapperSha256:'d'.repeat(64),allowProviderCalls:false,allowDbChanges:false,allowD1Writes:false,allowTaskChanges:false,runCount:1});
 const observed=m=>({target:TARGET,regularFile:true,realPathMatches:true,beforeSha256:V3_AFTER,head:m.installedHead,configSource:m.installedConfigSource,taskDefinitionSha256:m.taskDefinitionSha256,wrapperSha256:m.wrapperSha256,active:false,leaseOwned:true,sharedInstallLockOwned:true,sourceApproved:true,nativeEntrySha256:NATIVE_DUPLICATE_ENTRY});
+const statusManifest=()=>({...manifest(),schema:NATIVE_STATUS_SCHEMA,beforeSha256:NATIVE_DUPLICATE_AFTER,afterSha256:NATIVE_STATUS_AFTER,approvedContentSha256:NATIVE_STATUS_AFTER});
+const statusBytes=fs.readFileSync(new URL('./approved/archive-run-native-aware-6876-v5.mjs',import.meta.url));
+test('V5 is exactly V4 with the reviewed Native entry pin replaced; historical V4 remains valid',()=>{
+ const m=statusManifest();assert.equal(validateManifest(m),m);assert.deepEqual(verifyCandidateBytes(m,statusBytes),statusBytes);
+ assert.equal(sha256(statusBytes),NATIVE_STATUS_AFTER);assert.equal(sha256(bytes),NATIVE_DUPLICATE_AFTER);
+ assert.equal(statusBytes.toString().replace(NATIVE_STATUS_ENTRY,NATIVE_DUPLICATE_ENTRY),bytes.toString());
+ for(const delta of [{beforeSha256:V3_AFTER},{afterSha256:NATIVE_DUPLICATE_AFTER},{allowDbChanges:true},{allowTaskChanges:true},{runCount:2}])assert.throws(()=>validateManifest({...m,...delta}));
+ assert.throws(()=>verifyCandidateBytes(m,bytes));assert.throws(()=>verifyCandidateBytes(m,Buffer.concat([statusBytes,Buffer.from('// changed')])));
+});
+test('V5 actual preimage projection recognizes only reviewed V4 bytes and requires the corrected entry',()=>{
+ const m=statusManifest(),s={head:m.installedHead,configSource:m.installedConfigSource,taskDefinitionSha256:m.taskDefinitionSha256,wrapperSha256:m.wrapperSha256,targetSha256:NATIVE_DUPLICATE_AFTER,clean:true,sourceApproved:true,coreQuiet:true,sidecarActive:false,maintenanceBusy:false,lockOwner:m.requestId,nativeEntrySha256:NATIVE_STATUS_ENTRY};
+ assert.equal(projectSidecarBManifestPreimageReadonly(s).code,'CNN_B_V5_PREIMAGE_PINS_COLLECTED');
+ assert.equal(verifyObservation(m,classifyProtectedSidecarSnapshot(s,m,m.requestId)).nativeEntrySha256,NATIVE_STATUS_ENTRY);
+ for(const delta of [{nativeEntrySha256:NATIVE_DUPLICATE_ENTRY},{targetSha256:V3_AFTER},{coreQuiet:false},{lockOwner:'other'}])assert.throws(()=>classifyProtectedSidecarSnapshot({...s,...delta},m,m.requestId));
+ assert.equal(projectSidecarBManifestPreimageReadonly({...s,targetSha256:'e'.repeat(64)}).status,'STATE_UNKNOWN');
+});
+test('V5 reuses exact one-shot backup/CAS/readback and restores V4 after a failed readback',async()=>{
+ const m=statusManifest(),o={...observed(m),beforeSha256:m.beforeSha256,nativeEntrySha256:NATIVE_STATUS_ENTRY};
+ for(const failReadback of [false,true]){
+  let current=m.beforeSha256,claimed=0,restored=0,released=0;
+  const io={acquire:async()=>{},observe:async()=>o,claimOnce:async()=>claimed++,backup:async hash=>assert.equal(hash,m.beforeSha256),
+   atomicReplace:async(b,before,after)=>{assert.deepEqual(b,statusBytes);assert.equal(current,before);current=after;},
+   readbackSha256:async()=>failReadback&&current===m.afterSha256?'f'.repeat(64):current,
+   restoreBackup:async hash=>{restored++;current=hash;},release:async()=>released++};
+  if(failReadback)await assert.rejects(applyOneFile(m,statusBytes,io),{code:'SIDECAR_B_READBACK_STOP'});
+  else assert.equal((await applyOneFile(m,statusBytes,io)).status,'APPLIED_SOURCE_ONLY');
+  assert.equal(current,failReadback?m.beforeSha256:m.afterSha256);assert.equal(claimed,1);assert.equal(restored,Number(failReadback));assert.equal(released,1);
+ }
+});
 test('V4 accepts only the exact reviewed successor of installed V3, not arbitrary replacement logic',()=>{
  const m=manifest();assert.equal(validateManifest(m),m);assert.equal(sha256(bytes),NATIVE_DUPLICATE_AFTER);assert.deepEqual(verifyCandidateBytes(m,bytes),bytes);
  for(const delta of [{beforeSha256:'e'.repeat(64)},{afterSha256:'e'.repeat(64),approvedContentSha256:'e'.repeat(64)},{allowDbChanges:true},{allowTaskChanges:true},{target:'other'},{runCount:2}])assert.throws(()=>validateManifest({...m,...delta}));
@@ -56,6 +85,11 @@ test('public Owner B requires actual owner/repository/Issue identity and exact c
  const c=requestContext();assert.equal(validateArchive6876OwnerRequest(c).controlSha,c.head);
  for(const delta of [{identity:{id:1,login:'attacker'}},{repository:{...c.repository,private:true}},{head:'c'.repeat(40)},{issue:{...c.issue,state:'closed'}},{issue:{...c.issue,labels:[]}},{issue:{...c.issue,user:{id:1,login:'attacker'}}}])assert.throws(()=>validateArchive6876OwnerRequest({...c,...delta}));
  for(const delta of [{command:'whoami'},{manifestPath:'../other'},{schema:'OTHER'},{requestId:'../../escape'},{approved:true}])assert.throws(()=>validateArchive6876OwnerRequest({...c,issue:{...c.issue,body:JSON.stringify({...JSON.parse(c.issue.body),...delta})}}));
+});
+test('Owner B accepts only the fixed V5 approval path in addition to historical V4',()=>{
+ const c=requestContext(),r=JSON.parse(c.issue.body);r.manifestPath='approvals/sidecar-b/6876-native-status-20261218.json';c.issue.body=JSON.stringify(r);
+ assert.equal(validateArchive6876OwnerRequest(c).manifestPath,r.manifestPath);
+ r.manifestPath+='x';c.issue.body=JSON.stringify(r);assert.throws(()=>validateArchive6876OwnerRequest(c));
 });
 test('terminal classifier preserves rollback readback and lease failures as recovery, not clean rollback',()=>{
  assert.equal(archive6876Terminal(), 'BLOCKED');

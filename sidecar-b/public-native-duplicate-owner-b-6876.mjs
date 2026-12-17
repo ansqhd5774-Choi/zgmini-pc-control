@@ -12,6 +12,8 @@ const REPO='ansqhd5774-Choi/zgmini-pc-control',OWNER=327938088;
 const GH='C:/Program Files/GitHub CLI/gh.exe',GIT='C:/Program Files/Git/cmd/git.exe';
 const APPROVAL='approvals/sidecar-b/6876-native-duplicate-20261218.json';
 const CANDIDATE='sidecar-b/approved/archive-run-native-aware-6876.mjs';
+const STATUS_APPROVAL='approvals/sidecar-b/6876-native-status-20261218.json';
+const STATUS_CANDIDATE='sidecar-b/approved/archive-run-native-aware-6876-v5.mjs';
 const MAINT='E:/ZGmini/automation/pc-maintenance',ANCESTRY='tools/maintenance-ancestry.vbs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const sha40=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
@@ -35,7 +37,7 @@ export function validateArchive6876OwnerRequest({repository,identity,issue,head,
  let request;try{request=JSON.parse(issue.body);}catch{need(false,'ARCHIVE_6876_REQUEST_JSON_STOP');}
  need(exact(request,['schema','requestId','controlSha','manifestPath','manifestSha256'])&&request.schema==='ZGMINI_ARCHIVE_NATIVE_DUPLICATE_OWNER_B_V1'&&
   /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')&&
-  sha40(head)&&request.controlSha===head&&request.manifestPath===APPROVAL&&/^[a-f0-9]{64}$/.test(request.manifestSha256??''),'ARCHIVE_6876_REQUEST_SCOPE_STOP');
+  sha40(head)&&request.controlSha===head&&[APPROVAL,STATUS_APPROVAL].includes(request.manifestPath)&&/^[a-f0-9]{64}$/.test(request.manifestSha256??''),'ARCHIVE_6876_REQUEST_SCOPE_STOP');
  return Object.freeze(request);
 }
 export function attestArchive6876Closure(head,{readLocal=rel=>fixed(path.join(ROOT,rel),ROOT),readPinned=rel=>git(['cat-file','blob',head+':'+rel])}={}){
@@ -80,21 +82,23 @@ export async function main(args=process.argv.slice(2)){
  need(git(['status','--porcelain=v1','--untracked-files=all']).toString('utf8').trim()==='','ARCHIVE_6876_DIRTY_CONTROL_STOP');
  attestArchive6876Closure(head);attestOperator();
  // No project module is evaluated before its full committed import closure.
- const {validateManifest,verifyCandidateBytes,applyOneFile,NATIVE_DUPLICATE_SCHEMA,NATIVE_DUPLICATE_ENTRY}=await import('./contract.mjs');
+ const {validateManifest,verifyCandidateBytes,applyOneFile,NATIVE_DUPLICATE_SCHEMA,NATIVE_STATUS_SCHEMA,nativeSidecarEntrySha256}=await import('./contract.mjs');
  const {createOperatingSidecarProbe,inspectSidecarBManifestPreimageReadonly}=await import('./operating-probe.mjs');
  const {createWindowsSidecarIO}=await import('./windows-file-adapter.mjs');
  const {awaitNaturalSidecarIdle}=await import('./natural-idle-window.mjs');
- const raw=fixed(path.join(ROOT,APPROVAL),ROOT,8192);
- need(raw.equals(git(['cat-file','blob',head+':'+APPROVAL]))&&hash(raw)===request.manifestSha256,'ARCHIVE_6876_MANIFEST_BYTES_STOP');
+ const statusCorrection=request.manifestPath===STATUS_APPROVAL;
+ const approval=statusCorrection?STATUS_APPROVAL:APPROVAL,candidatePath=statusCorrection?STATUS_CANDIDATE:CANDIDATE;
+ const raw=fixed(path.join(ROOT,approval),ROOT,8192);
+ need(raw.equals(git(['cat-file','blob',head+':'+approval]))&&hash(raw)===request.manifestSha256,'ARCHIVE_6876_MANIFEST_BYTES_STOP');
  const manifest=validateManifest(JSON.parse(raw));
- need(manifest.schema===NATIVE_DUPLICATE_SCHEMA&&manifest.requestId===request.requestId,'ARCHIVE_6876_MANIFEST_SCOPE_STOP');
- const candidate=fixed(path.join(ROOT,CANDIDATE),ROOT);
- need(candidate.equals(git(['cat-file','blob',manifest.approvedSourceSha+':'+CANDIDATE])),'ARCHIVE_6876_CANDIDATE_SOURCE_STOP');
+ need(manifest.schema===(statusCorrection?NATIVE_STATUS_SCHEMA:NATIVE_DUPLICATE_SCHEMA)&&manifest.requestId===request.requestId,'ARCHIVE_6876_MANIFEST_SCOPE_STOP');
+ const candidate=fixed(path.join(ROOT,candidatePath),ROOT);
+ need(candidate.equals(git(['cat-file','blob',manifest.approvedSourceSha+':'+candidatePath])),'ARCHIVE_6876_CANDIDATE_SOURCE_STOP');
  const lineage=api('repos/'+REPO+'/compare/'+manifest.approvedSourceSha+'...main');
  need(lineage.behind_by===0&&lineage.merge_base_commit?.sha===manifest.approvedSourceSha,'ARCHIVE_6876_CANDIDATE_ANCESTRY_STOP');
  verifyCandidateBytes(manifest,candidate);
  const entry=fixed('E:/ZGmini/data/pc-writer/core-release-entry.mjs','E:/ZGmini/data/pc-writer');
- need(hash(entry)===NATIVE_DUPLICATE_ENTRY,'ARCHIVE_6876_NATIVE_ENTRY_NOT_INSTALLED');
+ need(hash(entry)===nativeSidecarEntrySha256(manifest.schema),'ARCHIVE_6876_NATIVE_ENTRY_NOT_INSTALLED');
  const pins=inspectSidecarBManifestPreimageReadonly();
  need(pins.status==='PASS'&&pins.beforeSha256===manifest.beforeSha256&&pins.head===manifest.installedHead&&pins.configSource===manifest.installedConfigSource&&pins.taskDefinitionSha256===manifest.taskDefinitionSha256&&pins.wrapperSha256===manifest.wrapperSha256,'ARCHIVE_6876_PREIMAGE_DRIFT');
  if(args[0]==='inspect')return {status:'PREFLIGHT_PASS',requestId:request.requestId,operationalWrites:0,runtimeVerified:false};
