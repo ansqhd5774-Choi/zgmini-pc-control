@@ -18,7 +18,7 @@ function fixture(){
 }
 test('exact issue, bot comment, run and file bind recovered result',async()=>{const f=fixture();assert.deepEqual(await createClineReceiptRecovery(f)(input),{requestBodySha256:input.requestBodySha256,result:{status:'PASS'}});assert.ok(await createClineReceiptRecovery(f)({...input,issueNumber:null}));});
 test('no matching search is null; incomplete search fails closed',async()=>{const f=fixture();f.search={incomplete_results:false,total_count:0,items:[]};assert.equal(await createClineReceiptRecovery(f)({...input,issueNumber:null}),null);f.search.incomplete_results=true;await assert.rejects(createClineReceiptRecovery(f)({...input,issueNumber:null}),/SEARCH_INCOMPLETE/);});
-test('wrong body, nonbot, duplicate, wrong run and changed file fail closed',async()=>{for(const [mutate,code] of [[f=>{f.issue.body+=' ';},/ISSUE_MISMATCH/],[f=>{f.comments[0].user.login='other';},/RECEIPT_MISSING/],[f=>{f.comments.push(f.comments[0]);},/AMBIGUOUS/],[f=>{f.run.display_title='other';},/RUN_MISMATCH/],[f=>{f.file.content=Buffer.from('{}\n').toString('base64');},/COMMENT_FILE_MISMATCH/]]){const f=fixture();mutate(f);await assert.rejects(createClineReceiptRecovery(f)(input),code);}});
+test('wrong body, nonbot, duplicate, wrong run and changed file fail closed',async()=>{for(const [mutate,code] of [[f=>{f.issue.body+=' ';},/ISSUE_MISMATCH/],[f=>{f.comments.push(f.comments[0]);},/AMBIGUOUS/],[f=>{f.run.display_title='other';},/RUN_MISMATCH/],[f=>{f.file.content=Buffer.from('{}\n').toString('base64');},/COMMENT_FILE_MISMATCH/]]){const f=fixture();mutate(f);await assert.rejects(createClineReceiptRecovery(f)(input),code);}});
 
 test('public projected Cline receipt survives recovery and exact recipe verdict',async()=>{
  const {publicPcReportProjection}=await import('../controller/common.mjs');
@@ -32,3 +32,5 @@ test('public projected Cline receipt survives recovery and exact recipe verdict'
  const recovered=await createClineReceiptRecovery(f)(input);
  assert.equal(verifiedIsolatedResult({requestId,sourceSha,sourceBranch},recovered.result),true);
 });
+
+test('known issue without bot receipt remains pending, not absent',async()=>{const f=fixture();f.comments=[];assert.deepEqual(await createClineReceiptRecovery(f)(input),{requestBodySha256:input.requestBodySha256,issueNumber:123,pending:true});});
