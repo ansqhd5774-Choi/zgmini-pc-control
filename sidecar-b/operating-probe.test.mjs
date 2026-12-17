@@ -190,5 +190,8 @@ test('installed V2 is a bounded exact V3 preimage pin, never an approval',async(
   assert.equal(blocked.taskDefinitionSha256,null);
  }
  const nextAfter='894411dea16462c4ee305f7ec80102d81662063f5f76c8a8384f04977e860ac3';
- assert.equal(project({...raw,targetSha256:nextAfter}).status,'STATE_UNKNOWN');
+ const v4=project({...raw,targetSha256:nextAfter});
+ assert.equal(v4.status,'PASS');assert.equal(v4.code,'CNN_B_V4_PREIMAGE_PINS_COLLECTED');
+ assert.equal(v4.beforeSha256,nextAfter);assert.equal(v4.operationalWrites,0);
+ assert.equal(Object.hasOwn(v4,'effectAuthorized'),false);
 });

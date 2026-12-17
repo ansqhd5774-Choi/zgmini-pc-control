@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {NATIVE_DUPLICATE_SCHEMA,NATIVE_DUPLICATE_AFTER,NATIVE_DUPLICATE_ENTRY,V3_AFTER,TARGET,sha256,validateManifest,verifyCandidateBytes,verifyObservation,applyOneFile} from './contract.mjs';
+import {classifyProtectedSidecarSnapshot,projectSidecarBManifestPreimageReadonly} from './operating-probe.mjs';
+import {validateArchive6876OwnerRequest,archive6876Terminal,attestArchive6876Closure} from './public-native-duplicate-owner-b-6876.mjs';
+const bytes=fs.readFileSync(new URL('./approved/archive-run-native-aware-6876.mjs',import.meta.url));
+const manifest=()=>({schema:NATIVE_DUPLICATE_SCHEMA,status:'APPROVED_B',requestId:'11111111-1111-4111-8111-111111111111',target:TARGET,beforeSha256:V3_AFTER,afterSha256:NATIVE_DUPLICATE_AFTER,approvedContentSha256:NATIVE_DUPLICATE_AFTER,approvedSourceSha:'a'.repeat(40),installedHead:'b'.repeat(40),installedConfigSource:'b'.repeat(40),taskDefinitionSha256:'c'.repeat(64),wrapperSha256:'d'.repeat(64),allowProviderCalls:false,allowDbChanges:false,allowD1Writes:false,allowTaskChanges:false,runCount:1});
+const observed=m=>({target:TARGET,regularFile:true,realPathMatches:true,beforeSha256:V3_AFTER,head:m.installedHead,configSource:m.installedConfigSource,taskDefinitionSha256:m.taskDefinitionSha256,wrapperSha256:m.wrapperSha256,active:false,leaseOwned:true,sharedInstallLockOwned:true,sourceApproved:true,nativeEntrySha256:NATIVE_DUPLICATE_ENTRY});
+test('V4 accepts only the exact reviewed successor of installed V3, not arbitrary replacement logic',()=>{
+ const m=manifest();assert.equal(validateManifest(m),m);assert.equal(sha256(bytes),NATIVE_DUPLICATE_AFTER);assert.deepEqual(verifyCandidateBytes(m,bytes),bytes);
+ for(const delta of [{beforeSha256:'e'.repeat(64)},{afterSha256:'e'.repeat(64),approvedContentSha256:'e'.repeat(64)},{allowDbChanges:true},{allowTaskChanges:true},{target:'other'},{runCount:2}])assert.throws(()=>validateManifest({...m,...delta}));
+ assert.throws(()=>verifyCandidateBytes(m,Buffer.concat([bytes,Buffer.from('// changed')])));
+});
+test('V4 needs the exact installed new native entry before any one-shot installation claim',async()=>{
+ const m=manifest(),o=observed(m);assert.equal(verifyObservation(m,o),o);
+ for(const value of [undefined,null,'f'.repeat(64)])assert.throws(()=>verifyObservation(m,{...o,nativeEntrySha256:value}));
+ let claimed=0;const io={acquire:async()=>{},observe:async()=>({...o,nativeEntrySha256:'f'.repeat(64)}),claimOnce:async()=>claimed++,backup:async()=>assert.fail('backup'),atomicReplace:async()=>assert.fail('replace'),readbackSha256:async()=>assert.fail('readback'),restoreBackup:async()=>assert.fail('restore'),release:async()=>{}};
+ await assert.rejects(applyOneFile(m,bytes,io),{code:'SIDECAR_B_NATIVE_ENTRY_STOP'});assert.equal(claimed,0);
+});
+test('V4 operating probe retains source, Task, wrapper, natural idle and shared lock requirements',()=>{
+ const m=manifest(),s={head:m.installedHead,configSource:m.installedConfigSource,taskDefinitionSha256:m.taskDefinitionSha256,wrapperSha256:m.wrapperSha256,targetSha256:V3_AFTER,clean:true,sourceApproved:true,coreQuiet:true,sidecarActive:false,maintenanceBusy:false,lockOwner:m.requestId,nativeEntrySha256:NATIVE_DUPLICATE_ENTRY};
+ assert.equal(verifyObservation(m,classifyProtectedSidecarSnapshot(s,m,m.requestId)).nativeEntrySha256,NATIVE_DUPLICATE_ENTRY);
+ for(const delta of [{coreQuiet:false},{sidecarActive:true},{maintenanceBusy:true},{lockOwner:'other'},{clean:false},{nativeEntrySha256:'e'.repeat(64)}])assert.throws(()=>classifyProtectedSidecarSnapshot({...s,...delta},m,m.requestId));
+ const r=projectSidecarBManifestPreimageReadonly({...s,targetSha256:V3_AFTER});assert.equal(r.code,'CNN_B_V4_PREIMAGE_PINS_COLLECTED');assert.equal(r.operationalWrites,0);
+});
+function isolatedRun(native,cfg={coreRelease:{}},failSource=false){
+ const source=bytes.toString('utf8'),start=source.indexOf('export async function run('),end=source.indexOf('\nif(process.argv[1]',start);
+ assert.ok(start>0&&end>start);let dbOpened=0,checked=0,inspected=0;
+ const context={Object,Date,Error,JSON,APPROVED:'c8ed53a3991212dd1778742cda8a86ac133e0796',out:'fixed-last-run.json',path:{dirname:()=>'.'},fs:{existsSync:()=>false},
+  nativeArchiveDisposition6876:async()=>{inspected++;return native;},approvedCheck:()=>{checked++;if(failSource)throw Error('SOURCE_SHA_CHANGED');return cfg;},activeCycle:()=>false,
+  DatabaseSync:class{constructor(){dbOpened++;throw Error('FIXTURE_NO_DB');}}};
+ const run=vm.runInNewContext('('+source.slice(start,end).replace('export async function run','async function run')+')',context);
+ return {run,counts:()=>({dbOpened,checked,inspected})};
+}
+test('same-invocation Native success returns distinct retirement before old source guard and opens no DB',async()=>{
+ const x=isolatedRun({status:'RETIRED_NATIVE_DUPLICATE',coreCycleId:'fixed-cycle',checkedHistoryProduction:'NOT_PRODUCED',historicalDataPreserved:true,databaseWrites:0,d1Writes:0});
+ const result=await x.run();assert.equal(result.status,'RETIRED_NATIVE_DUPLICATE');assert.equal(result.publication,'VERIFIED_BY_NATIVE_CORE');
+ assert.equal(result.checkedHistoryProduction,'NOT_PRODUCED');assert.deepEqual(x.counts(),{dbOpened:0,checked:0,inspected:1});
+});
+test('unknown Native cannot suppress failure or fall through to a DB write',async()=>{
+ const x=isolatedRun({status:'BLOCKED'});const result=await x.run();assert.equal(result.status,'BLOCKED');assert.equal(result.reason,'ARCHIVE_NATIVE_INVOCATION_UNVERIFIED');assert.equal(x.counts().dbOpened,0);
+});
+test('historical Legacy source failure remains visible, with no fake LOCAL_STORED',async()=>{
+ const x=isolatedRun({status:'BLOCKED'},{},true);const result=await x.run();assert.equal(result.status,'BLOCKED');assert.equal(result.reason,'SOURCE_SHA_CHANGED');assert.equal(x.counts().dbOpened,0);
+});
+test('dry-run keeps original V3 source check and never invokes the Native consumer',async()=>{
+ const x=isolatedRun({status:'RETIRED_NATIVE_DUPLICATE'},{},true);const result=await x.run({dryRun:true});assert.equal(result.status,'BLOCKED');assert.equal(result.reason,'SOURCE_SHA_CHANGED');assert.equal(x.counts().inspected,0);
+});
+function requestContext(){
+ const request={schema:'ZGMINI_ARCHIVE_NATIVE_DUPLICATE_OWNER_B_V1',requestId:'11111111-1111-4111-8111-111111111111',controlSha:'a'.repeat(40),manifestPath:'approvals/sidecar-b/6876-native-duplicate-20261218.json',manifestSha256:'b'.repeat(64)};
+ return {repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}},identity:{id:327938088,login:'ansqhd5774-Choi'},issue:{number:999,title:'cnn-sidecar-onefile-b-install',state:'open',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-writer-b-install'}],body:JSON.stringify(request)},head:request.controlSha,number:999};
+}
+test('public Owner B requires actual owner/repository/Issue identity and exact committed request, not a consent flag',()=>{
+ const c=requestContext();assert.equal(validateArchive6876OwnerRequest(c).controlSha,c.head);
+ for(const delta of [{identity:{id:1,login:'attacker'}},{repository:{...c.repository,private:true}},{head:'c'.repeat(40)},{issue:{...c.issue,state:'closed'}},{issue:{...c.issue,labels:[]}},{issue:{...c.issue,user:{id:1,login:'attacker'}}}])assert.throws(()=>validateArchive6876OwnerRequest({...c,...delta}));
+ for(const delta of [{command:'whoami'},{manifestPath:'../other'},{schema:'OTHER'},{requestId:'../../escape'},{approved:true}])assert.throws(()=>validateArchive6876OwnerRequest({...c,issue:{...c.issue,body:JSON.stringify({...JSON.parse(c.issue.body),...delta})}}));
+});
+test('terminal classifier preserves rollback readback and lease failures as recovery, not clean rollback',()=>{
+ assert.equal(archive6876Terminal(), 'BLOCKED');
+ assert.equal(archive6876Terminal({replacementAttempted:true}),'STATE_UNKNOWN');
+ assert.equal(archive6876Terminal({replacementAttempted:true,rollbackVerified:true}),'ROLLED_BACK');
+ assert.equal(archive6876Terminal({replacementAttempted:true,rollbackVerified:true,errorCode:'SIDECAR_B_RECOVERY_UNVERIFIED_STOP'}),'RECOVERY_REQUIRED');
+ assert.equal(archive6876Terminal({leaseReleaseFailed:true}),'RECOVERY_REQUIRED');
+});
+test('actual operator import closure is complete and checks every module before evaluating it',()=>{
+ const readLocal=rel=>fs.readFileSync(new URL('../'+rel,import.meta.url));
+ const proof=attestArchive6876Closure('a'.repeat(40),{readLocal,readPinned:readLocal});
+ assert.equal(proof.status,'VERIFIED');assert.ok(proof.files.includes('r17-writer-b/r17-b-claim.mjs'));
+ assert.ok(proof.files.includes('r17-writer-b/r17-b-windows-probe.js'));assert.ok(proof.files.length<40);
+ assert.throws(()=>attestArchive6876Closure('a'.repeat(40),{readLocal,readPinned:()=>Buffer.from('changed')}),{code:'ARCHIVE_6876_LOCAL_SOURCE_DRIFT'});
+});

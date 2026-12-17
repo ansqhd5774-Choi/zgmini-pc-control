@@ -10,6 +10,10 @@ export const SUCCESSOR_SCHEMA='ZGMINI_CNN_SIDECAR_ONEFILE_B_V2';
 // Pin-only successor to the *currently installed*, reviewed V2 bytes.
 // V1 and V2 retain their exact original preimage and authorization guards.
 export const NEXT_SUCCESSOR_SCHEMA='ZGMINI_CNN_SIDECAR_ONEFILE_B_V3';
+export const NATIVE_DUPLICATE_SCHEMA='ZGMINI_CNN_SIDECAR_ONEFILE_B_V4_NATIVE_DUPLICATE';
+export const V3_AFTER='894411dea16462c4ee305f7ec80102d81662063f5f76c8a8384f04977e860ac3';
+export const NATIVE_DUPLICATE_AFTER='56a9f73a9e2d4749f388cf422a3938d1827f970f608296824e0ddd7a8b744e3c';
+export const NATIVE_DUPLICATE_ENTRY='df9dd5040995022e2d34faa73f8de60a972fde9c9e65321777e7828f6287533c';
 export const R3_AFTER='583297b451f168a32a2a5de4b0b04c9b14449aab9a041c954a420203cf04f188';
 const R3_SOURCE='e4b768530335182f422ebd51d163a6f5b754361c';
 export const V2_AFTER='eb3c43bf8fba6ea4e51f3e84b77f9ec13000db9d9e38077ffd914950d7080b6b';
@@ -32,10 +36,11 @@ export function validateManifest(m){
   'allowProviderCalls','allowDbChanges','allowD1Writes','allowTaskChanges',
   'runCount']),'SIDECAR_B_FIELDS_STOP');
  const legacy=m.schema===SCHEMA,successor=m.schema===SUCCESSOR_SCHEMA,
-  next=m.schema===NEXT_SUCCESSOR_SCHEMA;
- check((legacy||successor||next)&&m.status==='APPROVED_B'&&
+  next=m.schema===NEXT_SUCCESSOR_SCHEMA,native=m.schema===NATIVE_DUPLICATE_SCHEMA;
+ check((legacy||successor||next||native)&&m.status==='APPROVED_B'&&
   uuid.test(m.requestId)&&m.target===TARGET&&
-  m.beforeSha256===(legacy?PREIMAGE:successor?R3_AFTER:V2_AFTER)&&sha64.test(m.afterSha256)&&
+  m.beforeSha256===(legacy?PREIMAGE:successor?R3_AFTER:next?V2_AFTER:V3_AFTER)&&sha64.test(m.afterSha256)&&
+  (!native||(m.afterSha256===NATIVE_DUPLICATE_AFTER&&m.installedHead===m.installedConfigSource))&&
   m.afterSha256!==m.beforeSha256&&m.approvedContentSha256===m.afterSha256&&
   (!successor||(m.afterSha256!==PREIMAGE&&m.installedHead===m.installedConfigSource&&m.installedHead!==R3_SOURCE))&&
   (!next||(m.installedHead===m.installedConfigSource&&m.installedHead!==V2_SOURCE))&&
@@ -51,7 +56,8 @@ export function verifyObservation(m,o){
  validateManifest(m);
  check(exact(o,['target','regularFile','realPathMatches','beforeSha256',
   'head','configSource','taskDefinitionSha256','wrapperSha256','active',
-  'leaseOwned','sharedInstallLockOwned','sourceApproved']),'SIDECAR_B_OBSERVATION_FIELDS_STOP');
+  'leaseOwned','sharedInstallLockOwned','sourceApproved',...(m.schema===NATIVE_DUPLICATE_SCHEMA?['nativeEntrySha256']:[])]),'SIDECAR_B_OBSERVATION_FIELDS_STOP');
+ if(m.schema===NATIVE_DUPLICATE_SCHEMA)check(o.nativeEntrySha256===NATIVE_DUPLICATE_ENTRY,'SIDECAR_B_NATIVE_ENTRY_STOP');
  check(o.target===TARGET&&o.regularFile===true&&o.realPathMatches===true,
   'SIDECAR_B_PATH_STOP');
  check(o.beforeSha256===m.beforeSha256,'SIDECAR_B_PREIMAGE_STOP');

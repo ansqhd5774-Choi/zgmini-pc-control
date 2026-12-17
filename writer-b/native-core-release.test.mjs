@@ -1,7 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateNativeCoreEffect,nativeSelectionRecord,executeNativeCoreRelease} from './native-core-release.mjs';
+import {restoreNativeEntryUpgrade} from './native-core-release.mjs';
+import {createHash} from 'node:crypto';
 const effect=()=>({schema:'ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1',mode:'BOOTSTRAP',sourceRepository:'ansqhd5774-Choi/zgmini',candidateSourceSha:'a'.repeat(40),preimageIssueNumber:6026,preimageRequestId:'pc-native-test-20261205',preimageManifestPath:'approvals/writer-preimage/core-native-test.json',preimageManifestSha256:'b'.repeat(64),preimageExecutionSha:'c'.repeat(40),files:[]});
+test('stable entry upgrade allows only one exact existing native entry source file',()=>{
+ const f={path:'scripts/pc-writer/core-release-native.mjs',change:'M',afterSha256:'d'.repeat(64)};
+ const e={...effect(),mode:'UPGRADE_ENTRY',files:[f]};assert.equal(validateNativeCoreEffect(e),e);
+ for(const files of [[],[f,f],[{...f,change:'A'}],[{...f,path:'scripts/pc-writer/local-cycle.mjs'}],[{...f,insertions:[]}],[{...f,candidateSha256:'e'.repeat(64)}]])assert.throws(()=>validateNativeCoreEffect({...e,files}));
+ for(const delta of [{command:'x'},{taskXml:'x'},{sourceRoot:'x'},{mode:'UPGRADE_ANY_FILE'}])assert.throws(()=>validateNativeCoreEffect({...e,...delta}));
+});
+function rollbackFixture(){
+ const configBefore=Buffer.from('old-config'),configAfter=Buffer.from('new-config'),entryBefore=Buffer.from('old-entry'),entryAfter=Buffer.from('new-entry');
+ const state={config:configAfter,entry:entryAfter,writes:[]};
+ return {state,args:{configBefore,configAfter,entryBefore,entryBeforeSha256:createHash('sha256').update(entryBefore).digest('hex'),entryAfterSha256:createHash('sha256').update(entryAfter).digest('hex'),
+  readConfig:()=>state.config,readEntry:()=>state.entry,
+  writeConfig:b=>{state.writes.push('config');state.config=b;},writeEntry:b=>{state.writes.push('entry');state.entry=b;}}};
+}
+test('entry upgrade rollback restores exact backed-up config and entry, then independently reads both',()=>{
+ const {state,args}=rollbackFixture();assert.equal(restoreNativeEntryUpgrade(args).status,'ROLLBACK_VERIFIED');
+ assert.deepEqual(state.config,args.configBefore);assert.deepEqual(state.entry,args.entryBefore);assert.deepEqual(state.writes,['config','entry']);
+ assert.equal(restoreNativeEntryUpgrade(args).status,'ROLLBACK_VERIFIED');assert.equal(state.writes.length,2);
+});
+test('failed upgrade before config activation restores only entry',()=>{
+ const {state,args}=rollbackFixture();state.config=args.configBefore;args.configAfter=null;
+ assert.equal(restoreNativeEntryUpgrade(args).status,'ROLLBACK_VERIFIED');assert.deepEqual(state.writes,['entry']);
+});
+for(const target of ['config','entry'])test(`entry upgrade rollback preserves concurrent ${target} changes`,()=>{
+ const {state,args}=rollbackFixture();state[target]=Buffer.from('concurrent-change');assert.throws(()=>restoreNativeEntryUpgrade(args));assert.equal(state.writes.length,0);
+});
+for(const target of ['Config','Entry'])test(`entry upgrade rollback does not claim success after ${target} readback failure`,()=>{
+ const {args}=rollbackFixture();args['write'+target]=()=>{};assert.throws(()=>restoreNativeEntryUpgrade(args));
+});
+test('entry upgrade rollback rejects a corrupted backup before changing config or entry',()=>{
+ const {state,args}=rollbackFixture();args.entryBefore=Buffer.from('corrupted');assert.throws(()=>restoreNativeEntryUpgrade(args),{code:'WRITER_NATIVE_ENTRY_ROLLBACK_INPUT_STOP'});assert.equal(state.writes.length,0);
+});
 test('bootstrap has only fixed provisioning effects; no Issue-supplied paths or commands',()=>{assert.equal(validateNativeCoreEffect(effect()).mode,'BOOTSTRAP');for(const key of ['command','taskXml','sourceRoot','allowDbChanges','allowD1Writes'])assert.throws(()=>validateNativeCoreEffect({...effect(),[key]:'x'}));});
 test('activation requires exact scoped file hashes',()=>{const e={...effect(),mode:'ACTIVATE',files:[{path:'scripts/pc-writer/local-cycle.mjs',change:'M',afterSha256:'d'.repeat(64)}]};assert.equal(validateNativeCoreEffect(e),e);for(const path of ['../escape.mjs','data/pc-writer/config.mjs','scripts/pc-writer/../escape.mjs'])assert.throws(()=>validateNativeCoreEffect({...e,files:[{...e.files[0],path}]}));assert.throws(()=>validateNativeCoreEffect({...e,files:[...e.files,...e.files]}));});
 test('restore cannot choose an arbitrary private file',()=>{assert.throws(()=>validateNativeCoreEffect({...effect(),mode:'RESTORE',restoreRequestId:'../../escape'}));assert.equal(validateNativeCoreEffect({...effect(),mode:'RESTORE',restoreRequestId:'12345678-1234-4234-8234-123456789abc'}).mode,'RESTORE');});
