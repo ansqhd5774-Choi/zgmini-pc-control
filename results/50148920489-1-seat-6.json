@@ -1,0 +1,79 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "ba9d727ab1469e25db61062815a011a59d8759c7",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "76ec3b3b6d27265f8bd7e5d1a71abb141e163942",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "startedAt": "2026-12-17T20:22:05.493Z",
+  "finishedAt": "2026-12-17T20:22:05.494Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-50148920489-1-seat-6",
+  "requestId": "pc-6869-ops-shared-resource-20261218-01",
+  "operation": "shared-resource-release-readonly",
+  "seat": 6,
+  "status": "PASS",
+  "code": "SHARED_RESOURCE_READONLY_SNAPSHOT",
+  "result": {
+    "status": "PASS",
+    "code": "SHARED_RESOURCE_READONLY_SNAPSHOT",
+    "evidenceLevel": "TWO_WINDOWS_SAMPLES_NOT_RELEASE_AUTHORIZATION",
+    "observedAt": "2026-12-17T20:21:42.324Z",
+    "sampleCount": 2,
+    "sourceStable": true,
+    "observedConfigSourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+    "taskXmlStable": true,
+    "observedNativeSelection": {
+      "sourceSha": "c5985ed1bcf55a86a7e5b39feb682e50e3bfeb91",
+      "manifestSha256": "890db6361eef3ddb71cdb8809e5fb7a6b22ea0b53bc81f00042e915becf906d2",
+      "activationId": "01f9e041-ee57-428a-9a7d-d41380160d16"
+    },
+    "resources": {
+      "writer-source": {
+        "state": "OBSERVED_BUSY",
+        "writerLockObserved": false,
+        "coreLockObserved": true
+      },
+      "controller-install": {
+        "state": "UNVERIFIED",
+        "reason": "OWNER_LEASE_AND_MAINTENANCE_STATE_NOT_ATTESTED"
+      },
+      "pc-job-heavy-memory": {
+        "state": "UNVERIFIED",
+        "reason": "OWN_REQUEST_AND_SEAT_LEASES_REQUIRE_CONTEXT_BOUND_ATTESTATION"
+      },
+      "result-upload": {
+        "state": "UNVERIFIED",
+        "reason": "REMOTE_RESULT_PAIR_AND_RECEIPT_NOT_ATTESTED"
+      }
+    },
+    "releaseVerified": false,
+    "runtimeSourceVerified": false,
+    "approvalVerified": false,
+    "ownerReplanAuthorized": false,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false,
+    "operationalWrites": 0
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 2,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "ba9d727ab1469e25db61062815a011a59d8759c7",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "ac9358be4f014c39a9c65664f4216ac71d8b6336f7b1a164da314184004af461",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
