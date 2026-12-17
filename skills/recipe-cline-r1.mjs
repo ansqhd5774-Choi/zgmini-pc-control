@@ -28,6 +28,7 @@ export async function advanceClineVerification({request,sourceEvidence,store,rec
  const found=await recover({requestId:request.requestId,requestBodySha256:identity,issueNumber:previous?.issueNumber??null});
  if(found!==null){
   if(found?.requestBodySha256!==identity)return save('RECONCILIATION_REQUIRED');
+  if(found.pending===true&&Number.isSafeInteger(found.issueNumber)&&found.issueNumber>0)return save('SUBMITTED_NOT_EXECUTED',{issueNumber:found.issueNumber});
   if(verifiedIsolatedResult(request,found.result))return save('PASS',{code:found.result.code,cleanupVerified:true,operationalWrites:0});
   return save('RECONCILIATION_REQUIRED',{code:'ORIGINAL_RESULT_NOT_VERIFIED'});
  }
