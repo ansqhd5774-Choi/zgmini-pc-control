@@ -30,7 +30,10 @@ export async function advanceClineVerification({request,sourceEvidence,store,rec
   if(found?.requestBodySha256!==identity)return save('RECONCILIATION_REQUIRED');
   if(found.pending===true&&Number.isSafeInteger(found.issueNumber)&&found.issueNumber>0)return save('SUBMITTED_NOT_EXECUTED',{issueNumber:found.issueNumber});
   if(verifiedIsolatedResult(request,found.result))return save('PASS',{code:found.result.code,cleanupVerified:true,operationalWrites:0});
-  return save('RECONCILIATION_REQUIRED',{code:'ORIGINAL_RESULT_NOT_VERIFIED'});
+  const failure=found.result;
+  const bound=failure?.schema==='ZGMINI_CLINE_ISOLATED_VERIFY_RESULT_V1'&&failure.requestId===request.requestId&&failure.sourceSha===request.sourceSha&&failure.targetBranch===request.sourceBranch;
+  const safeCode=bound&&typeof failure.code==='string'&&/^[A-Z][A-Z0-9_]{0,99}$/.test(failure.code)&&!/(?:DO_NOT_PUBLISH|CANARY|SECRET|TOKEN|PASSWORD|API_KEY|AUTHORIZATION|PRIVATE_KEY)/.test(failure.code)?failure.code:null;
+  return save('RECONCILIATION_REQUIRED',{code:'ORIGINAL_RESULT_NOT_VERIFIED',...(safeCode?{originalResultCode:safeCode}:{})});
  }
  if(previous!==null)return previous.state==='PASS'?save('RECONCILIATION_REQUIRED'):previous;
  if(submitRequested!==true)return {state:'READY_FOR_EXPLICIT_SUBMISSION',automaticRetries:0};
