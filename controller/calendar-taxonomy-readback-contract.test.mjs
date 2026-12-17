@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {inspectTaxonomyParity,TAXONOMY_KEYS} from './calendar-taxonomy-readback-contract.mjs';
+const rows=TAXONOMY_KEYS.map(feed_key=>({feed_key,body:'{}',stored_at:1}));
+const run=remote=>inspectTaxonomyParity({localRows:rows,query:async(sql,args)=>{assert.equal(sql,'SELECT body, stored_at FROM market_public_snapshots_v1 WHERE snapshot_key = ?');assert.equal(args.length,1);assert.ok(TAXONOMY_KEYS.includes(args[0]));return remote.filter(r=>r.feed_key===args[0]);}});
+test('fixed keys and parity',async()=>assert.equal((await run(rows)).status,'PASS'));
+test('body mismatch',async()=>assert.equal((await run([{...rows[0],body:'[]'},rows[1]])).results[0].status,'NOT_MATCHED'));
+test('timestamp mismatch',async()=>assert.equal((await run([{...rows[0],stored_at:2},rows[1]])).results[0].status,'NOT_MATCHED'));
+test('missing',async()=>assert.equal((await run([])).results[0].status,'MISSING'));
+test('duplicate',async()=>assert.equal((await run([...rows,rows[0]])).results[0].status,'AMBIGUOUS'));
+test('invalid',async()=>assert.equal((await run([{...rows[0],body:null},rows[1]])).results[0].status,'INVALID'));
+test('query failure',async()=>assert.equal((await inspectTaxonomyParity({localRows:rows,query:async()=>{throw Error('private');}})).results[0].status,'QUERY_FAILED'));
+test('invalid arguments',async()=>assert.equal((await inspectTaxonomyParity()).status,'STATE_UNKNOWN'));
