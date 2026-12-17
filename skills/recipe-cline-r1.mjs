@@ -2,6 +2,7 @@
 import {createHash} from 'node:crypto';
 import {buildPcJobIssue,submitPcJob} from '../tools/pc-job-request.mjs';
 import {validateIsolatedVerifyRequest} from '../controller/cline-development-isolated-verify.mjs';
+import {createClineReceiptRecovery} from './recipe-cline-recovery-r1.mjs';
 const operation='cline-development-isolated-verify';
 const sha=v=>createHash('sha256').update(v).digest('hex');
 function checked(request){
@@ -17,7 +18,7 @@ export function verifiedIsolatedResult(request,result){
 // store: trusted private single-writer checkpoint. recover: existing authenticated
 // exact issue/run/result reader, returns {requestBodySha256,result} or null.
 // Reconciliation precedes submission; a persisted intent is never blindly replayed.
-export async function advanceClineVerification({request,sourceEvidence,store,recover,submit=submitPcJob,submitRequested=false}){
+export async function advanceClineVerification({request,sourceEvidence,store,recover=createClineReceiptRecovery(),submit=submitPcJob,submitRequested=false}){
  const identity=checked(request);
  if(sourceEvidence?.status!=='PASS'||sourceEvidence.code!=='SOURCE_COMMIT_READONLY_VERIFIED'||sourceEvidence.sourceSha!==request.sourceSha||sourceEvidence.executedCandidateCode!==false)throw Error('SOURCE_EVIDENCE_UNVERIFIED');
  if(typeof recover!=='function')throw Error('RECOVERY_ADAPTER_REQUIRED');
