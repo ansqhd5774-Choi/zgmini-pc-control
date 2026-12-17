@@ -29,12 +29,13 @@ export function createClineReceiptRecovery({get=existingGhGet}={}){
    need(page<100,'RECOVERY_COMMENTS_INCOMPLETE');
   }
   const tagged=comments.filter(c=>c.user?.login==='github-actions[bot]'&&typeof c.body==='string'&&/^<!-- zgmini-pc-result:[0-9]+:[0-9]+:[1-6] -->\n/.test(c.body));
+  if(tagged.length===0)return {requestBodySha256,issueNumber,pending:true};
   need(tagged.length===1,'RECOVERY_RECEIPT_MISSING_OR_AMBIGUOUS');
   const body=tagged[0].body;
   const [,run,attempt,seat]=body.match(/^<!-- zgmini-pc-result:([0-9]{1,20}):([0-9]{1,3}):([1-6]) -->\n/)??[];
   need(run&&attempt&&seat,'RECOVERY_MARKER_INVALID');
   const workflow=await get(root+'/actions/runs/'+run);
-  need(String(workflow?.id)===run&&String(workflow.run_attempt)===attempt&&workflow.event==='issues'&&workflow.path==='.github/workflows/pc-job.yml'&&workflow.display_title==='ZGMINI PC Job issue #'+issueNumber&&workflow.status==='completed','RECOVERY_RUN_MISMATCH');
+  need(String(workflow?.id)===run&&String(workflow.run_attempt)===attempt&&workflow.event==='issues'&&['.github/workflows/pc-job.yml','.github/workflows/pc-job.yml@refs/heads/main'].includes(workflow.path)&&workflow.display_title==='ZGMINI PC Job issue #'+issueNumber&&workflow.status==='completed','RECOVERY_RUN_MISMATCH');
   const path='results/'+run+'-'+attempt+'-seat-'+seat+'.json';
   const file=await get(root+'/contents/'+path+'?ref=main');
   need(file?.type==='file'&&file.path===path&&file.encoding==='base64'&&typeof file.content==='string'&&file.content.length<=1000000,'RECOVERY_FILE_INVALID');
@@ -44,7 +45,7 @@ export function createClineReceiptRecovery({get=existingGhGet}={}){
   const json=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
   need(body.includes('\nJSON 결과:\n\n```json\n'+json+'```\n'),'RECOVERY_COMMENT_FILE_MISMATCH');
   const report=JSON.parse(json);
-  need(report.schema==='ZGMINI_PC_RESULT_V1'&&report.jobId==='run-'+run+'-'+attempt+'-seat-'+seat&&report.requestId===requestId&&report.operation===request.operation&&report.requestedSourceSha===request.sourceSha&&report.sourceBranch===request.sourceBranch&&report.status==='PASS'&&report.returnContract?.status==='COMPLETE'&&report.reportTransfer?.status==='TECHNICAL_EVIDENCE','RECOVERY_REPORT_UNVERIFIED');
+  need(report.schema==='ZGMINI_PC_RESULT_V1'&&report.jobId==='run-'+run+'-'+attempt+'-seat-'+seat&&report.requestId===requestId&&report.operation===request.operation&&report.requestedSourceSha===request.sourceSha&&report.sourceBranch===request.sourceBranch&&report.returnContract?.status==='COMPLETE'&&report.reportTransfer?.status==='TECHNICAL_EVIDENCE','RECOVERY_REPORT_UNVERIFIED');
   return {requestBodySha256,result:report.result};
  };
 }
