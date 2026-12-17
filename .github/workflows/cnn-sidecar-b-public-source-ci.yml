@@ -61,6 +61,7 @@ jobs:
             'preflight.mjs',
             'public-v3-independent-owner-b-once.mjs',
             'public-v3-independent-preimage-readonly.mjs',
+            'public-native-duplicate-owner-b-6876.mjs',
             'receiver.mjs',
             'report.mjs',
             'trusted-approval.mjs',
@@ -96,6 +97,7 @@ jobs:
           sidecar-b/candidate-source-identity.test.mjs
           sidecar-b/contract.test.mjs
           sidecar-b/natural-idle-window.test.mjs
+          sidecar-b/native-duplicate-6876.test.mjs
           sidecar-b/operating-probe.test.mjs
           sidecar-b/pinned-candidate.test.mjs
           sidecar-b/public-v3-independent-owner-b-once.test.mjs

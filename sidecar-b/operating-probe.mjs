@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {sha256,TARGET,PREIMAGE,V2_AFTER} from './contract.mjs';
+import {sha256,TARGET,PREIMAGE,V2_AFTER,V3_AFTER,NATIVE_DUPLICATE_SCHEMA,NATIVE_DUPLICATE_ENTRY} from './contract.mjs';
 import {decodeTaskXmlBytes,coreReadyForMaintenance}
  from '../writer-b/windows-guards.mjs';
 import {maintenanceLockStatus} from '../tools/maintenance-lock.mjs';
@@ -118,12 +118,14 @@ export function classifyProtectedSidecarSnapshot(s,manifest,requestId){
  need(s.coreQuiet===true&&s.sidecarActive===false&&
   s.maintenanceBusy===false&&s.lockOwner===requestId,
   'SIDECAR_B_PROBE_RESOURCE_STOP');
+ if(manifest.schema===NATIVE_DUPLICATE_SCHEMA)need(s.nativeEntrySha256===NATIVE_DUPLICATE_ENTRY,'SIDECAR_B_NATIVE_ENTRY_STOP');
  return {
   target:TARGET,regularFile:true,realPathMatches:true,
   beforeSha256:s.targetSha256,head:s.head,configSource:s.configSource,
   taskDefinitionSha256:s.taskDefinitionSha256,
   wrapperSha256:s.wrapperSha256,active:false,
-  leaseOwned:true,sharedInstallLockOwned:true,sourceApproved:true
+  leaseOwned:true,sharedInstallLockOwned:true,sourceApproved:true,
+  ...(manifest.schema===NATIVE_DUPLICATE_SCHEMA?{nativeEntrySha256:s.nativeEntrySha256}:{})
  };
 }
 export function createOperatingSidecarProbe({manifest,requestId,sourceApproved}){
@@ -136,6 +138,7 @@ export function createOperatingSidecarProbe({manifest,requestId,sourceApproved})
   taskDefinitionSha256:taskXML(),
   wrapperSha256:sha256(fileBytes(WRAPPER,WRITER,131072)),
   targetSha256:sha256(fileBytes(TARGET,WRITER,131072)),
+  ...(manifest.schema===NATIVE_DUPLICATE_SCHEMA?{nativeEntrySha256:sha256(fileBytes(path.win32.join(WRITER,'core-release-entry.mjs'),WRITER,262144))}:{}),
   clean:true,sourceApproved,
   coreQuiet:taskQuiet(),sidecarActive:sidecarActive(),
   maintenanceBusy:maintenanceLockStatus(DATA,'controller-install').held,
@@ -167,8 +170,8 @@ export function projectSidecarBManifestPreimageReadonly(raw){
    head:raw.head,configSource:raw.configSource,
    taskDefinitionSha256:raw.taskDefinitionSha256,
    wrapperSha256:raw.wrapperSha256,beforeSha256:raw.targetSha256};
- if(raw.targetSha256!==PREIMAGE&&raw.targetSha256!==V2_AFTER)return empty;
- return {...empty,status:'PASS',code:raw.targetSha256===V2_AFTER?
+ if(raw.targetSha256!==PREIMAGE&&raw.targetSha256!==V2_AFTER&&raw.targetSha256!==V3_AFTER)return empty;
+ return {...empty,status:'PASS',code:raw.targetSha256===V3_AFTER?'CNN_B_V4_PREIMAGE_PINS_COLLECTED':raw.targetSha256===V2_AFTER?
   'CNN_B_V3_PREIMAGE_PINS_COLLECTED':'CNN_B_PREIMAGE_PINS_COLLECTED',
   head:raw.head,configSource:raw.configSource,
   taskDefinitionSha256:raw.taskDefinitionSha256,

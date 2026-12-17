@@ -863,7 +863,7 @@ export function normalizedResult(request,result,code){
   const nativeRegistration=writer&&!releaseResult&&writerStatus==='WRITER_NATIVE_CORE_REGISTERED'&&
     ['SUCCEEDED','WRITER_NATIVE_CORE_REGISTERED'].includes(from.status)&&
     from.nativeRegistrationVerified===true&&from.runtimeVerified===false&&
-    ['BOOTSTRAP','ACTIVATE','RESTORE','RESTORE_LEGACY'].includes(from.coreReleaseMode)&&
+    ['BOOTSTRAP','ACTIVATE','UPGRADE_ENTRY','RESTORE','RESTORE_LEGACY'].includes(from.coreReleaseMode)&&
     from.requestId===request.requestId&&
     (from.writerEffectSha256??from.effectSha256)===request.writerEffectSha256&&
     SHA256.test(from.manifestSha256??from.writerManifestSha256??'')&&

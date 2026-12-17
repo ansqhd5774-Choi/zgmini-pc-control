@@ -75,13 +75,24 @@ function bindCanonicalSource(root,files){
  return files;
 }
 export function validateNativeCoreEffect(e){
- need(e&&e.schema==='ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1'&&['BOOTSTRAP','ACTIVATE','RESTORE','RESTORE_LEGACY'].includes(e.mode)&&e.sourceRepository==='ansqhd5774-Choi/zgmini'&&/^[a-f0-9]{40}$/.test(e.candidateSourceSha??'')&&Array.isArray(e.files)&&e.files.length<=32&&new Set(e.files.map(f=>f.path)).size===e.files.length&&Number.isSafeInteger(e.preimageIssueNumber)&&e.preimageIssueNumber>0&&/^[a-z0-9][a-z0-9-]{7,79}$/.test(e.preimageRequestId??'')&&/^approvals\/writer-preimage\/[a-z0-9-]+\.json$/.test(e.preimageManifestPath??'')&&/^[a-f0-9]{64}$/.test(e.preimageManifestSha256??'')&&/^[a-f0-9]{40}$/.test(e.preimageExecutionSha??''),'WRITER_NATIVE_EFFECT_STOP');
- need(e.mode==='ACTIVATE'?e.files.length>0:e.mode==='BOOTSTRAP'||e.files.length===0,'WRITER_NATIVE_EFFECT_STOP');
+ need(e&&e.schema==='ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1'&&['BOOTSTRAP','ACTIVATE','UPGRADE_ENTRY','RESTORE','RESTORE_LEGACY'].includes(e.mode)&&e.sourceRepository==='ansqhd5774-Choi/zgmini'&&/^[a-f0-9]{40}$/.test(e.candidateSourceSha??'')&&Array.isArray(e.files)&&e.files.length<=32&&new Set(e.files.map(f=>f.path)).size===e.files.length&&Number.isSafeInteger(e.preimageIssueNumber)&&e.preimageIssueNumber>0&&/^[a-z0-9][a-z0-9-]{7,79}$/.test(e.preimageRequestId??'')&&/^approvals\/writer-preimage\/[a-z0-9-]+\.json$/.test(e.preimageManifestPath??'')&&/^[a-f0-9]{64}$/.test(e.preimageManifestSha256??'')&&/^[a-f0-9]{40}$/.test(e.preimageExecutionSha??''),'WRITER_NATIVE_EFFECT_STOP');
+ need(['ACTIVATE','UPGRADE_ENTRY'].includes(e.mode)?e.files.length>0:e.mode==='BOOTSTRAP'||e.files.length===0,'WRITER_NATIVE_EFFECT_STOP');
+ if(e.mode==='UPGRADE_ENTRY')need(e.files.length===1&&e.files[0].path==='scripts/pc-writer/core-release-native.mjs'&&e.files[0].change==='M'&&!e.files[0].insertions&&!e.files[0].candidateSha256,'WRITER_NATIVE_ENTRY_UPGRADE_SCOPE_STOP');
  for(const f of e.files){const allowed=['path','change','afterSha256',...(f.insertions?['insertions']:[]),...(f.candidateSha256?['candidateSha256']:[])];need(isScopedWriterPath(f.path)&&['M','A'].includes(f.change)&&/^[a-f0-9]{64}$/.test(f.afterSha256??'')&&Object.keys(f).length===allowed.length&&allowed.every(k=>Object.hasOwn(f,k))&&(!f.candidateSha256||/^[a-f0-9]{64}$/.test(f.candidateSha256)),'WRITER_NATIVE_FILE_SCOPE_STOP');if(f.insertions)validateInsertions(f.insertions,{filePath:f.path});}
  const keys=['schema','mode','sourceRepository','candidateSourceSha','preimageIssueNumber','preimageRequestId','preimageManifestPath','preimageManifestSha256','preimageExecutionSha','files',...(e.mode==='RESTORE'?['restoreRequestId']:[])];
  need(Object.keys(e).length===keys.length&&keys.every(k=>Object.hasOwn(e,k)),'WRITER_NATIVE_EFFECT_FIELDS_STOP');if(e.mode==='RESTORE')need(/^[a-f0-9-]{36}$/.test(e.restoreRequestId??''),'WRITER_NATIVE_RESTORE_SCOPE_STOP');return e;
 }
 export function nativeSelectionRecord(selector,requestId){need(/^[a-f0-9-]{36}$/.test(requestId??'')&&selector&&/^[a-f0-9]{40}$/.test(selector.source??''),'WRITER_NATIVE_SELECTION_STOP');return {...selector,activationId:requestId};}
+export function restoreNativeEntryUpgrade({configBefore,configAfter,entryBefore,entryBeforeSha256,entryAfterSha256,readConfig,readEntry,writeConfig,writeEntry}){
+ need(Buffer.isBuffer(configBefore)&&Buffer.isBuffer(entryBefore)&&entryBefore.length>0&&sha256(entryBefore)===entryBeforeSha256&&/^[a-f0-9]{64}$/.test(entryAfterSha256??''),'WRITER_NATIVE_ENTRY_ROLLBACK_INPUT_STOP');
+ const config=readConfig(),entry=readEntry();
+ need(config.equals(configBefore)||Buffer.isBuffer(configAfter)&&config.equals(configAfter),'WRITER_NATIVE_ENTRY_ROLLBACK_CONFIG_DRIFT');
+ need(entry.equals(entryBefore)||sha256(entry)===entryAfterSha256,'WRITER_NATIVE_ENTRY_ROLLBACK_BYTES_DRIFT');
+ if(!config.equals(configBefore)){writeConfig(configBefore);need(readConfig().equals(configBefore),'WRITER_NATIVE_ENTRY_ROLLBACK_CONFIG_READBACK');}
+ if(!entry.equals(entryBefore)){writeEntry(entryBefore);need(readEntry().equals(entryBefore),'WRITER_NATIVE_ENTRY_ROLLBACK_BYTES_READBACK');}
+ need(readConfig().equals(configBefore)&&readEntry().equals(entryBefore),'WRITER_NATIVE_ENTRY_ROLLBACK_FINAL_READBACK');
+ return {status:'ROLLBACK_VERIFIED'};
+}
 export function assertNativeBootstrapPreimage(effect,plan,ledger){
  if(effect.mode!=='BOOTSTRAP')return;
  const r=ledger?.report?.result,previous=new Map((r?.scopedPreimage?.files??[]).map(f=>[f.path,f]));
@@ -113,7 +124,7 @@ export function prepareNativeCoreRelease({effect,ledger,candidateRoot}){
  }
  need(sha256(task)===binding.taskSha256&&fileHash(binding.leaf)===(installed?binding.afterSha256:binding.beforeSha256),'WRITER_NATIVE_LAUNCHER_DRIFT_STOP');
  if(installed)need(fileHash(ENTRY)===installed.nativeEntrySha256,'WRITER_NATIVE_ENTRY_DRIFT_STOP');
- const plan={schema:'ZGMINI_NATIVE_CORE_PLAN_V1',effectSha256:sha256(Buffer.from(JSON.stringify(effect))),operatorSha256:fileHash(own),source,tree:git(root,'rev-parse','HEAD^{tree}'),root,dependencyRoot:fs.realpathSync.native(path.join(root,'node_modules')),candidateRoot:fs.realpathSync.native(candidateRoot),configBeforeSha256:sha256(config),executionConfigSha256:identity(cfg),mode:effect.mode,overlay,files,launcherBinding:binding,nativeEntrySha256:effect.mode==='BOOTSTRAP'?(afterFiles.has(nativeFile)?sha256(afterFiles.get(nativeFile)):fileHash(path.join(root,nativeFile))):installed.nativeEntrySha256,nativeEntryBeforeSha256:installed?.nativeEntrySha256??null,nodeSha256:fileHash('E:/ZGmini/runtime/node.exe'),previousSelector:cfg.coreRelease??null,...(restoreSelector?{restoreSelector}:{}),...(handoff?{handoffBase64:handoff.replacement.toString('base64')}:{} )};
+ const plan={schema:'ZGMINI_NATIVE_CORE_PLAN_V1',effectSha256:sha256(Buffer.from(JSON.stringify(effect))),operatorSha256:fileHash(own),source,tree:git(root,'rev-parse','HEAD^{tree}'),root,dependencyRoot:fs.realpathSync.native(path.join(root,'node_modules')),candidateRoot:fs.realpathSync.native(candidateRoot),configBeforeSha256:sha256(config),executionConfigSha256:identity(cfg),mode:effect.mode,overlay,files,launcherBinding:binding,nativeEntrySha256:['BOOTSTRAP','UPGRADE_ENTRY'].includes(effect.mode)?(afterFiles.has(nativeFile)?sha256(afterFiles.get(nativeFile)):fileHash(path.join(root,nativeFile))):installed.nativeEntrySha256,nativeEntryBeforeSha256:installed?.nativeEntrySha256??null,nodeSha256:fileHash('E:/ZGmini/runtime/node.exe'),previousSelector:cfg.coreRelease??null,...(restoreSelector?{restoreSelector}:{}),...(handoff?{handoffBase64:handoff.replacement.toString('base64')}:{} )};
  assertNativeBootstrapPreimage(effect,plan,ledger);
  const bytes=Buffer.from(JSON.stringify(plan)),hash=sha256(bytes),dir=path.join(os.tmpdir(),'zgmini-native-core-plans');fs.mkdirSync(dir,{recursive:true});const f=path.join(dir,hash+'.json');if(!fs.existsSync(f))fs.writeFileSync(f,bytes,{flag:'wx'});else need(fs.readFileSync(f).equals(bytes),'WRITER_NATIVE_PLAN_COLLISION_STOP');
  return {plan,bytes,hash,summary:{status:'PREPARED_NOT_AUTHORIZED',mode:effect.mode,manifestSha256:hash,source,sourceFiles:sourceFiles.length,packageFiles:files.length-sourceFiles.length,operationalWrites:0}};
@@ -132,12 +143,12 @@ export function executeNativeCoreRelease(auth,{onInstallStart=()=>{}}={}){
  const cfg=json(HOME+'/config.json'),selected=cfg.coreRelease?readSelector(cfg.coreRelease):null;
  need(same(plan.root,selected?.root??LEGACY)&&plan.source===(selected?.source??cfg.source)&&plan.executionConfigSha256===identity(cfg),'WRITER_NATIVE_CURRENT_SELECTOR_STOP');
  before();assertRootsProtected();need(!fs.existsSync('E:/ZGmini/automation/pc-maintenance/leases/controller-install'),'WRITER_NATIVE_CONTROLLER_INSTALL_ACTIVE');
- const held=acquireInstallLock({journalRoot:JOURNALS,requestId:q.requestId,sharedLock:LOCK});let retain=false,claimed=false,dir,append,afterConfig=null,operationalMutation=false;
+ const held=acquireInstallLock({journalRoot:JOURNALS,requestId:q.requestId,sharedLock:LOCK});let retain=false,claimed=false,dir,append,afterConfig=null,operationalMutation=false,originalConfig=null;
  try{
   before();claimScopedWriterEffect({journalRoot:JOURNALS,requestId:q.requestId,sharedLock:LOCK,fd:held.fd,effectSha256:q.effectSha256});
   const journal=createInstallJournal({journalRoot:JOURNALS,requestId:q.requestId,sharedLock:LOCK,fd:held.fd});dir=journal.journalDir;claimed=true;onInstallStart();
   append=(phase,extra={})=>{const fd=fs.openSync(journal.journalFile,'a');try{fs.writeSync(fd,JSON.stringify({phase,at:new Date().toISOString(),...extra})+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}};
-  const original=fs.readFileSync(HOME+'/config.json');fs.writeFileSync(dir+'/config.original.bin',original,{flag:'wx'});fs.writeFileSync(dir+'/native-plan.json',auth.planBytes,{flag:'wx'});fs.writeFileSync(dir+'/task.original.xml',readNativeCoreTaskBytes(),{flag:'wx'});append('BACKED_UP');
+  const original=fs.readFileSync(HOME+'/config.json');originalConfig=original;fs.writeFileSync(dir+'/config.original.bin',original,{flag:'wx'});fs.writeFileSync(dir+'/native-plan.json',auth.planBytes,{flag:'wx'});fs.writeFileSync(dir+'/task.original.xml',readNativeCoreTaskBytes(),{flag:'wx'});append('BACKED_UP');
   for(const f of plan.files){const p=path.join(plan.root,f.path);need(fixed(p,plan.root).size===f.size&&fileHash(p)===f.sha256,'WRITER_NATIVE_INPUT_DRIFT_STOP');}
   need(fileHash('E:/ZGmini/runtime/node.exe')===plan.nodeSha256,'WRITER_NATIVE_NODE_DRIFT_STOP');
   let selector;
@@ -164,24 +175,40 @@ export function executeNativeCoreRelease(auth,{onInstallStart=()=>{}}={}){
    const hashes=new Map(plan.overlay.map(f=>[f.path,f]));const files=plan.files.filter(f=>!hashes.has(f.path)).map(f=>({path:f.path,size:f.stagedSize??f.size,sha256:f.stagedSha256??f.sha256})).concat(plan.overlay.map(f=>({path:f.path,size:fs.statSync(path.join(root,f.path)).size,sha256:f.afterSha256}))).sort((a,b)=>a.path.localeCompare(b.path));
    for(const f of files){const p=path.join(root,f.path);need(fixed(p,root).size===f.size&&fileHash(p)===f.sha256,'WRITER_NATIVE_STAGED_BYTES_STOP');f.stamp=fileStamp(p);}
    const m={schema:'ZGMINI_NATIVE_CORE_RELEASE_V1',requestId:q.requestId,source:target,root,tree,files,closureSha256:sha256(Buffer.from(JSON.stringify(files))),executionConfigSha256:plan.executionConfigSha256,nativeEntrySha256:plan.nativeEntrySha256,nodeSha256:plan.nodeSha256,nodeStamp:fileStamp('E:/ZGmini/runtime/node.exe'),nodeVersion:process.version,launcherBinding:plan.launcherBinding,previousSelector:plan.previousSelector};const bytes=Buffer.from(JSON.stringify(m));fs.writeFileSync(dir+'/core-runtime.json',bytes,{flag:'wx'});selector={source:target,requestId:q.requestId,manifestSha256:sha256(bytes)};
-   if(effect.mode==='BOOTSTRAP'){
+   if(['BOOTSTRAP','UPGRADE_ENTRY'].includes(effect.mode)){
     need(plan.nativeEntryBeforeSha256?fs.existsSync(ENTRY)&&fileHash(ENTRY)===plan.nativeEntryBeforeSha256:!fs.existsSync(ENTRY),'WRITER_NATIVE_ENTRY_PREIMAGE_STOP');
     const entryBytes=fs.readFileSync(root+'/scripts/pc-writer/core-release-native.mjs');need(sha256(entryBytes)===plan.nativeEntrySha256,'WRITER_NATIVE_ENTRY_BYTES_STOP');
-    if(plan.nativeEntryBeforeSha256){fs.writeFileSync(dir+'/entry.original.bin',fs.readFileSync(ENTRY),{flag:'wx'});operationalMutation=true;atomicBytes(ENTRY,entryBytes,q.requestId);}
+    if(plan.nativeEntryBeforeSha256){
+     fs.writeFileSync(dir+'/entry.original.bin',fs.readFileSync(ENTRY),{flag:'wx'});
+     if(effect.mode==='UPGRADE_ENTRY')for(const name of ['entry.original.bin','config.original.bin']){const fd=fs.openSync(dir+'/'+name,'r+');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+     operationalMutation=true;atomicBytes(ENTRY,entryBytes,q.requestId);
+    }
     else{operationalMutation=true;fs.writeFileSync(ENTRY,entryBytes,{flag:'wx'});}
+    if(effect.mode==='BOOTSTRAP'){
     fs.writeFileSync(dir+'/launcher.original.bin',fs.readFileSync(plan.launcherBinding.leaf),{flag:'wx'});before();
     if(plan.handoffBase64){need(fileHash(plan.launcherBinding.leaf)===plan.launcherBinding.beforeSha256,'WRITER_NATIVE_LAUNCHER_DRIFT_STOP');atomicBytes(plan.launcherBinding.leaf,Buffer.from(plan.handoffBase64,'base64'),q.requestId);}
     else need(fileHash(plan.launcherBinding.leaf)===plan.launcherBinding.afterSha256,'WRITER_NATIVE_LAUNCHER_DRIFT_STOP');
     append('NATIVE_LAUNCHER_PROVISIONED');
+    }else append('NATIVE_STABLE_ENTRY_UPGRADED');
    }
   }
   before();need(fileHash(plan.launcherBinding.leaf)===plan.launcherBinding.afterSha256&&fileHash(ENTRY)===plan.nativeEntrySha256,'WRITER_NATIVE_LAUNCHER_READBACK_STOP');
   assertRootsProtected();need(!fs.existsSync('E:/ZGmini/automation/pc-maintenance/leases/controller-install'),'WRITER_NATIVE_CONTROLLER_INSTALL_ACTIVE');
   const next={...JSON.parse(original)};if(selector)next.coreRelease=nativeSelectionRecord(selector,q.requestId);else delete next.coreRelease;
-  if(effect.mode==='BOOTSTRAP')next.coreReleaseInstall=selector;
+  if(['BOOTSTRAP','UPGRADE_ENTRY'].includes(effect.mode))next.coreReleaseInstall=selector;
   afterConfig=Buffer.from(JSON.stringify(next));append('NATIVE_ACTIVATION_INTENT',{beforeSha256:sha256(original),afterSha256:sha256(afterConfig),selector:next.coreRelease??null});operationalMutation=true;atomicBytes(HOME+'/config.json',afterConfig,q.requestId);append('FINALIZED');
   return {status:'WRITER_NATIVE_CORE_REGISTERED',requestId:q.requestId,source:selector?.source??cfg.source,manifestSha256:selector?.manifestSha256??sha256(auth.planBytes),mode:effect.mode,taskDefinitionUnchanged:true,operationalRuntimeVerified:false};
  }catch(e){
+  if(claimed&&effect.mode==='UPGRADE_ENTRY'&&operationalMutation){
+   try{
+    restoreNativeEntryUpgrade({configBefore:originalConfig,configAfter:afterConfig,entryBefore:fs.readFileSync(dir+'/entry.original.bin'),entryBeforeSha256:plan.nativeEntryBeforeSha256,entryAfterSha256:plan.nativeEntrySha256,
+     readConfig:()=>fs.readFileSync(HOME+'/config.json'),readEntry:()=>fs.readFileSync(ENTRY),
+     writeConfig:b=>atomicBytes(HOME+'/config.json',b,q.requestId+'-rollback-config'),writeEntry:b=>atomicBytes(ENTRY,b,q.requestId+'-rollback-entry')});
+    before();append('NATIVE_ENTRY_ROLLBACK_VERIFIED',{code:e.code??'WRITER_NATIVE_UNEXPECTED'});retain=false;
+    return {status:'WRITER_B_ROLLED_BACK',code:e.code??'WRITER_NATIVE_UNEXPECTED',requestId:q.requestId,operationalRuntimeVerified:false};
+   }catch{retain=true;try{append('RECOVERY_REQUIRED');}catch{}
+    return {status:'WRITER_B_RECOVERY_REQUIRED',code:'WRITER_NATIVE_ENTRY_ROLLBACK_UNVERIFIED',requestId:q.requestId,operationalRuntimeVerified:false};}
+  }
   // No source or running process is switched. Preserve uncertain journal and pin.
   if(claimed){retain=true;try{if(operationalMutation)append('RECOVERY_REQUIRED');else{before();append('NATIVE_STOP_ORIGINAL_CONFIG_VERIFIED',{code:e.code??'WRITER_NATIVE_UNEXPECTED'});retain=false;}}catch{retain=true;}}
   if(claimed)return {status:retain?'WRITER_B_RECOVERY_REQUIRED':'WRITER_B_PREFLIGHT_STOP',code:e.code??'WRITER_NATIVE_UNEXPECTED',requestId:q.requestId,operationalRuntimeVerified:false};
