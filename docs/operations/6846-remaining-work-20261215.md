@@ -1,5 +1,8 @@
 # #6846 남은작업 실행목록 — 2026-12-16 KST
 
+> **2026-12-17 종결 정정 (우선 적용):** #6846 담당 범위는 R10-07에 따라 2026-12-12 100% 종료되었으며 12/17 재개는 철회했다. 아래 20/35 및 잔여 목록은 역사적 후속 조사 집계이며 #6846의 재개·추가 실행·완료 Gate 근거가 아니다. #6876 및 zgmini#2269는 독립 담당 범위로 유지한다. 기존 유효 증거와 설치는 보존한다. [원래 종료 원장](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846#issuecomment-7646850018) · [정정 기록](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6846#issuecomment-7802336010)
+
+
 > [계획서](6846-corrected-plan-20261211.md)와 [통합원장](6846-progress-ledger-20261215.md)의 57.1%(20/35) 기준. 완료 시 원본 Issue/PR 결과와 이 파일을 함께 갱신한다.
 
 ## P0 — Legacy receipt 운영 적용·재판독
