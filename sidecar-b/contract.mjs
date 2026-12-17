@@ -14,6 +14,12 @@ export const NATIVE_DUPLICATE_SCHEMA='ZGMINI_CNN_SIDECAR_ONEFILE_B_V4_NATIVE_DUP
 export const V3_AFTER='894411dea16462c4ee305f7ec80102d81662063f5f76c8a8384f04977e860ac3';
 export const NATIVE_DUPLICATE_AFTER='367ed6c58fee6f0b1a99d801cc33fcaa75bc130487e0ecad169d2244831c36ab';
 export const NATIVE_DUPLICATE_ENTRY='81fadba35694a856192c661e304de94e5b8193297bb9c2d9035b4dc03c04b1d5';
+// Exact pin-only successor after the producer's LOCAL_STORED enum correction.
+// V4's historical candidate, manifest and entry pins remain immutable.
+export const NATIVE_STATUS_SCHEMA='ZGMINI_CNN_SIDECAR_ONEFILE_B_V5_NATIVE_STATUS';
+export const NATIVE_STATUS_AFTER='fad81c6da054fd2a0a3894002588111ccbee05edd60d4e1e727de4c191cd2097';
+export const NATIVE_STATUS_ENTRY='b3b7f888adfda832f71738a1a3078d2077d452ede0d1a12dde7caff3687bc3f5';
+export const nativeSidecarEntrySha256=schema=>schema===NATIVE_DUPLICATE_SCHEMA?NATIVE_DUPLICATE_ENTRY:schema===NATIVE_STATUS_SCHEMA?NATIVE_STATUS_ENTRY:null;
 export const R3_AFTER='583297b451f168a32a2a5de4b0b04c9b14449aab9a041c954a420203cf04f188';
 const R3_SOURCE='e4b768530335182f422ebd51d163a6f5b754361c';
 export const V2_AFTER='eb3c43bf8fba6ea4e51f3e84b77f9ec13000db9d9e38077ffd914950d7080b6b';
@@ -36,11 +42,12 @@ export function validateManifest(m){
   'allowProviderCalls','allowDbChanges','allowD1Writes','allowTaskChanges',
   'runCount']),'SIDECAR_B_FIELDS_STOP');
  const legacy=m.schema===SCHEMA,successor=m.schema===SUCCESSOR_SCHEMA,
-  next=m.schema===NEXT_SUCCESSOR_SCHEMA,native=m.schema===NATIVE_DUPLICATE_SCHEMA;
- check((legacy||successor||next||native)&&m.status==='APPROVED_B'&&
+  next=m.schema===NEXT_SUCCESSOR_SCHEMA,native=m.schema===NATIVE_DUPLICATE_SCHEMA,status=m.schema===NATIVE_STATUS_SCHEMA;
+ check((legacy||successor||next||native||status)&&m.status==='APPROVED_B'&&
   uuid.test(m.requestId)&&m.target===TARGET&&
-  m.beforeSha256===(legacy?PREIMAGE:successor?R3_AFTER:next?V2_AFTER:V3_AFTER)&&sha64.test(m.afterSha256)&&
+  m.beforeSha256===(legacy?PREIMAGE:successor?R3_AFTER:next?V2_AFTER:status?NATIVE_DUPLICATE_AFTER:V3_AFTER)&&sha64.test(m.afterSha256)&&
   (!native||(m.afterSha256===NATIVE_DUPLICATE_AFTER&&m.installedHead===m.installedConfigSource))&&
+  (!status||(m.afterSha256===NATIVE_STATUS_AFTER&&m.installedHead===m.installedConfigSource))&&
   m.afterSha256!==m.beforeSha256&&m.approvedContentSha256===m.afterSha256&&
   (!successor||(m.afterSha256!==PREIMAGE&&m.installedHead===m.installedConfigSource&&m.installedHead!==R3_SOURCE))&&
   (!next||(m.installedHead===m.installedConfigSource&&m.installedHead!==V2_SOURCE))&&
@@ -56,8 +63,9 @@ export function verifyObservation(m,o){
  validateManifest(m);
  check(exact(o,['target','regularFile','realPathMatches','beforeSha256',
   'head','configSource','taskDefinitionSha256','wrapperSha256','active',
-  'leaseOwned','sharedInstallLockOwned','sourceApproved',...(m.schema===NATIVE_DUPLICATE_SCHEMA?['nativeEntrySha256']:[])]),'SIDECAR_B_OBSERVATION_FIELDS_STOP');
- if(m.schema===NATIVE_DUPLICATE_SCHEMA)check(o.nativeEntrySha256===NATIVE_DUPLICATE_ENTRY,'SIDECAR_B_NATIVE_ENTRY_STOP');
+  'leaseOwned','sharedInstallLockOwned','sourceApproved',...(nativeSidecarEntrySha256(m.schema)?['nativeEntrySha256']:[])]),'SIDECAR_B_OBSERVATION_FIELDS_STOP');
+ const entry=nativeSidecarEntrySha256(m.schema);
+ if(entry)check(o.nativeEntrySha256===entry,'SIDECAR_B_NATIVE_ENTRY_STOP');
  check(o.target===TARGET&&o.regularFile===true&&o.realPathMatches===true,
   'SIDECAR_B_PATH_STOP');
  check(o.beforeSha256===m.beforeSha256,'SIDECAR_B_PREIMAGE_STOP');
@@ -77,6 +85,12 @@ export function verifyCandidateBytes(m,bytes){
  validateManifest(m);
  check(Buffer.isBuffer(bytes)&&bytes.length>0&&bytes.length<=131072&&
   sha256(bytes)===m.afterSha256,'SIDECAR_B_CANDIDATE_HASH_STOP');
+ if(m.schema===NATIVE_STATUS_SCHEMA){
+  const text=bytes.toString('utf8'),pin=`const NATIVE_ENTRY_SHA256='${NATIVE_STATUS_ENTRY}';`;
+  check(Buffer.from(text,'utf8').equals(bytes)&&text.split(pin).length===2&&
+   sha256(Buffer.from(text.replace(pin,`const NATIVE_ENTRY_SHA256='${NATIVE_DUPLICATE_ENTRY}';`),'utf8'))===NATIVE_DUPLICATE_AFTER,
+   'SIDECAR_B_NATIVE_STATUS_PIN_STOP');
+ }
  if(m.schema===SUCCESSOR_SCHEMA||m.schema===NEXT_SUCCESSOR_SCHEMA){
   const text=bytes.toString('utf8');
   const priorSource=m.schema===SUCCESSOR_SCHEMA?R3_SOURCE:V2_SOURCE;
