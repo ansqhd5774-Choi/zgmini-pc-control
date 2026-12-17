@@ -26,12 +26,14 @@ function compare(local,remote,stable){
 
  const fingerprint=rows=>JSON.stringify([...index(rows)].sort(([a],[b])=>a.localeCompare(b)));
  async function inspect(readLocal,readRemote){
+  let failurePhase='LOCAL_FIRST_SCAN';
   try{
-   const a=await readLocal(), b=await readRemote();
-   const firstA=fingerprint(a),firstB=fingerprint(b);
-   const a2=await readLocal(),b2=await readRemote();
-   return compare(a2,b2,firstA===fingerprint(a2)&&firstB===fingerprint(b2));
-  }catch{return {status:'UNKNOWN'};}
+   const a=await readLocal();failurePhase='REMOTE_FIRST_SCAN';const b=await readRemote();
+   failurePhase='FIRST_SAMPLE_VALIDATION';const firstA=fingerprint(a),firstB=fingerprint(b);
+   failurePhase='LOCAL_SECOND_SCAN';const a2=await readLocal();failurePhase='REMOTE_SECOND_SCAN';const b2=await readRemote();
+   failurePhase='SECOND_SAMPLE_VALIDATION';const stable=firstA===fingerprint(a2)&&firstB===fingerprint(b2);
+   return stable?compare(a2,b2,true):{status:'UNKNOWN',failurePhase:'SAMPLE_CHANGED'};
+  }catch(error){const reason=['LIMIT','SHAPE','ORDER','BYTE_LIMIT','INCOMPLETE','INVALID','D1_SHAPE','QUERY_DENIED'].includes(error?.message)?error.message:'READ_FAILED';return {status:'UNKNOWN',failurePhase,diagnosticCode:'CNN_ARCHIVE_'+reason};}
  }
 
  const PAGE_SQL="SELECT snapshot_key,body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key='fear-greed-observed' AND snapshot_key>? ORDER BY snapshot_key LIMIT ?";
