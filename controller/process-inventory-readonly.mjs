@@ -13,7 +13,7 @@ $names=@('Runner.Listener.exe','Runner.Worker.exe','node.exe','wscript.exe','csc
 $all=@(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop)
 $selected=@($all | Where-Object { $names -contains $_.Name })
 $counts=@($selected | Group-Object Name | Sort-Object Name | ForEach-Object { [pscustomobject]@{name=[string]$_.Name;count=[int]$_.Count} })
-$details=@($selected | Sort-Object Name,ProcessId | Select-Object -First 60 | ForEach-Object { [pscustomobject]@{name=[string]$_.Name;pid=[int]$_.ProcessId;ppid=[int]$_.ParentProcessId;session=[int]$_.SessionId;workingSetMiB=[int][math]::Floor(([double]$_.WorkingSetSize)/1048576);privateCommitMiB=[int][math]::Floor(([double]$_.PageFileUsage)/1024)} })
+$details=@($selected | Sort-Object @{Expression={if($_.Name -in @('Runner.Listener.exe','Runner.Worker.exe')){0}else{1}}},Name,ProcessId | Select-Object -First 60 | ForEach-Object { [pscustomobject]@{name=[string]$_.Name;pid=[int]$_.ProcessId;ppid=[int]$_.ParentProcessId;session=[int]$_.SessionId;workingSetMiB=[int][math]::Floor(([double]$_.WorkingSetSize)/1048576);privateCommitMiB=[int][math]::Floor(([double]$_.PageFileUsage)/1024)} })
 [ordered]@{schema='ZGMINI_INDEPENDENT_PROCESS_INVENTORY_V1';observedAtUtc=(Get-Date).ToUniversalTime().ToString('o');totalProcessCount=$all.Count;selectedProcessCount=$selected.Count;processCounts=$counts;processes=$details} | ConvertTo-Json -Compress -Depth 5`;
 
 const SERVICE_TASK_SCRIPT=String.raw`$ErrorActionPreference='Stop'
