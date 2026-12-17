@@ -125,3 +125,20 @@ for(const [raw,status] of Object.entries({PASS:'PASS',MISMATCH:'FAIL',INVALID:'F
   assert.equal(result.status,status);assert.equal(result.code,'CNN_ARCHIVE_PARITY_'+raw);assert.equal(publicTechnicalCode(result.code),result.code);assert.equal(result.operationalWrites,0);
  });
 }
+
+import {validateRequest,publicPcReportProjection} from '../controller/common.mjs';
+import {readFileSync as readPolicyFile} from 'node:fs';
+test('archive operation fixed request contract rejects extra SQL and unapproved operation',()=>{
+ const policy=JSON.parse(readPolicyFile(new URL('../config/operations.json',import.meta.url),'utf8'));
+ const request={schema:'ZGMINI_PC_JOB_V1',requestId:'pc-2060-archive-test',chatId:'test2060',operation:'cnn-archive-parity-readonly',sourceRepository:policy.sourceRepository,sourceBranch:'main',sourceSha:'a'.repeat(40)};
+ assert.deepEqual(validateRequest(request,policy),request);
+ assert.throws(()=>validateRequest({...request,sql:'DELETE FROM x'},policy));
+ assert.throws(()=>validateRequest({...request,operation:'cnn-archive-unapproved'},policy));
+});
+test('archive public receipt retains all nine standard verdict codes',()=>{
+ for(const raw of ['PASS','MISMATCH','INVALID','BACKLOG','RECONCILE_REQUIRED','REMOTE_ONLY','PENDING','LIMIT_EXCEEDED','UNKNOWN']){
+  const result=mapCnnArchiveResult({status:raw});
+  const receipt=publicPcReportProjection({schema:'ZGMINI_PC_RESULT_V1',jobId:'run-123-1-seat-1',requestId:'pc-2060-archive-test',operation:'cnn-archive-parity-readonly',seat:1,status:result.status,code:result.code,result});
+  assert.equal(receipt.status,result.status);assert.equal(receipt.code,result.code);
+ }
+});
