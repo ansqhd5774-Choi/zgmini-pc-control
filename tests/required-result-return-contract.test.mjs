@@ -195,7 +195,10 @@ test('V3 Archive reportedStatus is exposed only for fixed unauthenticated sideca
  assert.ok(unsupported.returnContract.missingFields.includes('/archiveTrace/sidecar/candidates/0/reportedStatus'));
  const outsideScope=projectTechnicalEvidence({other:{sidecar:{candidates:[{reportedStatus:'LOCAL_STORED'}]}}});
  assert.equal(outsideScope.value.other.sidecar.candidates[0].reportedStatus,undefined);
- assert.equal(outsideScope.returnContract.status,'INCOMPLETE');
+ assert.equal(outsideScope.returnContract.status,'COMPLETE');
+ assert.deepEqual(outsideScope.returnContract.missingFields,[]);
+ assert.equal(outsideScope.returnContract.protectedFieldCount,1);
+ assert.deepEqual(projectControllerTechnicalEvidence({other:{sidecar:{candidates:[{reportedStatus:'LOCAL_STORED'}]}}}),outsideScope);
 });
 
 test('fear-greed archive currentPublic projection preserves only bounded status, score and storedAt fields',()=>{
