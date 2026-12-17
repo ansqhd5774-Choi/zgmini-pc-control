@@ -219,6 +219,25 @@ export function projectTechnicalEvidence(value){
   omitted.push(pointer);return undefined;
  };
  const result=walk(value,'','',0);
+ // Only the fixed isolated verification result schema may expose these stages.
+ if(value?.schema==='ZGMINI_CLINE_ISOLATED_VERIFY_RESULT_V1'){
+  const stages={proposal:['VERIFIED','UNVERIFIED'],apply:['VERIFIED_ISOLATED','NOT_EXECUTED'],test:['PASS','FAIL','FAILED','NOT_EXECUTED'],commitOrPr:['NOT_EXECUTED'],deployment:['NOT_EXECUTED']};
+  const branch=value.targetBranch;
+  if(typeof branch==='string'&&relative(branch)&&branch.length<=160&&!branch.includes('..')&&!branch.endsWith('.lock'))result.targetBranch=branch;
+  else if(branch!==null||value.status==='PASS')missing.push('/targetBranch');
+  result.developmentStages={};
+  for(const [k,allowed] of Object.entries(stages)){
+   const v=value.developmentStages?.[k];
+   if(allowed.includes(v))result.developmentStages[k]=v;
+   else missing.push('/developmentStages/'+k);
+  }
+  if(value.status==='PASS'){
+   for(const k of ['requestId','sourceSha','targetBranch','cleanupVerified','operationalWrites','providerCalls','d1Writes'])
+    if(result[k]===undefined||result[k]===null)missing.push('/'+k);
+   if(result.testResult?.status!=='PASS')missing.push('/testResult/status');
+   if(result.testResult?.executed!==true)missing.push('/testResult/executed');
+  }
+ }
  if(value?.scopedPreimage){
   const s=value.scopedPreimage;
   if(!/^[a-f0-9]{64}$/.test(s.manifestSha256??''))missing.push('/scopedPreimage/manifestSha256');
