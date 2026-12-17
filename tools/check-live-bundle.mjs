@@ -8,8 +8,11 @@ export async function inspectLiveBundle({ route, pattern, fetchImpl = fetch }) {
   if (target.protocol !== 'https:' || target.username || target.password) throw new Error('HTTPS route required');
   if (typeof pattern !== 'string' || !pattern.length) throw new Error('literal pattern required');
   const observedAt = new Date().toISOString();
+  const signal = AbortSignal.timeout(15000);
+  const errorCode = error => error?.code === 'BODY_LIMIT' ? 'BODY_LIMIT' : signal.aborted ? 'TIMEOUT' : 'FETCH_FAILED';
   const read = async url => {
-    const response = await fetchImpl(url, { redirect: 'error', signal: AbortSignal.timeout(15000) });
+    signal.throwIfAborted();
+    const response = await fetchImpl(url, { redirect: 'error', signal });
     let body = null;
     if (response.ok) {
       const reader = response.body?.getReader();
@@ -19,22 +22,27 @@ export async function inspectLiveBundle({ route, pattern, fetchImpl = fetch }) {
           const {done, value} = await reader.read();
           if (done) break;
           size += value.byteLength;
-          if (size > 8 * 1024 * 1024) throw new Error('BODY_LIMIT');
+          if (size > 8 * 1024 * 1024) throw Object.assign(new Error('BODY_LIMIT'), { code: 'BODY_LIMIT' });
           chunks.push(Buffer.from(value));
         }
-      } finally { await reader.cancel(); }
+      } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
       body = Buffer.concat(chunks);
-    }
+    } else { await response.body?.cancel().catch(() => {}); }
     return { url, status: response.status, body, cacheControl: response.headers.get('cache-control'), age: response.headers.get('age'), etag: response.headers.get('etag') };
   };
-  const page = await read(target.href);
+  let page;
+  try { page = await read(target.href); }
+  catch (error) { page = { url: target.href, status: null, body: null, cacheControl: null, age: null, etag: null, error: errorCode(error) }; }
   const assets = [];
   const skipped = [];
   if (page.body !== null) {
     const sources = new Set();
-    for (const match of page.body.toString('utf8').matchAll(/<script\b[^>]*?\s+src\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi)) {
-      const url = new URL(match[1] ?? match[2], target);
-      if (url.origin !== target.origin || url.username || url.password) { skipped.push(url.origin); continue; }
+    for (const match of page.body.toString('utf8').replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script\b[^>]*?\s+src\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi)) {
+      let url;
+      try { url = new URL(match[1] ?? match[2], target); }
+      catch { skipped.push('INVALID_SCRIPT_URL'); continue; }
+      if (url.protocol !== 'https:' || url.origin !== target.origin || url.username || url.password) { skipped.push(url.origin); continue; }
+      url.hash = '';
       sources.add(url.href);
     }
     if (sources.size > 16) skipped.push('ASSET_LIMIT');
@@ -43,10 +51,10 @@ export async function inspectLiveBundle({ route, pattern, fetchImpl = fetch }) {
         const { body, ...metadata } = await read(url);
         assets.push({ ...metadata, sha256: body === null ? null : digest(body), matched: body === null ? null : body.toString('utf8').includes(pattern) });
       } catch (error) {
-        assets.push({ url, matched: null, error: error.name });
+        assets.push({ url, matched: null, error: errorCode(error) });
       }
     }
   }
   const { body, ...routeEvidence } = page;
-  return { observedAt, route: routeEvidence, assets, skipped, observation: assets.some(a => a.matched === true) ? 'PRESENT_IN_REFERENCED_SCRIPT' : 'UNKNOWN', coverage: 'DIRECT_SAME_ORIGIN_SCRIPT_TAGS_ONLY', deploymentParity: 'UNKNOWN', domBehavior: 'UNKNOWN' };
+  return { observedAt, route: routeEvidence, assets, skipped, observation: assets.some(a => a.matched === true) ? 'PRESENT_IN_REFERENCED_SCRIPT' : 'UNKNOWN', coverage: 'HEURISTIC_SAME_ORIGIN_SCRIPT_TAG_TEXT_ONLY', deploymentParity: 'UNKNOWN', domBehavior: 'UNKNOWN' };
 }
