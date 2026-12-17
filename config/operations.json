@@ -50,6 +50,7 @@
     "provider-activity-runtime-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "fear-greed-archive-status": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "cnn-public-d1-api-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "cnn-archive-parity-readonly": {"grade":"A","timeoutSeconds":240,"resource":"heavy","minimumFreeMiB":384},
     "market-calendar-r44-runtime-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "market-calendar-r44-input-audit-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "market-calendar-r44-production-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
