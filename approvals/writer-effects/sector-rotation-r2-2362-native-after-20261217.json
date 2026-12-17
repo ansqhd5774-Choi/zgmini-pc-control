@@ -1,0 +1,74 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "ef7c4b1687e3cbdb55710a7a3d02a0697909f662",
+  "preimageIssueNumber": 7996,
+  "preimageRequestId": "pc-2362-rotation-native-after-20261217-01",
+  "preimageManifestPath": "approvals/writer-preimage/sector-rotation-r2-2362-native-after-20261217.json",
+  "preimageManifestSha256": "bbcbd4ef2e1e37cdbc07a06b9c1678fd264c5ed7ac7c51fdc947791cdf7a2818",
+  "preimageExecutionSha": "2db20a174df2aa6afdd7c23e599be91f00d0c56a",
+  "files": [
+    {
+      "path": "scripts/pc-writer/local-cycle.mjs",
+      "change": "M",
+      "afterSha256": "ef2de5083518292236dad686bc040d1a5740d4d525e9837307982eadff25776e",
+      "candidateSha256": "bfc00f863c835d7c4de7d38456a6972fb6fa8a2748e329f403b09531ee59179f",
+      "insertions": [
+        {
+          "anchor": "  sectorFearGreedR3Report=fs.existsSync(sectorFearGreedR3File)?read(sectorFearGreedR3File):null;",
+          "position": "after",
+          "text": "  // Independent rotation candidate: never publish from this calculation lane.\n  if(publishAllowed){\n   try{\n    const {runLocalRotationActivity}=await import('./sector-rotation-r2-activity-local-cycle.mjs');\n    const rotation=await runLocalRotationActivity(base);\n    console.log('SECTOR_ROTATION_ACTIVITY '+JSON.stringify(rotation));\n   }catch(error){\n    console.warn('SECTOR_ROTATION_ACTIVITY '+JSON.stringify({status:'FAILED_PREVIOUS_INPUTS_PRESERVED',code:/^[A-Z_]+$/.test(String(error?.message))?error.message:'ROTATION_LOCAL_FAILED'}));\n   }\n  }\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": "39ae5f73bcbed296b482e7c532b933b87b5c1f94b1e2e184baecb3395dfce7a1",
+      "candidateSha256": "16260368eab9878326353b04eb0fdc427fa21089c7e3c555919311cd16d7013f",
+      "insertions": [
+        {
+          "anchor": "  // Independently publish the two already-approved R10 display-only D1 sidecars.",
+          "position": "before",
+          "text": "  // #2362: publish only validated derived rotation scores; preserve other feeds.\n  await attemptOutput(report,'rotation-activity-publication',async()=>{\n   const {publicFeedStore}=await import('../../worker/public-feed-store.mjs');\n   const {publishRotationActivity}=await import('./sector-rotation-r2-activity-publication.mjs');\n   report.rotationActivity=await publishRotationActivity(publicFeedStore(core),remote,config.core,{now});\n  });\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/sector-rotation-r2-frozen-validation-readonly.mjs",
+      "change": "A",
+      "afterSha256": "2c8b84ad2e6aa462898b1c6816c0fd13d01768884a88bf948d4ca36bca927c47"
+    },
+    {
+      "path": "scripts/pc-writer/sector-rotation-r2-activity-blend-readonly.mjs",
+      "change": "A",
+      "afterSha256": "13171bd4dce66f7e09a43a70d8fe95c4363966800fdb6cd93a3932f78a1944a0"
+    },
+    {
+      "path": "scripts/pc-writer/sector-rotation-r2-activity-contract-readonly.mjs",
+      "change": "A",
+      "afterSha256": "c9e62d1f2976a0681232e0b73f4d6e67b530677af90b4eb8c8818c5585690868"
+    },
+    {
+      "path": "scripts/pc-writer/sector-rotation-r2-activity-paid-readonly.mjs",
+      "change": "A",
+      "afterSha256": "bded0413f7dc6e7a2677508d93253c3dfa2672d380a50116146d9d345620e73c"
+    },
+    {
+      "path": "scripts/pc-writer/sector-rotation-r2-activity-stage.mjs",
+      "change": "A",
+      "afterSha256": "a834e6028aab55e7ef1ca027193d8864976a03662703cbbaca18a0964d8fb0a6"
+    },
+    {
+      "path": "scripts/pc-writer/sector-rotation-r2-activity-local-cycle.mjs",
+      "change": "A",
+      "afterSha256": "9c76b367a6ae78c50fc20d52314a420a48fca7d651e51f4b4f6daefe16638520"
+    },
+    {
+      "path": "scripts/pc-writer/sector-rotation-r2-activity-publication.mjs",
+      "change": "A",
+      "afterSha256": "6b97fcb52cb18b39d8c5222ef36b68ddf0c69b92f36a5a438025cc954f6919c2"
+    }
+  ]
+}
