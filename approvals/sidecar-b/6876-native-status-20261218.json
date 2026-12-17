@@ -1,0 +1,19 @@
+{
+  "schema": "ZGMINI_CNN_SIDECAR_ONEFILE_B_V5_NATIVE_STATUS",
+  "status": "APPROVED_B",
+  "requestId": "6859343a-5435-4608-8c04-236c43a2f780",
+  "target": "E:\\ZGmini\\data\\pc-writer\\archive-sidecar-r7\\archive-run.mjs",
+  "beforeSha256": "367ed6c58fee6f0b1a99d801cc33fcaa75bc130487e0ecad169d2244831c36ab",
+  "afterSha256": "fad81c6da054fd2a0a3894002588111ccbee05edd60d4e1e727de4c191cd2097",
+  "approvedContentSha256": "fad81c6da054fd2a0a3894002588111ccbee05edd60d4e1e727de4c191cd2097",
+  "approvedSourceSha": "b32c0c5a60f36e8b985a896893f47f59e5eeb8f5",
+  "installedHead": "72e78ff9fa311840b573973198db2a48fdda76ad",
+  "installedConfigSource": "72e78ff9fa311840b573973198db2a48fdda76ad",
+  "taskDefinitionSha256": "721de2326f827d2d09cfb16b5053e73e46f84ec19e21a3cbfad061e0799e7c39",
+  "wrapperSha256": "9d5bc3429cd74813207cfc393eb04eff11a78106096964b80bf7833440385b7c",
+  "allowProviderCalls": false,
+  "allowDbChanges": false,
+  "allowD1Writes": false,
+  "allowTaskChanges": false,
+  "runCount": 1
+}
