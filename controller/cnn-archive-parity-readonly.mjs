@@ -32,8 +32,8 @@ function compare(local,remote,stable){
    failurePhase='FIRST_SAMPLE_VALIDATION';const firstA=fingerprint(a),firstB=fingerprint(b);
    failurePhase='LOCAL_SECOND_SCAN';const a2=await readLocal();failurePhase='REMOTE_SECOND_SCAN';const b2=await readRemote();
    failurePhase='SECOND_SAMPLE_VALIDATION';const stable=firstA===fingerprint(a2)&&firstB===fingerprint(b2);
-   return stable?compare(a2,b2,true):{status:'UNKNOWN',failurePhase:'SAMPLE_CHANGED'};
-  }catch(error){const reason=['LIMIT','SHAPE','ORDER','BYTE_LIMIT','INCOMPLETE','INVALID','D1_SHAPE','QUERY_DENIED'].includes(error?.message)?error.message:'READ_FAILED';return {status:'UNKNOWN',failurePhase,diagnosticCode:'CNN_ARCHIVE_'+reason};}
+   return stable?compare(a2,b2,true):{status:'UNKNOWN',diagnostic:{phase:'SAMPLE_CHANGED',code:'CNN_ARCHIVE_SAMPLE_CHANGED'}};
+  }catch(error){const reason=['LIMIT','SHAPE','ORDER','BYTE_LIMIT','INCOMPLETE','INVALID','D1_SHAPE','QUERY_DENIED'].includes(error?.message)?error.message:'READ_FAILED';return {status:'UNKNOWN',diagnostic:{phase:failurePhase,code:'CNN_ARCHIVE_'+reason}};}
  }
 
  const PAGE_SQL="SELECT snapshot_key,body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key='fear-greed-observed' AND snapshot_key>? ORDER BY snapshot_key LIMIT ?";
