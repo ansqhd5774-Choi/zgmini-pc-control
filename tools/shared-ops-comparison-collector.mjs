@@ -6,11 +6,12 @@ export function createSharedOpsComparisonCollector({token,repositories,fetchImpl
  const reader=createRepositoryReader({token,repositories,fetchImpl});
  // Only the trusted policy may authorize public disclosure of repository metadata.
  const allowed=new Set(repositories.filter(p=>p.private===false&&p.publishComparison===true).map(p=>p.name));
- return Object.freeze({async collect({installations}={}){
+ return Object.freeze({async collect({installations,snapshot}={}){
   if(!Array.isArray(installations)||installations.length>32)throw Error('INSTALLATIONS_INVALID');
   const names=new Set();
   for(const i of installations){if(!/^[A-Za-z0-9_-]{1,64}$/.test(i?.component??'')||names.has(i.component))throw Error('COMPONENT_INVALID');names.add(i.component);}
-  const revisions=await reader.repositorySnapshot();
+  const revisions=snapshot??await reader.repositorySnapshot();
+  if(!revisions||!Object.values(revisions).every(sha))throw Error('SNAPSHOT_INVALID');
   const cache=new Map(),results=Object.create(null);
   for(const i of installations){
    const {component,repository,installed}=i;
