@@ -623,7 +623,7 @@ export async function runOperation(request,context){
  if(request.operation==='gmail-profile-readonly'){
   // Fail closed until the approved installed runtime manifest binds every
   // external Gmail module. No caller-controlled module path or credentials.
-  const {runInstalledGmailProfile}=await import('../tools/gmail-installed-profile.mjs');
+  const {runInstalledGmailProfile}=await import('./gmail-installed-profile.mjs');
   return runInstalledGmailProfile(request,host);
  }
  if(request.operation==='process-inventory-readonly'){const result=await inspectProcessInventoryReadonly(context.processInventoryOptions??{}),native=nativeCoreForDataRoot(dataRoot);return native&&native.mode!=='LEGACY'?{...result,nativeCore:native}:result;}
