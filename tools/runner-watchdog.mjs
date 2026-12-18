@@ -142,7 +142,7 @@ export function verifySharedOpsAuthBeforeImport(installed,io=fs){
 // Conservative read-only DACL inspection. No ACL mutation or access grants.
 export function readSharedOpsAuthAcl({run=execFileSync}={}){
  try{
-  const paths=['E:/','E:/ZGmini','E:/ZGmini/automation',control,control+'/tools',home,home+'/receiver',home+'/receiver/owner.json',home+'/INSTALL.json',home+'/runner-watchdog.mjs',...sharedOpsAuthFiles.map(p=>control+'/'+p)];
+  const paths=['E:/','E:/ZGmini','E:/ZGmini/automation',control,control+'/tools',home,home+'/receiver',home+'/receiver/owner.json',home+'/INSTALL.json',home+'/runner-watchdog.mjs',...sharedOpsAuthFiles.map(p=>control+'/'+p),control+'/watchdog-b',control+'/watchdog-b/guardian-rotate.vbs',home+'/STATUS.json'];
   const script=String.raw`$ErrorActionPreference='Stop'
 $trusted=@('S-1-5-18','S-1-5-32-544',[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
 $paths=@(`+paths.map(p=>"'"+p+"'").join(',')+String.raw`)
@@ -241,7 +241,7 @@ export function createProtectedCurrentWriterBundleAuthority(){
    const approvalModule=authModule;
    if(await loadProtectedSharedOpsAuth()!==authModule)return null;
    const {validateInstallApproval}=approvalModule.createInstallApprovalContract({need:(ok,code)=>{if(!ok)throw Error(code);},independentControllerEnabled:runtime.independentControllerEnabled,independentCasFiles:independentCasBundleFiles,validIndependentRuntimeManifestPins:runtime.validIndependentRuntimeManifestPins});
-   const {verifyApprovedSource,verifyCurrentHost}=authModule.createProtectedApprovedSourceVerifier({validateInstallApproval,independentCasFiles:independentCasBundleFiles});
+   const {verifyApprovedSource,verifyCurrentHost}=authModule.createProtectedApprovedSourceVerifier({validateInstallApproval,independentCasFiles:independentCasBundleFiles,readProtectedAcl:()=>readSharedOpsAuthAcl()});
    if(await verifyApprovedSource(binding)!==true||await verifyCurrentHost(binding)!==true)return null;
    if(await loadProtectedSharedOpsAuth()!==authModule)return null;
    const last=await receipts.readAuthenticatedWriterBundleReceipt(receiptInput),z=observe();
