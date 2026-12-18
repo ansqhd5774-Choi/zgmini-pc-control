@@ -466,9 +466,11 @@ function readInstalledBundlePreimage(manifest,files){
  need(validateInstalledBundlePreimage(manifest,actual,files,newModuleExists),'UPGRADE_PREIMAGE_BUNDLE_MISMATCH');
  return {manifestSha256:manifest.independentCasPolicy.bundleManifestSha256,files:actual};
 }
-export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','tools/independent-cas-remote-refresh-contract.mjs','watchdog-b/guardian-rotate.vbs',
+export const sharedOpsAuthFiles=Object.freeze(['tools/shared-ops-watchdog-health.mjs','tools/shared-ops-install-approval.mjs','tools/shared-ops-approved-source.mjs','tools/shared-ops-approved-source-readers.mjs']);
+export const legacyInstallSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','tools/independent-cas-remote-refresh-contract.mjs','watchdog-b/guardian-rotate.vbs',
  'tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs',
  'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml']);
+export const installSourceFiles=Object.freeze([...legacyInstallSourceFiles,...sharedOpsAuthFiles]);
 
 export function validateRefreshPreflightEvent({event,env}={}){
  try{
@@ -500,7 +502,10 @@ export function validateRefreshPreflightEvent({event,env}={}){
   return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME,...(hasTarget?{targetRequestId:request.targetRequestId}:{})});
  }catch{return null;}
 }
-export const validateInstallApproval=createInstallApprovalValidator({need,independentControllerEnabled,independentCasFiles,priorWriterCasFiles,currentWriterCasFiles,legacyIndependentCasFiles,installSourceFiles,validIndependentRuntimeManifestPins});
+export function validateInstallApproval(a){
+ const expected=sharedOpsAuthFiles.some(p=>Object.hasOwn(a?.files??{},p))?installSourceFiles:legacyInstallSourceFiles;
+ return createInstallApprovalValidator({need,independentControllerEnabled,independentCasFiles,priorWriterCasFiles,currentWriterCasFiles,legacyIndependentCasFiles,installSourceFiles:expected,validIndependentRuntimeManifestPins})(a);
+}
 
 // Validate both existing installation approval and remote request binding; no execution side effects.
 export function validateRemoteRefreshApproval(context){
@@ -1160,6 +1165,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   'INSTALL_REMOTE_MANIFEST_HASH_MISMATCH');
  const a=validateInstallApproval(JSON.parse(manifestBytes.toString('utf8')));
  need(a.requestId===args[1],'INSTALL_REQUEST_MISMATCH');
+ need(sharedOpsAuthFiles.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_SHARED_AUTH_SOURCE_PINS_REQUIRED');
  git(['merge-base','--is-ancestor',a.sourceSha,'HEAD']);
  for(const [rel,digest] of Object.entries(a.files))need(hash(source(a.sourceSha,rel))===digest&&git(['hash-object','--path='+rel,rel]).toString().trim()===git(['rev-parse',a.sourceSha+':'+rel]).toString().trim(),'INSTALL_SOURCE_HASH_MISMATCH');
  const before=ready(a.approvedTaskPreimages);direct(receipts,true);direct(control+'/tools',true);
