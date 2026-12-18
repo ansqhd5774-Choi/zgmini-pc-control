@@ -1,8 +1,6 @@
 // Owner-invoked Windows operator transaction. No Actions, generic commands,
 // task/ACL changes, Controller replacement, or request replay.
 import fs from 'node:fs';
-import {createInstallApprovalContract,sharedOpsAuthFiles,legacyIndependentCasFiles,priorWriterCasFiles,currentWriterCasFiles} from './shared-ops-install-approval.mjs';
-import {activationReady} from './shared-ops-watchdog-health.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
@@ -143,7 +141,30 @@ function ready(approvedTaskPreimages){
  return {m,owner,protectedState,...preimageDigests};
 }
 // Historical preimages are immutable inventories, not slices of the next release.
-export {legacyIndependentCasFiles,priorWriterCasFiles,currentWriterCasFiles};
+export const legacyIndependentCasFiles=Object.freeze([
+ 'tools/independent-cas-bundle-verifier.mjs',
+ 'tools/independent-cas-contract.mjs',
+ 'tools/independent-cas-installed-bytes.mjs',
+ 'tools/independent-cas-projection.mjs',
+ 'tools/independent-cas-watchdog-runtime.mjs',
+ 'tools/independent-cas-intake.mjs',
+ 'tools/independent-cas-watchdog-adapter.mjs',
+ 'tools/independent-cas-receipt-store.mjs',
+ 'tools/independent-cas-local-observation.mjs',
+ 'tools/independent-cas-readonly-dispatch.mjs'
+]);
+export const priorWriterCasFiles=Object.freeze([
+ ...legacyIndependentCasFiles,'tools/independent-controller-b-observation.mjs'
+]);
+// V1 refresh receipts describe the historical 16-file installed generation.
+export const currentWriterCasFiles=Object.freeze([
+ ...priorWriterCasFiles,
+ 'tools/independent-cas-writer-observation.mjs',
+ 'tools/independent-writer/writer-install-preimage-readonly.mjs',
+ 'tools/independent-writer/pc-source-readonly.mjs',
+ 'tools/independent-writer/fixed-readonly-bytes.mjs',
+ 'tools/independent-writer/preimage-manifest-contract.mjs'
+]);
 
 export function summarizeExternalRuntimeManifestPins({controllerBytes,maintenanceBytes}={}){
  need(Buffer.isBuffer(controllerBytes)&&Buffer.isBuffer(maintenanceBytes),'INSTALL_EXTERNAL_RUNTIME_BYTES_INVALID');
@@ -443,9 +464,9 @@ function readInstalledBundlePreimage(manifest,files){
  need(validateInstalledBundlePreimage(manifest,actual,files,newModuleExists),'UPGRADE_PREIMAGE_BUNDLE_MISMATCH');
  return {manifestSha256:manifest.independentCasPolicy.bundleManifestSha256,files:actual};
 }
-const approvalContract=createInstallApprovalContract({need,independentControllerEnabled,independentCasFiles,validIndependentRuntimeManifestPins});
-export const {installSourceFiles,legacyInstallSourceFiles}=approvalContract;
-export {sharedOpsAuthFiles};
+export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','tools/independent-cas-remote-refresh-contract.mjs','watchdog-b/guardian-rotate.vbs',
+ 'tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs',
+ 'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml']);
 
 export function validateRefreshPreflightEvent({event,env}={}){
  try{
@@ -477,8 +498,34 @@ export function validateRefreshPreflightEvent({event,env}={}){
   return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME,...(hasTarget?{targetRequestId:request.targetRequestId}:{})});
  }catch{return null;}
 }
-export const validateInstallApproval=approvalContract.validateInstallApproval;
-
+export function validateInstallApproval(a){
+ need(a?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&a.scope===(independentControllerEnabled(a)?'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION':'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION'),'INSTALL_EXECUTION_SPEC_INVALID');
+ need(a.mode===undefined||['UPGRADE_10_TO_11','UPGRADE_11_TO_16_WRITER_A','UPGRADE_16_TO_16_WRITER_A','UPGRADE_16_TO_19_CAS_WITH_WRITER_A','REFRESH_19_TO_19_CAS'].includes(a.mode),'INSTALL_MODE_INVALID');
+ const prior=a.mode==='REFRESH_19_TO_19_CAS'?independentCasFiles:
+  a.mode==='UPGRADE_11_TO_16_WRITER_A'?priorWriterCasFiles:
+  ['UPGRADE_16_TO_16_WRITER_A','UPGRADE_16_TO_19_CAS_WITH_WRITER_A'].includes(a.mode)?currentWriterCasFiles:legacyIndependentCasFiles;
+ need(/^[a-f0-9]{40}$/.test(a.sourceSha??'')&&/^[a-f0-9]{64}$/.test(a.preimageManifestSha256??'')&&/^[a-f0-9]{64}$/.test(a.preimageSourceSha256??'')&&/^[a-f0-9]{64}$/.test(a.receiptPathAclSha256??''),'INSTALL_APPROVAL_INVALID');
+ need(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(a.requestId??''),'INSTALL_REQUEST_INVALID');
+ if(a.mode!==undefined){
+  need(/^[a-f0-9]{64}$/.test(a.preimageBundleManifestSha256??'')&&
+   a.preimageBundleFiles&&typeof a.preimageBundleFiles==='object'&&!Array.isArray(a.preimageBundleFiles)&&
+   Object.keys(a.preimageBundleFiles).length===prior.length&&
+   prior.every(p=>/^[a-f0-9]{64}$/.test(a.preimageBundleFiles[p]??'')),
+   'INSTALL_UPGRADE_PREIMAGE_INVALID');
+ }else need(a.preimageBundleManifestSha256===undefined&&a.preimageBundleFiles===undefined,'INSTALL_INITIAL_PREIMAGE_UNEXPECTED');
+ if(a.approvedTaskPreimages!==undefined){
+  need(a.mode==='REFRESH_19_TO_19_CAS'&&a.approvedTaskPreimages&&Object.keys(a.approvedTaskPreimages).length===1&&Object.hasOwn(a.approvedTaskPreimages,'ZGMINI-PC-Local-Core'),'INSTALL_TASK_PREIMAGE_INVALID');
+  const t=a.approvedTaskPreimages['ZGMINI-PC-Local-Core'];
+  need(t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>/^[a-f0-9]{64}$/.test(t[k]??'')),'INSTALL_TASK_PREIMAGE_INVALID');
+ }
+ const expected=installSourceFiles;
+ need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
+ if(Object.hasOwn(a,'independentControllerPolicy')){
+  need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
+  need(validIndependentRuntimeManifestPins(a.externalRuntimeManifestPins),'INSTALL_EXTERNAL_RUNTIME_PINS_INVALID');
+ }else need(a.externalRuntimeManifestPins===undefined,'INSTALL_EXTERNAL_RUNTIME_PINS_UNEXPECTED');
+ return a;
+}
 // Validate both existing installation approval and remote request binding; no execution side effects.
 export function validateRemoteRefreshApproval(context){
  const approval=validateInstallApproval(context?.approval);
@@ -486,8 +533,13 @@ export function validateRemoteRefreshApproval(context){
  need(binding!==null,'INSTALL_REMOTE_REFRESH_BINDING_DENIED');
  return binding;
 }
-export {activationReady};
-
+export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now()){
+ return [pid,status?.standbyPid,status?.secondStandbyPid].every(n=>Number.isSafeInteger(n)&&n>0)&&status?.pid===pid&&status.state===(underLease?'PAUSED':'HEALTHY')&&
+  status.standbyReadyCount===2&&status.standbyRole==='READY'&&status.secondStandbyRole==='READY'&&
+  status.standbyPid!==status.secondStandbyPid&&status.standbyPid!==pid&&status.secondStandbyPid!==pid&&
+  isAlive(pid)===true&&isAlive(status.standbyPid)===true&&isAlive(status.secondStandbyPid)===true&&
+  Number.isFinite(Date.parse(status.at))&&now>=Date.parse(status.at)&&now-Date.parse(status.at)<30000;
+}
 export function validateLateInstallRecovery({approval,journal,snapshot,lease,marker,leaseOwnerAlive,owner,status,underLease=true,isAlive=alive,now=Date.now()}){
  return journal?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&journal.requestId===approval.requestId&&journal.sourceSha===approval.sourceSha&&
   journal.status==='STATE_UNKNOWN'&&journal.stage==='NEW_ORIGIN_VERIFIED'&&journal.code==='INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED'&&
@@ -602,36 +654,6 @@ function automaticWriterSuccessor(snapshot,original){
  need(ids.length<=10000,'INSTALL_RECOVERY_WRITER_SUCCESSOR_UNVERIFIED');
  return selectVerifiedWriterSuccessor(ids,id=>writerConfigSuccessorEvidence(snapshot,id,original.at));
 }
-// Recovery is readback only: never repair a live generation by replacing files.
-export function verifySharedAuthRecoveryManifest(m,approval,readDigest){
- try{
-  const pins=m?.sharedOpsAuthManifest,digest=m?.sharedOpsAuthManifestSha256;
-  const required=approval&&sharedOpsAuthFiles.some(p=>Object.hasOwn(approval.files??{},p));
-  if(pins===undefined)return !required&&digest===undefined&&sharedOpsAuthFiles.every(p=>readDigest(p)===null);
-  if(!pins||pins.schema!=='ZGMINI_SHARED_OPS_AUTH_V1'||Object.keys(pins).length!==2||!Array.isArray(pins.files)||pins.files.length!==sharedOpsAuthFiles.length||hash(JSON.stringify(pins))!==digest)return false;
-  return pins.files.every((pin,i)=>pin&&Object.keys(pin).length===2&&pin.path===sharedOpsAuthFiles[i]&&/^[a-f0-9]{64}$/.test(pin.sha256)&&(!approval||required&&approval.files[pin.path]===pin.sha256)&&readDigest(pin.path)===pin.sha256);
- }catch{return false;}
-}
-function verifySharedAuthRecoveryFiles(m,approval=null,root=control){
- return verifySharedAuthRecoveryManifest(m,approval,rel=>{
-  const file=path.join(root,rel);
-  try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
-  direct(file);const a=fs.lstatSync(file);
-  need(a.size>0&&a.size<=4194304,'INSTALL_SHARED_AUTH_RECOVERY_SIZE');
-  const raw=fs.readFileSync(file),z=fs.lstatSync(file);direct(file);
-  need(raw.length===a.size&&['size','mtimeMs','ctimeMs','ino','dev'].every(k=>a[k]===z[k]),'INSTALL_SHARED_AUTH_RECOVERY_DRIFT');
-  return hash(raw);
- });
-}
-function verifySharedAuthRecoveryBackup(backup,approval,snapshot){
- try{
-  const file=path.join(backup,'INSTALL.json');direct(file);
-  const raw=fs.readFileSync(file);if(hash(raw)!==approval.preimageManifestSha256)return false;
-  const m=JSON.parse(raw);
-  if(JSON.stringify(m.sharedOpsAuthManifest??null)!==JSON.stringify(snapshot.sharedOpsAuthPreimage??null))return false;
-  return verifySharedAuthRecoveryFiles(m,null,path.join(backup,'shared-auth'));
- }catch{return false;}
-}
 function assertRecoveryNotStopped(){
  need(!fs.existsSync(home+'/PAUSE')&&!fs.existsSync(home+'/GUARDIAN_STOP.txt')&&!fs.existsSync(control+'/DRAIN'),'INSTALL_RECOVERY_EXPLICIT_STOP');
 }
@@ -666,7 +688,6 @@ async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,man
  let successorEvidence=null;
  const verify=()=>{
   assertRecoveryNotStopped();
-  need(verifySharedAuthRecoveryFiles(m,a)&&verifySharedAuthRecoveryBackup(backup,a,snapshot),'INSTALL_SHARED_AUTH_RECOVERY_UNVERIFIED');
   need(fs.readFileSync(journal).equals(journalBytes),'INSTALL_RECOVERY_JOURNAL_CHANGED');
   need(fs.readFileSync(install).equals(manifestBytes)&&m.approvedTargetSourceSha===a.sourceSha&&m.sha256===a.files['tools/runner-watchdog.mjs'],'INSTALL_RECOVERY_MANIFEST_MISMATCH');
   const expected={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
@@ -917,7 +938,7 @@ async function archiveCompletedPriorAdmission(id){
    'INSTALL_ADMISSION_SUCCESSOR_ALREADY_STARTED');
   return canArchivePriorAdmission({owner,journal,checkpoint,prior,successor:a,ownerSha256:hash(raw),snapshotSha256:hash(snapshotBytes),
    oldOwnerDead:alive(owner.pid)===false,mainApprovalVerified:true,
-   currentPreimageVerified:verifySharedAuthRecoveryFiles(state.m)&&state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
+   currentPreimageVerified:state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
     state.m.approvedTargetSourceSha===prior.sourceSha&&state.sourceSha256===prior.files['tools/runner-watchdog.mjs'],
    originalSnapshotVerified:JSON.stringify(snapshot.approval)===JSON.stringify(prior),
    bundleVerified:bundle.manifestSha256===a.preimageBundleManifestSha256&&independentCasFiles.every(rel=>
@@ -1019,10 +1040,10 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
    requireCurrentProtection({historical:load(home+'/PROTECTION_BEFORE.json'),current:protection(),approvedTaskPreimages:a.approvedTaskPreimages});
    assertCurrentRefreshExternalPins(a);
    const fresh=load(home+'/receiver/owner.json');
-   const preimageVerified=verifySharedAuthRecoveryFiles(state.m)&&state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
+   const preimageVerified=state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
     bundle.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(bundle.files,a.preimageBundleFiles,independentCasFiles)&&
     readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&fresh.pid===current.pid&&fresh.nonce===current.nonce&&
-    readRefreshPreimage().manifestSha256===state.manifestSha256&&verifySharedAuthRecoveryFiles(m,a)&&verifySharedAuthRecoveryBackup(backup,a,snapshot);
+    readRefreshPreimage().manifestSha256===state.manifestSha256;
    return verifyCasPreclaimLease({lease,transitionOwner:owner,transitionOwnerSha256:hash(raw),approval:a,approvalSha256:approvalDigest,
     ownerAlive:alive(owner.pid),journalAbsent:absent(journalFile),backupAbsent:absent(backup),markerAbsent:absent(marker),preimageVerified});
   };
@@ -1043,7 +1064,7 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
  const preimage=()=>{
   const state=ready(a.approvedTaskPreimages);
   const bundle=readInstalledBundlePreimage(state.m,independentCasFiles);
-  return verifySharedAuthRecoveryFiles(state.m)&&state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
+  return state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
    bundle.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(bundle.files,a.preimageBundleFiles,independentCasFiles)&&
    readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256;
  };
@@ -1051,7 +1072,6 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
   assertRecoveryNotStopped();
   const snapshotFile=path.join(backup,'SNAPSHOT.json');direct(snapshotFile);
   const snapshot=load(snapshotFile),state=readRefreshPreimage(),m=state.m;
-  if(!verifySharedAuthRecoveryFiles(m,a)||!verifySharedAuthRecoveryBackup(backup,a,snapshot))return false;
   if(JSON.stringify(snapshot.approval)!==JSON.stringify(a)||m.approvedTargetSourceSha!==a.sourceSha||
    state.sourceSha256!==a.files['tools/runner-watchdog.mjs'])return false;
   const bundle=readInstalledBundlePreimage(m,independentCasFiles);
@@ -1169,7 +1189,6 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   'INSTALL_REMOTE_MANIFEST_HASH_MISMATCH');
  const a=validateInstallApproval(JSON.parse(manifestBytes.toString('utf8')));
  need(a.requestId===args[1],'INSTALL_REQUEST_MISMATCH');
- need(sharedOpsAuthFiles.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_SHARED_AUTH_SOURCE_PINS_REQUIRED');
  git(['merge-base','--is-ancestor',a.sourceSha,'HEAD']);
  for(const [rel,digest] of Object.entries(a.files))need(hash(source(a.sourceSha,rel))===digest&&git(['hash-object','--path='+rel,rel]).toString().trim()===git(['rev-parse',a.sourceSha+':'+rel]).toString().trim(),'INSTALL_SOURCE_HASH_MISMATCH');
  const before=ready(a.approvedTaskPreimages);direct(receipts,true);direct(control+'/tools',true);
@@ -1188,27 +1207,13 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
  const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:hash(JSON.stringify(bundleManifest)),receiptPathAclSha256:a.receiptPathAclSha256};
  if(Object.hasOwn(a,'independentControllerPolicy'))need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
- const authManifest={schema:'ZGMINI_SHARED_OPS_AUTH_V1',files:sharedOpsAuthFiles.map(path=>({path,sha256:a.files[path]}))};
- const authPrior=before.m.sharedOpsAuthManifest;
- const authPreimages=new Map();
- if(authPrior!==undefined){
-  need(authPrior.schema==='ZGMINI_SHARED_OPS_AUTH_V1'&&Array.isArray(authPrior.files)&&authPrior.files.length===sharedOpsAuthFiles.length&&hash(JSON.stringify(authPrior))===before.m.sharedOpsAuthManifestSha256,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
-  for(const [i,rel] of sharedOpsAuthFiles.entries()){
-   const pin=authPrior.files[i];need(pin?.path===rel&&/^[a-f0-9]{64}$/.test(pin.sha256),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
-   const file=path.join(control,rel);direct(file);const raw=fs.readFileSync(file);need(hash(raw)===pin.sha256,'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');authPreimages.set(rel,raw);
-  }
- }else{
-  need(before.m.sharedOpsAuthManifestSha256===undefined,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
-  for(const rel of sharedOpsAuthFiles){try{fs.lstatSync(path.join(control,rel));fail('INSTALL_SHARED_AUTH_UNEXPECTED_FILE');}catch(e){if(e.code!=='ENOENT')throw e;}}
- }
- const next={...before.m,sharedOpsAuthManifest:authManifest,sharedOpsAuthManifestSha256:hash(JSON.stringify(authManifest)),...(a.independentControllerPolicy?{independentControllerPolicy,externalRuntimeManifestPins:a.externalRuntimeManifestPins}:{}),sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
- const destinations=[...independentCasFiles,...sharedOpsAuthFiles].map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
+ const next={...before.m,...(a.independentControllerPolicy?{independentControllerPolicy,externalRuntimeManifestPins:a.externalRuntimeManifestPins}:{}),sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
+ const destinations=independentCasFiles.map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
  destinations.push({rel:'watchdog/runner-watchdog.mjs',file:script,bytes:source(a.sourceSha,'tools/runner-watchdog.mjs')},{rel:'watchdog/INSTALL.json',file:install,bytes:Buffer.from(JSON.stringify(next,null,2)+'\n')});
  // Existing ten-module files may be replaced only after exact preimage CAS.
  if(!upgrading)for(const d of destinations.slice(0,-2))need(!fs.existsSync(d.file),'INSTALL_BUNDLE_ALREADY_EXISTS');
  else for(const d of destinations.slice(0,-2)){
-  if(authPreimages.has(d.rel)){direct(d.file);need(fs.readFileSync(d.file).equals(authPreimages.get(d.rel)),'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');}
-  else if(prior.includes(d.rel))need(fs.existsSync(d.file)&&hash(fs.readFileSync(d.file))===upgradePreimage.files[d.rel],'INSTALL_UPGRADE_FILE_DRIFT');
+  if(prior.includes(d.rel))need(fs.existsSync(d.file)&&hash(fs.readFileSync(d.file))===upgradePreimage.files[d.rel],'INSTALL_UPGRADE_FILE_DRIFT');
   else need(!fs.existsSync(d.file),'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS');
  }
  const journal=home+'/independent-cas-install-'+a.requestId+'.json',backup=home+'/backups/independent-cas-'+a.requestId;
@@ -1250,13 +1255,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    const saved=fs.readFileSync(target);
    need(saved.equals(b)&&hash(saved)===a.preimageBundleFiles[rel],'INSTALL_BUNDLE_BACKUP_MISMATCH');
   }
-  for(const [rel,raw] of authPreimages){
-   const file=path.join(control,rel),target=path.join(backup,'shared-auth',rel);
-   direct(file);need(fs.readFileSync(file).equals(raw),'INSTALL_SHARED_AUTH_BACKUP_DRIFT');
-   fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,raw,{flag:'wx'});
-   need(fs.readFileSync(target).equals(raw),'INSTALL_SHARED_AUTH_BACKUP_MISMATCH');
-  }
-  fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner,sharedOpsAuthPreimage:authPrior??null},null,2)+'\n',{flag:'wx'});
+  fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner},null,2)+'\n',{flag:'wx'});
   stage='BACKUP_VERIFIED';
   assertCurrentRefreshExternalPins(a);
   need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256&&readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_PREWRITE_CAS_MISMATCH');
@@ -1276,11 +1275,10 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
     previousBytes=fs.readFileSync(d.file);
     if(d.file===script)need(hash(previousBytes)===a.preimageSourceSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
     else if(d.file===install)need(hash(previousBytes)===a.preimageManifestSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
-    else if(authPreimages.has(d.rel))need(previousBytes.equals(authPreimages.get(d.rel)),'INSTALL_SHARED_AUTH_DESTINATION_CAS_MISMATCH');
     else if(upgrading&&prior.includes(d.rel))
      need(hash(previousBytes)===a.preimageBundleFiles[d.rel],'INSTALL_DESTINATION_CAS_MISMATCH');
     else fail(upgrading?'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS':'INSTALL_BUNDLE_ALREADY_EXISTS');
-   }else need(!authPreimages.has(d.rel)&&(!upgrading||!prior.includes(d.rel)),'INSTALL_UPGRADE_PREIMAGE_MISSING');
+   }else need(!upgrading||!prior.includes(d.rel),'INSTALL_UPGRADE_PREIMAGE_MISSING');
    // Same verified bytes need no replacement in a 19-to-19 refresh.
    // Postcheck still covers the complete 19-file manifest and Watchdog.
    if(currentRefresh&&previousBytes!==null&&previousBytes.equals(d.bytes))continue;

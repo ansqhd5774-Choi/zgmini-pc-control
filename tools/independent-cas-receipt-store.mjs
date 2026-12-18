@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
 import {makeIndependentCasReceipt,classifyIndependentCasReceipt} from './independent-cas-watchdog-adapter.mjs';
 import {validWriterObservation,validWriterBundleRefreshObservation} from './independent-cas-writer-observation.mjs';
 import {validControllerBObservation} from './independent-controller-b-observation.mjs';
@@ -61,7 +60,7 @@ function trustedDirectory(io,dir,trustedRoot=dir){
  }
  return resolved;
 }
-function readReceipt(io,file,directory,trustedRoot,withDigest=false){
+function readReceipt(io,file,directory,trustedRoot){
  // Revalidate the complete trusted parent chain both before and after the read.
  // A leaf lstat alone does not bind a receipt to the configured trusted root.
  trustedDirectory(io,directory,trustedRoot);
@@ -77,7 +76,7 @@ function readReceipt(io,file,directory,trustedRoot,withDigest=false){
     after.ctimeMs!==before.ctimeMs||after.ino!==before.ino||
     after.dev!==before.dev||after.nlink!==1)
   throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});
- try{const receipt=JSON.parse(bytes.toString('utf8'));return withDigest?{receipt,receiptSha256:createHash('sha256').update(bytes).digest('hex')}:receipt;}
+ try{return JSON.parse(bytes.toString('utf8'));}
  catch{throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});}
 }
 function validReceiptShape(receipt){
@@ -94,17 +93,16 @@ function validRunningClaim(receipt,request,issueNumber){
   receipt.executionAuthorized===false&&typeof receipt.at==='string'&&
   Number.isFinite(Date.parse(receipt.at));
 }
-function reconcileTerminal({io,directory,trustedRoot,request,issueNumber,withDigest=false}){
+function reconcileTerminal({io,directory,trustedRoot,request,issueNumber}){
  const file=path.join(directory,request.requestId+'.result.json');
  try{
   trustedDirectory(io,directory,trustedRoot);
-  const read=readReceipt(io,file,directory,trustedRoot,withDigest);
-  const receipt=withDigest?read.receipt:read;
+  const receipt=readReceipt(io,file,directory,trustedRoot);
   const classified=classifyIndependentCasReceipt({receipt,request,issueNumber});
   if(!validReceiptShape(receipt)||classified.status!=='EXISTING'||!safeCode(receipt.code)||
      typeof receipt.at!=='string'||!Number.isFinite(Date.parse(receipt.at)))
    return {status:'BLOCKED',code:'TERMINAL_RECEIPT_INVALID',executionAuthorized:false};
-  return {...classified,receipt,...(withDigest?{receiptSha256:read.receiptSha256}:{}),executionAuthorized:false};
+  return {...classified,receipt,executionAuthorized:false};
  }catch(e){
   if(e?.code==='ENOENT')return null;
   return {status:'BLOCKED',code:'TERMINAL_RECEIPT_UNTRUSTED',executionAuthorized:false};
@@ -178,20 +176,4 @@ export function finalizeIndependentCasReceipt({directory,trustedRoot=directory,r
    return {status:'UNKNOWN',code:'RECEIPT_FINALIZE_UNCERTAIN',executionAuthorized:false};
   }
  }catch(e){return e?.code==='RECEIPT_FILE_UNTRUSTED'?{status:'BLOCKED',code:'RECEIPT_FILE_UNTRUSTED',executionAuthorized:false}:{status:'UNKNOWN',code:'RECEIPT_FINALIZE_UNCERTAIN',executionAuthorized:false};}
-}
-
-// Read only: the existing protected owner must authenticate the directory
-// and original request. Never claim, finalize, create or publish.
-export function readIndependentCasTerminalReadonly({directory,trustedRoot,request,issueNumber,verifyTrustedPath,io=fs}={}){
- const fail=(status,code)=>({status,code,executionAuthorized:false});
- try{
-  if(!safeRequestId(request?.requestId)||!Number.isSafeInteger(issueNumber)||issueNumber<1||
-   typeof directory!=='string'||typeof trustedRoot!=='string'||typeof verifyTrustedPath!=='function')
-   return fail('BLOCKED','RECEIPT_READ_INPUT_INVALID');
-  if(verifyTrustedPath(directory)!==true)return fail('BLOCKED','RECEIPT_PATH_UNVERIFIED');
-  trustedDirectory(io,directory,trustedRoot);
-  const result=reconcileTerminal({io,directory,trustedRoot,request,issueNumber,withDigest:true});
-  if(verifyTrustedPath(directory)!==true)return fail('BLOCKED','RECEIPT_PATH_UNVERIFIED');
-  return result??fail('UNKNOWN','TERMINAL_RECEIPT_NOT_FOUND');
- }catch{return fail('BLOCKED','TERMINAL_RECEIPT_UNTRUSTED');}
 }
