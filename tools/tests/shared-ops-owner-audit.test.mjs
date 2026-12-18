@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {projectTechnicalEvidence,normalizeTechnicalEnvelope} from '../independent-cas-projection.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {attachProtectedOperatingAudit,executeIndependentJob} from '../independent-cas-watchdog-runtime.mjs';
@@ -37,4 +38,37 @@ test('owner callback wiring source contract',()=>{
  assert.ok(runner.includes('pollIndependentController({installed:runtimePolicy,readProtectedOperatingAudit:async()=>'));
  assert.ok(runtime.includes('return attachProtectedOperatingAudit(request,output,readProtectedOperatingAudit);'));
  assert.ok(runner.includes('await createProtectedWatchdogInstallationCollector({token,'));
+});
+
+const verifiedRow=()=>({status:'VERIFIED',installedSha:'a'.repeat(40),evidenceSha256:'b'.repeat(64),observedAt:'2026-12-19T00:00:00.000Z'});
+const auditNames=['Controller','WriterA','WriterB','Core'];
+const auditFixture=(complete=false)=>({status:complete?'COMPLETE':'INCOMPLETE',components:Object.fromEntries(auditNames.map((name,i)=>[name,complete||i===0?verifiedRow():{status:'UNKNOWN'}]))});
+for(const complete of [false,true])test('protected projection preserves fixed audit '+complete,()=>{
+ const audit=auditFixture(complete),out=projectTechnicalEvidence({status:'PASS',protectedInstallationAudit:audit});
+ assert.deepEqual(out.value.protectedInstallationAudit,audit);assert.equal(out.returnContract.status,'COMPLETE');
+ assert.deepEqual(normalizeTechnicalEnvelope(out),out);
+});
+for(const [name,mutate] of [
+ ['bad sha',a=>a.components.Controller.installedSha='bad'],
+ ['bad digest',a=>a.components.Controller.evidenceSha256='bad'],
+ ['bad time',a=>a.components.Controller.observedAt='2026-12-19'],
+ ['unknown component',a=>a.components.Other={status:'UNKNOWN'}],
+ ['missing component',a=>delete a.components.Core],
+ ['false complete',a=>a.status='COMPLETE'],
+ ['extra private field',a=>a.components.Controller.token='secret'],
+ ['unknown with evidence',a=>a.components.WriterA.installedSha='a'.repeat(40)]
+])test('protected projection rejects '+name,()=>{
+ const audit=auditFixture();mutate(audit);
+ const out=projectTechnicalEvidence({status:'PASS',protectedInstallationAudit:audit});
+ assert.deepEqual(out.value,{status:'PASS',protectedInstallationAudit:{status:'UNKNOWN'}});
+ assert.equal(out.returnContract.status,'INCOMPLETE');assert.deepEqual(out.returnContract.missingFields,['/protectedInstallationAudit']);
+ assert.deepEqual(normalizeTechnicalEnvelope(out),out);
+});
+test('protected projection accepts unknown and leaves unrelated fields unchanged',()=>{
+ const ordinary={status:'PASS',component:'Controller',installed:'a'.repeat(40),source:'sha256:'+'b'.repeat(64),operationalWrites:0};
+ const baseline=projectTechnicalEvidence(ordinary);
+ assert.deepEqual(baseline.value,{status:'PASS',operationalWrites:0});
+ const out=projectTechnicalEvidence({...ordinary,protectedInstallationAudit:{status:'UNKNOWN'}});
+ assert.deepEqual(out.value,{...baseline.value,protectedInstallationAudit:{status:'UNKNOWN'}});
+ assert.deepEqual(out.returnContract,baseline.returnContract);
 });
