@@ -56,6 +56,24 @@ function approvedCheckout(dataRoot,config,fileSystem){
  return root;
 }
 
+// Internal fixed read capability; caller must establish operation authorization.
+export async function queryFixedMarketCurrent(dataRoot,{fileSystem=fs}={}){
+ if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))
+  fail('CONSUMPTION_DATA_ROOT_INVALID');
+   const read=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','config.json'),
+    {fileSystem,verifiedRoot:dataRoot,minBytes:2,maxBytes:131072});
+   if(!read.ok)fail('CONSUMPTION_WRITER_CONFIG_MISSING');
+   let config;
+   try{config=JSON.parse(read.bytes.toString('utf8'));}
+   catch{fail('CONSUMPTION_WRITER_CONFIG_INVALID');}
+   if(!configSafe(config))fail('CONSUMPTION_WRITER_CONFIG_UNAPPROVED');
+   const root=approvedCheckout(dataRoot,config,fileSystem);
+   const {client,credential}=await import(pathToFileURL(
+    path.join(root,'scripts','pc-writer','d1.mjs')).href);
+   const remote=client(config,()=>credential(root));
+   return (await remote.query(config.core,SQL,['current'])).results?.[0]??null;
+}
+
 export async function inspectConsumptionR5D1Api(dataRoot,{
  fileSystem=fs,queryFixed=null,fetchFixed=null
 }={}){
@@ -65,18 +83,7 @@ export async function inspectConsumptionR5D1Api(dataRoot,{
  try{
   if(queryFixed)row=await queryFixed();
   else{
-   const read=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','config.json'),
-    {fileSystem,verifiedRoot:dataRoot,minBytes:2,maxBytes:131072});
-   if(!read.ok)return unknown('CONSUMPTION_WRITER_CONFIG_MISSING');
-   let config;
-   try{config=JSON.parse(read.bytes.toString('utf8'));}
-   catch{return unknown('CONSUMPTION_WRITER_CONFIG_INVALID');}
-   if(!configSafe(config))return unknown('CONSUMPTION_WRITER_CONFIG_UNAPPROVED');
-   const root=approvedCheckout(dataRoot,config,fileSystem);
-   const {client,credential}=await import(pathToFileURL(
-    path.join(root,'scripts','pc-writer','d1.mjs')).href);
-   const remote=client(config,()=>credential(root));
-   row=(await remote.query(config.core,SQL,['current'])).results?.[0]??null;
+   row=await queryFixedMarketCurrent(dataRoot,{fileSystem});
   }
  }catch(e){return unknown(
   typeof e?.code==='string'&&/^CONSUMPTION_[A-Z_]+$/.test(e.code)?
