@@ -38,6 +38,9 @@ on:
       - 'controller/gmail-runtime-manifest.mjs'
       - 'tests/gmail-runtime-integrity.test.mjs'
       - 'tests/windows-job-native.test.mjs'
+      - 'controller/windows-outer-job-lock-source.mjs'
+      - 'tools/gmail-python-pin-contract.mjs'
+      - 'tests/gmail-python-pin-contract.test.mjs'
       - 'controller/windows-job-source.mjs'
       - 'controller/windows-job-launcher.mjs'
       - 'controller/gmail-installed-profile.mjs'
@@ -166,6 +169,9 @@ jobs:
 
       - name: Run Gmail read adapter source tests
         run: node --test tests/gmail-read-adapter.test.mjs tests/gmail-controller-read-operation.test.mjs tests/gmail-runtime-integrity.test.mjs
+
+      - name: Run Gmail Python pin registration contract tests
+        run: node --test tests/gmail-python-pin-contract.test.mjs
 
       - name: Run actual Windows Job Object containment tests
         shell: pwsh
