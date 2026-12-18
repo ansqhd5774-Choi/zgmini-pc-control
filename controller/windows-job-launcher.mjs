@@ -3,7 +3,8 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-const script=fileURLToPath(new URL('./windows-job-worker.py',import.meta.url));
+import {WINDOWS_JOB_SOURCE} from './windows-job-source.mjs';
+const script=fileURLToPath(new URL('./windows-job-source.mjs',import.meta.url));
 const python='C:/Users/c06/AppData/Local/Python/pythoncore-3.15-64/python.exe';
 export function validateWindowsJobReceipt(value,exitCode,signal){
  return exitCode===0&&signal===null&&value!==null&&typeof value==='object'&&!Array.isArray(value)&&
@@ -15,18 +16,19 @@ export async function launchWindowsJob({worker,input,output,env,host,ms}){
  const unknown={code:null,timedOut:false,terminationUnknown:true,pid:null};
  try{
   if(process.platform!=='win32'||!Number.isSafeInteger(ms)||ms<1000||ms>90000)return unknown;
-  const pin=host?.controllerFiles?.['controller/windows-job-worker.py'];
+  const pin=host?.controllerFiles?.['controller/windows-job-source.mjs'];
   const st=fs.lstatSync(script);
   if(!/^[a-f0-9]{64}$/.test(pin??'')||!st.isFile()||st.isSymbolicLink()||st.nlink!==1||
    path.relative(script,fs.realpathSync.native(script))!==''||createHash('sha256').update(fs.readFileSync(script)).digest('hex')!==pin)return unknown;
   return await new Promise(resolve=>{
-   const child=spawn(python,['-I','-S','-B',script,process.execPath,worker,input,output,String(ms-1000||1)],{env,cwd:path.dirname(input),windowsHide:true,stdio:['ignore','pipe','pipe']});
+   const child=spawn(python,['-I','-S','-B','-',process.execPath,worker,input,output,String(ms-1000||1)],{env,cwd:path.dirname(input),windowsHide:true,stdio:['pipe','pipe','pipe']});
    let done=false,stdout='',stderr=false;
    const finish=value=>{if(done)return;done=true;clearTimeout(timer);resolve(value);};
    const fail=()=>{try{child.kill();}catch{}finish({...unknown,pid:child.pid??null});};
    const timer=setTimeout(fail,ms+6000);
    child.stdout.on('data',b=>{stdout+=b.toString('utf8');if(stdout.length>4096)fail();});
    child.stderr.on('data',()=>{stderr=true;});
+   child.stdin.on('error',fail);child.stdin.end(WINDOWS_JOB_SOURCE,'utf8');
    child.stdout.on('error',fail);child.stderr.on('error',fail);child.on('error',fail);
    child.on('close',(code,signal)=>{try{const v=JSON.parse(stdout);if(stderr||!validateWindowsJobReceipt(v,code,signal))return finish({...unknown,pid:child.pid??null});finish({code:v.exitCode,timedOut:v.timedOut,terminationUnknown:false,containmentVerified:true,pid:child.pid??null});}catch{finish({...unknown,pid:child.pid??null});}});
   });
