@@ -430,18 +430,25 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
  };
  const controllerLedger=async()=>{
   const candidate=await controllerReadback.selectControllerRequestCandidate();
-  if(!candidate||typeof ledgerAuthority?.readLedger!=='function')return null;
-  const raw=await ledgerAuthority.readLedger('Controller');
-  const authenticated=await ledgerAuthority.authenticateLedger('Controller',raw);
-  const entries=authenticated?.entries?.filter(e=>e.current===true);
-  if(authenticated?.component!=='Controller'||authenticated.complete!==true||entries?.length!==1||entries[0].scope!=='CONTROLLER_INSTALLATION'||entries[0].request?.route!=='INDEPENDENT_B'||entries[0].request.issueNumber!==candidate.issueNumber)return null;
+  if(!candidate)return null;
   const receipt=await controllerReadback.readControllerReceipt(candidate);
-  if(!receipt||entries[0].request.receiptSha256!==receipt.receiptSha256)return null;
+  if(!receipt)return null;
+  const result=await origin.read(candidate);
+  if(!result||result.ledgerSha256!==candidate.requestLedgerSha256)return null;
   const again=await controllerReadback.selectControllerRequestCandidate();
-  return JSON.stringify(again)===JSON.stringify(candidate)?raw:null;
+  const receiptAgain=await controllerReadback.readControllerReceipt(candidate);
+  if(JSON.stringify(again)!==JSON.stringify(candidate)||receiptAgain?.receiptSha256!==receipt.receiptSha256)return null;
+  const request={route:'INDEPENDENT_B',issueNumber:candidate.issueNumber,receiptSha256:receipt.receiptSha256,revision:result.revision,resultSha256:result.resultSha256,continuation:result.continuation};
+  const evidenceSha256=sha(Buffer.from(JSON.stringify({candidate,request})));
+  return {component:'Controller',complete:true,observedAt:new Date().toISOString(),evidenceSha256,entries:[{current:true,scope:'CONTROLLER_INSTALLATION',recordSha256:candidate.requestLedgerSha256,request}]};
+ };
+ const authenticateControllerLedger=async raw=>{
+  const current=await controllerLedger();
+  if(!current||!raw||raw.component!=='Controller'||raw.complete!==true||raw.evidenceSha256!==current.evidenceSha256||JSON.stringify(raw.entries)!==JSON.stringify(current.entries))return null;
+  return current;
  };
  const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,verifyMaintenanceOrigin:async binding=>guard(async()=>{const candidate=await controllerReadback.selectControllerRequestCandidate();if(!candidate||candidate.issueNumber!==binding.issueNumber)return false;return verifyControllerMaintenanceOrigin(binding);}),readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
- return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():c==='Controller'?controllerLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
+ return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():c==='Controller'?controllerLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):c==='Controller'?authenticateControllerLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
 }
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 // Current installation bytes are not proof of a live process or an approved
