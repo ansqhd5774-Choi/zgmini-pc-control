@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {stagePublicReadback,inspectStagedPublicReadback} from '../controller/public-readback-stage.mjs';
 import {bindPublicReadbackScope} from '../controller/public-readback-request-contract.mjs';
 function fixture(){
- const path='controller/specs/public-readback/consumption-v1.json';
+ const path='specs/data/public-readback/consumption-v1.json';
  const bytes=readFileSync(new URL('../'+path,import.meta.url));
  const request={operation:'public-market-spec-readback-readonly',requestId:'pc-test-readback',readbackTarget:'consumption',readbackSpecPath:path,readbackSpecSha256:createHash('sha256').update(bytes).digest('hex')};
  const eventSha='a'.repeat(40);
