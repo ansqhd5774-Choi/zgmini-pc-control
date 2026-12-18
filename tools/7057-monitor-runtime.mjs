@@ -1,0 +1,48 @@
+import {monitorCoverage} from './7057-monitor-coverage.mjs';
+import {evaluateMonitorCycle} from './7057-monitor-cycle.mjs';
+import {readMonitorInventory} from './7057-monitor-inventory.mjs';
+// Transport adapter must authenticate the repository, pin the snapshot, and supply
+// actual cursor/terminal/count evidence. This module never writes or sends alerts.
+export async function collectMonitorScope(name, readPage, maxPages=100) {
+ const result={name,ok:false,total:null,terminalVerified:false,evidenceComplete:false,pages:[]};
+ let cursor=null;const seen=new Set();
+ if(!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>1000)return result;
+ try {
+  for(let i=0;i<maxPages;i++){
+   if(seen.has(cursor))return result;seen.add(cursor);
+   const p=await readPage(name,cursor);
+   if(!p||p.cursor!==cursor||!Array.isArray(p.ids)||!Number.isSafeInteger(p.total)||p.total<0||p.evidenceComplete!==true)return result;
+   if(i&&result.total!==p.total)return result;
+   result.total=p.total;result.pages.push({cursor,nextCursor:p.nextCursor,ids:p.ids});
+   if(p.nextCursor===null){result.ok=true;result.terminalVerified=p.terminalVerified===true;result.evidenceComplete=true;return result;}
+   if(typeof p.nextCursor!=='string'||!p.nextCursor)return result;
+   cursor=p.nextCursor;
+  }
+ }catch{return result;}
+ return result;
+}
+export async function observeMonitorRuntime({required,readPage,readInventory,readCandidates,maxPages}={}){
+ const incomplete=reason=>({observation:'INCOMPLETE',reason,candidates:[]});
+ if(!Array.isArray(required)||!required.length||new Set(required).size!==required.length||required.some(x=>typeof x!=='string'||!x))return incomplete('INVALID_SCOPE');
+ const observed=await Promise.all(required.map(name=>collectMonitorScope(name,readPage,maxPages)));
+ const coverage=monitorCoverage(required,observed);
+ if(!coverage.coverageComplete)return {...incomplete('COVERAGE_INCOMPLETE'),coverage};
+ try{
+  const snapshot=await readInventory();
+  const inventory=readMonitorInventory(snapshot?.bytes,snapshot?.expectedSha256);
+  if(!inventory.durableVerified)return incomplete('DEDUP_STATE_UNAVAILABLE');
+  const batch=await readCandidates(observed);
+  if(batch?.complete!==true||!Array.isArray(batch.items))return incomplete('CANDIDATES_INCOMPLETE');
+  const ids=new Set();
+  const candidates=[];
+  for(const item of batch.items){
+   const id=item?.expectedExecution?.requestId;
+   if(typeof id!=='string'||!id||ids.has(id))return incomplete('CANDIDATE_IDENTITY_CONFLICT');
+   ids.add(id);
+   const result=evaluateMonitorCycle({...item,required,observed,inventory});
+   candidates.push({requestId:id,observation:result.observation,newCandidate:result.newCandidate});
+  }
+  const observation=candidates.some(x=>x.observation==='INCOMPLETE')?'INCOMPLETE':candidates.some(x=>x.observation==='FAILED')?'FAILED':candidates.some(x=>x.observation==='BLOCKED')?'BLOCKED':candidates.some(x=>x.observation==='PASS')?'PASS':candidates.every(x=>x.observation==='NO_UPDATE')?'NO_UPDATE':'INCOMPLETE';
+  return {observation,coverage,candidates};
+ }catch{return incomplete('TRANSPORT_OR_EVIDENCE_FAILED');}
+}
