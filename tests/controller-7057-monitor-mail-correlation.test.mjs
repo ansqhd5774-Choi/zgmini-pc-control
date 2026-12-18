@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseMonitorReceiverAuthentication as parse} from '../tools/7057-monitor-mail-headers.mjs';
+import {monitorNotificationMarker,verifyMonitorMailObservation as verify} from '../tools/7057-monitor-mail-correlation.mjs';
+const header='Authentication-Results: mx.google.com; dkim=pass header.i=@tm.openai.com;\r\n dkim=pass header.i=@sendgrid.info; spf=pass smtp.mailfrom=example; dmarc=pass header.from=tm.openai.com';
+const raw=header+'\r\n\r\nbody';
+const key='request-1/'+'a'.repeat(40)+'/'+'b'.repeat(64),marker=monitorNotificationMarker(key);
+function fixture(){return {key,expectedRecipient:'fixture@example.com',expectedSubject:'[Task Update] fixture',run:{id:'run-1',resultRunId:'run-1',status:'completed',resultText:marker+'\nresult',completedAt:'2026-12-18T00:00:00Z'},mail:{id:'mail-1',from:'noreply@tm.openai.com',to:['fixture@example.com'],subject:'[Task Update] fixture',preview:marker+'\nresult',receivedAt:'2026-12-18T00:00:07Z',receiverAuthentication:parse(raw)}};}
+test('receiver header parses folded fields',()=>assert.equal(parse(raw).dkimDomain,'tm.openai.com'));
+test('duplicate authentication header rejected',()=>assert.equal(parse(header+'\r\n'+raw),null));
+test('body header cannot authenticate',()=>assert.equal(parse('From: fixture\r\n\r\n'+raw),null));
+test('wrong receiver rejected',()=>assert.equal(parse(raw.replace('mx.google.com','example.com')),null));
+test('failed DKIM rejected',()=>assert.equal(parse(raw.replace('dkim=pass','dkim=fail')),null));
+test('failed SPF rejected',()=>assert.equal(parse(raw.replace('spf=pass','spf=fail')),null));
+test('wrong DMARC domain rejected',()=>assert.equal(parse(raw.replace('header.from=tm.openai.com','header.from=example.com')),null));
+test('correlation never grants production authentication',()=>{const r=verify(fixture());assert.equal(r.status,'CORRELATED');assert.equal(r.productionAuthenticated,false);});
+test('wrong run rejected',()=>{const f=fixture();f.run.resultRunId='other';assert.equal(verify(f).code,'RUN_UNVERIFIED');});
+test('wrong marker rejected',()=>{const f=fixture();f.mail.preview='other';assert.equal(verify(f).code,'MARKER_MISMATCH');});
+test('wrong recipient rejected',()=>{const f=fixture();f.mail.to=['other@example.com'];assert.equal(verify(f).code,'MAIL_IDENTITY_MISMATCH');});
+test('missing auth rejected',()=>{const f=fixture();f.mail.receiverAuthentication=null;assert.equal(verify(f).code,'MAIL_AUTH_UNVERIFIED');});
+test('late receipt rejected',()=>{const f=fixture();f.mail.receivedAt='2026-12-18T02:00:00Z';assert.equal(verify(f).code,'TIME_MISMATCH');});
