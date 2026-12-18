@@ -15,7 +15,7 @@ export function createOfficialResultReader({token,repositories,fetchImpl=fetch,a
  const retained=createRetainedResultReader({...base,verifyOrigin:authorities.verifyRetainedOrigin});
  const receipt=createIndependentReceiptReader({...base,readProtectedReceipt:authorities.readProtectedReceipt,verifyOrigin:authorities.verifyReceiptOrigin});
  const paged=createOperationEvidenceReader({...base,maxPages,verifyOrigin:authorities.verifyEvidenceOrigin});
- const maintenance=createMaintenanceResultReader({...base,receiptReader:receipt,verifyResultOrigin:authorities.verifyMaintenanceOrigin,readPostcheck:authorities.readPostcheck});
+ const maintenance=createMaintenanceResultReader({...base,receiptReader:receipt,verifyResultOrigin:authorities.verifyMaintenanceOrigin,readPostcheck:authorities.readPostcheck,verifyEvidenceCompleteness:authorities.verifyMaintenanceEvidenceCompleteness});
  const generalPaged=typeof authorities.verifyGeneralPagedOrigin==='function'?createGeneralPagedResultReader({...base,verifyOrigin:authorities.verifyGeneralPagedOrigin}):null;
  const maintenanceComment=typeof authorities.verifyMaintenanceCommentOrigin==='function'?createMaintenanceCommentReader({...base,receiptReader:receipt,verifyCommentOrigin:authorities.verifyMaintenanceCommentOrigin}):null;
  const pending=new Map();
@@ -37,7 +37,7 @@ export function createOfficialResultReader({token,repositories,fetchImpl=fetch,a
   }
   if(q.route==='INDEPENDENT_B'){
    const x=await maintenance.read(q);
-   return {...out,executionStatus:x.receiptStatus,installationStatus:x.installationStatus,postcheckStatus:x.postcheckStatus,evidenceSha256:x.evidenceSha256,receiptSha256:q.receiptSha256,details:x};
+   return {...out,executionStatus:x.receiptStatus,evidenceStatus:x.evidenceStatus,installationStatus:x.installationStatus,postcheckStatus:x.postcheckStatus,evidenceSha256:x.evidenceSha256,receiptSha256:q.receiptSha256,details:x};
   }
   const x=await receipt.read({issueNumber:q.issueNumber,grade:'A',expectedSha256:q.receiptSha256});
   Object.assign(out,{executionStatus:x.status,receiptSha256:x.evidenceSha256,actualExecutionSha:x.actualExecutionSha});
