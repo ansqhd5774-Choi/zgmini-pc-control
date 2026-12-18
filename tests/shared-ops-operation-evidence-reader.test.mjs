@@ -34,3 +34,5 @@ for(const [name,opts,code] of [
  ['invalid envelope',{status:'UNKNOWN'},'EVIDENCE_ENVELOPE']
 ])test(name,async()=>{const f=fixture(opts);await assert.rejects(f.reader.read(f.input),new RegExp(code));});
 test('authority required',()=>assert.throws(()=>create(),/EVIDENCE_AUTHORITY_REQUIRED/));
+test('exact 32 MiB boundary',async()=>{const overhead=Buffer.byteLength(JSON.stringify({value:'',returnContract:{schema:'ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1',status:'COMPLETE'}}));const f=fixture({size:32*1024*1024-overhead});assert.equal(f.input.ref.bytes,33554432);const x=await f.reader.read(f.input);assert.deepEqual(x.evidence,f.evidence);assert.equal(f.calls.length,76);});
+test('32 MiB plus one rejected before GET',async()=>{const f=fixture();f.input.ref.bytes=33554433;await assert.rejects(f.reader.read(f.input),/EVIDENCE_IDENTITY/);assert.equal(f.calls.length,0);});
