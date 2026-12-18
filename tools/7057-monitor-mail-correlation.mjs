@@ -1,9 +1,7 @@
 // Pure correlation of trusted connector observations; not a credential or transport.
-import {createHash} from 'node:crypto';
-export function monitorNotificationMarker(key){
- if(typeof key!=='string'||! /^[a-zA-Z0-9-]{1,100}\/[a-f0-9]{40}\/[a-f0-9]{64}$/.test(key))throw Error('KEY_INVALID');
- return 'ZGMINI-7057-'+createHash('sha256').update(key).digest('hex');
-}
+import {createNotificationIdentity} from './monitor-notification-identity.mjs';
+export const notificationIdentity=createNotificationIdentity({namespace:'ZGMINI-7057',heading:'#7057 결과 감시'});
+export const monitorNotificationMarker=notificationIdentity.marker;
 export function verifyMonitorMailObservation({key,run,mail,expectedRecipient,expectedSubject}={}){
  const fail=code=>({status:'BLOCKED',code});
  let marker;try{marker=monitorNotificationMarker(key);}catch{return fail('KEY_INVALID');}
