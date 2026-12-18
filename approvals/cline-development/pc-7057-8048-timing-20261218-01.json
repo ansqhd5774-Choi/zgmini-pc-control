@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_CLINE_APPROVAL_V1",
+  "status": "APPROVED",
+  "scope": "PROPOSAL_ONLY",
+  "request": {
+    "schema": "ZGMINI_CLINE_DEVELOPMENT_REQUEST_V1",
+    "requestId": "pc-7057-8048-timing-20261218-01",
+    "issueNumber": 8048,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "9b057b09e95251324d134f630a6c5c118fce4184",
+    "targetBranch": "codex/7057-cline-operations-improvement-20261213",
+    "operation": "development-patch",
+    "allowedFiles": [
+      "docs/CLINE_GLOBAL_RULES.md"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Return exactly one JSON object using schema ZGMINI_CLINE_PATCH_V2. Proposal only: do not apply changes, run tools, execute commands/tests, create commits/PRs, publish, or perform operational writes.\nRead only docs/CLINE_GLOBAL_RULES.md from the approved pinned source. Provide one change with one edit for that same file, including source-derived beforeSha256.\nReplace exactly this existing line:\n- Do not fabricate values, results or evidence. Reuse valid unchanged Production/test evidence and label it reused; do not rerun solely to manufacture THIS-task proof.\nWith exactly these two consecutive lines:\n- Do not fabricate values, results or evidence. Reuse valid unchanged Production/test evidence and label it reused; do not rerun solely to manufacture THIS-task proof.\n- Cline 실행 검증 보고에서는 Controller·Host 단계별 계측값을 실제 반환된 필드로만 기록하고, 미반환 값은 미확인으로 표시한다. 준비·실행·결과 검증·비공개 전달을 분리하며 완료되지 않은 단계를 성공으로 보고하지 않는다.\nPreserve every other source byte. No new files or other edits.\nrequestId: pc-7057-8048-timing-20261218-01\nsourceSha: 9b057b09e95251324d134f630a6c5c118fce4184"
+  },
+  "spec": {
+    "requestId": "pc-7057-8048-timing-20261218-01",
+    "issueNumber": 8048,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "9b057b09e95251324d134f630a6c5c118fce4184",
+    "targetBranch": "codex/7057-cline-operations-improvement-20261213",
+    "operation": "development-patch",
+    "approvedAllowedFiles": [
+      "docs/CLINE_GLOBAL_RULES.md"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Return exactly one JSON object using schema ZGMINI_CLINE_PATCH_V2. Proposal only: do not apply changes, run tools, execute commands/tests, create commits/PRs, publish, or perform operational writes.\nRead only docs/CLINE_GLOBAL_RULES.md from the approved pinned source. Provide one change with one edit for that same file, including source-derived beforeSha256.\nReplace exactly this existing line:\n- Do not fabricate values, results or evidence. Reuse valid unchanged Production/test evidence and label it reused; do not rerun solely to manufacture THIS-task proof.\nWith exactly these two consecutive lines:\n- Do not fabricate values, results or evidence. Reuse valid unchanged Production/test evidence and label it reused; do not rerun solely to manufacture THIS-task proof.\n- Cline 실행 검증 보고에서는 Controller·Host 단계별 계측값을 실제 반환된 필드로만 기록하고, 미반환 값은 미확인으로 표시한다. 준비·실행·결과 검증·비공개 전달을 분리하며 완료되지 않은 단계를 성공으로 보고하지 않는다.\nPreserve every other source byte. No new files or other edits.\nrequestId: pc-7057-8048-timing-20261218-01\nsourceSha: 9b057b09e95251324d134f630a6c5c118fce4184"
+  }
+}
