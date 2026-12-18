@@ -145,6 +145,9 @@ $q=$File
 while($true){$paths.Insert(0,$q);$parent=[IO.Path]::GetDirectoryName($q);if([string]::IsNullOrEmpty($parent)){break};$q=$parent}
 $handles=[Collections.Generic.List[Microsoft.Win32.SafeHandles.SafeFileHandle]]::new()
 $rows=[Collections.Generic.List[object]]::new()
+function Test-RootCreateException($isSystemRoot,$owner,$ace){
+ return ($isSystemRoot -eq $true -and $owner -ceq 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464' -and $ace -is [Security.AccessControl.CommonAce] -and -not $ace.IsCallback -and $ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed -and [int]$ace.AceFlags -eq 0 -and $ace.SecurityIdentifier.Value -ceq 'S-1-5-11' -and $ace.AccessMask -eq 4)
+}
 function Read-Info($h,$p,$leaf){
  [StartupNative]::ValidatePrivileges()
  $i=New-Object StartupNative+Info
@@ -170,6 +173,7 @@ function Read-Info($h,$p,$leaf){
  if($leaf -or ($flags -band 3) -eq 0){throw 'ACE_FLAGS'}
  continue
  }
+ if(Test-RootCreateException $isSystemRoot $raw.Owner.Value $ace){continue}
  if($ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed){if($trusted -notcontains $ace.SecurityIdentifier.Value -and ($ace.AccessMask -band (-bnot ([int]$mask))) -ne 0){throw 'ACCESS'}}elseif($ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessDenied){throw 'ACE'}
  }
  [pscustomobject]@{path=$p;filesystem=$fileIdentity[0];volumeSerial64=$fileIdentity[1];fileId128=$fileIdentity[2];volume=$i.Volume;indexHigh=$i.IndexHigh;indexLow=$i.IndexLow;size=$i.SizeLow;writeHigh=$i.WriteHigh;writeLow=$i.WriteLow;links=$i.Links;attributes=$i.Attributes;descriptor=[Convert]::ToBase64String($descriptor);sddl=$raw.GetSddlForm([Security.AccessControl.AccessControlSections]::Access -bor [Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Group)}

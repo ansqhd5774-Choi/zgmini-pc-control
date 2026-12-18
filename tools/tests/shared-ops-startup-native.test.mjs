@@ -81,4 +81,19 @@ test('remaining ABI fields checked',()=>assert.ok(source.includes('ABI_FIRST_FIE
 
 test('system root owner exception bound to native final path and OS system directory',()=>{assert.ok(source.includes('[Environment]::SystemDirectory'));assert.ok(source.includes('$p -ieq $paths[0] -and $p -ieq $systemRoot'));assert.ok(source.includes('$isSystemRoot -and $raw.Owner.Value'));assert.ok(source.indexOf("throw 'FINAL_PATH'")<source.indexOf('$isSystemRoot='));});
 test('inherit only ACE requires directory and inheritance flags',()=>{assert.ok(source.includes('if($leaf -or ($flags -band 3) -eq 0)'));assert.ok(source.includes('if(($flags -band (-bnot 31)) -ne 0)'));assert.ok(source.indexOf('$ace.IsCallback')<source.indexOf('if(($flags -band 8)'));});
-test('root creation permission remains blocked by unchanged mask',()=>{assert.ok(source.includes('(-bnot ([int]$mask))'));assert.doesNotMatch(source,/AccessMask -eq 4/);});
+test('root creation exception preserves global mask',()=>{assert.ok(source.includes('(-bnot ([int]$mask))'));assert.ok(source.includes('if(Test-RootCreateException $isSystemRoot $raw.Owner.Value $ace){continue}'));});
+
+const rootPolicySetup=parse+"$f=@($ast.FindAll({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Test-RootCreateException'},$true));if($f.Count -ne 1){throw 'FUNCTION_COUNT'};. ([ScriptBlock]::Create($f[0].Extent.Text));$owner='S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464';";
+for(const [name,root,owner,sid,flags,mask,qualifier,callback,expected] of [
+ ['exact',true,true,'S-1-5-11',0,4,'AccessAllowed',false,true],
+ ['nonroot',false,true,'S-1-5-11',0,4,'AccessAllowed',false,false],
+ ['owner',true,false,'S-1-5-11',0,4,'AccessAllowed',false,false],
+ ['principal',true,true,'S-1-1-0',0,4,'AccessAllowed',false,false],
+ ['flags',true,true,'S-1-5-11',3,4,'AccessAllowed',false,false],
+ ['deny',true,true,'S-1-5-11',0,4,'AccessDenied',false,false],
+ ['callback',true,true,'S-1-5-11',0,4,'AccessAllowed',true,false],
+ ...[2,64,256,65536,262144,524288,1073741824,268435456].map(bit=>['extra bit '+bit,true,true,'S-1-5-11',0,4|bit,'AccessAllowed',false,false])
+])test('Windows root creation exception '+name,{skip:process.platform!=='win32'},()=>{
+ const script=rootPolicySetup+"$ace=[Security.AccessControl.CommonAce]::new([Security.AccessControl.AceFlags]"+flags+",[Security.AccessControl.AceQualifier]::"+qualifier+","+mask+",[Security.Principal.SecurityIdentifier]::new('"+sid+"'),$"+callback+",$null);$result=Test-RootCreateException $"+root+" "+(owner?"$owner":"'S-1-5-18'")+" $ace;if($result -ne $"+expected+"){throw 'POLICY_RESULT'};'POLICY_OK'";
+ assert.equal(windowsCheck(script),'POLICY_OK');
+});

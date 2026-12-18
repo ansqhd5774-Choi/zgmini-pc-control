@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 const ps='C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
 export const nativeRelativePath='tools/shared-ops-startup-native.ps1';
-export const nativeBlobSha='685c79bd67d41bbd208fb60dd0d62237a8b83dc9';
+export const nativeBlobSha='9b0f45c951b8f9cccb4dbdeb721a9090075a5eac';
 const digest=b=>createHash('sha256').update(b).digest('hex');
 const blob=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
 // The authority must authenticate the installed manifest and read protected bytes.
