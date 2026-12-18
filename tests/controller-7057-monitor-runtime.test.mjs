@@ -95,3 +95,16 @@ test('fixture ledger sequential CAS readback and fresh snapshot projection',asyn
   assert.deepEqual(readVerifiedMonitorLedger(fresh).keys,[ledgerRecord.key]);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+import {spawnSync} from 'node:child_process';
+test('fixture ledger survives independent Node process readback',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'monitor-7057-restart-'));
+ try{
+  const file=join(dir,'ledger.json'),plan=planMonitorLedgerAppend(ledgerInput());
+  assert.equal(plan.status,'PLANNED');writeFileSync(file,plan.bytes);
+  const moduleUrl=new URL('../tools/7057-monitor-ledger-plan.mjs',import.meta.url).href;
+  const script=`import {readFileSync} from 'node:fs'; import {readVerifiedMonitorLedger} from ${JSON.stringify(moduleUrl)}; const [file,digest,receipt]=process.argv.slice(1); const result=readVerifiedMonitorLedger({bytes:readFileSync(file),expectedSha256:digest,verifyReceipt:r=>r.receiptId===receipt}); console.log(JSON.stringify(result));`;
+  const child=spawnSync(process.execPath,['--input-type=module','-e',script,file,plan.sha256,ledgerRecord.receiptId],{encoding:'utf8',timeout:10000});
+  assert.equal(child.status,0,child.stderr);assert.deepEqual(JSON.parse(child.stdout),{complete:true,durableVerified:true,keys:[ledgerRecord.key]});
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
