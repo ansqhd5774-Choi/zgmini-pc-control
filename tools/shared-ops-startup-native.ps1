@@ -50,8 +50,24 @@ public static class StartupNative {
  }finally{Marshal.FreeHGlobal(b);}
  }
  }
+ [StructLayout(LayoutKind.Sequential)] public struct FileIdInfo { public ulong VolumeSerialNumber; public ulong IdLow; public ulong IdHigh; }
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true,CallingConvention=CallingConvention.Winapi,SetLastError=true)]
+ [return: MarshalAs(UnmanagedType.Bool)] public static extern bool GetVolumeInformationByHandleW(SafeFileHandle h,StringBuilder volume,uint volumeSize,out uint serial,out uint maxComponent,out uint flags,StringBuilder filesystem,uint filesystemSize);
+ [DllImport("kernel32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi,SetLastError=true)]
+ [return: MarshalAs(UnmanagedType.Bool)] public static extern bool GetFileInformationByHandleEx(SafeFileHandle h,int kind,out FileIdInfo info,uint size);
+ public static string[] ReadFileIdentity(SafeFileHandle h) {
+ StringBuilder fs=new StringBuilder(256);uint serial,maxComponent,flags;
+ if(!GetVolumeInformationByHandleW(h,null,0,out serial,out maxComponent,out flags,fs,256))throw new IOException("VOLUME_INFO");
+ string type=fs.ToString();
+ if(type!="NTFS" && type!="ReFS")throw new IOException("FILESYSTEM_UNSUPPORTED");
+ FileIdInfo id;
+ if(!GetFileInformationByHandleEx(h,18,out id,24))throw new IOException("FILE_ID");
+ if(id.IdLow==0 && id.IdHigh==0)throw new IOException("FILE_ID_ZERO");
+ return new string[]{type,id.VolumeSerialNumber.ToString("X16"),id.IdLow.ToString("X16")+id.IdHigh.ToString("X16")};
+ }
  public static void ValidateAbi() {
  if(Environment.OSVersion.Platform!=PlatformID.Win32NT || (IntPtr.Size!=4 && IntPtr.Size!=8) || Marshal.SizeOf(typeof(Info))!=52) throw new InvalidOperationException("ABI_SIZE");
+ if(Marshal.SizeOf(typeof(FileIdInfo))!=24 || Marshal.OffsetOf(typeof(FileIdInfo),"VolumeSerialNumber").ToInt32()!=0 || Marshal.OffsetOf(typeof(FileIdInfo),"IdLow").ToInt32()!=8 || Marshal.OffsetOf(typeof(FileIdInfo),"IdHigh").ToInt32()!=16)throw new InvalidOperationException("FILE_ID_ABI");
  string[] fields={"Attributes","CreationLow","CreationHigh","AccessLow","AccessHigh","WriteLow","WriteHigh","Volume","SizeHigh","SizeLow","Links","IndexHigh","IndexLow"};
  for(int i=0;i<fields.Length;i++) if(Marshal.OffsetOf(typeof(Info),fields[i]).ToInt64()!=4L*i) throw new InvalidOperationException("ABI_OFFSET");
  }
@@ -77,13 +93,14 @@ function Read-Info($h,$p,$leaf){
  $sb=[Text.StringBuilder]::new(32768)
  $n=[StartupNative]::GetFinalPathNameByHandleW($h,$sb,32768,0)
  if($n -eq 0 -or $n -ge 32768 -or $sb.ToString() -ine ('\\?\'+$p)){throw 'FINAL_PATH'}
+ $fileIdentity=[StartupNative]::ReadFileIdentity($h)
  $raw=[Security.AccessControl.RawSecurityDescriptor]::new([StartupNative]::Descriptor($h),0)
  if($null -eq $raw.DiscretionaryAcl -or $trusted -notcontains $raw.Owner.Value){throw 'OWNER'}
  foreach($ace in $raw.DiscretionaryAcl){
  if($ace -isnot [Security.AccessControl.CommonAce] -or $ace.IsCallback){throw 'ACE'}
  if($ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed){if($trusted -notcontains $ace.SecurityIdentifier.Value -and ($ace.AccessMask -band (-bnot ([int]0x201200A9))) -ne 0){throw 'ACCESS'}}elseif($ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessDenied){throw 'ACE'}
  }
- [pscustomobject]@{path=$p;volume=$i.Volume;indexHigh=$i.IndexHigh;indexLow=$i.IndexLow;size=$i.SizeLow;writeHigh=$i.WriteHigh;writeLow=$i.WriteLow;links=$i.Links;attributes=$i.Attributes;sddl=$raw.GetSddlForm([Security.AccessControl.AccessControlSections]::Access -bor [Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Group)}
+ [pscustomobject]@{path=$p;filesystem=$fileIdentity[0];volumeSerial64=$fileIdentity[1];fileId128=$fileIdentity[2];volume=$i.Volume;indexHigh=$i.IndexHigh;indexLow=$i.IndexLow;size=$i.SizeLow;writeHigh=$i.WriteHigh;writeLow=$i.WriteLow;links=$i.Links;attributes=$i.Attributes;sddl=$raw.GetSddlForm([Security.AccessControl.AccessControlSections]::Access -bor [Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Group)}
 }
 try{
  for($j=0;$j -lt $paths.Count;$j++){
@@ -94,6 +111,7 @@ try{
  $h=[StartupNative]::CreateFileW($paths[$j],$access,1,[IntPtr]::Zero,3,0x02200000,[IntPtr]::Zero)
  if($h.IsInvalid){$h.Dispose();throw 'OPEN'}
  $handles.Add($h);$rows.Add((Read-Info $h $paths[$j] $leaf))
+ if($j -gt 0 -and ($rows[$j].volumeSerial64 -cne $rows[0].volumeSerial64 -or $rows[$j].filesystem -cne $rows[0].filesystem)){throw 'VOLUME_DRIFT'}
  }
  $stream=[IO.FileStream]::new($handles[$handles.Count-1],[IO.FileAccess]::Read)
  try{
