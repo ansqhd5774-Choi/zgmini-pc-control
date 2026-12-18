@@ -1,5 +1,10 @@
-param([Parameter(Mandatory=$true)][string]$File,[Parameter(Mandatory=$true)][string]$Sid)
+param([Parameter(Mandatory=$true)][string]$File,[Parameter(Mandatory=$true)][string]$Sid,[Parameter(Mandatory=$true)][string]$AllowedMask)
 $ErrorActionPreference='Stop'
+if($AllowedMask -cnotmatch '\A[0-9A-F]{8}\z'){throw 'MASK_FORMAT'}
+$mask=[Convert]::ToUInt32($AllowedMask,16)
+# Independently enforce the permitted read/execute rights, never accept a broader caller policy.
+$policy=[uint32](0x20000000 -bor 0x00100000 -bor 0x00020000 -bor 0x80 -bor 0x20 -bor 0x8 -bor 0x1)
+if($mask -ne $policy){throw 'MASK_POLICY'}
 [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)
 if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -cne $Sid) { throw 'SID' }
 Add-Type -TypeDefinition @'
@@ -110,7 +115,7 @@ function Read-Info($h,$p,$leaf){
  if($null -eq $raw.DiscretionaryAcl -or $trusted -notcontains $raw.Owner.Value){throw 'OWNER'}
  foreach($ace in $raw.DiscretionaryAcl){
  if($ace -isnot [Security.AccessControl.CommonAce] -or $ace.IsCallback){throw 'ACE'}
- if($ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed){if($trusted -notcontains $ace.SecurityIdentifier.Value -and ($ace.AccessMask -band (-bnot ([int]0x201200A9))) -ne 0){throw 'ACCESS'}}elseif($ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessDenied){throw 'ACE'}
+ if($ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed){if($trusted -notcontains $ace.SecurityIdentifier.Value -and ($ace.AccessMask -band (-bnot ([int]$mask))) -ne 0){throw 'ACCESS'}}elseif($ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessDenied){throw 'ACE'}
  }
  [pscustomobject]@{path=$p;filesystem=$fileIdentity[0];volumeSerial64=$fileIdentity[1];fileId128=$fileIdentity[2];volume=$i.Volume;indexHigh=$i.IndexHigh;indexLow=$i.IndexLow;size=$i.SizeLow;writeHigh=$i.WriteHigh;writeLow=$i.WriteLow;links=$i.Links;attributes=$i.Attributes;sddl=$raw.GetSddlForm([Security.AccessControl.AccessControlSections]::Access -bor [Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Group)}
 }

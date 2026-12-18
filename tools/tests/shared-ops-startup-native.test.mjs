@@ -31,3 +31,8 @@ test('ReadFile uses retained leaf handle',()=>assert.match(source,/ReadBytes\(\$
 test('partial native reads bounded',()=>assert.match(source,/read==0\|\|read>requested/));
 test('failed handle registration disposes handle',()=>assert.match(source,/try\{\$handles.Add\(\$h\)\}catch\{\$h.Dispose\(\);throw\}/));
 test('readback precedes reverse cleanup',()=>assert.ok(source.indexOf('[StartupNative]::ReadBytes(')<source.indexOf('}finally{for($j=$handles.Count-1')));
+
+test('native mask mandatory and strict',()=>{assert.match(source,/Mandatory=\$true\)\]\[string\]\$AllowedMask/);assert.ok(source.includes('MASK_FORMAT'));assert.ok(source.includes('MASK_POLICY'));});
+test('native mask matches JS policy',async()=>{const {allowedMask}=await import('../shared-ops-startup-protection.mjs');const line=source.match(/\$policy=\[uint32\]\(([^)]+)\)/)[1];const mask=line.split(' -bor ').reduce((a,b)=>a|Number(b),0);assert.equal(mask,allowedMask);assert.equal(mask,0x201200a9);});
+test('independent bit policy exhaustive',async()=>{const {permitsUntrustedMask}=await import('../shared-ops-startup-protection.mjs');const allowed=new Set([0,3,5,7,17,20,29]);for(let i=0;i<32;i++)assert.equal(permitsUntrustedMask(2**i),allowed.has(i),'bit '+i);});
+test('native ACL uses validated mask',()=>{assert.ok(source.includes('(-bnot ([int]$mask))'));assert.doesNotMatch(source,/0x201200A9/i);assert.ok(source.indexOf("throw 'MASK_POLICY'")<source.indexOf('[StartupNative]::CreateFileW('));});
