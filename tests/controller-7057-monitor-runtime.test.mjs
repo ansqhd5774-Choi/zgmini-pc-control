@@ -57,3 +57,12 @@ test('request scope requires independent authenticated inventory',()=>assert.equ
 test('request scope rejects missing or extra issue',()=>{const a={complete:true,authenticated:true,ids:['8048','8049']};assert.equal(reconcileRequestScope(['8048'],a).complete,false);assert.equal(reconcileRequestScope(['8048','8050'],a).complete,false);});
 test('request scope exact set match',()=>assert.deepEqual(reconcileRequestScope(['8049','8048'],{complete:true,authenticated:true,ids:['8048','8049']}),{complete:true,ids:['8049','8048']}));
 test('request scope rejects duplicates',()=>assert.equal(reconcileRequestScope(['8048','8048'],{complete:true,authenticated:true,ids:['8048','8048']}).complete,false));
+
+import {planMonitorLedgerAppend} from '../tools/7057-monitor-ledger-plan.mjs';
+const ledgerRecord={key:'request-1/'+'a'.repeat(40)+'/'+'b'.repeat(64),issueNumber:8048,runId:50302696333,receiptId:'fixture-notification-1',notificationStatus:'DELIVERED',deliveredAt:'2026-12-18T00:00:00Z'};
+function ledgerInput(records=[]){const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_CLINE_MONITOR_LEDGER_V2',records}));return {bytes,expectedSha256:createHash('sha256').update(bytes).digest('hex'),blobSha:'c'.repeat(40),record:ledgerRecord,verifyReceipt:()=>true};}
+test('ledger append plans CAS without writing',()=>{const p=planMonitorLedgerAppend(ledgerInput());assert.equal(p.status,'PLANNED');assert.equal(p.expectedBlobSha,'c'.repeat(40));assert.deepEqual(JSON.parse(p.bytes).records,[ledgerRecord]);});
+test('ledger append rejects unverified receipt',()=>assert.equal(planMonitorLedgerAppend({...ledgerInput(),verifyReceipt:()=>false}).code,'RECEIPT_UNVERIFIED'));
+test('ledger restart recognizes recorded receipt',()=>assert.equal(planMonitorLedgerAppend(ledgerInput([ledgerRecord])).status,'UNCHANGED'));
+test('ledger conflicting proposal hash blocked',()=>assert.equal(planMonitorLedgerAppend({...ledgerInput([ledgerRecord]),record:{...ledgerRecord,key:'request-1/'+'a'.repeat(40)+'/'+'d'.repeat(64)}}).code,'LEDGER_CONFLICT'));
+test('ledger rejects tampered snapshot',()=>assert.equal(planMonitorLedgerAppend({...ledgerInput(),expectedSha256:'0'.repeat(64)}).code,'SNAPSHOT_INVALID'));
