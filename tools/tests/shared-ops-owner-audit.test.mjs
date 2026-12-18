@@ -77,13 +77,13 @@ test('protected projection accepts unknown and leaves unrelated fields unchanged
  assert.deepEqual(out.returnContract,baseline.returnContract);
 });
 
-test('characterize projection byte and SHA256 drift before retention',()=>{
+test('projection preserves byte and SHA256 parity before retention',()=>{
  const first=projectTechnicalEvidence({status:'PASS',token:'private',protectedInstallationAudit:auditFixture()});
  const second=normalizeTechnicalEnvelope(first),third=normalizeTechnicalEnvelope(second);
  const bytes=x=>Buffer.from(JSON.stringify(x)),hash=x=>createHash('sha256').update(bytes(x)).digest('hex');
  assert.equal(first.returnContract.protectedFieldCount,1);
- assert.equal(second.returnContract.protectedFieldCount,0);
- assert.notDeepEqual(bytes(first),bytes(second));assert.notEqual(hash(first),hash(second));
+ assert.equal(second.returnContract.protectedFieldCount,1);
+ assert.deepEqual(bytes(first),bytes(second));assert.equal(hash(first),hash(second));
  assert.deepEqual(bytes(second),bytes(third));assert.equal(hash(second),hash(third));
  assert.deepEqual(first.value,second.value);
 });
@@ -98,7 +98,7 @@ test('characterize retained bytes versus inline publication',()=>{
   assert.deepEqual(Buffer.from(inline),bytes);assert.equal(createHash('sha256').update(inline).digest('hex'),ref.sha256);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
-test('characterize missing receipt reference ledger recovery loses owner audit',async()=>{
+test('missing receipt reference recovery explicitly marks owner audit unknown',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'ops8072-'));
  try{
   const control=join(dir,'control'),receipts=join(dir,'receipts');mkdirSync(join(control,'ledger'),{recursive:true});mkdirSync(receipts);
@@ -112,10 +112,19 @@ test('characterize missing receipt reference ledger recovery loses owner audit',
   const source=readFileSync(new URL('../independent-cas-watchdog-runtime.mjs',import.meta.url),'utf8');
   const start=source.indexOf('function retainedOperationEvidence('),end=source.indexOf('// Independent Controller discovery only:',start);
   assert.ok(start>=0&&end>start);
-  const recover=new Function('fs','path','createHash','projectTechnicalEvidence','retainIndependentOperationEvidence',source.slice(start,end)+';return retainedOperationEvidence;')(fs,{join},createHash,projectTechnicalEvidence,retainIndependentOperationEvidence);
+  const recover=new Function('fs','path','createHash','projectTechnicalEvidence','retainIndependentOperationEvidence','normalizeTechnicalEnvelope',source.slice(start,end)+';return retainedOperationEvidence;')(fs,{join},createHash,projectTechnicalEvidence,retainIndependentOperationEvidence,normalizeTechnicalEnvelope);
   const recovered=recover(issue,receipt,control,receipts).operationEvidenceRef;
   assert.ok(recovered);assert.notEqual(recovered.sha256,original.sha256);
   const evidence=JSON.parse(readFileSync(join(receipts,'operation-evidence-8072-'+recovered.sha256+'.json'),'utf8'));
-  assert.equal(evidence.value.protectedInstallationAudit,undefined);
+  assert.deepEqual(evidence.value.protectedInstallationAudit,{status:'UNKNOWN'});
+  assert.equal(evidence.value.status,'PASS');
+  report.result.protectedInstallationAudit=auditFixture(true);
+  writeFileSync(join(control,'ledger',request.requestId+'.json'),JSON.stringify({payloadSha:createHash('sha256').update(issue.body).digest('hex'),report}));
+  assert.deepEqual(recover(issue,receipt,control,receipts).operationEvidenceRef,recovered);
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('normalization ignores invalid prior protected counts',()=>{
+ const first=projectTechnicalEvidence({status:'PASS'});
+ for(const n of [-1,1.5,100001,'1',null])assert.equal(normalizeTechnicalEnvelope({...first,returnContract:{...first.returnContract,protectedFieldCount:n}}).returnContract.protectedFieldCount,0);
 });

@@ -232,6 +232,9 @@ export function projectTechnicalEvidence(value){
 }
 export function normalizeTechnicalEnvelope(evidence){
  const out=projectTechnicalEvidence(evidence?.value),prior=evidence?.returnContract;
+ if(prior?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'&&Number.isSafeInteger(prior.protectedFieldCount)&&prior.protectedFieldCount>=0&&prior.protectedFieldCount<=100000){
+  out.returnContract.protectedFieldCount=Math.min(100000,prior.protectedFieldCount+out.returnContract.protectedFieldCount);
+ }
  if(prior?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'&&prior.status==='INCOMPLETE'){
   out.returnContract.status='INCOMPLETE';
   const fields=Array.isArray(prior.missingFields)?prior.missingFields.filter(x=>typeof x==='string'&&x.length<=512&&/^\/[A-Za-z0-9_.\/-]*$/.test(x)):[];

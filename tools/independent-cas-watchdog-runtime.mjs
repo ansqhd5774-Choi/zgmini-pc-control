@@ -824,7 +824,15 @@ function retainedOperationEvidence(issue,receipt,controlRoot,receipts){
    report?.requestId!==request.requestId||report.operation!==request.operation||report.requestedSourceSha!==request.sourceSha||
    report.sourceRepository!==request.sourceRepository||report.sourceBranch!==request.sourceBranch||
    report.status!==receipt.status||report.code!==receipt.code||!report.result)return {};
-  return {operationEvidenceRef:retainIndependentOperationEvidence(issue.number,projectTechnicalEvidence(report.result),receipts)};
+  let evidence;
+  if(request.operation==='controller-operating-audit-readonly'){
+   const raw=report.result;
+   if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};
+   evidence=raw.returnContract?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'
+    ?normalizeTechnicalEnvelope({...raw,value:{...raw.value,protectedInstallationAudit:{status:'UNKNOWN'}}})
+    :projectTechnicalEvidence({...raw,protectedInstallationAudit:{status:'UNKNOWN'}});
+  }else evidence=projectTechnicalEvidence(report.result);
+  return {operationEvidenceRef:retainIndependentOperationEvidence(issue.number,evidence,receipts)};
  }catch{return {};}
 }
 // Independent Controller discovery only: actual owner probe 117/117 rows,
