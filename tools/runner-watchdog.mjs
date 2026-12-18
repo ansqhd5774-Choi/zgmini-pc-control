@@ -200,13 +200,32 @@ export async function loadProtectedSharedOpsAuth(){
     if(sha(raw)!==pin.sha256){sharedAuthPoisoned=true;return null;}
     sources.set(pin.path,raw.toString('utf8'));
    }
-   const url=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
-   const health=url(sources.get(sharedOpsAuthFiles[0])),approval=url(sources.get(sharedOpsAuthFiles[1])),source=url(sources.get(sharedOpsAuthFiles[2]));
-   const reader=sources.get(sharedOpsAuthFiles[3]);
-   const pinned=reader.replace("from './shared-ops-watchdog-health.mjs'","from '"+health+"'").replace("from './shared-ops-approved-source.mjs'","from '"+source+"'");
-   if(pinned===reader||pinned.includes("from './")){sharedAuthPoisoned=true;return null;}
-   if(!verified()){sharedAuthPoisoned=true;return null;}
-   sharedAuthModules=Promise.all([import(url(pinned)),import(approval)]).then(([reader,approval])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract}));
+   // Include the existing CAS closure when a collector imports its verifier.
+   for(const pin of installed.independentCasPolicy.bundleManifest.files){
+    const raw=stable(path.join(control,pin.path),4194304);
+    if(sha(raw)!==pin.sha256)throw Error('SHARED_AUTH_CAS_DRIFT');
+    sources.set(pin.path,raw.toString('utf8'));
+   }
+   const urls=new Map(),visiting=new Set();
+   const pinnedUrl=rel=>{
+    if(urls.has(rel))return urls.get(rel);
+    if(!sources.has(rel)||visiting.has(rel))throw Error('SHARED_AUTH_IMPORT_CLOSURE');
+    visiting.add(rel);
+    const source=sources.get(rel).replace(/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"]+)\2/g,(all,prefix,quote,spec)=>{
+     if(spec.startsWith('node:'))return all;
+     if(!spec.startsWith('./')&&!spec.startsWith('../'))throw Error('SHARED_AUTH_IMPORT_UNSUPPORTED');
+     const target=path.posix.normalize(path.posix.join(path.posix.dirname(rel),spec));
+     return prefix+quote+pinnedUrl(target)+quote;
+    });
+    visiting.delete(rel);
+    const url='data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+    urls.set(rel,url);return url;
+   };
+   const reader=pinnedUrl(sharedOpsAuthFiles[3]),approval=pinnedUrl(sharedOpsAuthFiles[1]),collector=pinnedUrl(sharedOpsAuthFiles[4]),official=pinnedUrl(sharedOpsAuthFiles[5]);
+   for(const rel of sharedOpsAuthFiles)pinnedUrl(rel);
+   if(!verified())throw Error('SHARED_AUTH_GENERATION_DRIFT');
+   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official)]).then(([reader,approval,collector,official])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader}));
+
   }
   const module=await sharedAuthModules;
   if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function'||typeof module.createInstallApprovalContract!=='function'){sharedAuthPoisoned=true;return null;}
@@ -214,6 +233,17 @@ export async function loadProtectedSharedOpsAuth(){
   if(current.pid!==owner.pid||current.nonce!==owner.nonce){sharedAuthPoisoned=true;return null;}
   return module;
  }catch{sharedAuthPoisoned=true;return null;}
+}
+// Owner-local entry; no polling or publication is enabled by this factory.
+export async function createProtectedWatchdogInstallationCollector(options={}){
+ const auth=await loadProtectedSharedOpsAuth();
+ if(!auth)throw Error('PROTECTED_SHARED_AUTH_UNVERIFIED');
+ const {token,repositories,fetchImpl,authorities={},ledgerAuthority,publicRepositories,now,maxAgeMs}=options;
+ for(const key of ['readLedger','authenticateLedger','verifyCurrentInstallation'])if(typeof ledgerAuthority?.[key]!=='function')throw Error('OPERATING_LEDGER_AUTHORITY_REQUIRED');
+ const receipts=createProtectedWriterBundleReceiptAuthority(),current=createProtectedCurrentWriterBundleAuthority();
+ const guard=async fn=>{if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');const result=await fn();if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');return result;};
+ const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
+ return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>ledgerAuthority.readLedger(c)),authenticateLedger:(c,raw)=>guard(()=>ledgerAuthority.authenticateLedger(c,raw)),verifyCurrentInstallation:(c,raw)=>guard(()=>ledgerAuthority.verifyCurrentInstallation(c,raw)),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
 }
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 // Current installation bytes are not proof of a live process or an approved
