@@ -7,7 +7,7 @@ import {processIndependentCasReadOnly,processIndependentCasReadOnlyBatch} from '
 import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {planIndependentRecovery} from './independent-cas-contract.mjs';
-import {recordIndependentIncident} from './independent-cas-receipt-store.mjs';
+import {recordIndependentIncident,readIndependentCasTerminalReadonly} from './independent-cas-receipt-store.mjs';
 import {pollIndependentResearch,independentResearchResultCodes,deliverRetainedResearchResult,privateResearchRepository,observeFixedIdentityCollection,projectFixedIdentityReceipt,deliverFixedIdentityResult} from './independent-cas-operation-handlers.mjs';
 import {readFixedReadonlyBytes} from './independent-writer/fixed-readonly-bytes.mjs';
 import {projectTechnicalEvidence,publicTechnicalCode,normalizeTechnicalEnvelope} from './independent-cas-projection.mjs';
@@ -135,6 +135,17 @@ export function trustedReceiptDirectory(policy,{run=execFileSync,io=fs,readAcl=r
   if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
  }
  return directory;
+}
+// Read-only bridge; installed is supplied by the existing authenticated
+// runtime owner. This does not authenticate the original GitHub request.
+export function readTrustedIndependentCasTerminalReadonly({installed,request,issueNumber,run=execFileSync,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
+ try{
+  if(!validInstalledPolicy(installed))return safe('BLOCKED','INSTALLED_POLICY_UNVERIFIED');
+  const policy=installed.independentCasPolicy;
+  const directory=trustedReceiptDirectory(policy,{run,io,readAcl});
+  return readIndependentCasTerminalReadonly({directory,trustedRoot:RECEIPT_TRUSTED_PATHS[0],request,issueNumber,io,
+   verifyTrustedPath:target=>target===trustedReceiptDirectory(policy,{run,io,readAcl})});
+ }catch{return safe('BLOCKED','RECEIPT_PATH_UNVERIFIED');}
 }
 export async function observeWriterWithCas({request,identity,observeCas,observeWriter}={}){
  const input={request:{...request,operation:'operating-policy-cas-readonly'},identity};
