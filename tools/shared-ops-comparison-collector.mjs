@@ -20,14 +20,41 @@ export function createSharedOpsComparisonCollector({token,repositories,fetchImpl
    const key=repository+':'+installed+':'+main;
    if(!cache.has(key))cache.set(key,(async()=>{
     try{
-     const {data,link}=await reader.get(repository,'compare/'+installed+'...'+main,{per_page:100,page:1});
-     // GitHub compare files are returned only on page one, capped at 300.
-     // Validate head when present; a paginated response may not include it.
-     if(!Array.isArray(data.commits)||!Number.isSafeInteger(data.total_commits)||data.total_commits!==data.ahead_by||data.commits.length!==Math.min(100,data.total_commits)||data.commits.some(c=>!sha(c?.sha))||new Set(data.commits.map(c=>c.sha)).size!==data.commits.length)return unknown();
-     if(data.total_commits<=100&&data.ahead_by>0&&data.commits.at(-1)?.sha!==main)return unknown();
-     if(data.total_commits>100)return unknown(); // Full head binding requires additional pagination.
-     if(link&&link.includes('rel="next"'))return unknown();
-     return normalizeComparison({...input,response:data,filesComplete:Array.isArray(data.files)&&data.files.length<300});
+     const path='compare/'+installed+'...'+main;
+     const first=await reader.get(repository,path,{per_page:100,page:1});
+     const data=first.data,total=data.total_commits;
+     if(!Number.isSafeInteger(total)||total<0||total>5000||total!==data.ahead_by)return unknown();
+     const pages=Math.max(1,Math.ceil(total/100)),seen=new Set();
+     for(let page=1;page<=pages;page++){
+      const {data:d,link}=page===1?first:await reader.get(repository,path,{per_page:100,page});
+      if(d.total_commits!==total||d.ahead_by!==data.ahead_by||d.behind_by!==data.behind_by||d.status!==data.status||d.base_commit?.sha!==data.base_commit?.sha||d.merge_base_commit?.sha!==data.merge_base_commit?.sha)return unknown();
+      if(!Array.isArray(d.commits)||d.commits.length!==Math.min(100,Math.max(0,total-(page-1)*100)))return unknown();
+      for(const c of d.commits){if(!sha(c?.sha)||seen.has(c.sha))return unknown();seen.add(c.sha);}
+      if(Boolean(link&&link.includes('rel="next"'))!==(page<pages))return unknown();
+      if(page===pages&&total>0&&d.commits.at(-1)?.sha!==main)return unknown();
+     }
+     if(seen.size!==total)return unknown();
+     const result=normalizeComparison({...input,response:data,filesComplete:Array.isArray(data.files)&&data.files.length<300});
+     // Compare API caps files at 300; use complete immutable trees for net changed paths.
+     if(result.lineage==='MAIN_AHEAD'&&result.changedFiles===null){
+      try{
+       const readTree=async revision=>{
+        const {data:c}=await reader.get(repository,'git/commits/'+revision);
+        if(c.sha!==revision||!sha(c.tree?.sha))throw Error('COMMIT_PIN');
+        const {data:t}=await reader.get(repository,'git/trees/'+c.tree.sha,{recursive:1});
+        if(t.sha!==c.tree.sha||t.truncated!==false||!Array.isArray(t.tree)||t.tree.length>100000)throw Error('TREE_INCOMPLETE');
+        const entries=new Map();
+        for(const e of t.tree){
+         if(typeof e.path!=='string'||!e.path||entries.has(e.path)||!sha(e.sha)||!['blob','tree','commit'].includes(e.type)||typeof e.mode!=='string')throw Error('TREE_ENTRY');
+         entries.set(e.path,e);
+        }
+        return new Map([...entries].filter(([,e])=>e.type!=='tree').map(([p,e])=>[p,e.type+':'+e.mode+':'+e.sha]));
+       };
+       const before=await readTree(installed),after=await readTree(main);
+       result.changedFiles=[...new Set([...before.keys(),...after.keys()])].filter(p=>before.get(p)!==after.get(p)).sort();
+      }catch{/* Preserve verified lineage and count; file list remains unknown. */}
+     }
+     return result;
     }catch{return unknown();}
    })());
    results[component]=await cache.get(key);
