@@ -354,6 +354,10 @@ export function readIndependentWriterSummary({fileSystem=fs}={}){
  if(!read.ok)return null;
  try{const w=JSON.parse(read.bytes.toString('utf8'));return projectIndependentWriterSummary({writer:{at:w.at,source:w.source},w01:w.inflation30});}catch{return null;}
 }
+export function projectIndependentGmailAccounting(value){
+ const bounded=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max?v:null;
+ return {providerCalls:bounded(value?.providerCalls,2),githubCliAttempts:bounded(value?.githubCliAttempts,4)};
+}
 export async function executeIndependentJob(issue,{executeA,executeB}={}){
  const grade=independentExecutionRoute(issue);
  if(!grade)return {status:'BLOCKED',code:'UNREGISTERED_OPERATION'};
@@ -363,6 +367,8 @@ export async function executeIndependentJob(issue,{executeA,executeB}={}){
  const port=grade==='A'?executeA:executeB;
  if(typeof port!=='function')return {status:'BLOCKED',code:'EXECUTOR_NOT_INSTALLED',grade};
  const raw=await port(issue),result=raw?.report??raw;
+ let gmailAccounting=null;
+ try{if(grade==='A'&&result?.schema==='ZGMINI_PC_RESULT_V1'&&result.operation==='gmail-profile-readonly'&&JSON.parse(issue.body).operation===result.operation)gmailAccounting=projectIndependentGmailAccounting(result);}catch{}
  let writerSummary=null;
  try{if(grade==='A'&&result?.schema==='ZGMINI_PC_RESULT_V1'&&result.operation==='writer-publication-evidence-readonly'&&JSON.parse(issue.body).operation===result.operation)writerSummary=projectIndependentWriterSummary(result.result);}catch{}
  // Preserve only the already public, format-checked Engine execution identity.
@@ -371,6 +377,7 @@ export async function executeIndependentJob(issue,{executeA,executeB}={}){
  return {status:result?.status??'UNKNOWN',code:result?.code??'RESULT_UNVERIFIED',grade,
   ...(executionSha?{actualExecutionSha:executionSha}:{}),
   ...(writerSummary?{writerSummary}:{}),
+  ...(gmailAccounting?{gmailAccounting}:{}),
   ...(grade==='A'&&result?.result?{operationEvidence:
    result.result?.returnContract?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'?
     normalizeTechnicalEnvelope(result.result):projectTechnicalEvidence(result.result)}:{}),
@@ -386,7 +393,7 @@ export function verifyIndependentPreflight(check){
   return {ok:false,result:{status:'BLOCKED',code}};
  }
 }
-const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,...INDEPENDENT_PREFLIGHT_CODES,...independentResearchResultCodes,'RESEARCH_COMPLETED','RESEARCH_RUNNING','RESEARCH_RESOURCE_WAIT','RESEARCH_REQUEST_INVALID','RESEARCH_PREPARATION_FAILED','RESEARCH_FUNCTION_FAILED','RESEARCH_RESULT_CHECK_FAILED','RESEARCH_OUTCOME_UNVERIFIED','CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
+const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,...INDEPENDENT_PREFLIGHT_CODES,...independentResearchResultCodes,'RESEARCH_COMPLETED','RESEARCH_RUNNING','RESEARCH_RESOURCE_WAIT','RESEARCH_REQUEST_INVALID','RESEARCH_PREPARATION_FAILED','RESEARCH_FUNCTION_FAILED','RESEARCH_RESULT_CHECK_FAILED','RESEARCH_OUTCOME_UNVERIFIED','CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED','GMAIL_READ_COMPLETED','GMAIL_READ_FAILED','GMAIL_RESPONSE_INVALID','GMAIL_PRIVATE_DELIVERY_UNVERIFIED','GMAIL_RUNTIME_MANIFEST_UNVERIFIED','GMAIL_EXECUTION_UNVERIFIED']);
 // Fixed public projection: no paths, raw messages, arbitrary hostnames or raw
  // results. The original issue and independent receipt must already be bound.
 const DIAGNOSTIC_OPERATIONS=new Set(['core-status','provider-activity-runtime-readonly','company-universe-sources-readonly','consumption-r5-d1-api-readback-readonly']);
@@ -669,6 +676,7 @@ export function independentPublicReceipt(receipt){
   (Object.keys(diagnostics).length?'\n\nMAINTENANCE_DIAGNOSTICS: '+JSON.stringify(diagnostics):'')+
   (requestId?'\n\nREQUEST_ID: '+requestId+'\n상세 결과: [JSON]('+resultBase+'.json) · [TXT]('+resultBase+'.txt)\n결과 파일이 아직 없으면 원본 요청의 Maintenance 결과 댓글을 확인합니다. 실행 효과를 재요청하지 않습니다.':'')+
   (receipt.grade==='A'&&status==='PASS'&&typeof receipt.actualExecutionSha==='string'&&/^[a-f0-9]{40}$/.test(receipt.actualExecutionSha)?'; actualExecutionSha='+receipt.actualExecutionSha:'')+
+  (receipt.grade==='A'&&receipt.gmailAccounting?'\n\nGMAIL_ACCOUNTING: '+JSON.stringify(projectIndependentGmailAccounting(receipt.gmailAccounting)):'')+
   (writerSummary?'\n\nWRITER_CALCULATION_DIAGNOSTICS: '+JSON.stringify(writerSummary):'')+
   (receipt.operationEvidence?'\n\nOPERATION_EVIDENCE: '+JSON.stringify(normalizeTechnicalEnvelope(receipt.operationEvidence)):'')+
   (receipt.operationEvidenceDelivery?'\n\nOPERATION_EVIDENCE_DELIVERY: '+JSON.stringify(projectTechnicalEvidence(receipt.operationEvidenceDelivery).value):'')+
@@ -1098,6 +1106,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     ...(result.researchSummary?{researchSummary:projectIndependentResearchReceipt(result.researchSummary)}:{}),
     ...(result.operationEvidence?{operationEvidenceRef:retainIndependentOperationEvidence(issue.number,result.operationEvidence,receipts)}:{}),
    ...(result.writerSummary?{writerSummary:result.writerSummary}:{}),
+   ...(grade==='A'&&result.gmailAccounting?{gmailAccounting:projectIndependentGmailAccounting(result.gmailAccounting)}:{}),
     ...(grade==='B'?{maintenanceRequestId:JSON.parse(issue.body).requestId,
      maintenanceDiagnostics:projectIndependentMaintenanceDiagnostics(result.maintenanceDiagnostics)}:{}),
     resumeAllowed:result.status==='QUEUED'&&['MAINTENANCE_INSTALL_IN_PROGRESS','ALL_EXECUTION_SLOTS_BUSY','INDEPENDENT_MAINTENANCE_PENDING','RESEARCH_RUNNING','RESEARCH_RESOURCE_WAIT'].includes(result.code)};
