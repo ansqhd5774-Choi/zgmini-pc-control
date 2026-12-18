@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {inspectPublicReadback as inspect} from '../controller/public-readback-adapter.mjs';
 function fixture(id='score') {
  const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PUBLIC_READBACK_SPEC_V1',version:1,target:'consumption',fields:[{id,operator:'equal',required:true}]}));
- const approvedSource={sourceSha:'a'.repeat(40),path:'controller/specs/public-readback/consumption-v1.json',specSha256:createHash('sha256').update(bytes).digest('hex')};
+ const approvedSource={sourceSha:'a'.repeat(40),path:'specs/data/public-readback/consumption-v1.json',specSha256:createHash('sha256').update(bytes).digest('hex')};
  const body=JSON.stringify({status:'SUCCESS',asOfDate:'2026-12-17',domains:[{id:'consumption',score:42,secret:'PRIVATE_SECRET'}]});
  const calls=[];
  return {calls,args:{request:{...approvedSource,target:'consumption'},approvedSource,
