@@ -138,6 +138,32 @@ export function verifySharedOpsAuthBeforeImport(installed,io=fs){
   return true;
  }catch{return false;}
 }
+// Load only from the installed owner process and a stable pinned generation.
+export async function loadProtectedSharedOpsAuth(){
+ try{
+  if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)return null;
+  const entry=path.join(home,'runner-watchdog.mjs'),manifest=path.join(home,'INSTALL.json');
+  if(import.meta.url!==pathToFileURL(entry).href)return null;
+  const stable=(file,max)=>{
+   if(!directWindowsDirectoryChain(path.dirname(file),fs))throw Error('SHARED_AUTH_PATH');
+   const a=fs.lstatSync(file);
+   if(!a.isFile()||a.isSymbolicLink()||a.nlink!==1||a.size<1||a.size>max)throw Error('SHARED_AUTH_FILE');
+   const bytes=fs.readFileSync(file),z=fs.lstatSync(file);
+   if(!directWindowsDirectoryChain(path.dirname(file),fs)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||bytes.length!==a.size||['size','mtimeMs','ctimeMs','ino','dev'].some(k=>a[k]!==z[k]))throw Error('SHARED_AUTH_DRIFT');
+   return bytes;
+  };
+  const bytes=stable(manifest,131072),installed=JSON.parse(bytes);
+  const verified=()=>stable(manifest,131072).equals(bytes)&&sha(stable(entry,4194304))===installed.sha256&&verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)&&verifySharedOpsAuthBeforeImport(installed);
+  if(!verified())return null;
+  const owner=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
+  if(owner.pid!==process.pid||typeof owner.nonce!=='string'||!owner.nonce)return null;
+  const module=await import(pathToFileURL(path.join(control,'tools/shared-ops-approved-source-readers.mjs')).href);
+  if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function')return null;
+  const current=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
+  if(current.pid!==owner.pid||current.nonce!==owner.nonce)return null;
+  return module;
+ }catch{return null;}
+}
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 // Current installation bytes are not proof of a live process or an approved
 // Git source. The protected owner must supply independent provenance.
