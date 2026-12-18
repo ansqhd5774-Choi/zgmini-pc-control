@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {projectOfficialInstallationResult as project} from '../tools/shared-ops-official-results.mjs';
+const at='2026-11-30T10:12:13.039Z',sha='a'.repeat(40);
+const envelope={authenticated:true,publicationAllowed:true,observedAt:at,evidenceSha256:'b'.repeat(64)};
+const maintenance={schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',status:'SUCCEEDED',code:'APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED',lastPass:'PASS',firstFail:'NONE',actualControllerSha:sha,targetControllerSha:sha};
+test('maintenance result is historical field 15 only',()=>{const r=project({...envelope,record:maintenance});assert.deepEqual(Object.keys(r),['15']);assert.equal(r[15].value.installedSha,sha);});
+test('missing original observation or authentication excluded',()=>{for(const x of [{observedAt:null},{authenticated:false},{publicationAllowed:false}])assert.deepEqual(project({...envelope,...x,record:maintenance}),{});});
+test('independent install remains separate scope',()=>{const r=project({...envelope,record:{schema:'ZGMINI_INDEPENDENT_CAS_10_TO_11_RECOVERY_V1',install:{schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',status:'PASS',code:'INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED',sourceSha:sha,at}}});assert.equal(r[15].value.scope,'INDEPENDENT_CAS_INSTALLATION_RESULT');assert.equal(r[5],undefined);});
+test('diagnostic pass does not imply postcheck success',()=>assert.deepEqual(project({...envelope,record:{schema:'ZGMINI_CONTROLLER_POSTCHECK_5259_DIAGNOSTIC_V1',treeVerification:{status:'PASS'},originalRun:{conclusion:'failure'}}}),{}));
