@@ -42,3 +42,18 @@ test('unapproved path rejected',async t=>{const x=fixture(t);await assert.reject
 test('symbolic revision rejected',async t=>{const x=fixture(t);await assert.rejects(x.read({...x.args,sourceSha:'HEAD'}),/INVALID_BLOB_REQUEST/);});
 test('missing approved file rejected',async t=>{const x=fixture(t);await assert.rejects(x.read({...x.args,path:'controller/specs/public-readback/employment-v1.json'}),/INVALID_BLOB_ENTRY/);});
 test('noncommit object rejected',async t=>{const x=fixture(t);await assert.rejects(x.read({...x.args,sourceSha:x.git('rev-parse',x.sourceSha+':'+path)}),/INVALID_SOURCE_TYPE/);});
+
+
+test('inherited Git repository and config overrides ignored',async t=>{
+ const x=fixture(t);
+ const overrides={GIT_DIR:join(x.root,'missing'),GIT_OBJECT_DIRECTORY:join(x.root,'missing-objects'),
+  GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'core.repositoryformatversion',GIT_CONFIG_VALUE_0:'99'};
+ const previous=Object.fromEntries(Object.keys(overrides).map(k=>[k,process.env[k]]));
+ try{
+  Object.assign(process.env,overrides);
+  const read=createPublicReadbackGitReader({gitBinary,repoRoot:x.root});
+  assert.equal((await read(x.args)).toString(),'original');
+ }finally{
+  for(const [k,v] of Object.entries(previous))if(v===undefined)delete process.env[k];else process.env[k]=v;
+ }
+});
