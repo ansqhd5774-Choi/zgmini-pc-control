@@ -44,3 +44,17 @@ export function createSharedOpsPublisher({transport,serialize,collect}={}){
   return {status:'PUBLISHED',writes:1,hash:s.hash};
  });}});
 }
+
+// Connect the existing collector and publisher without changing their contracts.
+export function createCollectedSharedOpsPublisher({transport,serialize,collector,clock=()=>new Date().toISOString(),maxAgeMs,previous=null}={}){
+ if(typeof collector?.collect!=='function'||typeof clock!=='function'||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)throw Error('COLLECTOR_CONTRACT');
+ if(previous)validate(previous);
+ let retained=previous;
+ return createSharedOpsPublisher({transport,serialize,collect:async({published})=>{
+  const prior=published&&retained?.hash===published.hash?retained:null;
+  const snapshot=await collector.collect({now:clock(),maxAgeMs,previous:prior});
+  validate(snapshot);
+  retained=snapshot;
+  return snapshot;
+ }});
+}

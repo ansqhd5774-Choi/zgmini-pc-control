@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildSnapshot} from '../tools/shared-ops-snapshot.mjs';
-import {createSharedOpsPublisher} from '../tools/shared-ops-publisher.mjs';
+import {createSharedOpsPublisher,createCollectedSharedOpsPublisher} from '../tools/shared-ops-publisher.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',now='2026-12-19T00:00:00.000Z';
 const initial='prefix\n<!-- shared-ops-snapshot:start -->\n31. 공통 운영 원장 및 검증 증거 경로 — UNKNOWN\n<!-- shared-ops-snapshot:end -->\nsuffix';
 const snapshot=(at=now,value='x')=>buildSnapshot({now:at,maxAgeMs:60000,observations:{1:{verified:true,observedAt:at,source:'test',value}}});
@@ -20,3 +20,17 @@ test('readback mismatch',async()=>{const f=fixture({badReadback:true});await ass
 test('invalid markers',async()=>{const f=fixture({body:'no markers'});await assert.rejects(f.publisher.publish(),/MANAGED_REGION/);assert.equal(f.writes(),0);});
 test('invalid hash',async()=>{const f=fixture({s:{...snapshot(),hash:'a'.repeat(64)}});await assert.rejects(f.publisher.publish(),/HASH_MISMATCH/);assert.equal(f.writes(),0);});
 test('markup escaped',async()=>{const f=fixture({s:snapshot(now,'<!-- @user -->')});await f.publisher.publish();assert.ok(!f.body().includes('<!-- @user -->'));});
+
+test('collector connection publishes once and preserves stale data on failure',async()=>{
+ let body=initial,writes=0,at=now,available=true;
+ const transport={read:async()=>({repository:repo,issue:8074,state:'open',body}),updateBody:async x=>{body=x.body;writes++;}};
+ const collector={collect:async({now,maxAgeMs,previous})=>buildSnapshot({now,maxAgeMs,previous,observations:available?{1:{verified:true,observedAt:now,source:'test',value:'x'}}:{}})};
+ const publisher=createCollectedSharedOpsPublisher({transport,serialize:async(key,fn)=>{assert.equal(key,'shared-ops-8074');return fn();},collector,clock:()=>at,maxAgeMs:60000});
+ assert.equal((await publisher.publish()).status,'PUBLISHED');
+ at='2026-12-19T00:00:01.000Z';
+ assert.equal((await publisher.publish()).status,'UNCHANGED');
+ available=false;at='2026-12-19T00:00:02.000Z';
+ assert.equal((await publisher.publish()).status,'PUBLISHED');
+ assert.equal(writes,2);assert.match(body,/1\. 저장소 목록 및 접근 경로 — STALE/);
+ assert.ok(body.startsWith('prefix')&&body.endsWith('suffix'));
+});
