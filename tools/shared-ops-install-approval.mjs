@@ -29,3 +29,43 @@ return function validateInstallApproval(a){
  return a;
 }
 }
+
+export const legacyIndependentCasFiles=Object.freeze([
+ 'tools/independent-cas-bundle-verifier.mjs',
+ 'tools/independent-cas-contract.mjs',
+ 'tools/independent-cas-installed-bytes.mjs',
+ 'tools/independent-cas-projection.mjs',
+ 'tools/independent-cas-watchdog-runtime.mjs',
+ 'tools/independent-cas-intake.mjs',
+ 'tools/independent-cas-watchdog-adapter.mjs',
+ 'tools/independent-cas-receipt-store.mjs',
+ 'tools/independent-cas-local-observation.mjs',
+ 'tools/independent-cas-readonly-dispatch.mjs'
+]);
+export const priorWriterCasFiles=Object.freeze([
+ ...legacyIndependentCasFiles,'tools/independent-controller-b-observation.mjs'
+]);
+// V1 refresh receipts describe the historical 16-file installed generation.
+export const currentWriterCasFiles=Object.freeze([
+ ...priorWriterCasFiles,
+ 'tools/independent-cas-writer-observation.mjs',
+ 'tools/independent-writer/writer-install-preimage-readonly.mjs',
+ 'tools/independent-writer/pc-source-readonly.mjs',
+ 'tools/independent-writer/fixed-readonly-bytes.mjs',
+ 'tools/independent-writer/preimage-manifest-contract.mjs'
+]);
+
+export const sharedOpsAuthFiles=Object.freeze(['tools/shared-ops-watchdog-health.mjs','tools/shared-ops-install-approval.mjs','tools/shared-ops-approved-source.mjs','tools/shared-ops-approved-source-readers.mjs']);
+export function createInstallApprovalContract({need,independentControllerEnabled,independentCasFiles,validIndependentRuntimeManifestPins}){
+ const legacyInstallSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','tools/independent-cas-remote-refresh-contract.mjs','watchdog-b/guardian-rotate.vbs',
+ 'tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs',
+ 'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml']);
+const installSourceFiles=Object.freeze([...legacyInstallSourceFiles,...sharedOpsAuthFiles]);
+
+
+ const validateInstallApproval=a=>{
+ const expected=sharedOpsAuthFiles.some(p=>Object.hasOwn(a?.files??{},p))?installSourceFiles:legacyInstallSourceFiles;
+ return createInstallApprovalValidator({need,independentControllerEnabled,independentCasFiles,priorWriterCasFiles,currentWriterCasFiles,legacyIndependentCasFiles,installSourceFiles:expected,validIndependentRuntimeManifestPins})(a);
+ };
+ return Object.freeze({validateInstallApproval,installSourceFiles,legacyInstallSourceFiles});
+}
