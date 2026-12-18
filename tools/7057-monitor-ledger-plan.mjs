@@ -20,3 +20,21 @@ export function planMonitorLedgerAppend({bytes,expectedSha256,blobSha,record,ver
  if(next.length>1048576)return fail('LEDGER_LIMIT');
  return {status:'PLANNED',expectedBlobSha:blobSha,bytes:next,sha256:digest(next)};
 }
+
+ // Read-only projection of V2 receipts; verifier must be independently trusted.
+export function readVerifiedMonitorLedger({bytes,expectedSha256,verifyReceipt}={}){
+ const invalid={complete:false,durableVerified:false,keys:[]};
+ if(!Buffer.isBuffer(bytes)||bytes.length>1048576||digest(bytes)!==expectedSha256||typeof verifyReceipt!=='function')return invalid;
+ try{
+  const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  if(data?.schema!=='ZGMINI_CLINE_MONITOR_LEDGER_V2'||!Array.isArray(data.records))return invalid;
+  const prefixes=new Set(),receipts=new Set(),keys=[];
+  for(const record of data.records){
+   if(!validRecord(record)||verifyReceipt(record)!==true)return invalid;
+   const prefix=record.key.slice(0,record.key.lastIndexOf('/'));
+   if(prefixes.has(prefix)||receipts.has(record.receiptId))return invalid;
+   prefixes.add(prefix);receipts.add(record.receiptId);keys.push(record.key);
+  }
+  return {complete:true,durableVerified:true,keys};
+ }catch{return invalid;}
+}
