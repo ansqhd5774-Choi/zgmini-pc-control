@@ -138,3 +138,15 @@ test('Gmail native deadlines leave independent termination and receipt margins',
  assert.match(s,/timeout_ms<=120000/);
  assert.match(s,/grace=time.monotonic\(\)\+15/);
 });
+
+test('180-second light allowance is restricted to exact new Gmail operation',()=>{
+ const next=JSON.parse(read('config/operations.json')),previous=structuredClone(next);
+ delete previous.operations['gmail-profile-readonly'];
+ assert.equal(validateControllerConfigTransition(previous,next),true);
+ for(const timeoutSeconds of [91,179,181,240]){
+  const bad=structuredClone(next);bad.operations['gmail-profile-readonly'].timeoutSeconds=timeoutSeconds;
+  assert.throws(()=>validateControllerConfigTransition(previous,bad),/CONTROLLER_NEW_OPERATION_NOT_READONLY_A/);
+ }
+ const other=structuredClone(previous);other.operations['other-readonly']={grade:'A',resource:'light',timeoutSeconds:180};
+ assert.throws(()=>validateControllerConfigTransition(previous,other),/CONTROLLER_NEW_OPERATION_NOT_READONLY_A/);
+});
