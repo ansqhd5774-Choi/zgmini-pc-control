@@ -80,3 +80,22 @@ test('descriptor size mismatch',()=>{const b=descriptorZip(false,false);b.writeU
 test('MSIX exact content types name',()=>assert.equal(readRuntimeZip(zip([{path:'[Content_Types].xml'}]),{msix:true})[0].path,'[Content_Types].xml'));
 test('runtime content types name rejected',()=>assert.throws(()=>readRuntimeZip(zip([{path:'[Content_Types].xml'}])),/RUNTIME_PATH/));
 test('MSIX arbitrary bracket name rejected',()=>assert.throws(()=>readRuntimeZip(zip([{path:'[other].xml'}]),{msix:true}),/RUNTIME_PATH/));
+
+function emptyDescriptorZip({gap=0,reverse=false}={}){
+ const b=zip([{path:'templates/template.py',data:'',method:8,flags:8},{path:'next'}]);
+ const p=b.readUInt32LE(b.length-6),firstSize=46+Buffer.byteLength('templates/template.py');
+ const c1=Buffer.from(b.subarray(p,p+firstSize)),c2=Buffer.from(b.subarray(p+firstSize,b.length-22));
+ const next=c2.readUInt32LE(42),l=Buffer.from(b.subarray(0,next)),e=Buffer.from(b.subarray(b.length-22));
+ assert.equal(l.readUInt32LE(18),2);assert.equal(l.readUInt32LE(22),0);
+ l.fill(0,14,26);
+ const d=Buffer.from('504b07080000000002000000000000000000000000000000','hex');
+ c2.writeUInt32LE(next+d.length+gap,42);e.writeUInt32LE(p+d.length+gap,16);
+ return Buffer.concat([l,d,Buffer.alloc(gap),b.subarray(next,p),...(reverse?[c2,c1]:[c1,c2]),e]);
+}
+test('MSIX observed empty deflate descriptor resolves to exact 24 byte boundary',()=>{
+ const a=readRuntimeZip(emptyDescriptorZip(),{msix:true});assert.equal(a[0].bytes.length,0);assert.equal(a[1].bytes.toString(),'abc');
+});
+test('descriptor trailing gap rejected',()=>assert.throws(()=>readRuntimeZip(emptyDescriptorZip({gap:1})),/ZIP_DESCRIPTOR/));
+test('descriptor physical boundary independent of central ordering',()=>{
+ const a=readRuntimeZip(emptyDescriptorZip({reverse:true}));assert.equal(a[0].path,'next');assert.equal(a[1].bytes.length,0);
+});
