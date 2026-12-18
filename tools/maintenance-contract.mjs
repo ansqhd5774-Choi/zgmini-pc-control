@@ -778,7 +778,8 @@ export function validateControllerConfigTransition(previous,next,{resourceProfil
       &&Object.keys(definition).sort().join(',')==='grade,resource,timeoutSeconds'
       &&definition.grade==='A'&&definition.resource==='light'
       &&Number.isSafeInteger(definition.timeoutSeconds)
-      &&definition.timeoutSeconds>=1&&definition.timeoutSeconds<=90;
+      &&definition.timeoutSeconds>=1&&(definition.timeoutSeconds<=90||
+        (name==='gmail-profile-readonly'&&definition.timeoutSeconds===180));
     const heavyShape=object(definition)
       &&Object.keys(definition).sort().join(',')==='grade,minimumFreeMiB,resource,timeoutSeconds'
       &&definition.grade==='A'&&definition.resource==='heavy'
