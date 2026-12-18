@@ -4,7 +4,6 @@ import path from 'node:path';
 import {attestOwnerPcJobEvent,validateRequest} from './common.mjs';
 import {bindPublicReadbackScope,PUBLIC_READBACK_OPERATION} from './public-readback-request-contract.mjs';
 import {validatePublicReadbackSpec} from './public-readback-spec.mjs';
-import {inspectFixedMarketPublicReadback} from './public-readback-adapter.mjs';
 const denied=()=>({status:'STATE_UNKNOWN',code:'PUBLIC_READBACK_STAGE_UNVERIFIED',providerCalls:0,d1Writes:0,operationalWrites:0});
 const repo='ansqhd5774-Choi/zgmini-pc-control';
 export async function stagePublicReadback({event,env,policy,fetchImpl=fetch}={}){
@@ -14,6 +13,7 @@ export async function stagePublicReadback({event,env,policy,fetchImpl=fetch}={})
   if(event.issue.state!=='open'||event.issue.title!=='pc-job'||event.issue.body!==JSON.stringify(request)||policy.mutationsEnabled!==false||policy.maxAutomaticRetries!==0)return null;
   if(request.operation!==PUBLIC_READBACK_OPERATION||policy.operations[request.operation]?.grade!=='A')return null;
   const scope=bindPublicReadbackScope(request,env.GITHUB_SHA);
+  const identity=stageIdentity(env,event.issue.number);
   if(!scope||typeof env.GITHUB_TOKEN!=='string'||env.GITHUB_TOKEN.length<20)return null;
   const get=async(url,limit)=>{
   const response=await fetchImpl(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(10000),
@@ -46,7 +46,7 @@ export async function stagePublicReadback({event,env,policy,fetchImpl=fetch}={})
   if(bytes.toString('base64')!==encoded||data.size!==bytes.length||entry.size!==bytes.length||createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')!==entry.sha)return null;
   const checked=validatePublicReadbackSpec(bytes,scope.specSha256);
   if(!checked.ok||checked.spec.target!==scope.target)return null;
-  return {schema:'ZGMINI_PUBLIC_READBACK_STAGE_V1',requestId:request.requestId,scope,base64:encoded};
+  return {schema:'ZGMINI_PUBLIC_READBACK_STAGE_V2',requestId:request.requestId,...identity,scope,base64:encoded};
  }catch{return null;}
 }
 // Only call with a stage obtained through the protected Controller context.
@@ -54,13 +54,14 @@ export async function stagePublicReadback({event,env,policy,fetchImpl=fetch}={})
 export async function inspectStagedPublicReadback({request,eventSha,stage,dataRoot}={}){
  try{
   const scope=bindPublicReadbackScope(request,eventSha);
-  if(!scope||stage?.schema!=='ZGMINI_PUBLIC_READBACK_STAGE_V1'||stage.requestId!==request.requestId||
+  if(!scope||stage?.schema!=='ZGMINI_PUBLIC_READBACK_STAGE_V2'||stage.requestId!==request.requestId||
    !stage.scope||Object.keys(scope).some(k=>scope[k]!==stage.scope[k])||
    typeof stage.base64!=='string'||stage.base64.length>21848)return denied();
   const bytes=Buffer.from(stage.base64,'base64');
   if(bytes.toString('base64')!==stage.base64)return denied();
   const checked=validatePublicReadbackSpec(bytes,scope.specSha256);
   if(!checked.ok||checked.spec.target!==scope.target)return denied();
+  const {inspectFixedMarketPublicReadback}=await import('./public-readback-adapter.mjs');
   return await inspectFixedMarketPublicReadback({dataRoot,request:scope,approvedSource:scope,
    readApprovedBlob:async({sourceSha,path,maxBytes})=>{
     if(sourceSha!==scope.sourceSha||path!==scope.path||bytes.length>maxBytes)throw Error('SCOPE_MISMATCH');
@@ -69,13 +70,66 @@ export async function inspectStagedPublicReadback({request,eventSha,stage,dataRo
  }catch{return denied();}
 }
 
-export function publicReadbackStageFile(env){
- const run=String(env.GITHUB_RUN_ID??''),attempt=String(env.GITHUB_RUN_ATTEMPT??'1');
- if(!/^\d{1,18}$/.test(run)||!/^[1-9]\d{0,4}$/.test(attempt)||typeof env.RUNNER_TEMP!=='string'||!path.isAbsolute(env.RUNNER_TEMP))throw Error('PUBLIC_READBACK_STAGE_UNVERIFIED');
- return path.join(env.RUNNER_TEMP,'zgmini-public-readback-'+run+'-'+attempt+'.json');
+const stop=()=>{throw Object.assign(Error('PUBLIC_READBACK_STAGE_UNVERIFIED'),{code:'PUBLIC_READBACK_STAGE_UNVERIFIED'});};
+function stageIdentity(env,issueNumber){
+ const runId=env?.GITHUB_RUN_ID,attempt=env?.GITHUB_RUN_ATTEMPT;
+ if(typeof runId!=='string'||!/^[1-9]\d{0,17}$/.test(runId)||typeof attempt!=='string'||!/^[1-9]\d{0,4}$/.test(attempt)||!Number.isSafeInteger(issueNumber)||issueNumber<1)stop();
+ return {issueNumber,runId,attempt};
 }
-export function readPublicReadbackStage(env){
- const file=publicReadbackStageFile(env),stat=fs.lstatSync(file);
- if(!stat.isFile()||stat.isSymbolicLink()||stat.size>32768)throw Error('PUBLIC_READBACK_STAGE_UNVERIFIED');
- return JSON.parse(fs.readFileSync(file,'utf8'));
+function stageDirectory(env){
+ const dir=env?.RUNNER_TEMP;
+ if(typeof dir!=='string'||!path.isAbsolute(dir)||path.normalize(dir)!==dir||dir.startsWith('\\\\')||dir===path.parse(dir).root)stop();
+ const stat=fs.lstatSync(dir);
+ if(!stat.isDirectory()||stat.isSymbolicLink()||path.relative(fs.realpathSync(dir),dir)!=='')stop();
+ return dir;
+}
+export function publicReadbackStageFile(env,issueNumber){
+ const {runId,attempt}=stageIdentity(env,issueNumber);
+ return path.join(stageDirectory(env),'zgmini-public-readback-'+issueNumber+'-'+runId+'-'+attempt+'.json');
+}
+function exactKeys(value,keys){
+ return value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
+}
+function verifyStage(stage,{env,issueNumber,request}){
+ const identity=stageIdentity(env,issueNumber),scope=bindPublicReadbackScope(request,env.GITHUB_SHA);
+ if(!scope||!exactKeys(stage,['schema','requestId','issueNumber','runId','attempt','scope','base64'])||
+ stage.schema!=='ZGMINI_PUBLIC_READBACK_STAGE_V2'||stage.requestId!==request.requestId||
+ Object.keys(identity).some(k=>identity[k]!==stage[k])||!exactKeys(stage.scope,Object.keys(scope))||
+ Object.keys(scope).some(k=>scope[k]!==stage.scope[k])||typeof stage.base64!=='string'||stage.base64.length>21848)stop();
+ const bytes=Buffer.from(stage.base64,'base64');
+ if(bytes.toString('base64')!==stage.base64)stop();
+ const checked=validatePublicReadbackSpec(bytes,scope.specSha256);
+ if(!checked.ok||checked.spec.target!==scope.target)stop();
+ return stage;
+}
+export function writePublicReadbackStage({env,issueNumber,request,stage}){
+ try{
+  verifyStage(stage,{env,issueNumber,request});
+  fs.writeFileSync(publicReadbackStageFile(env,issueNumber),JSON.stringify(stage),{flag:'wx',mode:0o600});
+ }catch{stop();}
+}
+export function readPublicReadbackStage({env,issueNumber,request}){
+ try{
+  const file=publicReadbackStageFile(env,issueNumber),before=fs.lstatSync(file);
+  const valid=s=>s.isFile()&&!s.isSymbolicLink()&&s.nlink===1&&s.size>0&&s.size<=32768;
+  if(!valid(before))stop();
+  const fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0));
+  let stage;
+  try{
+   const opened=fs.fstatSync(fd);
+   if(!valid(opened)||opened.dev!==before.dev||opened.ino!==before.ino||opened.size!==before.size)stop();
+   const bytes=Buffer.alloc(opened.size+1),count=fs.readSync(fd,bytes,0,bytes.length,0),after=fs.fstatSync(fd);
+   if(count!==opened.size||!valid(after)||after.size!==opened.size||after.mtimeMs!==opened.mtimeMs||after.ctimeMs!==opened.ctimeMs)stop();
+   const raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(0,count));
+   stage=JSON.parse(raw);
+   if(JSON.stringify(stage)!==raw)stop();
+   verifyStage(stage,{env,issueNumber,request});
+   const current=fs.lstatSync(file);
+   if(!valid(current)||current.dev!==opened.dev||current.ino!==opened.ino||current.size!==opened.size||current.mtimeMs!==opened.mtimeMs||current.ctimeMs!==opened.ctimeMs)stop();
+  }finally{fs.closeSync(fd);}
+  // Exclusive claim persists for this run; never remove it or retry automatically.
+  fs.writeFileSync(file+'.consumed','CONSUMED',{flag:'wx',mode:0o600});
+  fs.unlinkSync(file);
+  return stage;
+ }catch{stop();}
 }
