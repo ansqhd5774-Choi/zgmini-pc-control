@@ -7,7 +7,7 @@ for(const [op,args] of cases)test('valid '+op,()=>assert.deepEqual(validateGmail
 for(const [name,input] of [
  ['write',req('message.send')],['prototype',req('__proto__')],['extra arg',req('profile.get',{command:'x'})],['missing id',req('message.get')],['bad id',req('message.get',{message_id:'../x'})],['bad format',req('thread.get',{thread_id:'T1',format:'raw'})],['bad count',req('message.search',{max_results:501})],['bad boolean',req('message.search',{include_spam_trash:'true'})],['bad query',req('message.search',{query:'x'.repeat(4097)})]
 ])test('reject '+name,()=>assert.throws(()=>validateGmailReadRequest(input),/GMAIL_/));
-const response=r=>({...r,outcome:'SUCCEEDED',result:{secret:'PRIVATE_TEST'}});
+const response=r=>(({args,...r})=>({...r,accounting:{oauthHttpAttempts:1,gmailHttpAttempts:1},outcome:'SUCCEEDED',result:{secret:'PRIVATE_TEST'}}))(r);
 test('private delivery and public projection',async()=>{
  let calls=0;
  const execute=createGmailReadAdapter({executeBridge:async r=>response(r),deliverPrivate:async r=>{calls++;assert.equal(r.result.secret,'PRIVATE_TEST');return {status:'DELIVERED',requestId:r.requestId};}});
@@ -26,3 +26,5 @@ test('bridge failure is redacted',async()=>{
  const execute=createGmailReadAdapter({executeBridge:async()=>{throw Error('PRIVATE_TEST');},deliverPrivate:async()=>assert.fail()});
  assert.deepEqual(await execute(req()),{status:'UNKNOWN',code:'GMAIL_READ_FAILED'});
 });
+
+test('missing or invalid accounting prevents delivery',async()=>{for(const accounting of [undefined,{oauthHttpAttempts:1,gmailHttpAttempts:0},{oauthHttpAttempts:2,gmailHttpAttempts:1}]){const execute=createGmailReadAdapter({executeBridge:async r=>({...response(r),accounting}),deliverPrivate:async()=>assert.fail()});assert.equal((await execute(req())).code,'GMAIL_RESPONSE_INVALID');}});
