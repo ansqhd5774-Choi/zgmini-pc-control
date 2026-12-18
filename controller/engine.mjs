@@ -3,6 +3,7 @@ import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervis
  CORE_STATUS_STAGES} from './operations.mjs';
 import {memoryAdmissionMinimum,waitForMemoryAdmission} from './memory-admission.mjs';
 import {R6_READONLY_STAGES} from './employment-r6-collection-evidence-readonly.mjs';
+import {launchWindowsJob} from './windows-job-launcher.mjs';
 const worker=fileURLToPath(new URL('./worker.mjs',import.meta.url));
 // Installed policy grade A with mutations disabled identifies the fixed A path.
 // A operations may perform bounded, fixed D1/API reads under their own contracts;
@@ -173,7 +174,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
    }
    if(request.operation==='gmail-profile-readonly')Object.assign(report,projectGmailCallAccounting(null));
    preflightOperation='WORKER_START_CLAIM';writeJson(ledger,{payloadSha,report:{...report,status:'STATE_UNKNOWN',code:'WORKER_START_OUTCOME_UNVERIFIED',phase:'WORKER_START',failureOperation:'WORKER_START',nextAction:'RECONCILE_WORKER_START_BEFORE_RETRY'}});
-   preflightOperation='WORKER_EXECUTION';const childResult=await new Promise(resolve=>{
+   preflightOperation='WORKER_EXECUTION';const childResult=request.operation==='gmail-profile-readonly'?await launchWindowsJob({worker,input,output,host,ms,env:gmailWorkerEnvironment(request.operation,{SystemRoot:process.env.SystemRoot,ComSpec:process.env.ComSpec,PATH:path.dirname(process.execPath),TEMP:workspace,TMP:workspace},process.env)}):await new Promise(resolve=>{
    const env=gmailWorkerEnvironment(request.operation,{SystemRoot:process.env.SystemRoot,ComSpec:process.env.ComSpec,PATH:path.dirname(process.execPath),TEMP:workspace,TMP:workspace},process.env);
    if(request.operation==='cline-development-proposal'){
     env.DO_NOT_TRACK='1';
