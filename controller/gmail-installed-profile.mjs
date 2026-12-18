@@ -8,16 +8,21 @@ import {GMAIL_RUNTIME_FILES} from './gmail-runtime-manifest.mjs';
 const root='E:/ZGmini';
 const files=['gmail_api_bridge.mjs','gmail_api_bridge.py','gmail_api_reader.py','gmail_api_client.py','gmail_oauth_runtime.py'];
 const blocked=()=>({status:'BLOCKED',code:'GMAIL_RUNTIME_MANIFEST_UNVERIFIED',operationalWrites:0,d1Writes:0,providerCalls:0});
-export async function runInstalledGmailProfile(request,host){
- const pins=GMAIL_RUNTIME_FILES;
+export function verifyGmailRuntime(host,{runtimeRoot=root,io=fs,pins=GMAIL_RUNTIME_FILES}={}){
  const installed=['gmail-installed-profile.mjs','gmail-runtime-manifest.mjs','gmail-controller-read-operation.mjs','gmail-read-adapter.mjs'];
- if(!installed.every(name=>/^[a-f0-9]{64}$/.test(host?.controllerFiles?.['controller/'+name]??'')))return blocked();
- if(!pins||Object.keys(pins).sort().join(',')!==[...files].sort().join(','))return blocked();
+ if(!installed.every(name=>/^[a-f0-9]{64}$/.test(host?.controllerFiles?.['controller/'+name]??'')))return false;
+ if(!pins||Object.keys(pins).sort().join(',')!==[...files].sort().join(','))return false;
  try{
   for(const name of files){
-   const file=path.resolve(root,name),st=fs.lstatSync(file);
-   if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||path.relative(file,fs.realpathSync.native(file))!==''||!/^[a-f0-9]{64}$/.test(pins[name])||createHash('sha256').update(fs.readFileSync(file)).digest('hex')!==pins[name])return blocked();
+   const file=path.resolve(runtimeRoot,name),st=io.lstatSync(file);
+   if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||path.relative(file,io.realpathSync.native(file))!==''||!/^[a-f0-9]{64}$/.test(pins[name])||createHash('sha256').update(io.readFileSync(file)).digest('hex')!==pins[name])return false;
   }
+  return true;
+ }catch{return false;}
+}
+export async function runInstalledGmailProfile(request,host){
+ if(!verifyGmailRuntime(host))return blocked();
+ try{
   const {createGmailBridge}=await import(pathToFileURL(path.resolve(root,'gmail_api_bridge.mjs')).href);
   const api=(endpoint,options={})=>{
    const args=['api',endpoint,'--method',options.method??'GET'];
