@@ -11,7 +11,7 @@ const modules=['gmail-installed-profile.mjs','gmail-runtime-manifest.mjs','gmail
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const host=()=>({controllerFiles:Object.fromEntries(modules.map(p=>[p,createHash('sha256').update(read(p)).digest('hex')]))});
 function fixture(t){
- const runtimeRoot=fs.mkdtempSync(path.join(os.tmpdir(),'gmail-integrity-'));
+ const runtimeRoot=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'gmail-integrity-')));
  t.after(()=>fs.rmSync(runtimeRoot,{recursive:true,force:true}));
  const pins={};
  for(const name of Object.keys(GMAIL_RUNTIME_FILES)){const bytes=Buffer.from('fixture:'+name);fs.writeFileSync(path.join(runtimeRoot,name),bytes);pins[name]=createHash('sha256').update(bytes).digest('hex');}
