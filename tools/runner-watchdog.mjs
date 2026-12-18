@@ -265,6 +265,31 @@ export function verifyControllerGitHubSource(sourceSha,files,{run=execFileSync}=
   return api('/git/ref/heads/main').object?.sha===main;
  }catch{return false;}
 }
+const maintenanceRuntimeFiles=Object.freeze(['tools/maintenance-contract.mjs','tools/maintenance-apply.mjs','tools/maintenance-agent.mjs','tools/maintenance-lock.mjs','tools/update.mjs','tools/maintenance-ancestry.vbs','tools/source-bundle-register.mjs']);
+export function verifyMaintenanceHandoffSource(installed,record,{run=execFileSync}={}){
+ try{
+  const target=installed?.sourceSha,prior=record?.installedShaBefore;
+  if(!/^[a-f0-9]{40}$/.test(target??'')||!/^[a-f0-9]{40}$/.test(prior??'')||target===prior||record.schema!=='ZGMINI_MAINTENANCE_HANDOFF_RESULT_V1'||record.targetSha!==target||record.status!=='PASS'||record.code!=='STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED')return false;
+  const api=route=>JSON.parse(run(gh,['api','--method','GET','repos/'+repo+route],{encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:8388608}));
+  const identity=api('');if(identity.id!==1442936296||identity.owner?.id!==327938088||identity.full_name!==repo||identity.default_branch!=='main')return false;
+  const main=api('/git/ref/heads/main').object?.sha;
+  if(!/^[a-f0-9]{40}$/.test(main??''))return false;
+  if(main!==target){const c=api('/compare/'+target+'...'+main);if(c.status!=='ahead'||c.merge_base_commit?.sha!==target)return false;}
+  const read=(rel,ref)=>{
+   const x=api('/contents/'+rel+'?ref='+ref);
+   if(x.type!=='file'||x.path!==rel||x.encoding!=='base64'||typeof x.content!=='string'||!Number.isSafeInteger(x.size)||x.size<1||x.size>4194304)throw Error('MAINTENANCE_SOURCE');
+   const raw=Buffer.from(x.content,'base64');
+   if(raw.length!==x.size||createHash('sha1').update('blob '+raw.length).update(Buffer.from([0])).update(raw).digest('hex')!==x.sha)throw Error('MAINTENANCE_BLOB');
+   return raw;
+  };
+  const rel='approvals/maintenance-handoffs/'+target+'.json',raw=read(rel,main),a=JSON.parse(raw);
+  if(a.targetSha!==target||a.installedSha!==prior||!['STOPPED_RECEIVER_IN_PLACE_ONLY','COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE'].includes(a.scope)||!((a.schema==='ZGMINI_MAINTENANCE_HANDOFF_V1'&&a.transition===undefined)||(a.schema==='ZGMINI_MAINTENANCE_HANDOFF_V2'&&a.transition==='SEVEN_TO_SEVEN')))return false;
+  const paths=[...maintenanceRuntimeFiles,'tools/bootstrap-maintenance.mjs','tools/handoff-maintenance.mjs'];
+  if(Object.keys(a.files??{}).length!==paths.length||Object.keys(installed.files??{}).length!==maintenanceRuntimeFiles.length)return false;
+  for(const p of paths){if(!/^[a-f0-9]{64}$/.test(a.files[p]??'')||sha(read(p,target))!==a.files[p]||(maintenanceRuntimeFiles.includes(p)&&installed.files[p]!==a.files[p]))return false;}
+  return read(rel,main).equals(raw)&&api('/git/ref/heads/main').object?.sha===main;
+ }catch{return false;}
+}
 export function createControllerProtectedReadback({verifyProtectedPaths,verifyApprovedControllerSource}={}){
  if(typeof verifyProtectedPaths!=='function'||typeof verifyApprovedControllerSource!=='function')throw Error('CONTROLLER_PROVENANCE_REQUIRED');
  const fixed=(file)=>{
@@ -283,6 +308,25 @@ export function createControllerProtectedReadback({verifyProtectedPaths,verifyAp
   return await verifyProtectedPaths(paths)===acl&&await loadProtectedSharedOpsAuth()?value:null;
  };
  return Object.freeze({
+  async readProtectedGeneration(candidate){
+   try{
+    const id=candidate?.requestId;
+    if(typeof id!=='string'||!/^[a-z0-9][a-z0-9-]{7,79}$/.test(id))return null;
+    const manifest=path.join(maintenance,'MAINTENANCE_INSTALL.json'),ledger=path.join(maintenance,'requests',sha(Buffer.from(id))+'.json');
+    const initial=fixed(manifest),m=JSON.parse(initial);
+    if(m.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||!/^[a-f0-9]{40}$/.test(m.sourceSha??''))return null;
+    const record=path.join(maintenance,'handoff-'+m.sourceSha+'.json');
+    const paths=[manifest,ledger,record,...maintenanceRuntimeFiles.map(p=>path.join(maintenance,p))];
+    return await guard(paths,async()=>{
+     const acl=await verifyProtectedPaths(paths),bytes=paths.map(fixed);
+     if(!/^[a-f0-9]{64}$/.test(acl??'')||!bytes[0].equals(initial)||sha(bytes[1])!==candidate.requestLedgerSha256)return null;
+     const files=Object.fromEntries(maintenanceRuntimeFiles.map((p,i)=>[p,bytes[i+3]]));
+     if(!maintenanceRuntimeFiles.every(p=>sha(files[p])===m.files?.[p])||!verifyMaintenanceHandoffSource(m,JSON.parse(bytes[2])))return null;
+     if(!paths.every((p,i)=>fixed(p).equals(bytes[i]))||await verifyProtectedPaths(paths)!==acl)return null;
+     return {authenticated:true,approvalVerified:true,aclSha256:acl,manifestBytes:bytes[0],ledgerBytes:bytes[1],files};
+    });
+   }catch{return null;}
+  },
   async readControllerReceipt(candidate){
    try{
     if(!Number.isSafeInteger(candidate?.issueNumber)||candidate.issueNumber<1)return null;
