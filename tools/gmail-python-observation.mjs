@@ -39,7 +39,7 @@ export function observationSource(){
 export function validateObservation(value,pin){
  const fields=['schema','path','sha256','version','versionKind','volume','fileId','links'];
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==fields.length||!fields.every(k=>Object.hasOwn(value,k)))return null;
- if(value.schema!==OBSERVATION_SCHEMA||value.path!==PYTHON_PATH||typeof pin!=='string'||!/^[a-f0-9]{64}$/.test(pin)||value.sha256!==pin||value.version!=='3.15.0'||value.versionKind!=='PE_PRODUCT_VERSION'||typeof value.volume!=='string'||!/^[a-f0-9]{8}$/.test(value.volume)||typeof value.fileId!=='string'||!/^[a-f0-9]{16}$/.test(value.fileId)||value.fileId==='0000000000000000'||value.links!==1)return null;
+ if(value.schema!==OBSERVATION_SCHEMA||value.path!==PYTHON_PATH||typeof pin!=='string'||!/^[a-f0-9]{64}$/.test(pin)||value.sha256!==pin||value.version!=='3.15.150'||value.versionKind!=='PE_PRODUCT_VERSION'||typeof value.volume!=='string'||!/^[a-f0-9]{8}$/.test(value.volume)||typeof value.fileId!=='string'||!/^[a-f0-9]{16}$/.test(value.fileId)||value.fileId==='0000000000000000'||value.links!==1)return null;
  return Object.freeze({...value});
 }
 // Read-only, bounded broker. No Host writes, no execution of Python.
