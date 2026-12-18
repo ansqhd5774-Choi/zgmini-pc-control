@@ -133,11 +133,18 @@ try{
   );
  }
 
+ let approvedPublicReadback=null;
+ if(raw.operation==='public-market-spec-readback-readonly'){
+  failureStage='PUBLIC_READBACK_STAGE_IMPORT';
+  need(["controller/public-readback-stage.mjs","controller/public-readback-request-contract.mjs","controller/public-readback-spec.mjs","controller/public-readback-adapter.mjs","controller/public-readback-spec-loader.mjs","controller/public-readback-engine.mjs","controller/public-readback-registry.mjs","controller/consumption-r5-d1-api-readback-readonly.mjs","controller/consumption-r5-d1-api-comparator.mjs"].every(rel=>/^[a-f0-9]{64}$/.test(host.controllerFiles?.[rel]??'')),'PUBLIC_READBACK_STAGE_UNVERIFIED');
+  const {readPublicReadbackStage}=await import('./public-readback-stage.mjs');
+  approvedPublicReadback={eventSha:process.env.GITHUB_SHA,stage:readPublicReadbackStage(process.env)};
+ }
  failureStage='ENGINE_IMPORT';
  importFailureStage='ENGINE_IMPORT';
  const {executeJob}=await import('./engine.mjs');
  failureStage='ENGINE_EXECUTION';
- const result=await executeJob(raw,{root,policy,host,seat,runId,attempt,approvedPreimageScope,approvedDevelopmentScope});
+ const result=await executeJob(raw,{root,policy,host,seat,runId,attempt,approvedPreimageScope,approvedDevelopmentScope,approvedPublicReadback});
  failureStage='RESULT_POINTER_WRITE';
  writeJson(pointer,{...result,issueNumber:event.issue.number});
  failureStage='RESULT_LOG_PROJECTION';
