@@ -68,3 +68,21 @@ test('Engine accounting preserves normal and zero counts',async()=>{const {proje
 test('Engine accounting missing evidence stays unknown',async()=>{const {projectGmailCallAccounting:p}=await import('../controller/engine.mjs');assert.deepEqual(p(null),{providerCalls:null,githubCliAttempts:null});assert.deepEqual(p({providerCalls:1}),{providerCalls:1,githubCliAttempts:null});});
 test('Engine accounting rejects out of range and noninteger counts',async()=>{const {projectGmailCallAccounting:p}=await import('../controller/engine.mjs');for(const [providerCalls,githubCliAttempts] of [[3,5],[-1,-1],[1.5,2.5],['2','4']])assert.deepEqual(p({providerCalls,githubCliAttempts}),{providerCalls:null,githubCliAttempts:null});});
 test('Watchdog receipt publishes only bounded Gmail accounting',async()=>{const {projectIndependentGmailAccounting:p,independentPublicReceipt}=await import('../tools/independent-cas-watchdog-runtime.mjs');assert.deepEqual(p({providerCalls:2,githubCliAttempts:4,secret:'PRIVATE_TEST'}),{providerCalls:2,githubCliAttempts:4});assert.deepEqual(p({providerCalls:3}),{providerCalls:null,githubCliAttempts:null});const receipt={grade:'A',issueNumber:1,status:'PASS',code:'GMAIL_READ_COMPLETED',gmailAccounting:{providerCalls:2,githubCliAttempts:4,secret:'PRIVATE_TEST'}};const body=independentPublicReceipt(receipt);assert.ok(body.includes('GMAIL_ACCOUNTING: {"providerCalls":2,"githubCliAttempts":4}'));assert.ok(!body.includes('PRIVATE_TEST'));assert.ok(!independentPublicReceipt({...receipt,grade:'B'}).includes('GMAIL_ACCOUNTING:'));});
+
+test('native containment receipt accepts normal and verified forced termination',async()=>{
+ const {validateWindowsJobReceipt:v}=await import('../controller/windows-job-launcher.mjs');
+ const receipt={schema:'ZGMINI_WINDOWS_JOB_V1',terminationVerified:true,timedOut:false,exitCode:0,activeProcesses:0};
+ assert.equal(v(receipt,0,null),true);
+ assert.equal(v({...receipt,timedOut:true,exitCode:1},0,null),true);
+});
+test('native containment receipt rejects malformed or unverified evidence',async()=>{
+ const {validateWindowsJobReceipt:v}=await import('../controller/windows-job-launcher.mjs');
+ const r={schema:'ZGMINI_WINDOWS_JOB_V1',terminationVerified:true,timedOut:false,exitCode:0,activeProcesses:0};
+ for(const x of [null,{}, {...r,activeProcesses:1},{...r,terminationVerified:false},{...r,schema:'OTHER'},{...r,timedOut:0},{...r,exitCode:-1},{...r,exitCode:4294967296},{...r,extra:true}])assert.equal(v(x,0,null),false);
+ assert.equal(v(r,1,null),false);assert.equal(v(r,0,'SIGTERM'),false);
+});
+test('Gmail lease decisions require native proof even without worker PID',async()=>{
+ const {gmailTerminationUncertain:u}=await import('../controller/engine.mjs');
+ for(const x of [null,{}, {pid:null,terminationUnknown:true},{pid:42,terminationUnknown:false},{pid:42,containmentVerified:true}])assert.equal(u('gmail-profile-readonly',x),true);
+ assert.equal(u('gmail-profile-readonly',{containmentVerified:true,terminationUnknown:false,timedOut:true}),false);
+});
