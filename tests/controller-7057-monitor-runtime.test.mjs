@@ -38,3 +38,10 @@ test('run pagination rejects absent total',async()=>{const {reader}=mockReader({
 
 test('inventory uses fixed private path and pinned ref',async()=>{const {reader,calls}=mockReader({type:'file',path:'monitor/7057/inventory.json',encoding:'base64',content:bytes.toString('base64'),size:bytes.length,sha:'a'.repeat(40)});const snapshot=await reader.inventorySnapshot('b'.repeat(40),expectedSha256);assert.equal(readMonitorInventory(snapshot.bytes,snapshot.expectedSha256).durableVerified,true);assert.equal(calls[0].url,'https://api.github.com/repos/ansqhd5774-Choi/zgmini-private-results/contents/monitor/7057/inventory.json?ref='+'b'.repeat(40));});
 test('inventory rejects missing trusted digest before fetch',async()=>{const {reader,calls}=mockReader({});await assert.rejects(reader.inventorySnapshot('b'.repeat(40)),/INVENTORY_DIGEST/);assert.equal(calls.length,0);});
+
+test('candidate cannot suppress unverified result by declaring newResult false',async()=>{
+ const result=await observeMonitorRuntime({...good,readPage:async(n,cursor)=>({cursor,nextCursor:null,ids:['request-1'],total:1,evidenceComplete:true,terminalVerified:true}),readCandidates:async()=>({complete:true,items:[{expectedExecution:{requestId:'request-1'},newResult:false,executionStatus:'PASS'}]})});
+ assert.equal(result.observation,'INCOMPLETE');
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.candidates[0].observation,'INCOMPLETE');
+});
