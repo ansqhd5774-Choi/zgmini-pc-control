@@ -1,12 +1,12 @@
 import {createInstallationCollector} from './shared-ops-installation-collector.mjs';
 const components=['Controller','WriterA','WriterB','Core'];
 // A recovered report is historical evidence, not proof of current installation.
-export function createOfficialInstallationCollector({officialReader,selectRequest,verifyCurrentInstallation,publicRepositories}={}){
+export function createOfficialInstallationCollector({officialReader,controllerOfficialReader=officialReader,selectRequest,verifyCurrentInstallation,publicRepositories}={}){
  if(typeof officialReader?.read!=='function'||typeof selectRequest!=='function'||typeof verifyCurrentInstallation!=='function')throw Error('INSTALLATION_RESULT_AUTHORITY_REQUIRED');
  const providers=Object.fromEntries(components.map(component=>[component,async()=>{
   const request=await selectRequest(component);
   if(!request||(component==='WriterA')!==(request.route==='INDEPENDENT_CAS_WRITER_A'))return null;
-  const result=await officialReader.read(request);
+  const result=await (component==='Controller'?controllerOfficialReader:officialReader).read(request);
   if(result?.schema!=='ZGMINI_SHARED_OFFICIAL_RESULT_V1'||result.route!==request.route||result.issueNumber!==request.issueNumber||result.transferStatus!=='VERIFIED'||result.evidenceStatus!=='COMPLETE')return null;
   if(component==='Controller'&&request.route==='INDEPENDENT_B'&&result.postcheckStatus!=='PASS')return null;
   if(request.route==='INDEPENDENT_CAS_WRITER_A'){
