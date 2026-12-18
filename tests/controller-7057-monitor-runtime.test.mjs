@@ -45,3 +45,9 @@ test('candidate cannot suppress unverified result by declaring newResult false',
  assert.equal(result.candidates.length,1);
  assert.equal(result.candidates[0].observation,'INCOMPLETE');
 });
+
+const searchWindow=['2026-12-17T00:00:00Z','2026-12-18T00:00:00Z'];
+test('indexed issue discovery never proves complete coverage',async()=>{const {reader}=mockReader({total_count:1,incomplete_results:false,items:[{number:8048,repository_url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control'}]});const p=await reader.requestSearchPage(null,...searchWindow);assert.deepEqual(p.ids,['8048']);assert.equal(p.terminalVerified,true);assert.equal(p.evidenceComplete,false);});
+test('issue search rejects incomplete index response',async()=>{const {reader}=mockReader({total_count:0,incomplete_results:true,items:[]});await assert.rejects(reader.requestSearchPage(null,...searchWindow),/SEARCH_INCOMPLETE/);});
+test('issue search rejects results beyond search cap',async()=>{const {reader}=mockReader({total_count:1001,incomplete_results:false,items:[]});await assert.rejects(reader.requestSearchPage(null,...searchWindow),/SEARCH_INCOMPLETE/);});
+test('issue search rejects foreign issue identity',async()=>{const {reader}=mockReader({total_count:1,incomplete_results:false,items:[{number:1,repository_url:'https://api.github.com/repos/other/repo'}]});await assert.rejects(reader.requestSearchPage(null,...searchWindow),/ISSUE_IDENTITY/);});
