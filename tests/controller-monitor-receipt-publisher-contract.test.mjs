@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createReceiptPublisherVerifier} from '../tools/monitor-receipt-publisher-contract.mjs';
+const bytes=Buffer.from('fixture'),revision='a'.repeat(40),sourceSha='b'.repeat(40),locator={revision,evidenceSha256:createHash('sha256').update(bytes).digest('hex')};
+const record={key:'req/'+'c'.repeat(40)+'/'+'d'.repeat(64),issueNumber:1,runId:2,receiptId:'gmail:abc',notificationStatus:'DELIVERED',deliveredAt:'2026-12-18T00:00:00Z'};
+const fixture=()=>({policy:{namespace:'7057',repositoryId:1,publisherId:2,publisherSourceSha:sourceSha},readPublisher:()=>({repositoryId:1,private:true,publisherId:2,sourceSha,revision}),readEvidence:()=>bytes,verifyOriginalProviders:()=>record});
+test('no installed policy blocks',async()=>assert.equal((await createReceiptPublisherVerifier().authenticate(locator)).code,'PUBLISHER_POLICY_UNAVAILABLE'));
+test('wrong publisher blocks',async()=>{const f=fixture();f.readPublisher=()=>({repositoryId:1,private:true,publisherId:3,sourceSha,revision});assert.equal((await createReceiptPublisherVerifier(f).authenticate(locator)).code,'PUBLISHER_IDENTITY_MISMATCH');});
+test('wrong bytes block',async()=>{const f=fixture();f.readEvidence=()=>Buffer.from('wrong');assert.equal((await createReceiptPublisherVerifier(f).authenticate(locator)).code,'EVIDENCE_DIGEST_MISMATCH');});
+test('publisher alone cannot authenticate original receipt',async()=>{const f=fixture();f.verifyOriginalProviders=()=>null;assert.equal((await createReceiptPublisherVerifier(f).authenticate(locator)).code,'ORIGINAL_PROVIDER_UNVERIFIED');});
+test('capability cannot be serialized, transferred or replayed',async()=>{const v=createReceiptPublisherVerifier(fixture()),other=createReceiptPublisherVerifier(fixture()),r=await v.authenticate(locator);assert.equal(r.status,'VERIFIED_IN_PROCESS');assert.equal(v.consume(JSON.parse(JSON.stringify(r.capability)),locator),null);assert.equal(other.consume(r.capability,locator),null);assert.equal(v.consume(r.capability,{...locator,revision:sourceSha}),null);assert.deepEqual(v.consume(r.capability,locator),record);assert.equal(v.consume(r.capability,locator),null);});
