@@ -23,7 +23,7 @@ export async function collectMonitorScope(name, readPage, maxPages=100) {
 }
 export async function observeMonitorRuntime({required,readPage,readInventory,readCandidates,maxPages}={}){
  const incomplete=reason=>({observation:'INCOMPLETE',reason,candidates:[]});
- if(!Array.isArray(required)||!required.length||new Set(required).size!==required.length||required.some(x=>typeof x!=='string'||!x))return incomplete('INVALID_SCOPE');
+ if(!Array.isArray(required)||!required.includes('requests')||!required.length||new Set(required).size!==required.length||required.some(x=>typeof x!=='string'||!x))return incomplete('INVALID_SCOPE');
  const observed=await Promise.all(required.map(name=>collectMonitorScope(name,readPage,maxPages)));
  const coverage=monitorCoverage(required,observed);
  if(!coverage.coverageComplete)return {...incomplete('COVERAGE_INCOMPLETE'),coverage};
@@ -33,15 +33,18 @@ export async function observeMonitorRuntime({required,readPage,readInventory,rea
   if(!inventory.durableVerified)return incomplete('DEDUP_STATE_UNAVAILABLE');
   const batch=await readCandidates(observed);
   if(batch?.complete!==true||!Array.isArray(batch.items))return incomplete('CANDIDATES_INCOMPLETE');
+  const expectedIds=new Set(observed.find(x=>x.name==='requests').pages.flatMap(p=>p.ids));
   const ids=new Set();
   const candidates=[];
   for(const item of batch.items){
    const id=item?.expectedExecution?.requestId;
    if(typeof id!=='string'||!id||ids.has(id))return incomplete('CANDIDATE_IDENTITY_CONFLICT');
+   if(!expectedIds.has(id))return incomplete('CANDIDATE_SCOPE_MISMATCH');
    ids.add(id);
    const result=evaluateMonitorCycle({...item,required,observed,inventory});
    candidates.push({requestId:id,observation:result.observation,newCandidate:result.newCandidate});
   }
+  if(ids.size!==expectedIds.size)return incomplete('CANDIDATE_SCOPE_MISMATCH');
   const observation=candidates.some(x=>x.observation==='INCOMPLETE')?'INCOMPLETE':candidates.some(x=>x.observation==='FAILED')?'FAILED':candidates.some(x=>x.observation==='BLOCKED')?'BLOCKED':candidates.some(x=>x.observation==='PASS')?'PASS':candidates.every(x=>x.observation==='NO_UPDATE')?'NO_UPDATE':'INCOMPLETE';
   return {observation,coverage,candidates};
  }catch{return incomplete('TRANSPORT_OR_EVIDENCE_FAILED');}
