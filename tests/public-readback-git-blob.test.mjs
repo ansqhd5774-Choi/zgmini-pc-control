@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, isAbsolute } from 'node:path';
 import { createPublicReadbackGitReader } from '../controller/public-readback-git-blob.mjs';
-const path='controller/specs/public-readback/consumption-v1.json';
+const path='specs/data/public-readback/consumption-v1.json';
 const gitBinary=process.env.PUBLIC_READBACK_TEST_GIT || execFileSync(process.platform==='win32'?'where.exe':'which',['git'],{encoding:'utf8'}).trim().split(/\r?\n/)[0];
 assert.ok(isAbsolute(gitBinary));
 function fixture(t) {
@@ -40,7 +40,7 @@ test('oversized committed blob rejected',async t=>{
 });
 test('unapproved path rejected',async t=>{const x=fixture(t);await assert.rejects(x.read({...x.args,path:'../secret'}),/INVALID_BLOB_REQUEST/);});
 test('symbolic revision rejected',async t=>{const x=fixture(t);await assert.rejects(x.read({...x.args,sourceSha:'HEAD'}),/INVALID_BLOB_REQUEST/);});
-test('missing approved file rejected',async t=>{const x=fixture(t);await assert.rejects(x.read({...x.args,path:'controller/specs/public-readback/employment-v1.json'}),/INVALID_BLOB_ENTRY/);});
+test('missing approved file rejected',async t=>{const x=fixture(t);await assert.rejects(x.read({...x.args,path:'specs/data/public-readback/employment-v1.json'}),/INVALID_BLOB_ENTRY/);});
 test('noncommit object rejected',async t=>{const x=fixture(t);await assert.rejects(x.read({...x.args,sourceSha:x.git('rev-parse',x.sourceSha+':'+path)}),/INVALID_SOURCE_TYPE/);});
 
 
