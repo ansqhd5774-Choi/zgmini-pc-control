@@ -66,3 +66,9 @@ test('ledger append rejects unverified receipt',()=>assert.equal(planMonitorLedg
 test('ledger restart recognizes recorded receipt',()=>assert.equal(planMonitorLedgerAppend(ledgerInput([ledgerRecord])).status,'UNCHANGED'));
 test('ledger conflicting proposal hash blocked',()=>assert.equal(planMonitorLedgerAppend({...ledgerInput([ledgerRecord]),record:{...ledgerRecord,key:'request-1/'+'a'.repeat(40)+'/'+'d'.repeat(64)}}).code,'LEDGER_CONFLICT'));
 test('ledger rejects tampered snapshot',()=>assert.equal(planMonitorLedgerAppend({...ledgerInput(),expectedSha256:'0'.repeat(64)}).code,'SNAPSHOT_INVALID'));
+
+import {readVerifiedMonitorLedger} from '../tools/7057-monitor-ledger-plan.mjs';
+test('V2 projection recognizes confirmed receipt after restart',()=>{const p=planMonitorLedgerAppend(ledgerInput());assert.deepEqual(readVerifiedMonitorLedger({bytes:Buffer.from(p.bytes),expectedSha256:p.sha256,verifyReceipt:()=>true}),{complete:true,durableVerified:true,keys:[ledgerRecord.key]});});
+test('V2 projection rejects unverified receipt',()=>assert.equal(readVerifiedMonitorLedger({...ledgerInput([ledgerRecord]),verifyReceipt:()=>false}).durableVerified,false));
+test('runtime consumes V2 snapshot with verifier',async()=>{const snapshot=ledgerInput([ledgerRecord]);assert.equal((await observeMonitorRuntime({...good,readInventory:async()=>snapshot,verifyReceipt:()=>true})).observation,'NO_UPDATE');});
+test('runtime blocks V2 snapshot without verified receipt',async()=>assert.equal((await observeMonitorRuntime({...good,readInventory:async()=>ledgerInput([ledgerRecord]),verifyReceipt:()=>false})).reason,'DEDUP_STATE_UNAVAILABLE'));
