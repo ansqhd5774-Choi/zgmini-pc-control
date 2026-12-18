@@ -105,7 +105,9 @@ function verifyStage(stage,{env,issueNumber,request}){
 export function writePublicReadbackStage({env,issueNumber,request,stage}){
  try{
   verifyStage(stage,{env,issueNumber,request});
-  fs.writeFileSync(publicReadbackStageFile(env,issueNumber),JSON.stringify(stage),{flag:'wx',mode:0o600});
+  const file=publicReadbackStageFile(env,issueNumber);
+  try{fs.lstatSync(file+'.consumed');stop();}catch(error){if(error.code!=='ENOENT')throw error;}
+  fs.writeFileSync(file,JSON.stringify(stage),{flag:'wx',mode:0o600});
  }catch{stop();}
 }
 export function readPublicReadbackStage({env,issueNumber,request}){
