@@ -6,6 +6,24 @@ import {fileURLToPath} from 'node:url';
 import {WINDOWS_JOB_SOURCE} from './windows-job-source.mjs';
 const script=fileURLToPath(new URL('./windows-job-source.mjs',import.meta.url));
 const python='C:/Users/c06/AppData/Local/Python/pythoncore-3.15-64/python.exe';
+// The installed host must supply an independently approved executable digest.
+export function verifyWindowsPythonExecutable(file,pin,io=fs){
+ if(typeof pin!=='string'||!/^[a-f0-9]{64}$/.test(pin)||!path.isAbsolute(file))return false;
+ let fd;
+ try{
+  const before=io.lstatSync(file);
+  if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||path.relative(file,io.realpathSync.native(file))!=='')return false;
+  fd=io.openSync(file,'r');
+  const opened=io.fstatSync(fd);
+  if(!opened.isFile()||opened.nlink!==1||opened.dev!==before.dev||opened.ino!==before.ino)return false;
+  const digest=createHash('sha256').update(io.readFileSync(fd)).digest('hex');
+  const after=io.lstatSync(file),final=io.fstatSync(fd);
+  return digest===pin&&after.isFile()&&!after.isSymbolicLink()&&after.nlink===1&&
+   after.dev===opened.dev&&after.ino===opened.ino&&after.size===opened.size&&
+   after.mtimeMs===opened.mtimeMs&&final.size===opened.size&&final.mtimeMs===opened.mtimeMs&&
+   path.relative(file,io.realpathSync.native(file))==='';
+ }catch{return false;}finally{if(fd!==undefined)try{io.closeSync(fd);}catch{}}
+}
 export function validateWindowsJobReceipt(value,exitCode,signal){
  return exitCode===0&&signal===null&&value!==null&&typeof value==='object'&&!Array.isArray(value)&&
  Object.keys(value).sort().join(',')==='activeProcesses,exitCode,schema,terminationVerified,timedOut'&&
@@ -21,6 +39,7 @@ export async function launchWindowsJob({worker,input,output,env,host,ms}){
  try{
   const budget=windowsJobTimeBudget(ms);
   if(process.platform!=='win32'||!budget)return unknown;
+  if(!verifyWindowsPythonExecutable(python,host?.gmailPythonSha256))return unknown;
   const pin=host?.controllerFiles?.['controller/windows-job-source.mjs'];
   const st=fs.lstatSync(script);
   if(!/^[a-f0-9]{64}$/.test(pin??'')||!st.isFile()||st.isSymbolicLink()||st.nlink!==1||
