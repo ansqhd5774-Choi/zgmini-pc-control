@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {attestOwnerPcJobEvent,validateRequest} from './common.mjs';
@@ -10,21 +11,39 @@ export async function stagePublicReadback({event,env,policy,fetchImpl=fetch}={})
  try{
   attestOwnerPcJobEvent(event,env,policy);
   const request=validateRequest(JSON.parse(event.issue.body),policy);
+  if(event.issue.state!=='open'||event.issue.title!=='pc-job'||event.issue.body!==JSON.stringify(request)||policy.mutationsEnabled!==false||policy.maxAutomaticRetries!==0)return null;
   if(request.operation!==PUBLIC_READBACK_OPERATION||policy.operations[request.operation]?.grade!=='A')return null;
   const scope=bindPublicReadbackScope(request,env.GITHUB_SHA);
   if(!scope||typeof env.GITHUB_TOKEN!=='string'||env.GITHUB_TOKEN.length<20)return null;
-  const url='https://api.github.com/repos/'+repo+'/contents/'+scope.path+'?ref='+scope.sourceSha;
+  const get=async(url,limit)=>{
   const response=await fetchImpl(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(10000),
    headers:{Authorization:'Bearer '+env.GITHUB_TOKEN,Accept:'application/vnd.github.object+json','User-Agent':'zgmini-public-readback'}});
   if(!response.ok||!response.body)return null;
   const reader=response.body.getReader(),chunks=[];let size=0;
   try{for(;;){const {done,value}=await reader.read();if(done)break;
-   size+=value.byteLength;if(size>65536){await reader.cancel();return null;}chunks.push(Buffer.from(value));}}
+   size+=value.byteLength;if(size>limit){await reader.cancel();return null;}chunks.push(Buffer.from(value));}}
   finally{reader.releaseLock();}
-  const data=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  if(data.type!=='file'||data.path!==scope.path||data.encoding!=='base64'||typeof data.content!=='string'||data.content.length>24000)return null;
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  };
+  const base='https://api.github.com/repos/'+repo+'/git/';
+  const commit=await get(base+'commits/'+scope.sourceSha,65536);
+  if(commit?.sha!==scope.sourceSha||! /^[a-f0-9]{40}$/.test(commit.tree?.sha??''))return null;
+  let treeSha=commit.tree.sha,entry;
+  const parts=scope.path.split('/');
+  for(let i=0;i<parts.length;i++){
+   const tree=await get(base+'trees/'+treeSha,262144);
+   if(tree?.sha!==treeSha||tree.truncated!==false||!Array.isArray(tree.tree))return null;
+   const matches=tree.tree.filter(x=>x.path===parts[i]);
+   if(matches.length!==1)return null;
+   entry=matches[0];
+   if(!/^[a-f0-9]{40}$/.test(entry.sha??''))return null;
+   if(i<parts.length-1){if(entry.type!=='tree'||entry.mode!=='040000')return null;treeSha=entry.sha;}
+  }
+  if(entry.type!=='blob'||!['100644','100755'].includes(entry.mode)||!Number.isSafeInteger(entry.size)||entry.size<1||entry.size>16384)return null;
+  const data=await get(base+'blobs/'+entry.sha,65536);
+  if(data?.sha!==entry.sha||data.encoding!=='base64'||typeof data.content!=='string'||data.content.length>24000)return null;
   const encoded=data.content.replace(/\s/g,''),bytes=Buffer.from(encoded,'base64');
-  if(bytes.toString('base64')!==encoded||data.size!==bytes.length)return null;
+  if(bytes.toString('base64')!==encoded||data.size!==bytes.length||entry.size!==bytes.length||createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')!==entry.sha)return null;
   const checked=validatePublicReadbackSpec(bytes,scope.specSha256);
   if(!checked.ok||checked.spec.target!==scope.target)return null;
   return {schema:'ZGMINI_PUBLIC_READBACK_STAGE_V1',requestId:request.requestId,scope,base64:encoded};
