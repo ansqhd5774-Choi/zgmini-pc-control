@@ -194,7 +194,7 @@ async function withSyntheticSource(
  }
 }
 
-test('01 approved originals reach real fixed Child', {skip:process.platform!=='win32'?'Requires the registered Windows Node runtime':false}, async()=>{
+test('01 approved originals reach real fixed Child', {skip:process.platform!=='win32'?'Requires the registered Windows Node runtime':''}, async()=>{
  const f=fixture();
 
  await withSyntheticSource(
