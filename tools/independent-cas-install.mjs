@@ -1,7 +1,7 @@
 // Owner-invoked Windows operator transaction. No Actions, generic commands,
 // task/ACL changes, Controller replacement, or request replay.
 import fs from 'node:fs';
-import {createInstallApprovalContract,sharedOpsAuthFiles,legacyIndependentCasFiles,priorWriterCasFiles,currentWriterCasFiles} from './shared-ops-install-approval.mjs';
+import {createInstallApprovalContract,sharedOpsAuthFiles,sharedOpsAuthFilesV2,sharedAuthManifestPaths,planSharedAuthV2Transition,legacyIndependentCasFiles,priorWriterCasFiles,currentWriterCasFiles} from './shared-ops-install-approval.mjs';
 import {activationReady} from './shared-ops-watchdog-health.mjs';
 import path from 'node:path';
 import os from 'node:os';
@@ -603,6 +603,38 @@ function automaticWriterSuccessor(snapshot,original){
  return selectVerifiedWriterSuccessor(ids,id=>writerConfigSuccessorEvidence(snapshot,id,original.at));
 }
 // Recovery is readback only: never repair a live generation by replacing files.
+// Read-only installation planning. The live approval gate remains V1 until
+// recovery and owner loader support V2 together.
+export function prepareSharedAuthInstall({approval,before,readBytes}){
+ const schema=approval.sharedOpsAuthSchema??'ZGMINI_SHARED_OPS_AUTH_V1';
+ const paths=schema==='ZGMINI_SHARED_OPS_AUTH_V2'?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
+ need(schema==='ZGMINI_SHARED_OPS_AUTH_V1'||schema==='ZGMINI_SHARED_OPS_AUTH_V2','INSTALL_SHARED_AUTH_SCHEMA_INVALID');
+ need(paths.every(p=>Object.hasOwn(approval.files,p)&&typeof approval.files[p]==='string'&&approval.files[p].length===64&&/^[a-f0-9]+$/.test(approval.files[p])),'INSTALL_SHARED_AUTH_SOURCE_PINS_REQUIRED');
+ const authManifest={schema,files:paths.map(path=>({path,sha256:approval.files[path]}))};
+ const authPrior=before.sharedOpsAuthManifest,authPreimages=new Map();
+ const priorPaths=sharedAuthManifestPaths(authPrior);
+ if(authPrior!==undefined){
+  need(priorPaths&&hash(JSON.stringify(authPrior))===before.sharedOpsAuthManifestSha256,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+  need(schema==='ZGMINI_SHARED_OPS_AUTH_V2'||priorPaths===sharedOpsAuthFiles,'INSTALL_SHARED_AUTH_DOWNGRADE_DENIED');
+ }else need(before.sharedOpsAuthManifestSha256===undefined&&schema==='ZGMINI_SHARED_OPS_AUTH_V1','INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+ const observed=new Map();
+ for(const rel of sharedOpsAuthFilesV2){
+  const raw=readBytes(rel);
+  need(raw===null||Buffer.isBuffer(raw),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+  observed.set(rel,raw===null?null:Buffer.from(raw));
+ }
+ if(schema==='ZGMINI_SHARED_OPS_AUTH_V2'){
+  need(planSharedAuthV2Transition({prior:authPrior,priorDigest:before.sharedOpsAuthManifestSha256,target:authManifest,targetDigest:hash(JSON.stringify(authManifest)),readDigest:p=>observed.get(p)===null?null:hash(observed.get(p)),hash}),'INSTALL_SHARED_AUTH_TRANSITION_DENIED');
+ }
+ const priorPins=new Map((authPrior?.files??[]).map(e=>[e.path,e.sha256]));
+ for(const rel of sharedOpsAuthFilesV2){
+  const raw=observed.get(rel);
+  if(priorPins.has(rel)){need(raw!==null&&hash(raw)===priorPins.get(rel),'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');authPreimages.set(rel,raw);}
+  else need(raw===null,'INSTALL_SHARED_AUTH_UNEXPECTED_FILE');
+ }
+ return {authManifest,authPrior,authPreimages,paths};
+}
+
 export function verifySharedAuthRecoveryManifest(m,approval,readDigest){
  try{
   const pins=m?.sharedOpsAuthManifest,digest=m?.sharedOpsAuthManifestSha256;
@@ -1188,21 +1220,17 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
  const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:hash(JSON.stringify(bundleManifest)),receiptPathAclSha256:a.receiptPathAclSha256};
  if(Object.hasOwn(a,'independentControllerPolicy'))need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
- const authManifest={schema:'ZGMINI_SHARED_OPS_AUTH_V1',files:sharedOpsAuthFiles.map(path=>({path,sha256:a.files[path]}))};
- const authPrior=before.m.sharedOpsAuthManifest;
- const authPreimages=new Map();
- if(authPrior!==undefined){
-  need(authPrior.schema==='ZGMINI_SHARED_OPS_AUTH_V1'&&Array.isArray(authPrior.files)&&authPrior.files.length===sharedOpsAuthFiles.length&&hash(JSON.stringify(authPrior))===before.m.sharedOpsAuthManifestSha256,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
-  for(const [i,rel] of sharedOpsAuthFiles.entries()){
-   const pin=authPrior.files[i];need(pin?.path===rel&&/^[a-f0-9]{64}$/.test(pin.sha256),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
-   const file=path.join(control,rel);direct(file);const raw=fs.readFileSync(file);need(hash(raw)===pin.sha256,'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');authPreimages.set(rel,raw);
-  }
- }else{
-  need(before.m.sharedOpsAuthManifestSha256===undefined,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
-  for(const rel of sharedOpsAuthFiles){try{fs.lstatSync(path.join(control,rel));fail('INSTALL_SHARED_AUTH_UNEXPECTED_FILE');}catch(e){if(e.code!=='ENOENT')throw e;}}
- }
+ const {authManifest,authPrior,authPreimages,paths:authPaths}=prepareSharedAuthInstall({approval:a,before:before.m,readBytes:rel=>{
+  const file=path.join(control,rel);
+  try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+  direct(file);const x=fs.lstatSync(file);
+  need(x.isFile()&&!x.isSymbolicLink()&&x.nlink===1&&x.size>0&&x.size<=4194304,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+  const raw=fs.readFileSync(file),z=fs.lstatSync(file);direct(file);
+  need(raw.length===x.size&&z.isFile()&&!z.isSymbolicLink()&&z.nlink===1&&['size','mtimeMs','ctimeMs','ino','dev'].every(k=>x[k]===z[k]),'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');
+  return raw;
+ }});
  const next={...before.m,sharedOpsAuthManifest:authManifest,sharedOpsAuthManifestSha256:hash(JSON.stringify(authManifest)),...(a.independentControllerPolicy?{independentControllerPolicy,externalRuntimeManifestPins:a.externalRuntimeManifestPins}:{}),sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
- const destinations=[...independentCasFiles,...sharedOpsAuthFiles].map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
+ const destinations=[...independentCasFiles,...authPaths].map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
  destinations.push({rel:'watchdog/runner-watchdog.mjs',file:script,bytes:source(a.sourceSha,'tools/runner-watchdog.mjs')},{rel:'watchdog/INSTALL.json',file:install,bytes:Buffer.from(JSON.stringify(next,null,2)+'\n')});
  // Existing ten-module files may be replaced only after exact preimage CAS.
  if(!upgrading)for(const d of destinations.slice(0,-2))need(!fs.existsSync(d.file),'INSTALL_BUNDLE_ALREADY_EXISTS');
