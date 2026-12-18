@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateGmailReadRequest,createGmailReadAdapter} from '../tools/gmail-read-adapter.mjs';
+import {validateGmailReadRequest,createGmailReadAdapter} from '../controller/gmail-read-adapter.mjs';
 const req=(operation='profile.get',args={})=>({schema:'ZGMINI_GMAIL_BRIDGE_V1',requestId:'test-1',operation,args});
 const cases=[['profile.get',{}],['label.list',{}],['label.get',{label_id:'L1'}],['message.search',{query:'test',max_results:500}],['message.get',{message_id:'M1',format:'raw'}],['message.raw',{message_id:'M1'}],['thread.get',{thread_id:'T1'}],['attachment.get',{message_id:'M1',attachment_id:'A1'}]];
 for(const [op,args] of cases)test('valid '+op,()=>assert.deepEqual(validateGmailReadRequest(req(op,args)),req(op,args)));
