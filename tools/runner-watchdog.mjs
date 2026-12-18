@@ -113,6 +113,34 @@ export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
  }catch{return false;}
 }
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+// Owner-local receipt authority. No polling, claim, publication or install.
+// Only the installed Watchdog module may construct this production port.
+export function createProtectedWriterBundleReceiptAuthority(){
+ const denied=()=>({status:'BLOCKED',code:'WRITER_RECEIPT_RUNTIME_UNVERIFIED',executionAuthorized:false});
+ const stable=(file,max)=>{
+  if(!directWindowsDirectoryChain(home,fs))throw Error('WATCHDOG_PATH_UNVERIFIED');
+  const a=fs.lstatSync(file);
+  if(!a.isFile()||a.isSymbolicLink()||a.nlink!==1||a.size<1||a.size>max)throw Error('WATCHDOG_FILE_UNVERIFIED');
+  const bytes=fs.readFileSync(file),z=fs.lstatSync(file);
+  if(!directWindowsDirectoryChain(home,fs)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||bytes.length!==a.size||['size','mtimeMs','ctimeMs','ino','dev'].some(k=>a[k]!==z[k]))throw Error('WATCHDOG_FILE_CHANGED');
+  return bytes;
+ };
+ return Object.freeze({async readAuthenticatedWriterBundleReceipt(q){
+  try{
+   if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)return denied();
+   const entry=path.join(home,'runner-watchdog.mjs');
+   if(import.meta.url!==pathToFileURL(entry).href)return denied();
+   const manifest=path.join(home,'INSTALL.json'),bytes=stable(manifest,131072),installed=JSON.parse(bytes.toString('utf8'));
+   if(sha(stable(entry,4194304))!==installed.sha256||!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return denied();
+   const runtime=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+   if(typeof runtime.readAuthenticatedWriterBundleReceiptReadonly!=='function')return denied();
+   const result=runtime.readAuthenticatedWriterBundleReceiptReadonly({installed,issueNumber:q?.issueNumber,requestId:q?.requestId,expectedReceiptSha256:q?.expectedReceiptSha256,expectedRequestBodySha256:q?.expectedRequestBodySha256});
+   if(!stable(manifest,131072).equals(bytes)||sha(stable(entry,4194304))!==installed.sha256||!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return denied();
+   return result;
+  }catch{return denied();}
+ }});
+}
+
 const write=(p,x)=>{const tmp=p+'.'+randomUUID()+'.tmp';fs.writeFileSync(tmp,JSON.stringify(x,null,2)+'\n',{flag:'wx'});fs.renameSync(tmp,p);};
 // Deterministic single choice: an unresolved promotion blocks BOTH candidates.
 // The second candidate is a passive fallback, never an additional elector.
