@@ -1,7 +1,11 @@
 import test from 'node:test';
 import {projectTechnicalEvidence,normalizeTechnicalEnvelope} from '../independent-cas-projection.mjs';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import fs,{readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {retainIndependentOperationEvidence,independentPublicReceipt} from '../independent-cas-watchdog-runtime.mjs';
 import {attachProtectedOperatingAudit,executeIndependentJob} from '../independent-cas-watchdog-runtime.mjs';
 import {createInstallationCollector} from '../shared-ops-installation-collector.mjs';
 const operation='controller-operating-audit-readonly',request={operation};
@@ -71,4 +75,47 @@ test('protected projection accepts unknown and leaves unrelated fields unchanged
  const out=projectTechnicalEvidence({...ordinary,protectedInstallationAudit:{status:'UNKNOWN'}});
  assert.deepEqual(out.value,{...baseline.value,protectedInstallationAudit:{status:'UNKNOWN'}});
  assert.deepEqual(out.returnContract,baseline.returnContract);
+});
+
+test('characterize projection byte and SHA256 drift before retention',()=>{
+ const first=projectTechnicalEvidence({status:'PASS',token:'private',protectedInstallationAudit:auditFixture()});
+ const second=normalizeTechnicalEnvelope(first),third=normalizeTechnicalEnvelope(second);
+ const bytes=x=>Buffer.from(JSON.stringify(x)),hash=x=>createHash('sha256').update(bytes(x)).digest('hex');
+ assert.equal(first.returnContract.protectedFieldCount,1);
+ assert.equal(second.returnContract.protectedFieldCount,0);
+ assert.notDeepEqual(bytes(first),bytes(second));assert.notEqual(hash(first),hash(second));
+ assert.deepEqual(bytes(second),bytes(third));assert.equal(hash(second),hash(third));
+ assert.deepEqual(first.value,second.value);
+});
+test('characterize retained bytes versus inline publication',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'ops8072-'));
+ try{
+  const first=projectTechnicalEvidence({status:'PASS',token:'private',protectedInstallationAudit:auditFixture()});
+  const ref=retainIndependentOperationEvidence(8072,first,dir);
+  const bytes=readFileSync(join(dir,'operation-evidence-8072-'+ref.sha256+'.json'));
+  const body=independentPublicReceipt({issueNumber:8072,grade:'A',status:'PASS',code:'OPERATING_AUDIT_READONLY_VERIFIED',operationEvidence:JSON.parse(bytes)});
+  const inline=body.split('\n').find(x=>x.startsWith('OPERATION_EVIDENCE: ')).slice('OPERATION_EVIDENCE: '.length);
+  assert.deepEqual(Buffer.from(inline),bytes);assert.equal(createHash('sha256').update(inline).digest('hex'),ref.sha256);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('characterize missing receipt reference ledger recovery loses owner audit',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'ops8072-'));
+ try{
+  const control=join(dir,'control'),receipts=join(dir,'receipts');mkdirSync(join(control,'ledger'),{recursive:true});mkdirSync(receipts);
+  const request={schema:'ZGMINI_PC_JOB_V1',requestId:'pc-audit-repro',operation,sourceSha:'a'.repeat(40),sourceRepository:'a/b',sourceBranch:'main'};
+  const issue={number:8072,body:JSON.stringify(request)},receipt={status:'PASS',code:'OPERATING_AUDIT_READONLY_VERIFIED'};
+  const report={...output().report,requestId:request.requestId,requestedSourceSha:request.sourceSha,sourceRepository:request.sourceRepository,sourceBranch:request.sourceBranch};
+  writeFileSync(join(control,'ledger',request.requestId+'.json'),JSON.stringify({payloadSha:createHash('sha256').update(issue.body).digest('hex'),report}));
+  const attached=await attachProtectedOperatingAudit(request,{report},async()=>auditFixture());
+  const original=retainIndependentOperationEvidence(issue.number,projectTechnicalEvidence(attached.report.result),receipts);
+  // Execute the exact private recovery function from the pinned runtime, with only filesystem/hash dependencies.
+  const source=readFileSync(new URL('../independent-cas-watchdog-runtime.mjs',import.meta.url),'utf8');
+  const start=source.indexOf('function retainedOperationEvidence('),end=source.indexOf('// Independent Controller discovery only:',start);
+  assert.ok(start>=0&&end>start);
+  const recover=new Function('fs','path','createHash','projectTechnicalEvidence','retainIndependentOperationEvidence',source.slice(start,end)+';return retainedOperationEvidence;')(fs,{join},createHash,projectTechnicalEvidence,retainIndependentOperationEvidence);
+  const recovered=recover(issue,receipt,control,receipts).operationEvidenceRef;
+  assert.ok(recovered);assert.notEqual(recovered.sha256,original.sha256);
+  const evidence=JSON.parse(readFileSync(join(receipts,'operation-evidence-8072-'+recovered.sha256+'.json'),'utf8'));
+  assert.equal(evidence.value.protectedInstallationAudit,undefined);
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });
