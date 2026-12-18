@@ -47,11 +47,34 @@ function projectCoreBindingEvidence(value,pointer,missing){
  }
  return valid?out:undefined;
 }
+// Owner audit is a fixed public summary, not an authentication authority.
+function projectProtectedInstallationAudit(value,pointer,missing){
+ const names=['Controller','WriterA','WriterB','Core'];
+ const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+ const exact=(v,keys)=>record(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+ const sha=(v,n)=>typeof v==='string'&&v.length===n&&/^[a-f0-9]+$/.test(v);
+ const iso=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
+ const reject=()=>{missing.push(pointer);return {status:'UNKNOWN'};};
+ if(exact(value,['status'])&&value.status==='UNKNOWN')return {status:'UNKNOWN'};
+ if(!exact(value,['status','components'])||!exact(value.components,names))return reject();
+ const components={};
+ for(const name of names){
+  const row=value.components[name];
+  if(exact(row,['status'])&&row.status==='UNKNOWN'){components[name]={status:'UNKNOWN'};continue;}
+  if(!exact(row,['status','installedSha','evidenceSha256','observedAt'])||row.status!=='VERIFIED'||
+     !sha(row.installedSha,40)||!sha(row.evidenceSha256,64)||!iso(row.observedAt))return reject();
+  components[name]={status:'VERIFIED',installedSha:row.installedSha,evidenceSha256:row.evidenceSha256,observedAt:row.observedAt};
+ }
+ const status=names.every(name=>components[name].status==='VERIFIED')?'COMPLETE':'INCOMPLETE';
+ if(value.status!==status)return reject();
+ return {status,components};
+}
 export function projectTechnicalEvidence(value){
  const missing=[],omitted=[];let nodes=0;
  const walk=(v,key,pointer,depth)=>{
   if(++nodes>100000||depth>40){missing.push(pointer);return undefined;}
-  if(privateField(key)){omitted.push(pointer);return undefined;}
+  if(pointer==='/protectedInstallationAudit')return projectProtectedInstallationAudit(v,pointer,missing);
+   if(privateField(key)){omitted.push(pointer);return undefined;}
   if(v===null)return null;
   if(Array.isArray(v))return v.map((x,i)=>walk(x,key,pointer+'/'+i,depth+1)).filter(x=>x!==undefined);
   if(v&&typeof v==='object'){
