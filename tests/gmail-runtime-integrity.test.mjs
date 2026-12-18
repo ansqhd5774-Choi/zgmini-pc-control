@@ -150,3 +150,26 @@ test('180-second light allowance is restricted to exact new Gmail operation',()=
  const other=structuredClone(previous);other.operations['other-readonly']={grade:'A',resource:'light',timeoutSeconds:180};
  assert.throws(()=>validateControllerConfigTransition(previous,other),/CONTROLLER_NEW_OPERATION_NOT_READONLY_A/);
 });
+
+test('Python executable digest and file identity fail closed',async t=>{
+ const {verifyWindowsPythonExecutable:verify}=await import('../controller/windows-job-launcher.mjs');
+ const dir=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'gmail-python-pin-')));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'python.exe'),bytes=Buffer.from('fixture executable');
+ fs.writeFileSync(file,bytes);
+ const pin=createHash('sha256').update(bytes).digest('hex');
+ assert.equal(verify(file,pin),true);
+ for(const bad of [undefined,null,'bad','0'.repeat(64)])assert.equal(verify(file,bad),false);
+ assert.equal(verify('python.exe',pin),false);
+ assert.equal(verify(dir,pin),false);
+ const alias=path.join(dir,'alias.exe');fs.linkSync(file,alias);
+ assert.equal(verify(file,pin),false);fs.unlinkSync(alias);
+ fs.symlinkSync(file,alias);assert.equal(verify(alias,pin),false);fs.unlinkSync(alias);
+ fs.appendFileSync(file,'tamper');assert.equal(verify(file,pin),false);
+ fs.unlinkSync(file);assert.equal(verify(file,pin),false);
+});
+test('Python pin missing prevents native launch',async()=>{
+ const {launchWindowsJob}=await import('../controller/windows-job-launcher.mjs');
+ const r=await launchWindowsJob({ms:180000,host:{},env:{}});
+ assert.equal(r.terminationUnknown,true);assert.equal(r.pid,null);
+});
