@@ -1,3 +1,4 @@
+import {projectOfficialPostcheckResult} from './shared-ops-official-results.mjs';
 import {createRepositoryReader} from './monitor-repository-reader.mjs';
 import {createSharedResourceCollector} from './shared-ops-resource-collector.mjs';
 import {buildSnapshot} from './shared-ops-snapshot.mjs';
@@ -25,7 +26,8 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
    complete?safe(()=>resources.collect({snapshot,now,maxAgeMs})):null,
    safe(()=>installationEvidence?.collect({now,maxAgeMs}))
   ]);
-  merge(installed?.observations,5,9);merge(evidence,15,16);merge(states,17,25);merge(resource,26,31);
+  merge(installed?.observations,5,9);merge(evidence,15,15);
+  if(evidence?.postcheck?.latestVerified===true)merge(projectOfficialPostcheckResult(evidence.postcheck),16,16);merge(states,17,25);merge(resource,26,31);
   if(complete&&Array.isArray(installed?.installations)){
    const pins=installed.installations.filter(i=>components.includes(i.component)&&allowed.has(i.repository)&&i.authenticated===true&&sha(i.installed));
    const c=await safe(()=>comparison.collect({installations:pins,snapshot}));
