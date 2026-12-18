@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import {createNativeSourceExecutor,nativeRelativePath} from '../shared-ops-native-source.mjs';
+const bytes=fs.readFileSync(new URL('../shared-ops-startup-native.ps1',import.meta.url));
+const pin=createHash('sha256').update(bytes).digest('hex');
+const args={file:'C:\\test.vbs',sid:'S-1-5-21-1',allowedMask:0x201200a9};
+const make=(overrides={})=>createNativeSourceExecutor({readAuthenticatedManifest:()=>({files:{[nativeRelativePath]:pin}}),readProtectedSource:()=>bytes,run:()=>'{ "ok": true }',...overrides});
+test('authority required',()=>assert.throws(()=>createNativeSourceExecutor(),/SOURCE_AUTHORITY/));
+test('verified bytes executed via stdin',async()=>{const exec=make({run:(exe,argv,opts)=>{assert.equal(argv.at(-1),'-');assert.ok(opts.input.includes(bytes.toString('base64')));return '{"ok":true}';}});assert.deepEqual(await exec(args),{ok:true});});
+test('missing manifest pin blocks execution',async()=>{await assert.rejects(make({readAuthenticatedManifest:()=>({}),run:()=>assert.fail('executed')})(args),/SOURCE_PIN/);});
+test('modified bytes block execution',async()=>{await assert.rejects(make({readProtectedSource:()=>Buffer.concat([bytes,Buffer.from('x')]),run:()=>assert.fail('executed')})(args),/SOURCE_INTEGRITY/);});
+test('post execution source drift rejects result',async()=>{let n=0;await assert.rejects(make({readProtectedSource:()=>++n===1?bytes:Buffer.from('changed')})(args),/SOURCE_INTEGRITY/);});
+test('caller mask cannot broaden policy',async()=>{await assert.rejects(make({run:()=>assert.fail('executed')})({...args,allowedMask:0xffffffff}),/SOURCE_ARGUMENT/);});
