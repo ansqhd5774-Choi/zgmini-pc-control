@@ -10,7 +10,7 @@ const win=process.platform==='win32';
 const exe=path.join(process.env.SystemRoot??'','System32','WindowsPowerShell','v1.0','powershell.exe');
 const args=s=>['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(s,'utf16le').toString('base64')];
 function fixture(t){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-observe-'));
+ const dir=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'zgmini-observe-'));
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:100}));
  const file=path.join(dir,'fixture.exe');fs.copyFileSync(process.execPath,file);
  const pin=createHash('sha256').update(fs.readFileSync(file)).digest('hex');
