@@ -190,6 +190,27 @@ ConvertTo-Json -InputObject $rows -Compress`;
  }catch{return null;}
 }
 let sharedAuthGeneration=null,sharedAuthModules=null,sharedAuthPoisoned=false;
+// Native evidence is supplemental until an independently approved bootstrap
+// binds the executable and source before any protected module is evaluated.
+export function verifySharedAuthNativeObservation({file,pin,result}={}){
+ try{
+  if(typeof file!=='string'||typeof pin!=='string'||pin.length!==64||!/^[a-f0-9]+$/.test(pin)||!result||typeof result.bytes!=='string'||!Array.isArray(result.rows))return null;
+  const canonical=file.replaceAll('/','\\'),root=path.win32.parse(canonical).root;
+  if(!/^[A-Za-z]:\\$/.test(root)||path.win32.normalize(canonical)!==canonical)return null;
+  const paths=[canonical];while(paths[0]!==root){const next=path.win32.dirname(paths[0]);if(next===paths[0]||paths.length>=32)return null;paths.unshift(next);}
+  const bytes=Buffer.from(result.bytes,'base64');
+  if(bytes.length<1||bytes.length>131072||bytes.toString('base64')!==result.bytes||sha(bytes)!==pin||result.rows.length!==paths.length)return null;
+  const ids=new Set();
+  for(const [i,r] of result.rows.entries()){
+   if(!r||typeof r.path!=='string'||r.path.toLowerCase()!==paths[i].toLowerCase()||!['NTFS','ReFS'].includes(r.filesystem)||r.filesystem!==result.rows[0].filesystem||typeof r.volumeSerial64!=='string'||r.volumeSerial64.length!==16||!/^[A-F0-9]+$/.test(r.volumeSerial64)||r.volumeSerial64!==result.rows[0].volumeSerial64||typeof r.fileId128!=='string'||r.fileId128.length!==32||!/^[A-F0-9]+$/.test(r.fileId128)||/^0+$/.test(r.fileId128)||ids.has(r.fileId128)||!Number.isSafeInteger(r.attributes)||r.attributes<0||r.attributes>0xffffffff||(r.attributes&1024)||typeof r.descriptor!=='string'||typeof r.sddl!=='string'||!r.sddl)return null;
+   ids.add(r.fileId128);
+   const d=Buffer.from(r.descriptor,'base64');
+   if(d.length<20||d.length>65536||d.toString('base64')!==r.descriptor)return null;
+   if(i===paths.length-1?((r.attributes&16)!==0||r.links!==1||r.size!==bytes.length):((r.attributes&16)===0))return null;
+  }
+  return sha(Buffer.from(JSON.stringify([result.rows,pin])));
+ }catch{return null;}
+}
 export function createStartupSourceAuthority({check,read,pin,poison}){
  const guard=fn=>{try{check();const value=fn();check();return value;}catch(e){poison();throw e;}};
  return Object.freeze({readAuthenticatedStartupManifest:()=>guard(()=>Object.freeze({files:Object.freeze({[startupNativePath]:pin})})),readProtectedStartupSource:rel=>guard(()=>{if(rel!==startupNativePath)throw Error('SHARED_AUTH_NATIVE_PATH');const raw=read(rel);if(!Buffer.isBuffer(raw)||raw.length<1||raw.length>65536||sha(raw)!==pin||raw.some(x=>x===0||x>127))throw Error('SHARED_AUTH_NATIVE_DRIFT');return Buffer.from(raw);})});
