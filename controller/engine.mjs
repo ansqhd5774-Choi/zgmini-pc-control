@@ -64,11 +64,9 @@ export function projectGmailCallAccounting(result){
  const bounded=(value,max)=>Number.isSafeInteger(value)&&value>=0&&value<=max?value:null;
  return {providerCalls:bounded(result?.providerCalls,2),githubCliAttempts:bounded(result?.githubCliAttempts,4)};
 }
-export function gmailTerminationUncertain(operation,childResult,result){
+export function gmailTerminationUncertain(operation,childResult){
  return operation==='gmail-profile-readonly'&&(
- childResult.timedOut||childResult.terminationUnknown||
- (Number.isSafeInteger(childResult.pid)&&childResult.pid>0&&
- (!result||result.terminationVerified!==true)));
+ childResult?.terminationUnknown!==false||childResult?.containmentVerified!==true);
 }
 export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,queryTask=nativeTaskXmlAsync,retiredTaskEvidence=nativeRetiredIranEvidenceAsync,fixture=false,terminateTree=null,terminationGraceMs=5000,fixtureFreeMiB=null,fixtureMemoryWaitMs=20,fixtureMemoryPollMs=2,approvedPreimageScope=null,approvedDevelopmentScope=null,independentAuthority=null}={}){
  need(Number.isInteger(seat)&&seat>=1&&seat<=policy.seats,'SEAT_NOT_ALLOWED');need(/^\d{1,20}$/.test(String(runId)),'RUN_ID');
@@ -245,9 +243,8 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
    }
   }
   if(request.operation==='gmail-profile-readonly'){
-   let candidate=null;
-   try{candidate=JSON.parse(fs.readFileSync(output,'utf8'));}catch{}
-   if(gmailTerminationUncertain(request.operation,childResult,candidate))childResult.terminationUnknown=true;
+   report.terminationVerified=!gmailTerminationUncertain(request.operation,childResult);
+   if(!report.terminationVerified)childResult.terminationUnknown=true;
   }
   if(childResult.terminationUnknown){uncertainChild=true;report.resourceLeasesRetained=true;report.status='STATE_UNKNOWN';report.code='WORKER_TERMINATION_UNVERIFIED';report.firstFail='OWN_WORKER_TERMINATION';report.workerPid=childResult.pid;report.next='RECONCILE_WORKER_AND_RETAIN_RESOURCE_LEASES';}
   else if(childResult.timedOut){
@@ -261,6 +258,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     if(lastStage)report.workerLastEnteredStage=lastStage;
    }
   }
+  else if(request.operation==='gmail-profile-readonly'&&childResult.code!==0){report.status='STATE_UNKNOWN';report.code='GMAIL_EXECUTION_UNVERIFIED';report.firstFail='WORKER_EXIT_CODE';}
   else if(fs.existsSync(output)){preflightOperation='WORKER_RESULT_PARSE';const result=JSON.parse(await fs.promises.readFile(output));Object.assign(report,{status:result.status,code:result.code,result,sqliteOpened:result.sqliteOpened===true});
    if(request.operation==='cline-development-proposal'){
     report.providerCalls=Number.isSafeInteger(result.providerCalls)
