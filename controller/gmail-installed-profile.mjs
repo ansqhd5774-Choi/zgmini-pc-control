@@ -4,11 +4,14 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createGmailProfileOperation} from './gmail-controller-read-operation.mjs';
+import {GMAIL_RUNTIME_FILES} from './gmail-runtime-manifest.mjs';
 const root='E:/ZGmini';
 const files=['gmail_api_bridge.mjs','gmail_api_bridge.py','gmail_api_reader.py','gmail_api_client.py','gmail_oauth_runtime.py'];
 const blocked=()=>({status:'BLOCKED',code:'GMAIL_RUNTIME_MANIFEST_UNVERIFIED',operationalWrites:0,d1Writes:0,providerCalls:0});
 export async function runInstalledGmailProfile(request,host){
- const pins=host?.gmailRuntimeFiles;
+ const pins=GMAIL_RUNTIME_FILES;
+ const installed=['gmail-installed-profile.mjs','gmail-runtime-manifest.mjs','gmail-controller-read-operation.mjs','gmail-read-adapter.mjs'];
+ if(!installed.every(name=>/^[a-f0-9]{64}$/.test(host?.controllerFiles?.['controller/'+name]??'')))return blocked();
  if(!pins||Object.keys(pins).sort().join(',')!==[...files].sort().join(','))return blocked();
  try{
   for(const name of files){
