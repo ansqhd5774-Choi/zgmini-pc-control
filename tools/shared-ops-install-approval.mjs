@@ -69,3 +69,22 @@ const installSourceFiles=Object.freeze([...legacyInstallSourceFiles,...sharedOps
  };
  return Object.freeze({validateInstallApproval,installSourceFiles,legacyInstallSourceFiles});
 }
+
+ // Versioned contract only: live installer and loader remain V1 until wired together.
+export const sharedOpsAuthFilesV2=Object.freeze([...sharedOpsAuthFiles,
+ 'tools/shared-ops-startup-protection.mjs','tools/shared-ops-native-source.mjs',
+ 'tools/shared-ops-startup-windows.mjs','tools/shared-ops-startup-native.ps1']);
+export function sharedAuthManifestPaths(manifest){
+ const paths=manifest?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'?sharedOpsAuthFiles:manifest?.schema==='ZGMINI_SHARED_OPS_AUTH_V2'?sharedOpsAuthFilesV2:null;
+ if(!paths||Object.keys(manifest).length!==2||!Array.isArray(manifest.files)||manifest.files.length!==paths.length)return null;
+ return paths.every((p,i)=>{const e=manifest.files[i];return e&&typeof e==='object'&&!Array.isArray(e)&&Object.keys(e).length===2&&Object.hasOwn(e,'path')&&Object.hasOwn(e,'sha256')&&e.path===p&&typeof e.sha256==='string'&&e.sha256.length===64&&/^[a-f0-9]+$/.test(e.sha256);})?paths:null;
+}
+export function planSharedAuthV2Transition({prior,priorDigest,target,targetDigest,readDigest,hash}={}){
+ try{
+  const before=sharedAuthManifestPaths(prior),after=sharedAuthManifestPaths(target);
+  if(!before||after!==sharedOpsAuthFilesV2||typeof hash!=='function'||typeof readDigest!=='function'||hash(JSON.stringify(prior))!==priorDigest||hash(JSON.stringify(target))!==targetDigest)return null;
+  const existing=new Map(prior.files.map(e=>[e.path,e.sha256]));
+  for(const p of after)if(readDigest(p)!==(existing.get(p)??null))return null;
+  return Object.freeze({replace:Object.freeze([...before]),create:Object.freeze(after.filter(p=>!existing.has(p))),restore:Object.freeze([...before]),remove:Object.freeze(after.filter(p=>!existing.has(p)))});
+ }catch{return null;}
+}
