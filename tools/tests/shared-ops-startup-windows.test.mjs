@@ -10,3 +10,6 @@ test('identity joins host and receiver',async()=>assert.deepEqual(await createWi
 test('foreign ACL path denied',async()=>assert.rejects(createWindowsStartupPorts(opts).readAcl('C:\\other',sid)));
 test('foreign file path denied',async()=>assert.rejects(createWindowsStartupPorts(opts).readStableBytes('C:\\other')));
 test('failed host query unknown',async()=>assert.deepEqual(await verifyWindowsStartup({...opts,expectedSha256:'a'.repeat(64),run:()=>{throw Error('failed')}}),{status:'UNKNOWN'}));
+
+test('host output shape rejected',async()=>assert.rejects(createWindowsStartupPorts({...opts,run:()=>JSON.stringify({...identity,extra:true})}).readIdentity()));
+test('PowerShell UTF8 output explicit',async()=>{let args;await createWindowsStartupPorts({...opts,run:(_p,a)=>{args=a;return JSON.stringify(identity)}}).readIdentity();assert.match(args.at(-1),/Console\]::OutputEncoding/);});
