@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {verifyGmailRuntime,runInstalledGmailProfile} from '../controller/gmail-installed-profile.mjs';
+import {verifyGmailRuntime,runInstalledGmailProfile,createGmailDeadline} from '../controller/gmail-installed-profile.mjs';
 import {GMAIL_RUNTIME_FILES} from '../controller/gmail-runtime-manifest.mjs';
 import {validateControllerImportClosure,validateControllerConfigTransition,validateControllerOnlyInstallDelta} from '../tools/maintenance-contract.mjs';
 const modules=['gmail-installed-profile.mjs','gmail-runtime-manifest.mjs','gmail-controller-read-operation.mjs','gmail-read-adapter.mjs'].map(x=>'controller/'+x);
@@ -37,3 +37,8 @@ test('existing installation contract accepts Gmail import closure and A transiti
  assert.equal(validateControllerConfigTransition(previous,next),true);
  assert.equal(validateControllerOnlyInstallDelta(changed,changed.map(path=>({path}))),true);
 });
+
+test('deadline starts with 75 seconds and four ten-second calls',()=>{const d=createGmailDeadline(()=>0);assert.equal(d.remaining(),75000);d.assertBridgeBudget();for(let i=0;i<4;i++)assert.equal(d.nextApiTimeout(),10000);assert.throws(()=>d.nextApiTimeout(),/GMAIL_DEADLINE_EXCEEDED/);});
+test('bridge blocked when less than 35 seconds remain',()=>{let now=0;const d=createGmailDeadline(()=>now);now=40000;d.assertBridgeBudget();now=40001;assert.throws(()=>d.assertBridgeBudget(),/GMAIL_DEADLINE_EXCEEDED/);});
+test('API timeout clipped to remaining budget',()=>{let now=0;const d=createGmailDeadline(()=>now);now=71000;assert.equal(d.nextApiTimeout(),4000);now=75000;assert.equal(d.remaining(),0);assert.throws(()=>d.nextApiTimeout(),/GMAIL_DEADLINE_EXCEEDED/);});
+test('35 second bridge and four API calls leave 15 seconds of controller budget',()=>{let now=0;const d=createGmailDeadline(()=>now);d.assertBridgeBudget();now=35000;for(let i=0;i<4;i++)now+=d.nextApiTimeout();assert.equal(now,75000);assert.equal(90000-now,15000);assert.throws(()=>d.nextApiTimeout(),/GMAIL_DEADLINE_EXCEEDED/);});
