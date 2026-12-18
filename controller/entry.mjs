@@ -1,3 +1,4 @@
+import {COMMON_READBACK_SOURCE_FILES,hasAttestedReadbackSources} from './public-readback-request-contract.mjs';
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {need,writeJson,errorCode,digest,validateRequest,assertSupervisorOwner,attestOwnerPcJobEvent,publicJobLogEnvelope} from './common.mjs';
 const controller=path.dirname(fileURLToPath(import.meta.url)),root=path.dirname(controller);
 let policy,event,failureStage='EVENT_READ',importFailureStage='EVENT_OR_REQUEST_VALIDATION';
@@ -40,7 +41,7 @@ try{
   'controller/worker.mjs'];
  const files=Object.entries(host.controllerFiles);
  need(/^[a-f0-9]{40}$/.test(host.controllerSourceSha??'')&&
-  required.every(rel=>/^[a-f0-9]{64}$/.test(host.controllerFiles[rel]??''))&&
+  hasAttestedReadbackSources(host,[...required,...COMMON_READBACK_SOURCE_FILES])&&
   files.every(([rel,sha])=>/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(rel)
    &&/^[a-f0-9]{64}$/.test(sha)),'CONTROLLER_HOST_MANIFEST_UNAVAILABLE');
  failureStage='CONTROLLER_SOURCE_VERIFY';
@@ -136,7 +137,8 @@ try{
  let approvedPublicReadback=null;
  if(raw.operation==='public-market-spec-readback-readonly'){
   failureStage='PUBLIC_READBACK_STAGE_IMPORT';
-  need(["controller/public-readback-stage.mjs","controller/public-readback-request-contract.mjs","controller/public-readback-spec.mjs","controller/public-readback-adapter.mjs","controller/public-readback-spec-loader.mjs","controller/public-readback-engine.mjs","controller/public-readback-registry.mjs","controller/consumption-r5-d1-api-readback-readonly.mjs","controller/consumption-r5-d1-api-comparator.mjs"].every(rel=>/^[a-f0-9]{64}$/.test(host.controllerFiles?.[rel]??'')),'PUBLIC_READBACK_STAGE_UNVERIFIED');
+  importFailureStage='PUBLIC_READBACK_STAGE_IMPORT';
+  need(hasAttestedReadbackSources(host),'PUBLIC_READBACK_STAGE_UNVERIFIED');
   const {readPublicReadbackStage}=await import('./public-readback-stage.mjs');
   approvedPublicReadback={eventSha:process.env.GITHUB_SHA,stage:readPublicReadbackStage(process.env)};
  }
