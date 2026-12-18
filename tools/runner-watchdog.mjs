@@ -167,8 +167,7 @@ export async function loadProtectedSharedOpsAuth(){
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 // Current installation bytes are not proof of a live process or an approved
 // Git source. The protected owner must supply independent provenance.
-export function createProtectedCurrentWriterBundleAuthority({verifyApprovedSource,verifyCurrentHost}={}){
- if(typeof verifyApprovedSource!=='function'||typeof verifyCurrentHost!=='function')throw Error('WRITER_CURRENT_PROVENANCE_REQUIRED');
+export function createProtectedCurrentWriterBundleAuthority(){
  const receipts=createProtectedWriterBundleReceiptAuthority();
  return Object.freeze({async readAuthenticatedCurrentBundle(raw){
   try{
@@ -188,6 +187,14 @@ export function createProtectedCurrentWriterBundleAuthority({verifyApprovedSourc
    const a=observe();
    if(a.status!=='PASS'||!writer.validWriterBundleRefreshObservation(a.observation)||JSON.stringify(a.observation)!==JSON.stringify(first.receipt.observation))return null;
    const binding=Object.freeze({repository:repo,sourceSha:a.observation.approvedTargetSourceSha,installManifestSha256:a.observation.installManifestSha256,bundleManifestSha256:a.observation.bundleManifestSha256,watchdogSourceSha256:a.observation.watchdogSourceSha256});
+   const approvalModule=await import(pathToFileURL(path.join(control,'tools/shared-ops-install-approval.mjs')).href);
+   if(await loadProtectedSharedOpsAuth()!==authModule)return null;
+   const legacy=independentCasBundleFiles.filter(p=>!['tools/independent-cas-operation-router.mjs','tools/independent-cas-operation-executor.mjs','tools/independent-cas-operation-handlers.mjs','tools/independent-controller-b-observation.mjs','tools/independent-cas-writer-observation.mjs'].includes(p)&&!p.startsWith('tools/independent-writer/'));
+   const prior=[...legacy,'tools/independent-controller-b-observation.mjs'];
+   const current=[...prior,'tools/independent-cas-writer-observation.mjs',...independentCasBundleFiles.filter(p=>p.startsWith('tools/independent-writer/'))];
+   const installSourceFiles=[...independentCasBundleFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','tools/independent-cas-remote-refresh-contract.mjs','watchdog-b/guardian-rotate.vbs','tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs','watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml',...sharedOpsAuthFiles];
+   const validateInstallApproval=approvalModule.createInstallApprovalValidator({need:(ok,code)=>{if(!ok)throw Error(code);},independentControllerEnabled:runtime.independentControllerEnabled,independentCasFiles:independentCasBundleFiles,priorWriterCasFiles:prior,currentWriterCasFiles:current,legacyIndependentCasFiles:legacy,installSourceFiles,validIndependentRuntimeManifestPins:runtime.validIndependentRuntimeManifestPins});
+   const {verifyApprovedSource,verifyCurrentHost}=authModule.createProtectedApprovedSourceVerifier({validateInstallApproval,independentCasFiles:independentCasBundleFiles});
    if(await verifyApprovedSource(binding)!==true||await verifyCurrentHost(binding)!==true)return null;
    if(await loadProtectedSharedOpsAuth()!==authModule)return null;
    const last=await receipts.readAuthenticatedWriterBundleReceipt(receiptInput),z=observe();
