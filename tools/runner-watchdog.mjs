@@ -139,6 +139,7 @@ export function verifySharedOpsAuthBeforeImport(installed,io=fs){
  }catch{return false;}
 }
 // Load only from the installed owner process and a stable pinned generation.
+let sharedAuthGeneration=null,sharedAuthModules=null,sharedAuthPoisoned=false;
 export async function loadProtectedSharedOpsAuth(){
  try{
   if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)return null;
@@ -157,12 +158,33 @@ export async function loadProtectedSharedOpsAuth(){
   if(!verified())return null;
   const owner=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
   if(owner.pid!==process.pid||typeof owner.nonce!=='string'||!owner.nonce)return null;
-  const module=await import(pathToFileURL(path.join(control,'tools/shared-ops-approved-source-readers.mjs')).href);
-  if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function')return null;
+  if(sharedAuthPoisoned)return null;
+  const generation=sha(bytes)+':'+owner.nonce;
+  if(sharedAuthGeneration!==null&&sharedAuthGeneration!==generation){sharedAuthPoisoned=true;return null;}
+  sharedAuthGeneration=generation;
+  // Import the verified bytes, not a mutable filesystem URL. Only the two
+  // fixed relative imports in the reader are rewritten to pinned data URLs.
+  if(!sharedAuthModules){
+   const sources=new Map();
+   for(const pin of installed.sharedOpsAuthManifest.files){
+    const raw=stable(path.join(control,pin.path),4194304);
+    if(sha(raw)!==pin.sha256){sharedAuthPoisoned=true;return null;}
+    sources.set(pin.path,raw.toString('utf8'));
+   }
+   const url=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+   const health=url(sources.get(sharedOpsAuthFiles[0])),approval=url(sources.get(sharedOpsAuthFiles[1])),source=url(sources.get(sharedOpsAuthFiles[2]));
+   const reader=sources.get(sharedOpsAuthFiles[3]);
+   const pinned=reader.replace("from './shared-ops-watchdog-health.mjs'","from '"+health+"'").replace("from './shared-ops-approved-source.mjs'","from '"+source+"'");
+   if(pinned===reader||pinned.includes("from './")){sharedAuthPoisoned=true;return null;}
+   if(!verified()){sharedAuthPoisoned=true;return null;}
+   sharedAuthModules=Promise.all([import(url(pinned)),import(approval)]).then(([reader,approval])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract}));
+  }
+  const module=await sharedAuthModules;
+  if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function'||typeof module.createInstallApprovalContract!=='function'){sharedAuthPoisoned=true;return null;}
   const current=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
-  if(current.pid!==owner.pid||current.nonce!==owner.nonce)return null;
+  if(current.pid!==owner.pid||current.nonce!==owner.nonce){sharedAuthPoisoned=true;return null;}
   return module;
- }catch{return null;}
+ }catch{sharedAuthPoisoned=true;return null;}
 }
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 // Current installation bytes are not proof of a live process or an approved
@@ -187,7 +209,7 @@ export function createProtectedCurrentWriterBundleAuthority(){
    const a=observe();
    if(a.status!=='PASS'||!writer.validWriterBundleRefreshObservation(a.observation)||JSON.stringify(a.observation)!==JSON.stringify(first.receipt.observation))return null;
    const binding=Object.freeze({repository:repo,sourceSha:a.observation.approvedTargetSourceSha,installManifestSha256:a.observation.installManifestSha256,bundleManifestSha256:a.observation.bundleManifestSha256,watchdogSourceSha256:a.observation.watchdogSourceSha256});
-   const approvalModule=await import(pathToFileURL(path.join(control,'tools/shared-ops-install-approval.mjs')).href);
+   const approvalModule=authModule;
    if(await loadProtectedSharedOpsAuth()!==authModule)return null;
    const {validateInstallApproval}=approvalModule.createInstallApprovalContract({need:(ok,code)=>{if(!ok)throw Error(code);},independentControllerEnabled:runtime.independentControllerEnabled,independentCasFiles:independentCasBundleFiles,validIndependentRuntimeManifestPins:runtime.validIndependentRuntimeManifestPins});
    const {verifyApprovedSource,verifyCurrentHost}=authModule.createProtectedApprovedSourceVerifier({validateInstallApproval,independentCasFiles:independentCasBundleFiles});
