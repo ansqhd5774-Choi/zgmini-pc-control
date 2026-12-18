@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {COMMON_READBACK_SOURCE_FILES} from '../controller/public-readback-request-contract.mjs';
 import {validateRequest} from '../controller/common.mjs';
 import {validatePreimageApproval,readStagedPreimageScope,preimageStageFile,
  stagedPayload,isSafePreimagePath,blockedPayload} from '../controller/preimage-manifest-contract.mjs';
@@ -118,8 +119,8 @@ test('failed fetch, invalid token or foreign actor never produces an approved sc
 test('credential step checks all installed controller SHA records before token use',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'preimage-host-'));
  const names=['controller/preimage-manifest-stager.mjs',
-  'controller/preimage-manifest-contract.mjs','controller/common.mjs',
-  'controller/entry.mjs'];
+  'controller/preimage-manifest-contract.mjs','config/operations.json',
+  ...COMMON_READBACK_SOURCE_FILES,'controller/entry.mjs'];
  try{
   const controllerFiles={};
   for(const rel of names){const file=path.join(root,rel);
@@ -133,6 +134,10 @@ test('credential step checks all installed controller SHA records before token u
   assert.throws(()=>verifyInstalledStageSource(root,{controllerFiles:Object.fromEntries(
    Object.entries(controllerFiles).filter(([p])=>!p.endsWith('preimage-manifest-stager.mjs')))}),
    {code:'PREIMAGE_STAGE_SOURCE_NOT_ATTESTED'});
+  for(const missing of [...COMMON_READBACK_SOURCE_FILES,'config/operations.json']){
+   const incomplete={...controllerFiles};delete incomplete[missing];
+   assert.throws(()=>verifyInstalledStageSource(root,{controllerFiles:incomplete}),{code:'PREIMAGE_STAGE_SOURCE_NOT_ATTESTED'});
+  }
   fs.unlinkSync(path.join(root,'controller/entry.mjs'));
   assert.throws(()=>verifyInstalledStageSource(root,{controllerFiles}),
    {code:'PREIMAGE_STAGE_SOURCE_NOT_ATTESTED'});
