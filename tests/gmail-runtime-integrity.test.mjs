@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {verifyGmailRuntime,runInstalledGmailProfile} from '../controller/gmail-installed-profile.mjs';
+import {GMAIL_RUNTIME_FILES} from '../controller/gmail-runtime-manifest.mjs';
+import {validateControllerImportClosure,validateControllerConfigTransition,validateControllerOnlyInstallDelta} from '../tools/maintenance-contract.mjs';
+const modules=['gmail-installed-profile.mjs','gmail-runtime-manifest.mjs','gmail-controller-read-operation.mjs','gmail-read-adapter.mjs'].map(x=>'controller/'+x);
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const host=()=>({controllerFiles:Object.fromEntries(modules.map(p=>[p,createHash('sha256').update(read(p)).digest('hex')]))});
+function fixture(t){
+ const runtimeRoot=fs.mkdtempSync(path.join(os.tmpdir(),'gmail-integrity-'));
+ t.after(()=>fs.rmSync(runtimeRoot,{recursive:true,force:true}));
+ const pins={};
+ for(const name of Object.keys(GMAIL_RUNTIME_FILES)){const bytes=Buffer.from('fixture:'+name);fs.writeFileSync(path.join(runtimeRoot,name),bytes);pins[name]=createHash('sha256').update(bytes).digest('hex');}
+ return {runtimeRoot,pins};
+}
+test('fixed manifest has five valid pins',()=>{assert.equal(Object.keys(GMAIL_RUNTIME_FILES).length,5);assert.ok(Object.isFrozen(GMAIL_RUNTIME_FILES));for(const hash of Object.values(GMAIL_RUNTIME_FILES))assert.match(hash,/^[a-f0-9]{64}$/);});
+test('matching hashes',t=>assert.equal(verifyGmailRuntime(host(),fixture(t)),true));
+test('missing file',t=>{const f=fixture(t);fs.unlinkSync(path.join(f.runtimeRoot,'gmail_api_bridge.py'));assert.equal(verifyGmailRuntime(host(),f),false);});
+test('hash mismatch',t=>{const f=fixture(t);fs.appendFileSync(path.join(f.runtimeRoot,'gmail_api_bridge.py'),'changed');assert.equal(verifyGmailRuntime(host(),f),false);});
+test('symbolic link',t=>{const f=fixture(t),p=path.join(f.runtimeRoot,'gmail_api_bridge.py');fs.renameSync(p,p+'.target');fs.symlinkSync(p+'.target',p);assert.equal(verifyGmailRuntime(host(),f),false);});
+test('hard link',t=>{const f=fixture(t),p=path.join(f.runtimeRoot,'gmail_api_bridge.py');fs.linkSync(p,p+'.alias');assert.equal(verifyGmailRuntime(host(),f),false);});
+test('missing Controller attestation',t=>{const h=host();delete h.controllerFiles[modules[1]];assert.equal(verifyGmailRuntime(h,fixture(t)),false);});
+test('invalid Controller attestation',t=>{const h=host();h.controllerFiles[modules[1]]='bad';assert.equal(verifyGmailRuntime(h,fixture(t)),false);});
+test('missing pin',t=>{const f=fixture(t);delete f.pins['gmail_api_bridge.py'];assert.equal(verifyGmailRuntime(host(),f),false);});
+test('unattested runtime blocked before execution',async()=>{assert.equal((await runInstalledGmailProfile({},{})).code,'GMAIL_RUNTIME_MANIFEST_UNVERIFIED');});
+test('existing installation contract accepts Gmail import closure and A transition',()=>{
+ const paths=fs.readdirSync(new URL('../controller/',import.meta.url),{recursive:true}).map(p=>'controller/'+p.replaceAll('\\','/'));
+ const changed=['controller/operations.mjs',...modules,'config/operations.json'];
+ assert.equal(validateControllerImportClosure(paths,changed,read).status,'VERIFIED');
+ const next=JSON.parse(read('config/operations.json')),previous=structuredClone(next);
+ assert.equal(next.operations['gmail-profile-readonly'].grade,'A');
+ delete previous.operations['gmail-profile-readonly'];
+ assert.equal(validateControllerConfigTransition(previous,next),true);
+ assert.equal(validateControllerOnlyInstallDelta(changed,changed.map(path=>({path}))),true);
+});
