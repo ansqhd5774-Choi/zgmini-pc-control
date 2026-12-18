@@ -32,7 +32,9 @@ export function comparePublicReadback({ specBytes, expectedSha256, d1Row, apiRes
   const fields = spec.fields.map(item => ({ item, field: getPublicReadbackField(spec.target, item.id) }));
   if (fields.some(({item,field}) => !field || field.operator !== item.operator))
     return fail('FIELD_NOT_APPROVED');
-  const storedAt = Number(d1Row?.stored_at);
+  const rawStoredAt = d1Row?.stored_at;
+  const storedAt = typeof rawStoredAt === 'number' ? rawStoredAt :
+    typeof rawStoredAt === 'string' && /^[1-9][0-9]{0,15}$/.test(rawStoredAt) ? Number(rawStoredAt) : NaN;
   if (!Number.isSafeInteger(storedAt) || storedAt <= 0) return fail('D1_CURRENT_MISSING');
   if (apiResponse?.httpStatus !== 200) return fail('API_UNAVAILABLE');
   const a = parseBody(d1Row?.body), b = parseBody(apiResponse?.body);
