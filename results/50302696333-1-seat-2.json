@@ -1,0 +1,80 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "3502fddae6da624cae3dd506b52d04eca9958400",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "9b057b09e95251324d134f630a6c5c118fce4184",
+  "sourceBranch": "codex/7057-8048-timing-source-20261218",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": null,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-18T13:14:02.742Z",
+  "finishedAt": "2026-12-18T13:16:08.634Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-50302696333-1-seat-2",
+  "requestId": "pc-7057-8048-timing-20261218-01",
+  "operation": "cline-development-proposal",
+  "seat": 2,
+  "status": "PASS",
+  "code": "DEV_PROPOSAL_LOCAL_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "DEV_PROPOSAL_LOCAL_VERIFIED",
+    "operationalWrites": 0,
+    "d1Writes": 0,
+    "modelInferenceCalls": null,
+    "providerCalls": null,
+    "durationMs": 81131,
+    "timing": {
+      "approvalMs": 1,
+      "sdkVerificationMs": 2,
+      "sourceAcquisitionMs": 1326,
+      "inputBindingMs": 3,
+      "hostMs": 124203,
+      "resultValidationMs": 13,
+      "proposalStorageMs": 51
+    },
+    "hostTiming": {
+      "tempReadyMs": 0,
+      "spawnReturnedMs": 11,
+      "firstOutputMs": 123899,
+      "exitObservedMs": 123933,
+      "closeObservedMs": 123933,
+      "hostFinishedMs": 124202
+    },
+    "terminationVerified": true,
+    "sourceVerified": true,
+    "proposalValidated": true,
+    "proposalOnly": true,
+    "developmentStages": {
+      "proposalOnly": true
+    },
+    "proposal": {
+      "status": "PROPOSAL_STORED",
+      "code": "DEV_PROPOSAL_LOCAL_VERIFIED",
+      "sha256": "10b1118b6c816e83b604ed503b1f1d8cda1e76593ce7d1141d9e2788f793ebfa",
+      "bytes": 6417,
+      "changesCount": 1,
+      "proposalOnly": true
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 9,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "3502fddae6da624cae3dd506b52d04eca9958400",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "bcb08e9b88a75c1304aba9d0515b0d0b1b9eb85c9490870ac7c70b022c3dc9db",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
