@@ -2036,7 +2036,22 @@ let independentCasPolling=false;
      runtimePolicy=await resolveRecoveryRuntimePolicy(installed);
     }catch{/* Keep exact prior pins; do not suppress unrelated Watchdog lanes. */}
    }
-   const result=await pollIndependentController({installed:runtimePolicy});
+   const result=await pollIndependentController({installed:runtimePolicy,readProtectedOperatingAudit:async()=>{
+    const unknown={status:'UNKNOWN'};
+    try{
+     if(!await loadProtectedSharedOpsAuth())return unknown;
+     const token=execFileSync(gh,['auth','token','--hostname','github.com'],{encoding:'utf8',timeout:5000,windowsHide:true,stdio:['ignore','pipe','ignore']}).trim();
+     const now=()=>new Date().toISOString(),maxAgeMs=300000;
+     const collector=await createProtectedWatchdogInstallationCollector({token,repositories:[{name:repo,private:false,id:REPO_ID}],publicRepositories:[repo],now,maxAgeMs});
+     const out=await collector.collect({now,maxAgeMs});
+     const components={};
+     for(const [i,name] of ['Controller','WriterA','WriterB','Core'].entries()){
+      const e=out.observations?.[5+i],v=e?.value;
+      components[name]=e?.verified===true&&v?.repository===repo&&sha40.test(v.installedSha??'')&&/^sha256:[a-f0-9]{64}$/.test(e.source??'')?{status:'VERIFIED',installedSha:v.installedSha,evidenceSha256:e.source.slice(7),observedAt:e.observedAt}:{status:'UNKNOWN'};
+     }
+     return {status:Object.values(components).every(x=>x.status==='VERIFIED')?'COMPLETE':'INCOMPLETE',components};
+    }catch{return unknown;}
+   }});
    write(path.join(home,'INDEPENDENT_CONTROLLER_STATUS.json'),{
     at:new Date().toISOString(),status:result.status,code:result.code,
     issueNumber:result.issueNumber??null,grade:result.grade??null,
