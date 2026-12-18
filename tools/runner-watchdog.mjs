@@ -113,6 +113,36 @@ export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
  }catch{return false;}
 }
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+// Current installation bytes are not proof of a live process or an approved
+// Git source. The protected owner must supply independent provenance.
+export function createProtectedCurrentWriterBundleAuthority({verifyApprovedSource,verifyCurrentHost}={}){
+ if(typeof verifyApprovedSource!=='function'||typeof verifyCurrentHost!=='function')throw Error('WRITER_CURRENT_PROVENANCE_REQUIRED');
+ const receipts=createProtectedWriterBundleReceiptAuthority();
+ return Object.freeze({async readAuthenticatedCurrentBundle(raw){
+  try{
+   const q=raw?.request;
+   if(q?.route!=='INDEPENDENT_CAS_WRITER_A'||q.operation!=='writer-bundle-refresh-preimage-readonly')return null;
+   const receiptInput={issueNumber:q.issueNumber,requestId:q.requestId,expectedReceiptSha256:q.receiptSha256,expectedRequestBodySha256:q.requestBodySha256};
+   const first=await receipts.readAuthenticatedWriterBundleReceipt(receiptInput);
+   if(first?.status!=='EXISTING'||first.receiptSha256!==q.receiptSha256)return null;
+   const installed=read(path.join(home,'INSTALL.json'));
+   if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return null;
+   const runtime=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+   const writer=await import(pathToFileURL(path.join(control,'tools/independent-cas-writer-observation.mjs')).href);
+   const policy=installed.independentCasPolicy;
+   const observe=()=>writer.observeIndependentWriterBundleRefresh({policy,readAcl:()=>{runtime.trustedReceiptDirectory(policy);return runtime.readTrustedReceiptAclDigest();}});
+   const a=observe();
+   if(a.status!=='PASS'||!writer.validWriterBundleRefreshObservation(a.observation)||JSON.stringify(a.observation)!==JSON.stringify(first.receipt.observation))return null;
+   const binding=Object.freeze({repository:repo,sourceSha:a.observation.approvedTargetSourceSha,installManifestSha256:a.observation.installManifestSha256,bundleManifestSha256:a.observation.bundleManifestSha256,watchdogSourceSha256:a.observation.watchdogSourceSha256});
+   if(await verifyApprovedSource(binding)!==true||await verifyCurrentHost(binding)!==true)return null;
+   const last=await receipts.readAuthenticatedWriterBundleReceipt(receiptInput),z=observe();
+   if(last?.status!=='EXISTING'||last.receiptSha256!==first.receiptSha256||z.status!=='PASS'||JSON.stringify(z.observation)!==JSON.stringify(a.observation))return null;
+   const evidence={repository:repo,issueNumber:q.issueNumber,requestId:q.requestId,requestBodySha256:q.requestBodySha256,receiptSha256:q.receiptSha256,observation:z.observation,observedAt:new Date().toISOString(),sourceBindingVerified:true,currentHostVerified:true,protectedOriginVerified:true,operationalWrites:0};
+   return {...evidence,evidenceSha256:sha(Buffer.from(JSON.stringify(evidence)))};
+  }catch{return null;}
+ }});
+}
+
 // Owner-local receipt authority. No polling, claim, publication or install.
 // Only the installed Watchdog module may construct this production port.
 export function createProtectedWriterBundleReceiptAuthority(){
