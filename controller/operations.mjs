@@ -491,6 +491,14 @@ export async function runOperation(request,context){
  }
  if(request.operation==='cline-development-proposal'){
   const scope=context.approvedDevelopmentScope;
+  const timing={};
+  const hostTiming={};
+  let phaseStart=process.hrtime.bigint();
+  const markTiming=key=>{
+   const now=process.hrtime.bigint();
+   timing[key]=Number((now-phaseStart)/1000000n);
+   phaseStart=now;
+  };
 
   const blocked=code=>({
    status:'BLOCKED',
@@ -498,7 +506,9 @@ export async function runOperation(request,context){
    operationalWrites:0,
    modelInferenceCalls:0,
    providerCalls:0,
-   d1Writes:0
+   d1Writes:0,
+   timing,
+   hostTiming
   });
 
   if(scope?.status!=='PASS'||
@@ -535,7 +545,9 @@ export async function runOperation(request,context){
    './cline-development-sdk-integrity.mjs'
   );
 
+  markTiming('approvalMs');
   const sdk=await loadPinnedSdk();
+  markTiming('sdkVerificationMs');
 
   if(sdk.status!=='PASS'){
    return blocked('DEV_SDK_INTEGRITY_FAILED');
@@ -548,6 +560,7 @@ export async function runOperation(request,context){
   const acquired=await acquireDevelopmentOriginals(
    approved,scope.spec
   );
+  markTiming('sourceAcquisitionMs');
 
   if(acquired?.status!=='PASS'){
    const sourceCode=acquired?.code;
@@ -565,6 +578,7 @@ export async function runOperation(request,context){
 
   const {bindApprovedDevelopmentInput}=await import('./cline-development-approved-input.mjs');
     const bound=bindApprovedDevelopmentInput(request,scope,acquired.originals);
+    markTiming('inputBindingMs');
     if(bound.status!=='INPUT_BOUND'){
       return blocked('DEV_APPROVED_INPUT_BINDING_FAILED');
     }
@@ -572,6 +586,12 @@ export async function runOperation(request,context){
       bound.input,workspace,
       context.controllerDevelopmentExecution===true
     );
+    markTiming('hostMs');
+    for(const key of ['tempReadyMs','spawnReturnedMs','firstOutputMs',
+     'exitObservedMs','closeObservedMs','hostFinishedMs']){
+     const value=hostResult?.hostTiming?.[key];
+     if(Number.isSafeInteger(value)&&value>=0)hostTiming[key]=value;
+    }
 
   if(hostResult?.status==='STATE_UNKNOWN'){
    return {
@@ -631,6 +651,7 @@ export async function runOperation(request,context){
     const checked=validateDevelopmentResult(
      bound.input,child
     );
+    markTiming('resultValidationMs');
 
     if(checked.status!=='RESULT_VALID'){
      return {
@@ -659,6 +680,7 @@ export async function runOperation(request,context){
      const stored=storeDevelopmentProposal(
       workspace,bound.input,child
      );
+     markTiming('proposalStorageMs');
 
      if(stored.status!=='PROPOSAL_STORED'){
       return {
@@ -682,6 +704,8 @@ export async function runOperation(request,context){
       provider:checked.provider,
       model:checked.model,
       durationMs:checked.durationMs,
+      timing,
+      hostTiming,
       terminationVerified:true,
       sourceVerified:true,
       proposalValidated:true,
