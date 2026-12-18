@@ -1,3 +1,4 @@
+import {createNativeSourceExecutor} from './shared-ops-native-source.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -41,4 +42,33 @@ export function createWindowsStartupPorts({readReceiverIdentity,run=execFileSync
  };
  return {readIdentity,readAcl,readStableBytes};
 }
-export async function verifyWindowsStartup(options){try{return await verifyProtectedStartupIdentity({...createWindowsStartupPorts(options),expectedSha256:options.expectedSha256});}catch{return {status:'UNKNOWN'};}}
+// Production verification uses only the native observation path.
+export async function verifyWindowsStartup(options){
+ try{
+  const {readIdentity}=createWindowsStartupPorts(options);
+  const execute=createNativeSourceExecutor(options);
+  const expected=options.expectedSha256;
+  if(typeof expected!=='string'||expected.length!==64||!/^[a-f0-9]{64}$/.test(expected))throw Error('PIN');
+  const observe=async()=>{
+   const before=await readIdentity(),file=resolveProtectedStartupPath(before);
+   if(before.startupSha256!==expected)throw Error('RECEIVER_PIN');
+   const result=await execute({file,sid:before.watchdogSid,allowedMask});
+   const after=await readIdentity();
+   if(JSON.stringify(before)!==JSON.stringify(after))throw Error('RECEIVER_DRIFT');
+   const paths=[file];while(paths[0]!==path.win32.parse(file).root){const next=path.win32.dirname(paths[0]);if(next===paths[0])throw Error('PATH');paths.unshift(next);}
+   if(!result||!Array.isArray(result.rows)||result.rows.length!==paths.length||typeof result.bytes!=='string')throw Error('NATIVE_SHAPE');
+   const bytes=Buffer.from(result.bytes,'base64');
+   if(bytes.toString('base64')!==result.bytes||bytes.length<1||bytes.length>131072||hash(bytes)!==expected)throw Error('BYTES');
+   for(const [i,row] of result.rows.entries()){
+    if(!row||typeof row.path!=='string'||row.path.toLowerCase()!==paths[i].toLowerCase()||!['NTFS','ReFS'].includes(row.filesystem)||typeof row.volumeSerial64!=='string'||! /^[A-F0-9]{16}$/.test(row.volumeSerial64)||typeof row.fileId128!=='string'||! /^[A-F0-9]{32}$/.test(row.fileId128)||/^0+$/.test(row.fileId128)||row.volumeSerial64!==result.rows[0].volumeSerial64||row.filesystem!==result.rows[0].filesystem||typeof row.sddl!=='string'||!row.sddl||typeof row.descriptor!=='string'||!row.descriptor||!Number.isInteger(row.attributes)||(row.attributes&1024)!==0)throw Error('NATIVE_ROW');
+    const descriptor=Buffer.from(row.descriptor,'base64');
+    if(descriptor.length<20||descriptor.length>65536||descriptor.toString('base64')!==row.descriptor)throw Error('DESCRIPTOR');
+    if(i===paths.length-1?((row.attributes&16)!==0||row.links!==1||row.size!==bytes.length):((row.attributes&16)===0))throw Error('NATIVE_KIND');
+   }
+   return JSON.stringify([before,result.rows,hash(bytes)]);
+  };
+  const a=await observe(),b=await observe();
+  if(a!==b)throw Error('DRIFT');
+  return {status:'VERIFIED',evidenceSha256:hash(a),observedAt:new Date().toISOString()};
+ }catch{return {status:'UNKNOWN'};}
+}
