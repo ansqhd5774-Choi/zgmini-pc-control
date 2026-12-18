@@ -49,6 +49,24 @@ export function readRuntimeZip(input,{msix=false}={}){
   count=actualCount;size=actualSize;start=actualStart;directoryEnd=record;
  }
  need(count>0&&count<10000&&start<=directoryEnd&&size===directoryEnd-start,'ZIP_DIRECTORY');
+ // Resolve physical boundaries independently of central-directory ordering.
+ const offsets=[];
+ let scan=start;
+ for(let i=0;i<count;i++){
+  need(scan+46<=directoryEnd&&u32(scan)===0x02014b50,'ZIP_CENTRAL');
+  const n=u16(scan+28),x=u16(scan+30),c=u16(scan+32);
+  need(scan+46+n+x+c<=directoryEnd,'ZIP_CENTRAL');
+  const [, ,off]=zip64Extra(b.subarray(scan+46+n,scan+46+n+x),[u32(scan+24),u32(scan+20),u32(scan+42)]);
+  need(off+30<=start&&u32(off)===0x04034b50,'ZIP_LOCAL');
+  offsets.push(off);scan+=46+n+x+c;
+ }
+ need(scan===directoryEnd,'ZIP_DIRECTORY_LENGTH');
+ offsets.sort((a,b)=>a-b);
+ const boundaries=new Map();
+ for(let i=0;i<offsets.length;i++){
+  need(!boundaries.has(offsets[i]),'ZIP_LOCAL_MISMATCH');
+  boundaries.set(offsets[i],offsets[i+1]??start);
+ }
  let p=start,total=0;const seen=new Set(),ranges=[],out=[];
  for(let i=0;i<count;i++){
   need(p+46<=directoryEnd&&u32(p)===0x02014b50,'ZIP_CENTRAL');
@@ -81,8 +99,9 @@ export function readRuntimeZip(input,{msix=false}={}){
      if(wide?(b.readBigUInt64LE(q+4)===BigInt(packed)&&b.readBigUInt64LE(q+12)===BigInt(length)):(u32(q+4)===packed&&u32(q+8)===length))matches.push(stop);
     }
    }
-   need(matches.length===1,'ZIP_DESCRIPTOR');
-   recordEnd=matches[0];
+   const exact=matches.filter(stop=>stop===boundaries.get(off));
+   need(exact.length===1,'ZIP_DESCRIPTOR');
+   recordEnd=exact[0];
   }
   total+=length;need(total<=LIMIT&&length<=128*1024*1024,'ZIP_EXPANSION');
   const raw=b.subarray(data,data+packed);
