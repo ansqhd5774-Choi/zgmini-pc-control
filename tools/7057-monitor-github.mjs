@@ -55,6 +55,14 @@ export function createMonitorGithubReader({token,fetchImpl=fetch}={}){
   },
   async repositoryIdentity(repo){const {data}=await get(repo,'');if(data.full_name!==repo||data.private!==(repo===PRIVATE))throw Error('REPOSITORY_IDENTITY');return {id:data.id,fullName:data.full_name,private:data.private};},
   async issue(number){if(!Number.isSafeInteger(number)||number<1)throw Error('ISSUE_ID');return (await get(CONTROL,'issues/'+number)).data;},
+  async requestIdentity(issueId){
+   if(typeof issueId!=='string'||!/^[1-9][0-9]*$/.test(issueId)||!Number.isSafeInteger(Number(issueId)))throw Error('ISSUE_ID');
+   const data=await this.issue(Number(issueId));
+   if(data.number!==Number(issueId)||data.repository_url!=='https://api.github.com/repos/'+CONTROL||data.pull_request||data.title!=='pc-job'||!Array.isArray(data.labels)||!data.labels.some(x=>x.name==='pc-job')||typeof data.body!=='string'||data.body.length>65536)throw Error('REQUEST_IDENTITY');
+   let body;try{body=JSON.parse(data.body);}catch{throw Error('REQUEST_BODY');}
+   if(body?.schema!=='ZGMINI_PC_JOB_V1'||typeof body.requestId!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(body.requestId)||! /^[a-f0-9]{40}$/.test(body.sourceSha??'')||typeof body.operation!=='string'||!body.operation)throw Error('REQUEST_BODY');
+   return {issueId,requestId:body.requestId,sourceSha:body.sourceSha,operation:body.operation};
+  },
   async run(id){if(!Number.isSafeInteger(id)||id<1)throw Error('RUN_ID');return (await get(CONTROL,'actions/runs/'+id)).data;},
   async file(repo,path,ref){
    if(typeof path!=='string'||!path.split('/').every(x=>/^[a-zA-Z0-9_.-]+$/.test(x)&&x!=='.'&&x!=='..')||! /^[a-f0-9]{40}$/.test(ref??''))throw Error('FILE_IDENTITY');
