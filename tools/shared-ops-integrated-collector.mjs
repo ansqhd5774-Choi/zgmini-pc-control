@@ -1,3 +1,5 @@
+import {createRepositoryReader} from './monitor-repository-reader.mjs';
+import {createSharedResourceCollector} from './shared-ops-resource-collector.mjs';
 import {buildSnapshot} from './shared-ops-snapshot.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const iso=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;
@@ -42,4 +44,11 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
   }
   return buildSnapshot({observations,previous,now,maxAgeMs});
  }});
+}
+
+// Existing authenticated GitHub reader; no operational request or installation.
+export function createRepositorySnapshotCollector({token,repositories,fetchImpl=fetch}={}){
+ const publicPolicy=repositories.filter(p=>p.private===false);
+ const reader=createRepositoryReader({token,repositories:publicPolicy,fetchImpl});
+ return createIntegratedSnapshotCollector({reader,publicRepositories:publicPolicy.map(p=>p.name),resources:createSharedResourceCollector({reader})});
 }

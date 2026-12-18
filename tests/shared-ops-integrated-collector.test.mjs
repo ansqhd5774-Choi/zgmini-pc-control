@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createIntegratedSnapshotCollector} from '../tools/shared-ops-integrated-collector.mjs';
+import {createIntegratedSnapshotCollector,createRepositorySnapshotCollector} from '../tools/shared-ops-integrated-collector.mjs';
 const repo='owner/public',main='a'.repeat(40),now='2026-12-19T00:00:00.000Z',args={now,maxAgeMs:60000};
 const obs=value=>({verified:true,observedAt:now,source:'test',value});
 function fixture(overrides={}){
@@ -14,3 +14,10 @@ test('repository failure does not stop independent collection',async()=>{const s
 test('unchanged observation does not change hash',async()=>{const previous=await fixture().collect(args);const s=await fixture().collect({...args,previous});assert.equal(s.changed,false);assert.equal(s.hash,previous.hash);});
 test('missing evidence remains unknown',async()=>{const s=await fixture({installationEvidence:undefined}).collect(args);assert.equal(s.fields[15].status,'UNKNOWN');assert.equal(s.fields[16].status,'UNKNOWN');});
 
+
+test('repository-only entry uses existing reader and leaves operating state unknown',async()=>{
+ const calls=[];
+ const fetchImpl=async(url,options)=>{calls.push(url);assert.equal(options.method,'GET');const p=new URL(url).pathname;const data=p.endsWith('/git/ref/heads/main')?{ref:'refs/heads/main',object:{type:'commit',sha:main}}:p==='/repos/'+repo?{id:1,full_name:repo,private:false}:null;return {ok:data!==null,status:data?200:404,json:async()=>data,headers:{get:()=>null}};};
+ const s=await createRepositorySnapshotCollector({token:'fixture',repositories:[{name:repo,private:false,id:1},{name:'owner/private',private:true}],fetchImpl}).collect(args);
+ assert.equal(s.fields[4].value[repo],main);assert.equal(s.fields[5].status,'UNKNOWN');assert.equal(s.fields[15].status,'UNKNOWN');assert.ok(calls.every(x=>!x.includes('owner/private')));
+});
