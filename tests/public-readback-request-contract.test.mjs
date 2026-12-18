@@ -10,7 +10,7 @@ const repo='ansqhd5774-Choi/zgmini-pc-control',owner={id:327938088,login:'ansqhd
 const policy=JSON.parse(readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
 const eventSha='b'.repeat(40);
 function fixture(target='consumption'){
- const path='controller/specs/public-readback/'+target+'-v1.json';
+ const path='specs/data/public-readback/'+target+'-v1.json';
  const bytes=readFileSync(new URL('../'+path,import.meta.url));
  const request={schema:'ZGMINI_PC_JOB_V1',requestId:'pc-readback-contract-6565',chatId:'chat-6565',operation:'public-market-spec-readback-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'a'.repeat(40),readbackTarget:target,readbackSpecPath:path,readbackSpecSha256:createHash('sha256').update(bytes).digest('hex')};
  const event={action:'opened',sender:owner,repository:{id:1442936296,full_name:repo,private:false,visibility:'public',owner},issue:{number:6565,title:'pc-job',state:'open',user:owner,labels:[{name:'pc-job'}],body:JSON.stringify(request)}};
@@ -49,7 +49,7 @@ for(const target of ['consumption','employment'])test('exact '+target+' scope pa
 for(const [name,mutate] of [
  ['missing digest',r=>delete r.readbackSpecSha256],
  ['unknown target',r=>r.readbackTarget='private'],
- ['cross-target path',r=>r.readbackSpecPath='controller/specs/public-readback/employment-v1.json'],
+ ['cross-target path',r=>r.readbackSpecPath='specs/data/public-readback/employment-v1.json'],
  ['traversal',r=>r.readbackSpecPath='../secret.json'],
  ['uppercase digest',r=>r.readbackSpecSha256='A'.repeat(64)],
  ['short digest',r=>r.readbackSpecSha256='a'.repeat(40)],
