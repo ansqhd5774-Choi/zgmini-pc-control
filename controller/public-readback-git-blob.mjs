@@ -3,8 +3,8 @@ import { promisify } from 'node:util';
 import { isAbsolute } from 'node:path';
 const run = promisify(execFile);
 const allowed = new Set([
-  'controller/specs/public-readback/consumption-v1.json',
-  'controller/specs/public-readback/employment-v1.json',
+  'specs/data/public-readback/consumption-v1.json',
+  'specs/data/public-readback/employment-v1.json',
 ]);
 // gitBinary and repoRoot must be resolved by the existing trusted controller
 // checkout mechanism. This reader does not establish source approval.
