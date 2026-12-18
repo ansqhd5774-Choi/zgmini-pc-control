@@ -37,3 +37,30 @@ test('unsupported compression rejected',()=>assert.throws(()=>readRuntimeZip(zip
 test('multi disk rejected',()=>{const b=zip([{path:'a'}]);b.writeUInt16LE(1,b.length-22+4);assert.throws(()=>readRuntimeZip(b),/ZIP_DIRECTORY/);});
 test('inventory path collision rejected',()=>{const entries=['python.exe','python315.dll','Lib/encodings/__init__.py','Lib',...Array.from({length:2299},(_,i)=>'Lib/f'+i+'.py')].map(path=>({path,kind:'file',bytes:Buffer.from('x')}));assert.throws(()=>planRuntimeInventory(entries),/RUNTIME_PATH_COLLISION/);});
 test('inventory cache rejected',()=>{const entries=['python.exe','python315.dll','Lib/encodings/__init__.py','Lib/__pycache__/x.pyc',...Array.from({length:2299},(_,i)=>'Lib/f'+i+'.py')].map(path=>({path,kind:'file',bytes:Buffer.from('x')}));assert.throws(()=>planRuntimeInventory(entries),/RUNTIME_CACHE/);});
+
+function zip64(){
+ const b=zip([{path:'a'}]),end=b.length-22,old=b.subarray(end),record=Buffer.alloc(56),locator=Buffer.alloc(20),e=Buffer.from(old);
+ record.writeUInt32LE(0x06064b50);record.writeBigUInt64LE(44n,4);record.writeBigUInt64LE(1n,24);record.writeBigUInt64LE(1n,32);record.writeBigUInt64LE(BigInt(old.readUInt32LE(12)),40);record.writeBigUInt64LE(BigInt(old.readUInt32LE(16)),48);
+ locator.writeUInt32LE(0x07064b50);locator.writeBigUInt64LE(BigInt(end),8);locator.writeUInt32LE(1,16);
+ e.writeUInt16LE(65535,8);e.writeUInt16LE(65535,10);e.writeUInt32LE(0xffffffff,12);e.writeUInt32LE(0xffffffff,16);
+ return Buffer.concat([b.subarray(0,end),record,locator,e]);
+}
+test('ZIP64 directory accepted',()=>assert.equal(readRuntimeZip(zip64())[0].bytes.toString(),'abc'));
+test('ZIP64 locator missing',()=>{const b=zip64();b.writeUInt32LE(0,b.length-42);assert.throws(()=>readRuntimeZip(b),/ZIP64_LOCATOR/);});
+test('ZIP64 record offset out of range',()=>{const b=zip64();b.writeBigUInt64LE(2n**63n,b.length-34);assert.throws(()=>readRuntimeZip(b),/ZIP64_RANGE/);});
+test('ZIP64 multi disk rejected',()=>{const b=zip64();b.writeUInt32LE(2,b.length-26);assert.throws(()=>readRuntimeZip(b),/ZIP64_LOCATOR/);});
+test('ZIP64 count conflict',()=>{const b=zip64();b.writeBigUInt64LE(2n,b.length-98+24);assert.throws(()=>readRuntimeZip(b),/ZIP64_CONFLICT/);});
+test('ZIP64 missing entry extra',()=>{const b=zip([{path:'a'}]);const p=b.readUInt32LE(b.length-6);b.writeUInt32LE(0xffffffff,p+24);assert.throws(()=>readRuntimeZip(b),/ZIP64_EXTRA_LENGTH/);});
+function entry64(){
+ const b=zip([{path:'a'}]),p=b.readUInt32LE(b.length-6),l=Buffer.from(b.subarray(0,31)),c=Buffer.from(b.subarray(p,b.length-22)),e=Buffer.from(b.subarray(b.length-22));
+ const lx=Buffer.alloc(20),cx=Buffer.alloc(28);
+ lx.writeUInt16LE(1);lx.writeUInt16LE(16,2);lx.writeBigUInt64LE(3n,4);lx.writeBigUInt64LE(3n,12);
+ cx.writeUInt16LE(1);cx.writeUInt16LE(24,2);cx.writeBigUInt64LE(3n,4);cx.writeBigUInt64LE(3n,12);cx.writeBigUInt64LE(0n,20);
+ l.writeUInt32LE(0xffffffff,18);l.writeUInt32LE(0xffffffff,22);l.writeUInt16LE(20,28);
+ c.writeUInt32LE(0xffffffff,20);c.writeUInt32LE(0xffffffff,24);c.writeUInt32LE(0xffffffff,42);c.writeUInt16LE(28,30);
+ e.writeUInt32LE(c.length+cx.length,12);e.writeUInt32LE(p+lx.length,16);
+ return Buffer.concat([l,lx,b.subarray(31,p),c,cx,e]);
+}
+test('ZIP64 entry sizes and offset accepted',()=>assert.equal(readRuntimeZip(entry64())[0].bytes.toString(),'abc'));
+test('ZIP64 local size mismatch',()=>{const b=entry64();b.writeBigUInt64LE(4n,35);assert.throws(()=>readRuntimeZip(b),/ZIP_LOCAL_MISMATCH/);});
+test('ZIP64 entry range rejected',()=>{const b=entry64();b.writeBigUInt64LE(2n**63n,35);assert.throws(()=>readRuntimeZip(b),/ZIP64_RANGE/);});
