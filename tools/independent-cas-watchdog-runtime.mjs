@@ -952,7 +952,7 @@ export function independentControllerDetailFailure(error){
  return 'INDEPENDENT_CONTROLLER_DETAIL_UNVERIFIED';
 }
 export async function pollIndependentController({installed,run=execFileSync,platform=process.platform,env=process.env,
- controlRoot=control,maintenanceRoot=maintenance,watchdogRoot=home,getReceiptDirectory,executeAPort,executeBPort}={}){
+ controlRoot=control,maintenanceRoot=maintenance,watchdogRoot=home,getReceiptDirectory,executeAPort,executeBPort,readProtectedOperatingAudit}={}){
  const control=controlRoot,maintenance=maintenanceRoot,home=watchdogRoot;
  if(!independentControllerEnabled(installed))return {status:'IDLE',code:'INDEPENDENT_CONTROLLER_NOT_ENABLED'};
  if(platform!=='win32'||env.GITHUB_ACTIONS||env.RUNNER_NAME)
@@ -1125,6 +1125,12 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      if(request.operation==='writer-publication-evidence-readonly'&&output?.report?.status==='PASS'){
       const summary=readIndependentWriterSummary();
       if(summary)output.report.result={...output.report.result,...summary};
+     }
+     if(request.operation==='controller-operating-audit-readonly'&&output?.report?.schema==='ZGMINI_PC_RESULT_V1'&&output.report.operation===request.operation&&output.report.status==='PASS'&&output.report.result&&typeof output.report.result==='object'&&!Array.isArray(output.report.result)){
+      let evidence={status:'UNKNOWN'};
+      try{if(typeof readProtectedOperatingAudit==='function')evidence=await readProtectedOperatingAudit();}catch{}
+      const prior=output.report.result;
+      output.report.result=prior.returnContract?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'?{...prior,value:{...prior.value,protectedInstallationAudit:evidence}}:{...prior,protectedInstallationAudit:evidence};
      }
      return output;
     }),
