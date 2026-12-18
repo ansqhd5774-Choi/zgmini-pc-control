@@ -9,7 +9,7 @@ test('native cleanup',()=>assert.match(source,/finally\{for\(\$j=\$handles.Count
 test('ABI gate precedes handle open',()=>{const gate=source.indexOf('[StartupNative]::ValidateAbi()');assert.ok(gate>=0&&gate<source.indexOf('[StartupNative]::CreateFileW('));});
 test('ABI size and pointer width',()=>{assert.match(source,/Marshal\.SizeOf\(typeof\(Info\)\)!=52/);assert.match(source,/IntPtr\.Size!=4 && IntPtr\.Size!=8/);});
 test('ABI offsets cover all fields in order',()=>{assert.match(source,/string\[\] fields=\{"Attributes","CreationLow","CreationHigh","AccessLow","AccessHigh","WriteLow","WriteHigh","Volume","SizeHigh","SizeLow","Links","IndexHigh","IndexLow"\}/);assert.match(source,/Marshal\.OffsetOf\(typeof\(Info\),fields\[i\]\)\.ToInt64\(\)!=4L\*i/);});
-test('all imports exact Winapi',()=>{const imports=source.match(/\[DllImport\([^\n]+/g);assert.equal(imports.length,13);for(const i of imports){assert.match(i,/ExactSpelling=true/);assert.match(i,/CallingConvention=CallingConvention.Winapi/);}});
+test('all imports exact Winapi',()=>{const imports=source.match(/\[DllImport\([^\n]+/g);assert.equal(imports.length,14);for(const i of imports){assert.match(i,/ExactSpelling=true/);assert.match(i,/CallingConvention=CallingConvention.Winapi/);}});
 test('BOOL explicitly marshalled',()=>assert.match(source,/\[return: MarshalAs\(UnmanagedType.Bool\)\]/));
 test('descriptor release checked',()=>assert.match(source,/finally \{if\(p!=IntPtr.Zero && LocalFree\(p\)!=IntPtr.Zero\)throw/));
 
@@ -36,3 +36,10 @@ test('native mask mandatory and strict',()=>{assert.match(source,/Mandatory=\$tr
 test('native mask matches JS policy',async()=>{const {allowedMask}=await import('../shared-ops-startup-protection.mjs');const line=source.match(/\$policy=\[uint32\]\(([^)]+)\)/)[1];const mask=line.split(' -bor ').reduce((a,b)=>a|Number(b),0);assert.equal(mask,allowedMask);assert.equal(mask,0x201200a9);});
 test('independent bit policy exhaustive',async()=>{const {permitsUntrustedMask}=await import('../shared-ops-startup-protection.mjs');const allowed=new Set([0,3,5,7,17,20,29]);for(let i=0;i<32;i++)assert.equal(permitsUntrustedMask(2**i),allowed.has(i),'bit '+i);});
 test('native ACL uses validated mask',()=>{assert.ok(source.includes('(-bnot ([int]$mask))'));assert.doesNotMatch(source,/0x201200A9/i);assert.ok(source.indexOf("throw 'MASK_POLICY'")<source.indexOf('[StartupNative]::CreateFileW('));});
+
+test('child opens relative to retained parent',()=>assert.match(source,/OpenChild\(\$handles\[\$j-1\]/));
+test('native relative root bound',()=>assert.match(source,/a.RootDirectory=parent.DangerousGetHandle\(\)/));
+test('relative open rejects reparse traversal',()=>assert.match(source,/a.Attributes=0x1040/));
+test('parent reference released',()=>assert.match(source,/if\(retained\)parent.DangerousRelease\(\)/));
+test('relative open ABI gate',()=>assert.match(source,/CHILD_ABI/));
+test('canonical path and components required',()=>{assert.ok(source.includes('PATH_CANONICAL'));assert.ok(source.includes('PATH_COMPONENT'));});

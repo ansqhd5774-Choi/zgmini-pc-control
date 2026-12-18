@@ -82,9 +82,31 @@ public static class StartupNative {
  }
  return result;
  }
+ [StructLayout(LayoutKind.Sequential)] public struct UnicodeString { public ushort Length,MaximumLength; public IntPtr Buffer; }
+ [StructLayout(LayoutKind.Sequential)] public struct ObjectAttributes { public uint Length; public IntPtr RootDirectory,ObjectName; public uint Attributes; public IntPtr SecurityDescriptor,SecurityQualityOfService; }
+ [StructLayout(LayoutKind.Sequential)] public struct IoStatus { public IntPtr Status; public UIntPtr Information; }
+ [DllImport("ntdll.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi)]
+ public static extern int NtCreateFile(out SafeFileHandle handle,uint access,ref ObjectAttributes attributes,out IoStatus status,IntPtr allocation,uint fileAttributes,uint share,uint disposition,uint options,IntPtr ea,uint eaLength);
+ public static SafeFileHandle OpenChild(SafeFileHandle parent,string name,bool leaf) {
+ if(parent==null||parent.IsClosed||parent.IsInvalid||String.IsNullOrEmpty(name)||name=="."||name==".."||name.IndexOfAny(new char[]{'\\','/',':','\0'})>=0||name.Length>255)throw new IOException("CHILD_NAME");
+ IntPtr buffer=IntPtr.Zero,us=IntPtr.Zero;bool retained=false;
+ try {
+ parent.DangerousAddRef(ref retained);
+ buffer=Marshal.StringToHGlobalUni(name);
+ UnicodeString u=new UnicodeString();u.Length=(ushort)(name.Length*2);u.MaximumLength=(ushort)(u.Length+2);u.Buffer=buffer;
+ us=Marshal.AllocHGlobal(Marshal.SizeOf(typeof(UnicodeString)));Marshal.StructureToPtr(u,us,false);
+ ObjectAttributes a=new ObjectAttributes();a.Length=(uint)Marshal.SizeOf(typeof(ObjectAttributes));a.RootDirectory=parent.DangerousGetHandle();a.ObjectName=us;a.Attributes=0x1040;
+ IoStatus status;SafeFileHandle child;
+ int rc=NtCreateFile(out child,leaf?0x120081u:0x1200A0u,ref a,out status,IntPtr.Zero,0,1,1,0x00200020u|(leaf?0x40u:1u),IntPtr.Zero,0);
+ if(rc!=0||child==null||child.IsInvalid){if(child!=null)child.Dispose();throw new IOException("CHILD_OPEN");}
+ return child;
+ }finally{if(us!=IntPtr.Zero)Marshal.FreeHGlobal(us);if(buffer!=IntPtr.Zero)Marshal.FreeHGlobal(buffer);if(retained)parent.DangerousRelease();}
+ }
  public static void ValidateAbi() {
  if(Environment.OSVersion.Platform!=PlatformID.Win32NT || (IntPtr.Size!=4 && IntPtr.Size!=8) || Marshal.SizeOf(typeof(Info))!=52) throw new InvalidOperationException("ABI_SIZE");
  if(Marshal.SizeOf(typeof(FileIdInfo))!=24 || Marshal.OffsetOf(typeof(FileIdInfo),"VolumeSerialNumber").ToInt32()!=0 || Marshal.OffsetOf(typeof(FileIdInfo),"IdLow").ToInt32()!=8 || Marshal.OffsetOf(typeof(FileIdInfo),"IdHigh").ToInt32()!=16)throw new InvalidOperationException("FILE_ID_ABI");
+ int ptr=IntPtr.Size;
+ if(Marshal.SizeOf(typeof(UnicodeString))!=(ptr==8?16:8)||Marshal.OffsetOf(typeof(UnicodeString),"Buffer").ToInt32()!=ptr||Marshal.SizeOf(typeof(ObjectAttributes))!=(ptr==8?48:24)||Marshal.OffsetOf(typeof(ObjectAttributes),"RootDirectory").ToInt32()!=ptr||Marshal.OffsetOf(typeof(ObjectAttributes),"ObjectName").ToInt32()!=2*ptr||Marshal.OffsetOf(typeof(ObjectAttributes),"Attributes").ToInt32()!=3*ptr||Marshal.OffsetOf(typeof(ObjectAttributes),"SecurityDescriptor").ToInt32()!=4*ptr||Marshal.OffsetOf(typeof(ObjectAttributes),"SecurityQualityOfService").ToInt32()!=5*ptr||Marshal.SizeOf(typeof(IoStatus))!=2*ptr||Marshal.OffsetOf(typeof(IoStatus),"Information").ToInt32()!=ptr)throw new InvalidOperationException("CHILD_ABI");
  string[] fields={"Attributes","CreationLow","CreationHigh","AccessLow","AccessHigh","WriteLow","WriteHigh","Volume","SizeHigh","SizeLow","Links","IndexHigh","IndexLow"};
  for(int i=0;i<fields.Length;i++) if(Marshal.OffsetOf(typeof(Info),fields[i]).ToInt64()!=4L*i) throw new InvalidOperationException("ABI_OFFSET");
  }
@@ -98,6 +120,43 @@ public static class StartupNative {
 [StartupNative]::ValidatePrivileges()
 $trusted=@('S-1-5-18','S-1-5-32-544',$Sid)
 $paths=[Collections.Generic.List[string]]::new()
+if($File -cnotmatch '\A[A-Za-z]:\\[^<>:"|?*/\x00-\x1f]+\z' -or [IO.Path]::GetFullPath($File) -cne $File){throw 'PATH_CANONICAL'}
+foreach($part in $File.Substring(3).Split('\')){if(!$part -or $part -eq '.' -or $part -eq '..' -or $part -match '[. ]($true){$paths.Insert(0,$q);$parent=[IO.Path]::GetDirectoryName($q);if([string]::IsNullOrEmpty($parent)){break};$q=$parent}
+$handles=[Collections.Generic.List[Microsoft.Win32.SafeHandles.SafeFileHandle]]::new()
+$rows=[Collections.Generic.List[object]]::new()
+function Read-Info($h,$p,$leaf){
+ $i=New-Object StartupNative+Info
+ if(-not [StartupNative]::GetFileInformationByHandle($h,[ref]$i)){throw 'INFO'}
+ if(($i.Attributes -band 1024) -ne 0){throw 'REPARSE'}
+ if($leaf){if(($i.Attributes -band 16) -ne 0 -or $i.Links -ne 1 -or $i.SizeHigh -ne 0 -or $i.SizeLow -lt 1 -or $i.SizeLow -gt 131072){throw 'FILE'}}elseif(($i.Attributes -band 16) -eq 0){throw 'DIRECTORY'}
+ $sb=[Text.StringBuilder]::new(32768)
+ $n=[StartupNative]::GetFinalPathNameByHandleW($h,$sb,32768,0)
+ if($n -eq 0 -or $n -ge 32768 -or $sb.ToString() -ine ('\\?\'+$p)){throw 'FINAL_PATH'}
+ $fileIdentity=[StartupNative]::ReadFileIdentity($h)
+ $raw=[Security.AccessControl.RawSecurityDescriptor]::new([StartupNative]::Descriptor($h),0)
+ if($null -eq $raw.DiscretionaryAcl -or $trusted -notcontains $raw.Owner.Value){throw 'OWNER'}
+ foreach($ace in $raw.DiscretionaryAcl){
+ if($ace -isnot [Security.AccessControl.CommonAce] -or $ace.IsCallback){throw 'ACE'}
+ if($ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed){if($trusted -notcontains $ace.SecurityIdentifier.Value -and ($ace.AccessMask -band (-bnot ([int]$mask))) -ne 0){throw 'ACCESS'}}elseif($ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessDenied){throw 'ACE'}
+ }
+ [pscustomobject]@{path=$p;filesystem=$fileIdentity[0];volumeSerial64=$fileIdentity[1];fileId128=$fileIdentity[2];volume=$i.Volume;indexHigh=$i.IndexHigh;indexLow=$i.IndexLow;size=$i.SizeLow;writeHigh=$i.WriteHigh;writeLow=$i.WriteLow;links=$i.Links;attributes=$i.Attributes;sddl=$raw.GetSddlForm([Security.AccessControl.AccessControlSections]::Access -bor [Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Group)}
+}
+try{
+ for($j=0;$j -lt $paths.Count;$j++){
+ [StartupNative]::ValidatePrivileges()
+ $leaf=$j -eq ($paths.Count-1)
+ $access=[uint32]0x1200A0
+ if($leaf){$access=[uint32]0x120081}
+ if($j -eq 0){$h=[StartupNative]::CreateFileW($paths[$j],$access,1,[IntPtr]::Zero,3,0x02200000,[IntPtr]::Zero)}else{$h=[StartupNative]::OpenChild($handles[$j-1],[IO.Path]::GetFileName($paths[$j]),$leaf)}
+ if($h.IsInvalid){$h.Dispose();throw 'OPEN'}
+ try{$handles.Add($h)}catch{$h.Dispose();throw};$rows.Add((Read-Info $h $paths[$j] $leaf))
+ if($j -gt 0 -and ($rows[$j].volumeSerial64 -cne $rows[0].volumeSerial64 -or $rows[$j].filesystem -cne $rows[0].filesystem)){throw 'VOLUME_DRIFT'}
+ }
+ $bytes=[StartupNative]::ReadBytes($handles[$handles.Count-1],[int]$rows[$rows.Count-1].size)
+ for($j=0;$j -lt $paths.Count;$j++){if((Read-Info $handles[$j] $paths[$j] ($j -eq ($paths.Count-1)) | ConvertTo-Json -Compress) -cne ($rows[$j] | ConvertTo-Json -Compress)){throw 'DRIFT'}}
+ [pscustomobject]@{rows=$rows.ToArray();bytes=[Convert]::ToBase64String($bytes)} | ConvertTo-Json -Depth 5 -Compress
+}finally{for($j=$handles.Count-1;$j -ge 0;$j--){$handles[$j].Dispose()}}
+ -or $part -match '^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[1-9¹²³]|LPT[1-9¹²³])(\.|$)'){throw 'PATH_COMPONENT'}}
 $q=$File
 while($true){$paths.Insert(0,$q);$parent=[IO.Path]::GetDirectoryName($q);if([string]::IsNullOrEmpty($parent)){break};$q=$parent}
 $handles=[Collections.Generic.List[Microsoft.Win32.SafeHandles.SafeFileHandle]]::new()
