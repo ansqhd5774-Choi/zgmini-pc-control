@@ -128,6 +128,14 @@ async function main(env=process.env){
   }
  }
 
+ if(developmentRequest?.operation==='public-market-spec-readback-readonly'){
+  if(!["controller/public-readback-stage.mjs","controller/public-readback-request-contract.mjs","controller/public-readback-spec.mjs","controller/public-readback-adapter.mjs","controller/public-readback-spec-loader.mjs","controller/public-readback-engine.mjs","controller/public-readback-registry.mjs","controller/consumption-r5-d1-api-readback-readonly.mjs","controller/consumption-r5-d1-api-comparator.mjs"].every(rel=>/^[a-f0-9]{64}$/.test(host.controllerFiles?.[rel]??'')))stop('PUBLIC_READBACK_STAGE_UNVERIFIED');
+  const {stagePublicReadback,publicReadbackStageFile}=await import('./public-readback-stage.mjs');
+  const staged=await stagePublicReadback({env,event,policy});
+  if(!staged)stop('PUBLIC_READBACK_STAGE_UNVERIFIED');
+  fs.writeFileSync(publicReadbackStageFile(env),JSON.stringify(staged),{flag:'wx',mode:0o600});
+  process.stdout.write('PUBLIC_READBACK_STAGE_READY\n');return;
+ }
  output=await stagePreimageManifest({env,event,policy});
  }catch(error){output=blockedPayload(error.code);}
  if(output){
