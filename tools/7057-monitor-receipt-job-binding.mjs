@@ -1,3 +1,4 @@
+import {bindReobservedReceipt} from './monitor-receipt-binding.mjs';
 import {verifyExecutionReport} from './7057-monitor-execution.mjs';
 import {verifyDeliveredProposal} from './7057-monitor-integrity.mjs';
 const C='ansqhd5774-Choi/zgmini-pc-control',P='ansqhd5774-Choi/zgmini-private-results';
@@ -16,6 +17,5 @@ export function bindProposalJob({issue,run,report,proposalBytes,delivery,receipt
  if(!execution.verified||execution.executionStatus!=='PASS'||report.result?.proposal?.status!=='PROPOSAL_STORED'||report.result.proposal.sha256!==delivery?.sha256||report.result.proposal.bytes!==delivery?.bytes||report.result.proposal.proposalOnly!==true)return fail('EXECUTION_MISMATCH');
  const integrity=verifyDeliveredProposal(proposalBytes,delivery,expected);
  if(!integrity.verified)return fail(integrity.code);
- if(receipt?.status!=='REOBSERVED'||receipt.productionAuthenticated!==false||receipt.key!==integrity.dedupKey||receipt.issueNumber!==issue.number||receipt.runId!==run.id||!/^gmail:[a-zA-Z0-9_-]{1,100}$/.test(receipt.receiptId??'')||! /^[a-f0-9]{64}$/.test(receipt.evidenceSha256??''))return fail('RECEIPT_JOB_MISMATCH');
- return {status:'BOUND',key:integrity.dedupKey,issueNumber:issue.number,runId:run.id,receiptId:receipt.receiptId,evidenceSha256:receipt.evidenceSha256,productionAuthenticated:false};
+ return bindReobservedReceipt({key:integrity.dedupKey,issueNumber:issue.number,runId:run.id},receipt);
 }
