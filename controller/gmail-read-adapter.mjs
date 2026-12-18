@@ -45,7 +45,10 @@ export function createGmailReadAdapter({executeBridge,deliverPrivate}={}) {
   try { response=await executeBridge(request); }
   catch { return {status:'UNKNOWN',code:'GMAIL_READ_FAILED'}; }
   if(!object(response)||response.schema!==SCHEMA||response.requestId!==request.requestId||
-    response.operation!==request.operation||response.outcome!=='SUCCEEDED'||!object(response.result))
+    response.operation!==request.operation||response.outcome!=='SUCCEEDED'||!object(response.result)||
+    Object.keys(response).sort().join(',')!=='accounting,operation,outcome,requestId,result,schema'||
+    !object(response.accounting)||Object.keys(response.accounting).sort().join(',')!=='gmailHttpAttempts,oauthHttpAttempts'||
+    !Number.isSafeInteger(response.accounting.oauthHttpAttempts)||response.accounting.oauthHttpAttempts<0||response.accounting.oauthHttpAttempts>1||response.accounting.gmailHttpAttempts!==1)
    return {status:'UNKNOWN',code:'GMAIL_RESPONSE_INVALID'};
   try {
    const receipt=await deliverPrivate({requestId:request.requestId,operation:request.operation,result:response.result});
