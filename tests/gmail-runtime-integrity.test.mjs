@@ -42,3 +42,18 @@ test('deadline starts with 75 seconds and four ten-second calls',()=>{const d=cr
 test('bridge blocked when less than 35 seconds remain',()=>{let now=0;const d=createGmailDeadline(()=>now);now=40000;d.assertBridgeBudget();now=40001;assert.throws(()=>d.assertBridgeBudget(),/GMAIL_DEADLINE_EXCEEDED/);});
 test('API timeout clipped to remaining budget',()=>{let now=0;const d=createGmailDeadline(()=>now);now=71000;assert.equal(d.nextApiTimeout(),4000);now=75000;assert.equal(d.remaining(),0);assert.throws(()=>d.nextApiTimeout(),/GMAIL_DEADLINE_EXCEEDED/);});
 test('35 second bridge and four API calls leave 15 seconds of controller budget',()=>{let now=0;const d=createGmailDeadline(()=>now);d.assertBridgeBudget();now=35000;for(let i=0;i<4;i++)now+=d.nextApiTimeout();assert.equal(now,75000);assert.equal(90000-now,15000);assert.throws(()=>d.nextApiTimeout(),/GMAIL_DEADLINE_EXCEEDED/);});
+
+test('Gmail worker environment only includes fixed account directories',async()=>{
+ const {gmailWorkerEnvironment}=await import('../controller/engine.mjs');
+ const base={PATH:'fixed',TEMP:'workspace'},source={LOCALAPPDATA:'local',APPDATA:'roaming',USERPROFILE:'profile',GH_TOKEN:'secret',PATH:'unsafe',PYTHONPATH:'unsafe'};
+ assert.deepEqual(gmailWorkerEnvironment('gmail-profile-readonly',base,source),{...base,LOCALAPPDATA:'local',APPDATA:'roaming',USERPROFILE:'profile'});
+ assert.equal(gmailWorkerEnvironment('core-status',base,source),base);
+});
+test('Gmail worker timeout or missing termination evidence retains leases',async()=>{
+ const {gmailTerminationUncertain}=await import('../controller/engine.mjs');
+ assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42,timedOut:true},{terminationVerified:true}),true);
+ assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42},null),true);
+ assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42},{terminationVerified:false}),true);
+ assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42},{terminationVerified:true}),false);
+ assert.equal(gmailTerminationUncertain('core-status',{pid:42,timedOut:true},null),false);
+});
