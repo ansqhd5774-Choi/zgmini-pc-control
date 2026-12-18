@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 const date='2026-12-17', calculatedAt=date+'T12:00:00.000Z';
 const method='EMPLOYMENT_R54_STORED_4FACTOR_R1',kind='R54_STORED_CALCULATION_EVENT_R1';
 function fixture(target){
- const path='controller/specs/public-readback/'+target+'-v1.json';
+ const path='specs/data/public-readback/'+target+'-v1.json';
  const bytes=readFileSync(new URL('../'+path,import.meta.url));
  const approvedSource={path,sourceSha:'a'.repeat(40),specSha256:createHash('sha256').update(bytes).digest('hex')};
  const domain=target==='consumption'?{id:target,status:'READY',score:42,methodologyVersion:'CONSUMPTION_R65',
