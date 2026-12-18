@@ -59,3 +59,33 @@ test('real Windows Temp fixture rejects explicit untrusted modify ACE',{skip},as
  const execute=createNativeSourceExecutor({readAuthenticatedManifest:()=>({files:{[nativeRelativePath]:sha}}),readProtectedSource:()=>source});
  await assert.rejects(execute({file,sid,allowedMask:0x201200a9}),e=>e.status!==0 && /FullyQualifiedErrorId\s*:\s*ACCESS\b/.test(String(e.stderr??'')));
 }));
+
+for(const targetKind of ['leaf','directory'])test('real Windows protected '+targetKind+' isolated dangerous ACE and restoration',{skip},async()=>withProtectedFixture(async dir=>{
+ const child=path.join(dir,'child');fs.mkdirSync(child);
+ const file=path.join(child,'fixture.bin'),bytes=Buffer.from('isolated-acl');fs.writeFileSync(file,bytes);
+ const target=targetKind==='leaf'?file:child;
+ const sid=shell('[Security.Principal.WindowsIdentity]::GetCurrent().User.Value');
+ const execute=createNativeSourceExecutor({readAuthenticatedManifest:()=>({files:{[nativeRelativePath]:sha}}),readProtectedSource:()=>source});
+ const args={file,sid,allowedMask:0x201200a9};
+ const before=await execute(args);
+ assert.deepEqual(Buffer.from(before.bytes,'base64'),bytes);
+ const chain=before.rows.map(r=>r.path);
+ assert.ok(chain.includes(target));
+ const snapshot=()=>JSON.parse(shell("$paths=@("+chain.map(quote).join(',')+");$rows=@(foreach($p in $paths){[Convert]::ToBase64String((Get-Acl -LiteralPath $p).GetSecurityDescriptorBinaryForm())});ConvertTo-Json -InputObject $rows -Compress"));
+ const original=snapshot(),index=chain.indexOf(target);
+ assert.equal(original.length,chain.length);
+ try{
+  shell("$p="+quote(target)+";$a=Get-Acl -LiteralPath $p;$rule=[Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new('S-1-1-0'),[Security.AccessControl.FileSystemRights]::Modify,[Security.AccessControl.InheritanceFlags]::None,[Security.AccessControl.PropagationFlags]::None,[Security.AccessControl.AccessControlType]::Allow);$a.AddAccessRule($rule);Set-Acl -LiteralPath $p -AclObject $a;$r=[Security.AccessControl.RawSecurityDescriptor]::new((Get-Acl -LiteralPath $p).GetSecurityDescriptorBinaryForm(),0);if(-not @($r.DiscretionaryAcl | Where-Object {$_ -is [Security.AccessControl.CommonAce] -and -not $_.IsCallback -and $_.SecurityIdentifier.Value -eq 'S-1-1-0' -and $_.AceQualifier -eq 'AccessAllowed' -and [int]$_.AceFlags -eq 0 -and ($_.AccessMask -band 2) -ne 0}).Count){throw 'FIXTURE_ACE'}");
+  const changed=snapshot();
+  assert.notEqual(changed[index],original[index]);
+  assert.deepEqual(changed.filter((_,i)=>i!==index),original.filter((_,i)=>i!==index));
+  await assert.rejects(execute(args),e=>e.status!==0 && /FullyQualifiedErrorId\s*:\s*ACCESS\b/.test(String(e.stderr??'')));
+  assert.deepEqual(snapshot(),changed);
+ }finally{
+  shell("$p="+quote(target)+";$a=Get-Acl -LiteralPath $p;$a.SetSecurityDescriptorBinaryForm([Convert]::FromBase64String("+quote(original[index])+"),[Security.AccessControl.AccessControlSections]::Access);Set-Acl -LiteralPath $p -AclObject $a");
+ }
+ assert.deepEqual(snapshot(),original);
+ const after=await execute(args);
+ assert.deepEqual(Buffer.from(after.bytes,'base64'),bytes);
+ assert.deepEqual(after.rows.map(r=>[r.path,r.fileId128,r.volumeSerial64,r.descriptor]),before.rows.map(r=>[r.path,r.fileId128,r.volumeSerial64,r.descriptor]));
+}));
