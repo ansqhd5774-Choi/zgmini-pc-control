@@ -72,3 +72,9 @@ test('only ERROR_NO_TOKEN permits continuation',()=>assert.match(source,/if\(err
 test('thread token always disposed',()=>assert.match(source,/finally\{if\(token!=null\)token.Dispose\(\);\}/));
 test('thread gate inside privilege validation',()=>assert.match(source,/ValidatePrivileges\(\) \{\s*RejectImpersonation\(\);/));
 test('thread gate inside native child and read operations',()=>{for(const name of ['OpenChild','ReadBytes','Descriptor','ReadFileIdentity'])assert.match(source,new RegExp(name+'\\([^\\n]+\\) \\{\\s*RejectImpersonation\\(\\);'));});
+
+test('native script ASCII compatible with Windows PowerShell 5.1',()=>assert.doesNotMatch(source,/[^\x00-\x7f]/));
+test('native read output buffer explicit',()=>assert.match(source,/ReadFile\(SafeFileHandle h,\[Out\] byte\[\] buffer/));
+test('raw ACL descriptor included in readback',()=>assert.ok(source.includes('descriptor=[Convert]::ToBase64String($descriptor)')));
+test('invalid or closed handles denied',()=>assert.ok(source.includes('$null -eq $h -or $h.IsInvalid -or $h.IsClosed')));
+test('remaining ABI fields checked',()=>assert.ok(source.includes('ABI_FIRST_FIELDS')));
