@@ -74,6 +74,29 @@ export async function queryFixedMarketCurrent(dataRoot,{fileSystem=fs}={}){
    return (await remote.query(config.core,SQL,['current'])).results?.[0]??null;
 }
 
+// Fixed public GET, bounded serialized response for the common engine.
+export async function fetchFixedMarketPublic(){
+ const apiResponse={httpStatus:null,body:null};
+   const response=await fetch(URL,{method:'GET',redirect:'error',
+    headers:{accept:'application/json','cache-control':'no-cache'},
+    signal:AbortSignal.timeout(12000)});
+   apiResponse.httpStatus=response.status;
+   if(response.ok){
+    const length=Number(response.headers.get('content-length')??'0');
+    if(Number.isFinite(length)&&length>=0&&length<=2_000_000&&response.body){
+     const reader=response.body.getReader(),chunks=[];let size=0;
+     try{
+      while(size<=2_000_000){
+       const {done,value}=await reader.read();if(done)break;
+       size+=value.byteLength;if(size>2_000_000)break;chunks.push(value);
+      }
+      if(size<=2_000_000)apiResponse.body=Buffer.concat(chunks).toString('utf8');
+     }finally{await reader.cancel().catch(()=>{});}
+    }
+   }
+ return apiResponse;
+}
+
 export async function inspectConsumptionR5D1Api(dataRoot,{
  fileSystem=fs,queryFixed=null,fetchFixed=null
 }={}){
@@ -92,24 +115,8 @@ export async function inspectConsumptionR5D1Api(dataRoot,{
  try{
   if(fetchFixed)apiResponse=await fetchFixed();
   else{
-   const response=await fetch(URL,{method:'GET',redirect:'error',
-    headers:{accept:'application/json','cache-control':'no-cache'},
-    signal:AbortSignal.timeout(12000)});
-   apiResponse.httpStatus=response.status;
-   if(response.ok){
-    const length=Number(response.headers.get('content-length')??'0');
-    if(Number.isFinite(length)&&length>=0&&length<=2_000_000&&response.body){
-     const reader=response.body.getReader(),chunks=[];let size=0;
-     try{
-      while(size<=2_000_000){
-       const {done,value}=await reader.read();if(done)break;
-       size+=value.byteLength;if(size>2_000_000)break;chunks.push(value);
-      }
-      if(size<=2_000_000)apiResponse.body=JSON.parse(
-       Buffer.concat(chunks).toString('utf8'));
-     }finally{await reader.cancel().catch(()=>{});}
-    }
-   }
+   apiResponse=await fetchFixedMarketPublic();
+   if(typeof apiResponse.body==='string')apiResponse.body=JSON.parse(apiResponse.body);
   }
  }catch{apiResponse={httpStatus:null,body:null};}
  return compareConsumptionD1Api({d1Row:row,apiResponse});
