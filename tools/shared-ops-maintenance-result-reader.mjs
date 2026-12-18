@@ -6,7 +6,7 @@ const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const id=x=>typeof x==='string'&&/^(?:pc-(?:update-)?)?[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(x);
 const digest=(b,a='sha256')=>createHash(a).update(b).digest('hex');
 const need=(x,c)=>{if(!x)throw Error(c);};
-export function createMaintenanceResultReader({token,repositories,fetchImpl=fetch,receiptReader,verifyResultOrigin,readPostcheck}={}){
+export function createMaintenanceResultReader({token,repositories,fetchImpl=fetch,receiptReader,verifyResultOrigin,readPostcheck,verifyEvidenceCompleteness}={}){
  need(typeof receiptReader?.read==='function'&&typeof verifyResultOrigin==='function','MAINTENANCE_AUTHORITY_REQUIRED');
  const reader=createRepositoryReader({token,repositories,fetchImpl});
  return Object.freeze({async read({issueNumber,receiptSha256,revision,resultSha256,continuation=false}={}){
@@ -22,11 +22,19 @@ export function createMaintenanceResultReader({token,repositories,fetchImpl=fetc
   const binding={repository,issueNumber,requestId,receiptSha256,revision,resultSha256,continuation};
   need(await verifyResultOrigin(binding)===true,'MAINTENANCE_ORIGIN');
   const installationStatus=receipt.status==='SUCCEEDED'&&result.status==='SUCCEEDED'?'SUCCEEDED':receipt.status===result.status?result.status:'UNKNOWN';
+  let evidenceStatus='UNKNOWN';
+  if(receipt.status!==result.status)evidenceStatus='INCOMPLETE';
+  else if(typeof verifyEvidenceCompleteness==='function'){
+   try{
+    const e=await verifyEvidenceCompleteness(binding,result);
+    if(e?.requestId===requestId&&e.resultSha256===resultSha256&&e.authenticated===true&&['COMPLETE','INCOMPLETE'].includes(e.status))evidenceStatus=e.status;
+   }catch{/* Completeness unavailable; retain authenticated original. */}
+  }
   let postcheckStatus='UNKNOWN',postcheckEvidenceSha256=null;
   if(typeof readPostcheck==='function'){
-   const p=await readPostcheck(binding);
+   let p;try{p=await readPostcheck(binding);}catch{/* Preserve original result. */}
    if(p?.authenticated===true&&p.requestId===requestId&&p.resultSha256===resultSha256&&hash(p.evidenceSha256)&&['PASS','FAIL','BLOCKED'].includes(p.status)){postcheckStatus=p.status;postcheckEvidenceSha256=p.evidenceSha256;}
   }
-  return {requestId,installationStatus,receiptStatus:receipt.status,resultStatus:result.status,code:result.code,postcheckStatus,postcheckEvidenceSha256,evidenceSha256:resultSha256,actualControllerSha:sha(result.actualControllerSha)?result.actualControllerSha:null,writerSourceSha:sha(result.writerSourceSha)?result.writerSourceSha:null,writerManifestSha256:hash(result.writerManifestSha256)?result.writerManifestSha256:null};
+  return {requestId,evidenceStatus,installationStatus,receiptStatus:receipt.status,resultStatus:result.status,code:result.code,postcheckStatus,postcheckEvidenceSha256,evidenceSha256:resultSha256,actualControllerSha:sha(result.actualControllerSha)?result.actualControllerSha:null,writerSourceSha:sha(result.writerSourceSha)?result.writerSourceSha:null,writerManifestSha256:hash(result.writerManifestSha256)?result.writerManifestSha256:null};
  }});
 }
