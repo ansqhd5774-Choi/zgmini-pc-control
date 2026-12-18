@@ -602,6 +602,36 @@ function automaticWriterSuccessor(snapshot,original){
  need(ids.length<=10000,'INSTALL_RECOVERY_WRITER_SUCCESSOR_UNVERIFIED');
  return selectVerifiedWriterSuccessor(ids,id=>writerConfigSuccessorEvidence(snapshot,id,original.at));
 }
+// Recovery is readback only: never repair a live generation by replacing files.
+export function verifySharedAuthRecoveryManifest(m,approval,readDigest){
+ try{
+  const pins=m?.sharedOpsAuthManifest,digest=m?.sharedOpsAuthManifestSha256;
+  const required=approval&&sharedOpsAuthFiles.some(p=>Object.hasOwn(approval.files??{},p));
+  if(pins===undefined)return !required&&digest===undefined&&sharedOpsAuthFiles.every(p=>readDigest(p)===null);
+  if(!pins||pins.schema!=='ZGMINI_SHARED_OPS_AUTH_V1'||Object.keys(pins).length!==2||!Array.isArray(pins.files)||pins.files.length!==sharedOpsAuthFiles.length||hash(JSON.stringify(pins))!==digest)return false;
+  return pins.files.every((pin,i)=>pin&&Object.keys(pin).length===2&&pin.path===sharedOpsAuthFiles[i]&&/^[a-f0-9]{64}$/.test(pin.sha256)&&(!approval||required&&approval.files[pin.path]===pin.sha256)&&readDigest(pin.path)===pin.sha256);
+ }catch{return false;}
+}
+function verifySharedAuthRecoveryFiles(m,approval=null,root=control){
+ return verifySharedAuthRecoveryManifest(m,approval,rel=>{
+  const file=path.join(root,rel);
+  try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+  direct(file);const a=fs.lstatSync(file);
+  need(a.size>0&&a.size<=4194304,'INSTALL_SHARED_AUTH_RECOVERY_SIZE');
+  const raw=fs.readFileSync(file),z=fs.lstatSync(file);direct(file);
+  need(raw.length===a.size&&['size','mtimeMs','ctimeMs','ino','dev'].every(k=>a[k]===z[k]),'INSTALL_SHARED_AUTH_RECOVERY_DRIFT');
+  return hash(raw);
+ });
+}
+function verifySharedAuthRecoveryBackup(backup,approval,snapshot){
+ try{
+  const file=path.join(backup,'INSTALL.json');direct(file);
+  const raw=fs.readFileSync(file);if(hash(raw)!==approval.preimageManifestSha256)return false;
+  const m=JSON.parse(raw);
+  if(JSON.stringify(m.sharedOpsAuthManifest??null)!==JSON.stringify(snapshot.sharedOpsAuthPreimage??null))return false;
+  return verifySharedAuthRecoveryFiles(m,null,path.join(backup,'shared-auth'));
+ }catch{return false;}
+}
 function assertRecoveryNotStopped(){
  need(!fs.existsSync(home+'/PAUSE')&&!fs.existsSync(home+'/GUARDIAN_STOP.txt')&&!fs.existsSync(control+'/DRAIN'),'INSTALL_RECOVERY_EXPLICIT_STOP');
 }
@@ -636,6 +666,7 @@ async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,man
  let successorEvidence=null;
  const verify=()=>{
   assertRecoveryNotStopped();
+  need(verifySharedAuthRecoveryFiles(m,a)&&verifySharedAuthRecoveryBackup(backup,a,snapshot),'INSTALL_SHARED_AUTH_RECOVERY_UNVERIFIED');
   need(fs.readFileSync(journal).equals(journalBytes),'INSTALL_RECOVERY_JOURNAL_CHANGED');
   need(fs.readFileSync(install).equals(manifestBytes)&&m.approvedTargetSourceSha===a.sourceSha&&m.sha256===a.files['tools/runner-watchdog.mjs'],'INSTALL_RECOVERY_MANIFEST_MISMATCH');
   const expected={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
@@ -886,7 +917,7 @@ async function archiveCompletedPriorAdmission(id){
    'INSTALL_ADMISSION_SUCCESSOR_ALREADY_STARTED');
   return canArchivePriorAdmission({owner,journal,checkpoint,prior,successor:a,ownerSha256:hash(raw),snapshotSha256:hash(snapshotBytes),
    oldOwnerDead:alive(owner.pid)===false,mainApprovalVerified:true,
-   currentPreimageVerified:state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
+   currentPreimageVerified:verifySharedAuthRecoveryFiles(state.m)&&state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
     state.m.approvedTargetSourceSha===prior.sourceSha&&state.sourceSha256===prior.files['tools/runner-watchdog.mjs'],
    originalSnapshotVerified:JSON.stringify(snapshot.approval)===JSON.stringify(prior),
    bundleVerified:bundle.manifestSha256===a.preimageBundleManifestSha256&&independentCasFiles.every(rel=>
@@ -988,10 +1019,10 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
    requireCurrentProtection({historical:load(home+'/PROTECTION_BEFORE.json'),current:protection(),approvedTaskPreimages:a.approvedTaskPreimages});
    assertCurrentRefreshExternalPins(a);
    const fresh=load(home+'/receiver/owner.json');
-   const preimageVerified=state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
+   const preimageVerified=verifySharedAuthRecoveryFiles(state.m)&&state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
     bundle.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(bundle.files,a.preimageBundleFiles,independentCasFiles)&&
     readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&fresh.pid===current.pid&&fresh.nonce===current.nonce&&
-    readRefreshPreimage().manifestSha256===state.manifestSha256;
+    readRefreshPreimage().manifestSha256===state.manifestSha256&&verifySharedAuthRecoveryFiles(m,a)&&verifySharedAuthRecoveryBackup(backup,a,snapshot);
    return verifyCasPreclaimLease({lease,transitionOwner:owner,transitionOwnerSha256:hash(raw),approval:a,approvalSha256:approvalDigest,
     ownerAlive:alive(owner.pid),journalAbsent:absent(journalFile),backupAbsent:absent(backup),markerAbsent:absent(marker),preimageVerified});
   };
@@ -1012,7 +1043,7 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
  const preimage=()=>{
   const state=ready(a.approvedTaskPreimages);
   const bundle=readInstalledBundlePreimage(state.m,independentCasFiles);
-  return state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
+  return verifySharedAuthRecoveryFiles(state.m)&&state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
    bundle.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(bundle.files,a.preimageBundleFiles,independentCasFiles)&&
    readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256;
  };
@@ -1020,6 +1051,7 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
   assertRecoveryNotStopped();
   const snapshotFile=path.join(backup,'SNAPSHOT.json');direct(snapshotFile);
   const snapshot=load(snapshotFile),state=readRefreshPreimage(),m=state.m;
+  if(!verifySharedAuthRecoveryFiles(m,a)||!verifySharedAuthRecoveryBackup(backup,a,snapshot))return false;
   if(JSON.stringify(snapshot.approval)!==JSON.stringify(a)||m.approvedTargetSourceSha!==a.sourceSha||
    state.sourceSha256!==a.files['tools/runner-watchdog.mjs'])return false;
   const bundle=readInstalledBundlePreimage(m,independentCasFiles);
