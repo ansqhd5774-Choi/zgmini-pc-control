@@ -45,6 +45,7 @@ on:
       - 'tests/controller-7057-monitor-attempt-register.test.mjs'
       - 'tests/controller-7057-monitor-attempt-github-writer.test.mjs'
       - 'tests/controller-7057-monitor-receipt-evidence.test.mjs'
+      - 'tests/controller-7057-monitor-receipt-reverify.test.mjs'
       - 'tests/core-status-collection-readonly.test.mjs'
       - 'controller/core-publication-failure-readonly.mjs'
       - 'config/operations.json'
@@ -136,7 +137,7 @@ jobs:
       - name: Run Cline Controller operation return and timing regression
         run: node --test tests/controller-cline-development-route.test.mjs
       - name: Run Cline monitor cycle and delivery evidence regression
-        run: node --test tests/controller-7057-monitor-cycle.test.mjs tests/controller-7057-monitor-integrity.test.mjs tests/controller-7057-monitor-runtime.test.mjs tests/controller-7057-monitor-request-list.test.mjs tests/controller-7057-monitor-ledger-writer.test.mjs tests/controller-7057-monitor-ledger-github-writer.test.mjs tests/controller-7057-monitor-mail-correlation.test.mjs tests/controller-7057-monitor-mail-provider.test.mjs tests/controller-7057-monitor-attempt-register.test.mjs tests/controller-7057-monitor-attempt-github-writer.test.mjs tests/controller-7057-monitor-receipt-evidence.test.mjs
+        run: node --test tests/controller-7057-monitor-cycle.test.mjs tests/controller-7057-monitor-integrity.test.mjs tests/controller-7057-monitor-runtime.test.mjs tests/controller-7057-monitor-request-list.test.mjs tests/controller-7057-monitor-ledger-writer.test.mjs tests/controller-7057-monitor-ledger-github-writer.test.mjs tests/controller-7057-monitor-mail-correlation.test.mjs tests/controller-7057-monitor-mail-provider.test.mjs tests/controller-7057-monitor-attempt-register.test.mjs tests/controller-7057-monitor-attempt-github-writer.test.mjs tests/controller-7057-monitor-receipt-evidence.test.mjs tests/controller-7057-monitor-receipt-reverify.test.mjs
       - name: Run Core collection checkpoint projection regression
         run: node --test tests/core-status-collection-readonly.test.mjs
       - name: Run fixed Core publication failure readonly tests
