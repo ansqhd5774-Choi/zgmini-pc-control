@@ -49,6 +49,7 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
 // Existing authenticated GitHub reader; no operational request or installation.
 export function createRepositorySnapshotCollector({token,repositories,fetchImpl=fetch}={}){
  const publicPolicy=repositories.filter(p=>p.private===false);
- const reader=createRepositoryReader({token,repositories:publicPolicy,fetchImpl});
+ const identityUrls=new Set(publicPolicy.map(p=>'https://api.github.com/repos/'+p.name+'/'));
+ const reader=createRepositoryReader({token,repositories:publicPolicy,fetchImpl:(url,options)=>fetchImpl(identityUrls.has(url)?url.slice(0,-1):url,options)});
  return createIntegratedSnapshotCollector({reader,publicRepositories:publicPolicy.map(p=>p.name),resources:createSharedResourceCollector({reader})});
 }

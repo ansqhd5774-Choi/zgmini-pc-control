@@ -17,7 +17,7 @@ test('missing evidence remains unknown',async()=>{const s=await fixture({install
 
 test('repository-only entry uses existing reader and leaves operating state unknown',async()=>{
  const calls=[];
- const fetchImpl=async(url,options)=>{calls.push(url);assert.equal(options.method,'GET');const p=new URL(url).pathname;const data=p.endsWith('/git/ref/heads/main')?{ref:'refs/heads/main',object:{type:'commit',sha:main}}:p==='/repos/'+repo+'/'?{id:1,full_name:repo,private:false}:null;return {ok:data!==null,status:data?200:404,json:async()=>data,headers:{get:()=>null}};};
+ const fetchImpl=async(url,options)=>{calls.push(url);assert.equal(options.method,'GET');const p=new URL(url).pathname;const data=p.endsWith('/git/ref/heads/main')?{ref:'refs/heads/main',object:{type:'commit',sha:main}}:p==='/repos/'+repo?{id:1,full_name:repo,private:false}:null;return {ok:data!==null,status:data?200:404,json:async()=>data,headers:{get:()=>null}};};
  const s=await createRepositorySnapshotCollector({token:'fixture',repositories:[{name:repo,private:false,id:1},{name:'owner/private',private:true}],fetchImpl}).collect(args);
- assert.equal(s.fields[4].value[repo],main);assert.equal(s.fields[5].status,'UNKNOWN');assert.equal(s.fields[15].status,'UNKNOWN');assert.ok(calls.every(x=>!x.includes('owner/private')));
+ assert.equal(s.fields[4].value[repo],main);assert.equal(s.fields[5].status,'UNKNOWN');assert.equal(s.fields[15].status,'UNKNOWN');assert.deepEqual(calls,['https://api.github.com/repos/'+repo,'https://api.github.com/repos/'+repo+'/git/ref/heads/main']);
 });
