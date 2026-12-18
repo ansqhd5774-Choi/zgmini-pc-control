@@ -620,6 +620,12 @@ export function developmentHostFailureEvidence(host){
 }
 export async function runOperation(request,context){
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
+ if(request.operation==='gmail-profile-readonly'){
+  // Fail closed until the approved installed runtime manifest binds every
+  // external Gmail module. No caller-controlled module path or credentials.
+  const {runInstalledGmailProfile}=await import('../tools/gmail-installed-profile.mjs');
+  return runInstalledGmailProfile(request,host);
+ }
  if(request.operation==='process-inventory-readonly'){const result=await inspectProcessInventoryReadonly(context.processInventoryOptions??{}),native=nativeCoreForDataRoot(dataRoot);return native&&native.mode!=='LEGACY'?{...result,nativeCore:native}:result;}
  if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
  if(request.operation==='cline-development-isolated-verify'){
