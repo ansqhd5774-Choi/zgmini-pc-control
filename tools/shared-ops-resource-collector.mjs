@@ -14,7 +14,7 @@ const paths=Object.freeze({
 const grades=new Set(['PROD_VERIFIED','TEST_VERIFIED','CANDIDATE','DESIGN_ONLY']);
 const sorted=a=>a.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
 function unique(rows){if(new Set(rows.map(x=>x.id)).size!==rows.length)throw Error('DUPLICATE_ID');return sorted(rows);}
-export function createSharedResourceCollector({reader,authority}={}){
+export function createSharedResourceCollector({reader}={}){
  if(typeof reader?.snapshotFile!=='function')throw Error('READER_REQUIRED');
  return Object.freeze({async collect({snapshot,now,maxAgeMs}={}){
   if(!iso(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1||!sha(snapshot?.[REPO]))throw Error('INVALID_INPUT');
@@ -28,13 +28,6 @@ export function createSharedResourceCollector({reader,authority}={}){
     return {ref:{repository:REPO,path,revision,blobSha:f.blobSha},bytes:f.bytes};
    }));
    return cache.get(path);
-  }
-  async function proof(id){
-   try{
-    const e=await authority?.readAuthenticatedResourceState?.({field:id,revision});
-    if(e?.authenticated!==true||e.complete!==true||e.publicationAllowed!==true||e.field!==id||e.revision!==revision||!iso(e.observedAt)||Date.parse(e.observedAt)>Date.parse(now)||Date.parse(now)-Date.parse(e.observedAt)>maxAgeMs||!Array.isArray(e.rows))return null;
-    return new Map(unique(e.rows.map(r=>{if(!key(r?.id)||!['AVAILABLE','UNAVAILABLE','UNKNOWN'].includes(r.state))throw Error('STATE');return {id:r.id,state:r.state};})).map(r=>[r.id,r.state]));
-   }catch{return null;}
   }
   const result={};
   await Promise.all(Object.entries(paths).map(async ([id,files])=>{
@@ -52,8 +45,7 @@ export function createSharedResourceCollector({reader,authority}={}){
       rows=data.skills.map(s=>({id:s.id,verification:grades.has(s.verification?.status)?s.verification.status:'UNKNOWN'}));
      }
      if(!rows.length||rows.some(r=>!key(r.id)))throw Error('REGISTRY_ID');
-     const states=await proof(Number(id));
-     value={documents:refs,entries:unique(rows).map(r=>({...r,availability:states?.get(r.id)??'UNKNOWN'}))};
+     value={documents:refs,entries:unique(rows).map(r=>({...r,availability:'UNKNOWN'}))};
     }
     if(id==='30'||id==='31')value={documents:refs,scope:'REFERENCE_ONLY',operationalAvailability:'UNKNOWN'};
     result[id]={verified:true,observedAt:now,source:REPO+'@'+revision,value};

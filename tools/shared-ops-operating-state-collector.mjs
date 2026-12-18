@@ -14,8 +14,8 @@ const specs=Object.freeze({
 const iso=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
 const digest=v=>typeof v==='string'&&v.length===64&&/^[a-f0-9]+$/.test(v);
 const key=v=>typeof v==='string'&&v.length>=1&&v.length<=64&&/^[A-Za-z0-9_-]+$/.test(v);
-export function createOperatingStateCollector({readers,authenticate,publicKeys}={}){
- if(!readers||typeof authenticate!=='function'||!publicKeys)throw Error('OPERATING_POLICY');
+export function createOperatingStateCollector({readers,publicKeys}={}){
+ if(!readers||!publicKeys)throw Error('OPERATING_POLICY');
  const allowed=new Map();
  for(const [id,[scope]] of Object.entries(specs)){
   const keys=publicKeys[scope];
@@ -28,8 +28,7 @@ export function createOperatingStateCollector({readers,authenticate,publicKeys}=
   const entries=await Promise.all(Object.entries(specs).map(async([id,[scope,states]])=>{
    try{
     if(typeof readers[scope]!=='function')return null;
-    const raw=await readers[scope]();
-    const e=await authenticate(scope,raw),at=clock();
+    const e=await readers[scope](),at=clock();
     if(!iso(at)||e?.scope!==scope||e.authenticated!==true||e.complete!==true||e.publicationAllowed!==true||!digest(e.evidenceSha256)||!iso(e.observedAt)||Date.parse(e.observedAt)>Date.parse(at)||Date.parse(at)-Date.parse(e.observedAt)>maxAgeMs||!Array.isArray(e.rows)||e.rows.length>256)return null;
     const seen=new Set(),rows=[];
     for(const r of e.rows){

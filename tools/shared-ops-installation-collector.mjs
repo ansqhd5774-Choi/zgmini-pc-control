@@ -1,13 +1,12 @@
 // Read-only consumer of existing authenticated operational evidence.
-// Providers must independently authenticate original bytes, origin and scope.
-// This module does not turn a caller boolean into production authentication.
+// Consume only normalized evidence from the existing trusted official result reader.
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const iso=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;
 const repo=x=>typeof x==='string'&&/^[\w.-]+\/[\w.-]+$/.test(x);
 const components=Object.freeze(['Controller','WriterA','WriterB','Core']);
-export function createInstallationCollector({providers,verifyEvidence,publicRepositories}={}){
- if(typeof verifyEvidence!=='function'||!providers||!Array.isArray(publicRepositories)||!publicRepositories.every(repo))throw Error('INSTALLATION_POLICY');
+export function createInstallationCollector({providers,publicRepositories}={}){
+ if(!providers||!Array.isArray(publicRepositories)||!publicRepositories.every(repo))throw Error('INSTALLATION_POLICY');
  const allowed=new Set(publicRepositories);
  return Object.freeze({async collect({now,maxAgeMs}={}){
   const clock=typeof now==='function'?now:()=>now;
@@ -16,10 +15,9 @@ export function createInstallationCollector({providers,verifyEvidence,publicRepo
   for(const [index,component] of components.entries()){
    try{
     if(typeof providers[component]!=='function')continue;
-    const raw=await providers[component]();
-    const e=await verifyEvidence(component,raw),at=clock();
+    const e=await providers[component](),at=clock();
     if(!iso(at))continue;
-    if(!e||e.component!==component||!allowed.has(e.repository)||!iso(e.observedAt)||Date.parse(e.observedAt)>Date.parse(at)||Date.parse(at)-Date.parse(e.observedAt)>maxAgeMs||!hash(e.evidenceSha256)||!sha(e.installedSha)||e.installationVerified!==true)continue;
+    if(e?.authenticated!==true||e.publicationAllowed!==true||e.component!==component||!allowed.has(e.repository)||!iso(e.observedAt)||Date.parse(e.observedAt)>Date.parse(at)||Date.parse(at)-Date.parse(e.observedAt)>maxAgeMs||!hash(e.evidenceSha256)||!sha(e.installedSha)||e.installationVerified!==true)continue;
     const source='sha256:'+e.evidenceSha256;
     const value={repository:e.repository,installedSha:e.installedSha,scope:'INSTALLED'};
     if(component==='Core'){
