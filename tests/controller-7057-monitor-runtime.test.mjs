@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {observeMonitorRuntime,collectMonitorScope} from '../tools/7057-monitor-runtime.mjs';
+import {readMonitorInventory} from '../tools/7057-monitor-inventory.mjs';
+const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_CLINE_MONITOR_INVENTORY_V1',complete:true,keys:[]}));
+const expectedSha256=createHash('sha256').update(bytes).digest('hex');
+const good={required:['runs'],readPage:async(name,cursor)=>({cursor,nextCursor:null,ids:['1'],total:1,evidenceComplete:true,terminalVerified:true}),readInventory:async()=>({bytes,expectedSha256}),readCandidates:async()=>({complete:true,items:[]})};
+test('complete empty candidate set',async()=>assert.equal((await observeMonitorRuntime(good)).observation,'NO_UPDATE'));
+test('access failure',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async()=>{throw Error('denied')}})).reason,'COVERAGE_INCOMPLETE'));
+test('missing terminal evidence',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async()=>({cursor:null,nextCursor:null,ids:['1'],total:1,evidenceComplete:true})})).reason,'COVERAGE_INCOMPLETE'));
+test('count mismatch',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async()=>({cursor:null,nextCursor:null,ids:['1'],total:2,evidenceComplete:true,terminalVerified:true})})).reason,'COVERAGE_INCOMPLETE'));
+test('cursor cycle',async()=>assert.equal((await collectMonitorScope('runs',async(n,cursor)=>({cursor,nextCursor:'x',ids:['1'],total:2,evidenceComplete:true}))).ok,false));
+test('page bound',async()=>assert.equal((await collectMonitorScope('runs',async(n,cursor)=>({cursor,nextCursor:'x',ids:['1'],total:2,evidenceComplete:true}),1)).ok,false));
+test('tampered inventory',async()=>assert.equal((await observeMonitorRuntime({...good,readInventory:async()=>({bytes,expectedSha256:'0'.repeat(64)})})).reason,'DEDUP_STATE_UNAVAILABLE'));
+test('incomplete candidate scan',async()=>assert.equal((await observeMonitorRuntime({...good,readCandidates:async()=>({complete:false,items:[]})})).observation,'INCOMPLETE'));
+test('snapshot re-read after restart',()=>assert.deepEqual(readMonitorInventory(Buffer.from(bytes),expectedSha256),readMonitorInventory(bytes,expectedSha256)));
+test('two pages',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async(n,cursor)=>({cursor,nextCursor:cursor===null?'next':null,ids:[cursor===null?'1':'2'],total:2,evidenceComplete:true,terminalVerified:cursor!==null})})).observation,'NO_UPDATE'));
