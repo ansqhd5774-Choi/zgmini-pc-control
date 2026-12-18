@@ -41,6 +41,9 @@ on:
       - 'controller/windows-outer-job-lock-source.mjs'
       - 'tools/gmail-python-pin-contract.mjs'
       - 'tests/gmail-python-pin-contract.test.mjs'
+      - 'tools/gmail-python-observation.mjs'
+      - 'tests/gmail-python-observation.test.mjs'
+      - 'tests/gmail-python-observation-native.test.mjs'
       - 'controller/windows-job-source.mjs'
       - 'controller/windows-job-launcher.mjs'
       - 'controller/gmail-installed-profile.mjs'
@@ -172,6 +175,9 @@ jobs:
 
       - name: Run Gmail Python pin registration contract tests
         run: node --test tests/gmail-python-pin-contract.test.mjs
+
+      - name: Run Windows Python observation contract and native tests
+        run: node --test --test-concurrency=1 tests/gmail-python-observation.test.mjs tests/gmail-python-observation-native.test.mjs
 
       - name: Run actual Windows Job Object containment tests
         shell: pwsh
