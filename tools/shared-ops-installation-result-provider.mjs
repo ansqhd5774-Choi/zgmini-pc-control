@@ -20,3 +20,25 @@ export function createOfficialInstallationCollector({officialReader,selectReques
   return verifyCurrentInstallation(component,raw);
  }});
 }
+
+// Bind existing authenticated Maintenance evidence to an independently authenticated
+// live Controller observation. This is a projection, not an authority or a writer.
+export function createControllerInstallationVerifier({readAuthenticatedMaintenanceLedger,readAuthenticatedControllerHost}={}){
+ if(typeof readAuthenticatedMaintenanceLedger!=='function'||typeof readAuthenticatedControllerHost!=='function')throw Error('CONTROLLER_AUTHORITY_REQUIRED');
+ const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+ const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+ return async raw=>{
+  try{
+   const q=raw?.request,r=raw?.result;
+   if(q?.route!=='INDEPENDENT_B'||r?.route!==q.route||r.issueNumber!==q.issueNumber||r.receiptSha256!==q.receiptSha256||r.evidenceSha256!==q.resultSha256||r.executionStatus!=='SUCCEEDED'||r.installationStatus!=='SUCCEEDED'||r.postcheckStatus!=='PASS'||r.transferStatus!=='VERIFIED'||r.evidenceStatus!=='COMPLETE')return null;
+   const d=r.details;
+   if(!sha(d?.actualControllerSha)||!hash(d.postcheckEvidenceSha256)||typeof d.requestId!=='string')return null;
+   const a=await readAuthenticatedMaintenanceLedger(d.requestId),h=await readAuthenticatedControllerHost();
+   if(a?.schema!=='ZGMINI_PC_UPDATE_RESULT_V1'||a.requestId!==d.requestId||a.status!=='PASS'||a.phase!=='PASS'||a.code!=='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'||a.targetSha!==d.actualControllerSha||a.actualInstalledSha!==d.actualControllerSha||a.postcheck?.status!=='PASS'||a.postcheck.actualExecutionSha!==d.actualControllerSha||!hash(a.evidenceSha256))return null;
+   if(h?.repository!=='ansqhd5774-Choi/zgmini-pc-control'||h.actualControllerSha!==d.actualControllerSha||h.supervisorIdentityVerified!==true||h.supervisorFresh!==true||h.supervisorChildrenVerified!==true||h.controllerFilesVerified!==true||!hash(h.evidenceSha256)||!Number.isFinite(Date.parse(h.observedAt)))return null;
+   const z=await readAuthenticatedMaintenanceLedger(d.requestId),last=await readAuthenticatedControllerHost();
+   if(JSON.stringify(z)!==JSON.stringify(a)||last?.evidenceSha256!==h.evidenceSha256||last.actualControllerSha!==h.actualControllerSha||last.supervisorFresh!==true)return null;
+   return {component:'Controller',repository:h.repository,installedSha:h.actualControllerSha,observedAt:h.observedAt,evidenceSha256:h.evidenceSha256,installationVerified:true,comparable:true};
+  }catch{return null;}
+ };
+}
