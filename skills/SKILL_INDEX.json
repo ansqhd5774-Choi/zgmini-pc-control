@@ -2708,7 +2708,7 @@
         "repo": "ansqhd5774-Choi/zgmini-pc-control",
         "path": "tools/monitor-github-cas-storage.mjs",
         "entry": "createGithubCasStorage",
-        "commit": "65e8dfe9395558bac1348bde371f09d480205abf"
+        "commit": "a2ee7ecc0092f887234b88b0871cad2230b98515"
       },
       "effectClass": "WRITE_PROD",
       "idempotent": false,
@@ -2723,17 +2723,17 @@
         "headline": "commit headline"
       },
       "outputs": {
-        "functions": "readPinned, compareAndSwap, createOnlyCAS",
-        "status": "COMMITTED/CONFLICT/UNKNOWN"
+        "functions": "readPinned, compareAndSwap, createOnlyCAS, bootstrapInventory",
+        "status": "COMMITTED/CONFLICT/UNKNOWN/BLOCKED"
       },
       "runCommand": "Import createGithubCasStorage from tools/monitor-github-cas-storage.mjs in a compatible Node ESM checkout; fixture use only until existing authorized production route is verified. No new pc-job operation.",
       "constraints": {
-        "sourceBlob": "4291872e35bc535547d419ea4351ec405ded1970",
+        "sourceBlob": "4958a4abc7e64fec09d973d357d849b1ad6abb7a",
         "dependencies": [
           "Node.js ESM",
           "existing authorized transport"
         ],
-        "scope": "Fixture-only evidence. No live write or independent authorization. Use existing authorized wrappers only; no automatic composition or retry."
+        "scope": "Fixture-only evidence. No live write or independent authorization. Use existing authorized wrappers only; no automatic composition or retry. Bootstrap requires main, pinned absence, exactly one verified record and trusted verifier; no empty ledger."
       },
       "failureRecovery": {
         "retryableErrors": [],
@@ -2746,8 +2746,8 @@
       },
       "verification": {
         "status": "TEST_VERIFIED",
-        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8067",
-        "evidenceNote": "Merged source and fixture CI verified; no independent production reuse or live authorization proof."
+        "evidenceRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/50337387208",
+        "evidenceNote": "PR #8070 merged; 218/218 monitor fixture tests; production authentication and live CAS unverified."
       },
       "composition": {
         "canRunInParallel": false,
