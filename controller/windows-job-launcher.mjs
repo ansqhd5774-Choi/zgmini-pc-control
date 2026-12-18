@@ -12,20 +12,25 @@ export function validateWindowsJobReceipt(value,exitCode,signal){
  value.schema==='ZGMINI_WINDOWS_JOB_V1'&&value.terminationVerified===true&&value.activeProcesses===0&&
  typeof value.timedOut==='boolean'&&Number.isSafeInteger(value.exitCode)&&value.exitCode>=0&&value.exitCode<=0xffffffff;
 }
+export function windowsJobTimeBudget(ms){
+ if(!Number.isSafeInteger(ms)||ms<180000)return null;
+ return {nativeMs:120000,launcherMs:150000};
+}
 export async function launchWindowsJob({worker,input,output,env,host,ms}){
  const unknown={code:null,timedOut:false,terminationUnknown:true,pid:null};
  try{
-  if(process.platform!=='win32'||!Number.isSafeInteger(ms)||ms<1000||ms>90000)return unknown;
+  const budget=windowsJobTimeBudget(ms);
+  if(process.platform!=='win32'||!budget)return unknown;
   const pin=host?.controllerFiles?.['controller/windows-job-source.mjs'];
   const st=fs.lstatSync(script);
   if(!/^[a-f0-9]{64}$/.test(pin??'')||!st.isFile()||st.isSymbolicLink()||st.nlink!==1||
    path.relative(script,fs.realpathSync.native(script))!==''||createHash('sha256').update(fs.readFileSync(script)).digest('hex')!==pin)return unknown;
   return await new Promise(resolve=>{
-   const child=spawn(python,['-I','-S','-B','-',process.execPath,worker,input,output,String(ms-1000||1)],{env,cwd:path.dirname(input),windowsHide:true,stdio:['pipe','pipe','pipe']});
+   const child=spawn(python,['-I','-S','-B','-',process.execPath,worker,input,output,String(budget.nativeMs)],{env,cwd:path.dirname(input),windowsHide:true,stdio:['pipe','pipe','pipe']});
    let done=false,stdout='',stderr=false;
    const finish=value=>{if(done)return;done=true;clearTimeout(timer);resolve(value);};
    const fail=()=>{try{child.kill();}catch{}finish({...unknown,pid:child.pid??null});};
-   const timer=setTimeout(fail,ms+6000);
+   const timer=setTimeout(fail,budget.launcherMs);
    child.stdout.on('data',b=>{stdout+=b.toString('utf8');if(stdout.length>4096)fail();});
    child.stderr.on('data',()=>{stderr=true;});
    child.stdin.on('error',fail);child.stdin.end(WINDOWS_JOB_SOURCE,'utf8');
