@@ -9,7 +9,7 @@ Authority: user-approved 31 items in issue #8072; user directed stopping scope e
 - No claim of full completion while required acceptance criteria remain unmet.
 
 ## Frozen scope
-Stop new generic ACL/native bootstrap/PowerShell trust development. SEC-14 remaining ACE work and SEC-15 native handle bootstrap are deferred, not resolved. No separate executable issue or automatic intake is authorized. Resume only on explicit user approval. Do not activate V2, publish unauthenticated installation claims, or change main/operating PC. Existing experimental changes remain on the development branch for review; do not merge them merely because they exist.
+Stop new generic ACL/native bootstrap/PowerShell trust development. SEC-14 remaining ACE work and SEC-15 native handle bootstrap are CLOSED_OUT_OF_SCOPE for #8072, not technically resolved. They are not backlog, deferred work, or acceptance criteria. No follow-up issue, automatic intake, or resumption task is authorized. Any future independent security project requires a new explicit user request. Do not activate V2, publish unauthenticated installation claims, or change main/operating PC. Existing experimental changes are historical evidence only, not a pending development task. Exclude unverified experimental changes from the deployment candidate; do not merge them merely because they exist.
 
 ## Next finite work
 1. Inventory existing snapshot/collector/publisher modules against the 31-field specification.
