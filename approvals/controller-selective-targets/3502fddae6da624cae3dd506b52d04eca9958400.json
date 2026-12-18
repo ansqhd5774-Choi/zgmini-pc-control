@@ -1,0 +1,21 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "ba9d727ab1469e25db61062815a011a59d8759c7",
+  "targetSha": "3502fddae6da624cae3dd506b52d04eca9958400",
+  "sourceMainSha": "bdf3fbd53b742173dd421b5ca9071a08fd6886e5",
+  "targetBranch": "codex/7057-timing-selective-one-20261218",
+  "customPaths": [
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/cline-development-host.mjs",
+      "sha256": "5be8faf745e34894b3b1736aaffea271b8b1c119364852a7d97cb7ce93066a22"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "677b72f33962304ea55b92ad8e31e44b5ff798d81c84ac423f6d590b35b72292"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/bdf3fbd53b742173dd421b5ca9071a08fd6886e5"
+}
