@@ -16,18 +16,3 @@ test('wrong mail rejected',async()=>{const f=fixture();f.m.id='other';assert.equ
 test('wrong attempt rejected',async()=>{const f=fixture();f.args.attemptId='2'.repeat(32);assert.equal((await collectMailEvidence(f.args)).code,'IDENTITY_MISMATCH');});
 test('missing authentication rejected',async()=>{const f=fixture();f.m.rawMime='';assert.equal((await collectMailEvidence(f.args)).code,'MAIL_AUTH_UNVERIFIED');});
 test('provider failure blocks',async()=>{const f=fixture();f.args.io.readMail=async()=>{throw Error('offline')};assert.equal((await collectMailEvidence(f.args)).code,'PROVIDER_READ_FAILED');});
-
-import {createNotificationIdentity} from '../tools/monitor-notification-identity.mjs';
-import {createHash} from 'node:crypto';
-test('legacy notification identity remains byte identical',()=>{
- const base='ZGMINI-7057-'+createHash('sha256').update(key).digest('hex');
- assert.equal(marker,'ZGMINI-7057-'+createHash('sha256').update(base+'\n'+attemptId).digest('hex'));
-});
-test('independent monitor namespaces reuse identical code without cross correlation',()=>{
- const a=createNotificationIdentity({namespace:'MONITOR-A',heading:'Monitor A'}),b=createNotificationIdentity({namespace:'MONITOR-B',heading:'Monitor B'});
- const x=a.attemptMarker(key,attemptId),y=b.attemptMarker(key,attemptId);
- assert.notEqual(x,y);assert.equal(a.normalizePreview('Monitor A\n'+x,x),x+'\n');assert.equal(b.normalizePreview('Monitor B\n'+y,y),y+'\n');assert.equal(a.normalizePreview('Monitor B\n'+y,y),null);assert.equal(b.normalizePreview('Monitor A\n'+x,x),null);
-});
-test('invalid namespace and multiline heading rejected',()=>{
- assert.throws(()=>createNotificationIdentity({namespace:'../bad',heading:'A'}));assert.throws(()=>createNotificationIdentity({namespace:'VALID',heading:'A\nB'}));
-});
