@@ -15,3 +15,11 @@ export function projectOfficialInstallationResult({record,observedAt,evidenceSha
  return {};
 }
 
+
+ // Historical postcheck projection; the caller must establish latest-result completeness separately.
+export function projectOfficialPostcheckResult({installation,record,evidenceSha256,authenticated,publicationAllowed}={}){
+ if(authenticated!==true||publicationAllowed!==true||! /^[a-f0-9]{64}$/.test(evidenceSha256??''))return {};
+ if(installation?.schema!=='ZGMINI_PC_MAINTENANCE_RESULT_V1'||installation.status!=='SUCCEEDED'||installation.code!=='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'||installation.lastPass!=='PASS'||installation.firstFail!=='NONE'||!sha(installation.actualControllerSha)||installation.actualControllerSha!==installation.targetControllerSha||typeof installation.requestId!=='string'||!/^pc-update-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(installation.requestId))return {};
+ if(record?.schema!=='ZGMINI_PC_RESULT_V1'||record.requestId!==installation.requestId+'-postcheck'||record.operation!=='core-status'||record.status!=='PASS'||record.code!=='CORE_READONLY_DIAGNOSIS'||record.reused===true||record.actualExecutionSha!==installation.actualControllerSha||record.controlSourceSha!==installation.actualControllerSha||!iso(record.startedAt)||!iso(record.finishedAt)||Date.parse(record.finishedAt)<Date.parse(record.startedAt)||record.exitCode!==0||record.operationalWrites!==0||record.providerCalls!==0||record.d1Writes!==0||record.protectedStateUnchanged!==true||! /^[a-f0-9]{64}$/.test(record.protectedBeforeSha256??'')||record.protectedBeforeSha256!==record.protectedAfterSha256||record.returnContract?.status!=='COMPLETE'||!Array.isArray(record.returnContract.missingFields)||record.returnContract.missingFields.length!==0)return {};
+ return {16:{verified:true,source:'sha256:'+evidenceSha256,observedAt:record.finishedAt,value:{scope:'CONTROLLER_POSTCHECK_RESULT',status:'PASS',installedSha:installation.actualControllerSha}}};
+}
