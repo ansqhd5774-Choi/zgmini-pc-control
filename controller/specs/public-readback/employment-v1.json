@@ -47,6 +47,11 @@
       "id": "trendLastCalculatedAt",
       "operator": "equal",
       "required": true
+    },
+    {
+      "id": "trend",
+      "operator": "ordered-series-digest",
+      "required": true
     }
   ]
 }
