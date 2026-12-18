@@ -1,5 +1,6 @@
 // Canonical existing A-request client. Local validation never grants authority.
 import fs from 'node:fs';
+import {PUBLIC_READBACK_OPERATION} from '../controller/public-readback-request-contract.mjs';
 import {createHash} from 'node:crypto';
 import {CLINE_DEVELOPMENT_CAPABILITIES as caps, validateDevelopmentRequest} from '../controller/cline-development-request-contract.mjs';
 import {execFileSync} from 'node:child_process';
@@ -46,6 +47,12 @@ export function submitPcJob(request,{api=github,requiredStages=['proposal']}={})
  const found=api('search/issues?q='+encodeURIComponent('repo:'+repo+' is:issue in:body "'+request.requestId+'"')+'&per_page=100','GET');
  if(found.incomplete_results!==false||!Number.isSafeInteger(found.total_count)||!Array.isArray(found.items)||found.total_count!==found.items.length)throw Error('REQUEST_LOOKUP_UNVERIFIED');
  if(found.total_count)return {state:'EXISTING_REQUEST_REVIEW_REQUIRED',issueNumbers:found.items.map(x=>x.number),automaticRetries:0};
+ if(request.operation===PUBLIC_READBACK_OPERATION){
+  const data=api('repos/'+repo+'/contents/'+request.readbackSpecPath+'?ref=main','GET');
+  if(data?.type!=='file'||data.path!==request.readbackSpecPath||data.encoding!=='base64'||typeof data.content!=='string'||data.content.length>24000)throw Error('PUBLIC_READBACK_CLIENT_SPEC_UNVERIFIED');
+  const encoded=data.content.replace(/\s/g,''),bytes=Buffer.from(encoded,'base64');
+  if(bytes.toString('base64')!==encoded||bytes.length>16384||createHash('sha256').update(bytes).digest('hex')!==request.readbackSpecSha256)throw Error('PUBLIC_READBACK_CLIENT_SPEC_UNVERIFIED');
+ }
  if(Object.hasOwn(request,'preimageManifestPath')){
   const manifestPath=request.preimageManifestPath;
   const segments=manifestPath.split('/').map(encodeURIComponent).join('/');
