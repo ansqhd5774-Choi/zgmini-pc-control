@@ -21,7 +21,7 @@ test('fixed manifest has five valid pins',()=>{assert.equal(Object.keys(GMAIL_RU
 test('matching hashes',t=>assert.equal(verifyGmailRuntime(host(),fixture(t)),true));
 test('missing file',t=>{const f=fixture(t);fs.unlinkSync(path.join(f.runtimeRoot,'gmail_api_bridge.py'));assert.equal(verifyGmailRuntime(host(),f),false);});
 test('hash mismatch',t=>{const f=fixture(t);fs.appendFileSync(path.join(f.runtimeRoot,'gmail_api_bridge.py'),'changed');assert.equal(verifyGmailRuntime(host(),f),false);});
-test('symbolic link',t=>{const f=fixture(t),p=path.join(f.runtimeRoot,'gmail_api_bridge.py');fs.renameSync(p,p+'.target');fs.symlinkSync(p+'.target',p);assert.equal(verifyGmailRuntime(host(),f),false);});
+test('symbolic link',t=>{const f=fixture(t),p=path.join(f.runtimeRoot,'gmail_api_bridge.py');fs.renameSync(p,p+'.target');try{fs.symlinkSync(p+'.target',p);}catch(e){if(process.platform!=='win32'||e.code!=='EPERM')throw e;fs.mkdirSync(p+'.dir');fs.symlinkSync(p+'.dir',p,'junction');t.diagnostic('File symlink privilege unavailable; actual junction rejection tested instead');}assert.equal(verifyGmailRuntime(host(),f),false);});
 test('hard link',t=>{const f=fixture(t),p=path.join(f.runtimeRoot,'gmail_api_bridge.py');fs.linkSync(p,p+'.alias');assert.equal(verifyGmailRuntime(host(),f),false);});
 test('missing Controller attestation',t=>{const h=host();delete h.controllerFiles[modules[1]];assert.equal(verifyGmailRuntime(h,fixture(t)),false);});
 test('invalid Controller attestation',t=>{const h=host();h.controllerFiles[modules[1]]='bad';assert.equal(verifyGmailRuntime(h,fixture(t)),false);});
@@ -164,7 +164,7 @@ test('Python executable digest and file identity fail closed',async t=>{
  assert.equal(verify(dir,pin),false);
  const alias=path.join(dir,'alias.exe');fs.linkSync(file,alias);
  assert.equal(verify(file,pin),false);fs.unlinkSync(alias);
- fs.symlinkSync(file,alias);assert.equal(verify(alias,pin),false);fs.unlinkSync(alias);
+ try{fs.symlinkSync(file,alias);assert.equal(verify(alias,pin),false);fs.unlinkSync(alias);}catch(e){if(process.platform!=='win32'||e.code!=='EPERM')throw e;const mock={...fs,lstatSync:()=>({isFile:()=>true,isSymbolicLink:()=>true,nlink:1})};assert.equal(verify(file,pin,mock),false);t.diagnostic('File symlink privilege unavailable; symbolic-link metadata rejection tested with injected IO');}
  fs.appendFileSync(file,'tamper');assert.equal(verify(file,pin),false);
  fs.unlinkSync(file);assert.equal(verify(file,pin),false);
 });
