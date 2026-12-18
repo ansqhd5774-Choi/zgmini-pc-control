@@ -47,3 +47,21 @@ test('canonical path and components required',()=>{assert.ok(source.includes('PA
 test('single native execution body',()=>{for(const marker of ['function Read-Info(', '$handles=[Collections.Generic.List', '[StartupNative]::CreateFileW(', '[StartupNative]::ReadBytes(', '[pscustomobject]@{rows='])assert.equal(source.split(marker).length-1,1,marker);});
 test('path component validation intact',()=>{const line=source.split('\n').find(x=>x.startsWith('foreach($part'));assert.ok(line.includes("'[. ]$'"));assert.ok(line.endsWith("{throw 'PATH_COMPONENT'}}"));assert.ok(!line.includes('$true'));});
 test('no absolute child open fallback',()=>assert.ok(source.includes('if($j -eq 0){$h=[StartupNative]::CreateFileW(')&&source.includes('}else{$h=[StartupNative]::OpenChild(')));
+
+const {execFileSync}=await import('node:child_process');
+const {fileURLToPath}=await import('node:url');
+const nativePath=fileURLToPath(new URL('../shared-ops-startup-native.ps1',import.meta.url));
+const ps='C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+function windowsCheck(script){
+ const prefix="$ErrorActionPreference='Stop';$p='"+nativePath.replaceAll("'","''")+"';";
+ const encoded=Buffer.from(prefix+script,'utf16le').toString('base64');
+ return execFileSync(ps,['-NoProfile','-NonInteractive','-EncodedCommand',encoded],{encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:65536}).trim();
+}
+const parse="$tokens=$null;$errors=$null;$ast=[System.Management.Automation.Language.Parser]::ParseFile($p,[ref]$tokens,[ref]$errors);if($errors.Count -ne 0){throw ($errors | Out-String)};";
+test('Windows PowerShell native script parses',{skip:process.platform!=='win32'},()=>{
+ assert.equal(windowsCheck(parse+"'PARSE_OK'"),'PARSE_OK');
+});
+test('Windows CSharp compiles and validates ABI without opening files',{skip:process.platform!=='win32'},()=>{
+ const script=parse+"$commands=@($ast.FindAll({param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Add-Type'},$true));if($commands.Count -ne 1){throw 'ADD_TYPE_COUNT'};$elements=$commands[0].CommandElements;if($elements.Count -ne 3 -or $elements[1].ParameterName -ne 'TypeDefinition' -or $elements[2] -isnot [System.Management.Automation.Language.StringConstantExpressionAst]){throw 'ADD_TYPE_SHAPE'};Add-Type -TypeDefinition $elements[2].Value;[StartupNative]::ValidateAbi();'COMPILE_ABI_OK'";
+ assert.equal(windowsCheck(script),'COMPILE_ABI_OK');
+});
