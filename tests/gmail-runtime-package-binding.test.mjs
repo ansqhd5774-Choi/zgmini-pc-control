@@ -29,3 +29,11 @@ test('local name mismatch',()=>{const b=zip([{path:'a'}]);b[30]=98;assert.throws
 test('truncated archive',()=>assert.throws(()=>readRuntimeZip(zip([{path:'a'}]).subarray(0,-1)),/ZIP_END/));
 test('untrusted package rejected',()=>assert.throws(()=>bindOfficialRuntime(zip([{path:'a'}])),/RUNTIME_PACKAGE_DIGEST/));
 test('inventory deterministic and unauthorized',()=>{const entries=['python.exe','python315.dll','Lib/encodings/__init__.py',...Array.from({length:2300},(_,i)=>'Lib/f'+i+'.py')].map(path=>({path,kind:'file',bytes:Buffer.from('x')}));const a=planRuntimeInventory(entries),b=planRuntimeInventory(entries.reverse());assert.equal(a.manifestSha256,b.manifestSha256);assert.equal(a.packageBindingVerified,false);assert.equal(a.installationAuthorized,false);});
+
+test('overlapping local records rejected',()=>{const b=zip([{path:'a'},{path:'b'}]);const end=b.length-22,central=b.readUInt32LE(end+16);b.writeUInt32LE(0,central+47+42);assert.throws(()=>readRuntimeZip(b),/ZIP_LOCAL_MISMATCH|ZIP_OVERLAP/);});
+test('expansion limit rejected before inflation',()=>{const b=zip([{path:'a',method:8}]);const central=b.readUInt32LE(b.length-22+16);b.writeUInt32LE(128*1024*1024+1,22);b.writeUInt32LE(128*1024*1024+1,central+24);assert.throws(()=>readRuntimeZip(b),/ZIP_EXPANSION/);});
+test('directory data rejected',()=>assert.throws(()=>readRuntimeZip(zip([{path:'dir/'}])),/ZIP_DIRECTORY_DATA/));
+test('unsupported compression rejected',()=>assert.throws(()=>readRuntimeZip(zip([{path:'a',method:99}])),/ZIP_FEATURE/));
+test('multi disk rejected',()=>{const b=zip([{path:'a'}]);b.writeUInt16LE(1,b.length-22+4);assert.throws(()=>readRuntimeZip(b),/ZIP_DIRECTORY/);});
+test('inventory path collision rejected',()=>{const entries=['python.exe','python315.dll','Lib/encodings/__init__.py','Lib',...Array.from({length:2299},(_,i)=>'Lib/f'+i+'.py')].map(path=>({path,kind:'file',bytes:Buffer.from('x')}));assert.throws(()=>planRuntimeInventory(entries),/RUNTIME_PATH_COLLISION/);});
+test('inventory cache rejected',()=>{const entries=['python.exe','python315.dll','Lib/encodings/__init__.py','Lib/__pycache__/x.pyc',...Array.from({length:2299},(_,i)=>'Lib/f'+i+'.py')].map(path=>({path,kind:'file',bytes:Buffer.from('x')}));assert.throws(()=>planRuntimeInventory(entries),/RUNTIME_CACHE/);});
