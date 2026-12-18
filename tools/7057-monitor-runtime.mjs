@@ -58,3 +58,25 @@ export async function observeMonitorRuntime({required,readPage,readInventory,rea
   return {observation,coverage,candidates};
  }catch{return incomplete('TRANSPORT_OR_EVIDENCE_FAILED');}
 }
+
+// GitHub-backed observation entrypoint. Historical ledger evidence remains
+// independently pinned; only new candidate files use this cycle's snapshot.
+export async function observeGithubMonitorRuntime({reader,readCandidates,...options}={}){
+ const incomplete=()=>({observation:'INCOMPLETE',reason:'REPOSITORY_SNAPSHOT_UNAVAILABLE',candidates:[]});
+ if(typeof reader?.repositorySnapshot!=='function'||typeof reader?.snapshotFile!=='function'||typeof readCandidates!=='function')return incomplete();
+ let revisions;
+ try{
+  const resolved=await reader.repositorySnapshot();
+  const control='ansqhd5774-Choi/zgmini-pc-control',priv='ansqhd5774-Choi/zgmini-private-results';
+  if(![control,priv].every(repo=>Object.hasOwn(resolved??{},repo)&&/^[a-f0-9]{40}$/.test(resolved[repo])))return incomplete();
+  revisions=Object.freeze({[control]:resolved[control],[priv]:resolved[priv]});
+ }catch{return incomplete();}
+ const readFile=async(repo,path)=>{
+  if(!Object.hasOwn(revisions,repo))throw Error('SNAPSHOT_REPOSITORY');
+  const file=await reader.snapshotFile(revisions,repo,path);
+  if(file?.revision!==revisions[repo])throw Error('SNAPSHOT_REVISION_MISMATCH');
+  return file;
+ };
+ const result=await observeMonitorRuntime({...options,readRequestIdentity:id=>reader.requestIdentity(id),readCandidates:observed=>readCandidates(observed,{revisions,readFile})});
+ return {...result,revisions};
+}
