@@ -65,6 +65,18 @@ public static class StartupNative {
  if(id.IdLow==0 && id.IdHigh==0)throw new IOException("FILE_ID_ZERO");
  return new string[]{type,id.VolumeSerialNumber.ToString("X16"),id.IdLow.ToString("X16")+id.IdHigh.ToString("X16")};
  }
+ [DllImport("kernel32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi,SetLastError=true)]
+ [return: MarshalAs(UnmanagedType.Bool)] public static extern bool ReadFile(SafeFileHandle h,byte[] buffer,uint count,out uint read,IntPtr overlapped);
+ public static byte[] ReadBytes(SafeFileHandle h,int size) {
+ if(h==null||h.IsInvalid||h.IsClosed||size<1||size>131072)throw new IOException("READ_ARGUMENT");
+ byte[] result=new byte[size];byte[] chunk=new byte[Math.Min(size,16384)];int offset=0;
+ while(offset<size){
+ uint requested=(uint)Math.Min(chunk.Length,size-offset),read;
+ if(!ReadFile(h,chunk,requested,out read,IntPtr.Zero)||read==0||read>requested)throw new IOException("READ");
+ Buffer.BlockCopy(chunk,0,result,offset,(int)read);offset+=(int)read;
+ }
+ return result;
+ }
  public static void ValidateAbi() {
  if(Environment.OSVersion.Platform!=PlatformID.Win32NT || (IntPtr.Size!=4 && IntPtr.Size!=8) || Marshal.SizeOf(typeof(Info))!=52) throw new InvalidOperationException("ABI_SIZE");
  if(Marshal.SizeOf(typeof(FileIdInfo))!=24 || Marshal.OffsetOf(typeof(FileIdInfo),"VolumeSerialNumber").ToInt32()!=0 || Marshal.OffsetOf(typeof(FileIdInfo),"IdLow").ToInt32()!=8 || Marshal.OffsetOf(typeof(FileIdInfo),"IdHigh").ToInt32()!=16)throw new InvalidOperationException("FILE_ID_ABI");
@@ -110,15 +122,10 @@ try{
  if($leaf){$access=[uint32]0x20081}
  $h=[StartupNative]::CreateFileW($paths[$j],$access,1,[IntPtr]::Zero,3,0x02200000,[IntPtr]::Zero)
  if($h.IsInvalid){$h.Dispose();throw 'OPEN'}
- $handles.Add($h);$rows.Add((Read-Info $h $paths[$j] $leaf))
+ try{$handles.Add($h)}catch{$h.Dispose();throw};$rows.Add((Read-Info $h $paths[$j] $leaf))
  if($j -gt 0 -and ($rows[$j].volumeSerial64 -cne $rows[0].volumeSerial64 -or $rows[$j].filesystem -cne $rows[0].filesystem)){throw 'VOLUME_DRIFT'}
  }
- $stream=[IO.FileStream]::new($handles[$handles.Count-1],[IO.FileAccess]::Read)
- try{
- $bytes=New-Object byte[] ([int]$rows[$rows.Count-1].size)
- $offset=0
- while($offset -lt $bytes.Length){$n=$stream.Read($bytes,$offset,$bytes.Length-$offset);if($n -le 0){throw 'READ'};$offset+=$n}
+ $bytes=[StartupNative]::ReadBytes($handles[$handles.Count-1],[int]$rows[$rows.Count-1].size)
  for($j=0;$j -lt $paths.Count;$j++){if((Read-Info $handles[$j] $paths[$j] ($j -eq ($paths.Count-1)) | ConvertTo-Json -Compress) -cne ($rows[$j] | ConvertTo-Json -Compress)){throw 'DRIFT'}}
  [pscustomobject]@{rows=$rows.ToArray();bytes=[Convert]::ToBase64String($bytes)} | ConvertTo-Json -Depth 5 -Compress
- }finally{$stream.Dispose()}
 }finally{for($j=$handles.Count-1;$j -ge 0;$j--){$handles[$j].Dispose()}}
