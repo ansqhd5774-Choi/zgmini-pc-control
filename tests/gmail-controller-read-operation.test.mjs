@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGmailPrivateDelivery,createGmailProfileOperation} from '../tools/gmail-controller-read-operation.mjs';
+import {createGmailPrivateDelivery,createGmailProfileOperation} from '../controller/gmail-controller-read-operation.mjs';
 import {createHash} from 'node:crypto';
 const repo={id:1483026037,private:true,visibility:'private',owner:{id:327938088},full_name:'ansqhd5774-Choi/zgmini-private-results',permissions:{push:true},default_branch:'main'};
 const artifact={requestId:'test-1234',operation:'profile.get',result:{private:'fixture'}};
