@@ -12,19 +12,25 @@ public static class StartupNative {
  [StructLayout(LayoutKind.Sequential)] public struct Info {
  public uint Attributes,CreationLow,CreationHigh,AccessLow,AccessHigh,WriteLow,WriteHigh,Volume,SizeHigh,SizeLow,Links,IndexHigh,IndexLow;
  }
- [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] public static extern SafeFileHandle CreateFileW(string p,uint access,uint share,IntPtr security,uint disposition,uint flags,IntPtr template);
- [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] public static extern uint GetFinalPathNameByHandleW(SafeFileHandle h,StringBuilder p,uint size,uint flags);
- [DllImport("kernel32.dll",SetLastError=true)] public static extern bool GetFileInformationByHandle(SafeFileHandle h,out Info i);
- [DllImport("advapi32.dll")] public static extern uint GetSecurityInfo(SafeFileHandle h,uint type,uint flags,out IntPtr owner,out IntPtr group,out IntPtr dacl,out IntPtr sacl,out IntPtr sd);
- [DllImport("advapi32.dll")] public static extern uint GetSecurityDescriptorLength(IntPtr sd);
- [DllImport("kernel32.dll")] public static extern IntPtr LocalFree(IntPtr p);
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true,ExactSpelling=true,CallingConvention=CallingConvention.Winapi)] public static extern SafeFileHandle CreateFileW(string p,uint access,uint share,IntPtr security,uint disposition,uint flags,IntPtr template);
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true,ExactSpelling=true,CallingConvention=CallingConvention.Winapi)] public static extern uint GetFinalPathNameByHandleW(SafeFileHandle h,StringBuilder p,uint size,uint flags);
+ [DllImport("kernel32.dll",SetLastError=true,ExactSpelling=true,CallingConvention=CallingConvention.Winapi)]
+ [return: MarshalAs(UnmanagedType.Bool)] public static extern bool GetFileInformationByHandle(SafeFileHandle h,out Info i);
+ [DllImport("advapi32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi)] public static extern uint GetSecurityInfo(SafeFileHandle h,uint type,uint flags,out IntPtr owner,out IntPtr group,out IntPtr dacl,out IntPtr sacl,out IntPtr sd);
+ [DllImport("advapi32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi)] public static extern uint GetSecurityDescriptorLength(IntPtr sd);
+ [DllImport("kernel32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi)] public static extern IntPtr LocalFree(IntPtr p);
+ public static void ValidateAbi() {
+ if(Environment.OSVersion.Platform!=PlatformID.Win32NT || (IntPtr.Size!=4 && IntPtr.Size!=8) || Marshal.SizeOf(typeof(Info))!=52) throw new InvalidOperationException("ABI_SIZE");
+ string[] fields={"Attributes","CreationLow","CreationHigh","AccessLow","AccessHigh","WriteLow","WriteHigh","Volume","SizeHigh","SizeLow","Links","IndexHigh","IndexLow"};
+ for(int i=0;i<fields.Length;i++) if(Marshal.OffsetOf(typeof(Info),fields[i]).ToInt64()!=4L*i) throw new InvalidOperationException("ABI_OFFSET");
+ }
  public static byte[] Descriptor(SafeFileHandle h) {
  IntPtr o,g,d,s,p; uint rc=GetSecurityInfo(h,1,7,out o,out g,out d,out s,out p);
- if(rc!=0 || p==IntPtr.Zero) throw new IOException("ACL");
- try { uint n=GetSecurityDescriptorLength(p); if(n==0||n>65536)throw new IOException("ACL_SIZE"); byte[] b=new byte[n];Marshal.Copy(p,b,0,(int)n);return b; } finally {LocalFree(p);}
+ try { if(rc!=0 || p==IntPtr.Zero) throw new IOException("ACL"); uint n=GetSecurityDescriptorLength(p); if(n==0||n>65536)throw new IOException("ACL_SIZE"); byte[] b=new byte[n];Marshal.Copy(p,b,0,(int)n);return b; } finally {if(p!=IntPtr.Zero && LocalFree(p)!=IntPtr.Zero)throw new IOException("ACL_FREE");}
  }
 }
 '@
+[StartupNative]::ValidateAbi()
 $trusted=@('S-1-5-18','S-1-5-32-544',$Sid)
 $paths=[Collections.Generic.List[string]]::new()
 $q=$File
