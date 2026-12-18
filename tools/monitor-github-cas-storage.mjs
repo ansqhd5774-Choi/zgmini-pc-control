@@ -63,6 +63,8 @@ export function createGithubCasStorage({token,repository,branch,namespace,maxByt
    if(!check.ok)return {status:'UNKNOWN'};
    const x=await check.json(),r=x.data?.repository;
    if(x.errors?.length||r?.nameWithOwner!==repository||r.isPrivate!==true||r.object?.oid!==expectedRevision||r.object.__typename!=='Commit'||!Object.hasOwn(r,'target')||r.ref?.target?.__typename!=='Commit')return {status:'UNKNOWN'};
+   if(r.target!==null&&(!r.target||!sha(r.target.oid)||!['Blob','Tree','Commit','Tag'].includes(r.target.__typename)))return {status:'UNKNOWN'};
+   if(!sha(r.ref.target.oid))return {status:'UNKNOWN'};
    if(r.target!==null||r.ref.target.oid!==expectedRevision)return {status:'CONFLICT'};
    return await commit(path,expectedRevision,payload);
   }catch{return {status:'UNKNOWN'};}
