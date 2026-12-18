@@ -10,14 +10,16 @@ export function createInstallationCollector({providers,verifyEvidence,publicRepo
  if(typeof verifyEvidence!=='function'||!providers||!Array.isArray(publicRepositories)||!publicRepositories.every(repo))throw Error('INSTALLATION_POLICY');
  const allowed=new Set(publicRepositories);
  return Object.freeze({async collect({now,maxAgeMs}={}){
-  if(!iso(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)throw Error('INSTALLATION_CLOCK');
+  const clock=typeof now==='function'?now:()=>now;
+  if(!iso(clock())||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)throw Error('INSTALLATION_CLOCK');
   const observations={},installations=[],previous={};
   for(const [index,component] of components.entries()){
    try{
     if(typeof providers[component]!=='function')continue;
     const raw=await providers[component]();
-    const e=await verifyEvidence(component,raw);
-    if(!e||e.component!==component||!allowed.has(e.repository)||!iso(e.observedAt)||Date.parse(e.observedAt)>Date.parse(now)||Date.parse(now)-Date.parse(e.observedAt)>maxAgeMs||!hash(e.evidenceSha256)||!sha(e.installedSha)||e.installationVerified!==true)continue;
+    const e=await verifyEvidence(component,raw),at=clock();
+    if(!iso(at))continue;
+    if(!e||e.component!==component||!allowed.has(e.repository)||!iso(e.observedAt)||Date.parse(e.observedAt)>Date.parse(at)||Date.parse(at)-Date.parse(e.observedAt)>maxAgeMs||!hash(e.evidenceSha256)||!sha(e.installedSha)||e.installationVerified!==true)continue;
     const source='sha256:'+e.evidenceSha256;
     const value={repository:e.repository,installedSha:e.installedSha,scope:'INSTALLED'};
     if(component==='Core'){
@@ -36,7 +38,7 @@ export function createInstallationCollector({providers,verifyEvidence,publicRepo
    }catch{/* Missing or rejected evidence stays unknown; no raw error disclosure. */}
   }
   // A partial history must not be represented as a complete field.
-  if(components.every(c=>Object.hasOwn(previous,c)))observations[9]={verified:true,source:'verified-installation-history',observedAt:now,value:previous};
+  if(components.every(c=>Object.hasOwn(previous,c)))observations[9]={verified:true,source:'verified-installation-history',observedAt:clock(),value:previous};
   return {observations,installations};
  }});
 }
