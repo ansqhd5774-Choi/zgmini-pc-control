@@ -86,3 +86,27 @@ test('Gmail lease decisions require native proof even without worker PID',async(
  for(const x of [null,{}, {pid:null,terminationUnknown:true},{pid:42,terminationUnknown:false},{pid:42,containmentVerified:true}])assert.equal(u('gmail-profile-readonly',x),true);
  assert.equal(u('gmail-profile-readonly',{containmentVerified:true,terminationUnknown:false,timedOut:true}),false);
 });
+
+test('atomic containment source uses extended startup and Job List without late assignment',async()=>{
+ const {WINDOWS_JOB_SOURCE:s}=await import('../controller/windows-job-source.mjs');
+ assert.match(s,/class StartupEx\(C.Structure\)/);
+ assert.match(s,/UpdateProcThreadAttribute\(attributes,0,0x0002000D,/);
+ assert.match(s,/CreateProcessW\(node,command,None,None,False,0x4\|0x08000000\|0x00080000/);
+ assert.match(s,/si.startup.cb=C.sizeof\(si\)/);
+ assert.ok(!s.includes('AssignProcessToJobObject'));
+});
+test('atomic containment verifies membership before resuming suspended worker',async()=>{
+ const {WINDOWS_JOB_SOURCE:s}=await import('../controller/windows-job-source.mjs');
+ const steps=['deadline=time.monotonic()+timeout_ms/1000','k.CreateJobObjectW(None,None)','k.SetInformationJobObject(job,9','k.UpdateProcThreadAttribute(attributes,0','k.CreateProcessW(node,command','k.IsProcessInJob(pi.process,job','raise OSError(\'JOB_MEMBERSHIP_UNVERIFIED\')','k.ResumeThread(pi.thread)'];
+ const positions=steps.map(x=>s.indexOf(x));
+ assert.ok(positions.every((x,i)=>x>=0&&(i===0||x>positions[i-1])));
+});
+test('atomic containment source fails closed and cleans native resources',async()=>{
+ const {WINDOWS_JOB_SOURCE:s}=await import('../controller/windows-job-source.mjs');
+ assert.match(s,/limits.basic.flags=0x2000/);
+ assert.match(s,/if not k.UpdateProcThreadAttribute[^\n]+raise OSError/);
+ assert.match(s,/if assigned:\s+k.TerminateJobObject\(job,1\)/);
+ assert.match(s,/if initialized:k.DeleteProcThreadAttributeList\(attributes\)/);
+ assert.match(s,/for handle in \(pi.thread,pi.process,job\):\s+if handle:k.CloseHandle\(handle\)/);
+ assert.match(s,/result\['activeProcesses'\]==0 and k.WaitForSingleObject\(pi.process,0\)==0/);
+});
