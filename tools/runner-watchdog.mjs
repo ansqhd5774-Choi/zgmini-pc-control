@@ -139,6 +139,34 @@ export function verifySharedOpsAuthBeforeImport(installed,io=fs){
  }catch{return false;}
 }
 // Load only from the installed owner process and a stable pinned generation.
+// Conservative read-only DACL inspection. No ACL mutation or access grants.
+export function readSharedOpsAuthAcl({run=execFileSync}={}){
+ try{
+  const paths=['E:/','E:/ZGmini','E:/ZGmini/automation',control,control+'/tools',home,home+'/receiver',home+'/receiver/owner.json',home+'/INSTALL.json',home+'/runner-watchdog.mjs',...sharedOpsAuthFiles.map(p=>control+'/'+p)];
+  const script=String.raw`$ErrorActionPreference='Stop'
+$trusted=@('S-1-5-18','S-1-5-32-544',[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
+$paths=@(`+paths.map(p=>"'"+p+"'").join(',')+String.raw`)
+$rows=@(foreach($p in $paths){
+ $item=Get-Item -LiteralPath $p -Force
+ if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'REPARSE'}
+ $acl=Get-Acl -LiteralPath $p
+ $raw=[Security.AccessControl.RawSecurityDescriptor]::new($acl.GetSecurityDescriptorBinaryForm(),0)
+ if($null -eq $raw.DiscretionaryAcl -or $trusted -notcontains $raw.Owner.Value){throw 'UNTRUSTED_OWNER_OR_DACL'}
+ foreach($ace in $raw.DiscretionaryAcl){
+  if($ace -isnot [Security.AccessControl.CommonAce] -or $ace.IsCallback){throw 'UNSUPPORTED_ACE'}
+  if($ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed -and $trusted -notcontains $ace.SecurityIdentifier.Value){
+   if(($ace.AccessMask -band 0x500D0156) -ne 0 -or ($ace.AccessMask -band [int]::MinValue) -ne 0){throw 'UNTRUSTED_WRITE_ACE'}
+  }elseif($ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessAllowed -and $ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessDenied){throw 'UNSUPPORTED_ACE'}
+ }
+ [pscustomobject]@{path=$p;sddl=$raw.GetSddlForm([Security.AccessControl.AccessControlSections]::All)}
+})
+ConvertTo-Json -InputObject $rows -Compress`;
+  const raw=run('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:262144,stdio:['ignore','pipe','ignore']});
+  const rows=JSON.parse(raw);
+  if(!Array.isArray(rows)||rows.length!==paths.length||rows.some((row,i)=>row?.path!==paths[i]||typeof row.sddl!=='string'||!row.sddl.length))return null;
+  return sha(Buffer.from(JSON.stringify(rows)));
+ }catch{return null;}
+}
 let sharedAuthGeneration=null,sharedAuthModules=null,sharedAuthPoisoned=false;
 export async function loadProtectedSharedOpsAuth(){
  try{
@@ -153,13 +181,14 @@ export async function loadProtectedSharedOpsAuth(){
    if(!directWindowsDirectoryChain(path.dirname(file),fs)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||bytes.length!==a.size||['size','mtimeMs','ctimeMs','ino','dev'].some(k=>a[k]!==z[k]))throw Error('SHARED_AUTH_DRIFT');
    return bytes;
   };
+  const acl=readSharedOpsAuthAcl();if(!acl)return null;
   const bytes=stable(manifest,131072),installed=JSON.parse(bytes);
-  const verified=()=>stable(manifest,131072).equals(bytes)&&sha(stable(entry,4194304))===installed.sha256&&verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)&&verifySharedOpsAuthBeforeImport(installed);
+  const verified=()=>readSharedOpsAuthAcl()===acl&&stable(manifest,131072).equals(bytes)&&sha(stable(entry,4194304))===installed.sha256&&verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)&&verifySharedOpsAuthBeforeImport(installed);
   if(!verified())return null;
   const owner=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
   if(owner.pid!==process.pid||typeof owner.nonce!=='string'||!owner.nonce)return null;
   if(sharedAuthPoisoned)return null;
-  const generation=sha(bytes)+':'+owner.nonce;
+  const generation=sha(bytes)+':'+owner.nonce+':'+acl;
   if(sharedAuthGeneration!==null&&sharedAuthGeneration!==generation){sharedAuthPoisoned=true;return null;}
   sharedAuthGeneration=generation;
   // Import the verified bytes, not a mutable filesystem URL. Only the two
