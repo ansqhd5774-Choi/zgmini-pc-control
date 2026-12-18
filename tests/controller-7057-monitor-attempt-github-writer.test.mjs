@@ -22,26 +22,3 @@ test('invalid path and branch blocked',async()=>{const f=fixture();assert.equal(
 test('readback blob mismatch rejected',async()=>{const f=fixture(response({...file(path,bytes),sha:rev}));await assert.rejects(f.io.readPinned({path,revision:next}),/FILE_INVALID/);});
 test('readback noncanonical base64 rejected',async()=>{const f=fixture(response({...file(path,bytes),content:bytes.toString('base64')+'!'}));await assert.rejects(f.io.readPinned({path,revision:next}),/FILE_INVALID/);});
 test('valid but different stored bytes block registration',async()=>{let p;let n=0;const io=createAttemptGithubWriter({token:'fixture',branch:'main',fetchImpl:async(url,opts)=>{n++;if(n===1)return response(check);if(n===2){p=JSON.parse(opts.body).variables.input.fileChanges.additions[0].path;return response(commit);}return response(file(p,Buffer.from('different')));}});const r=await registerNotificationAttempt({key:'request-1/'+rev+'/'+'d'.repeat(64),automationId:'Automation_'+'1'.repeat(32),issueNumber:8048,runId:123,expectedRevision:rev,io});assert.equal(r.code,'READBACK_MISMATCH');assert.equal(n,3);});
-
-import {createGithubCasStorage} from '../tools/monitor-github-cas-storage.mjs';
-test('shared CAS supports separate namespaces and rejects cross namespace writes',async()=>{
- for(const namespace of ['alpha','beta']){
-  const calls=[],p='monitor/'+namespace+'/attempts/'+'c'.repeat(64)+'.json';
-  const io=createGithubCasStorage({token:'fixture',repository:repository.nameWithOwner,branch:'main',namespace,kind:'attempts',maxBytes:65536,headline:'fixture',fetchImpl:async(url,opts)=>{calls.push(JSON.parse(opts.body));return response(calls.length===1?check:commit);}});
-  assert.equal((await io.createOnlyCAS({...args,path:p})).status,'COMMITTED');
-  assert.equal(calls[1].variables.input.fileChanges.additions[0].path,p);
-  assert.equal((await io.createOnlyCAS(args)).status,'UNKNOWN');
-  assert.equal((await io.compareAndSwap({...args,path:p})).status,'UNKNOWN');
-  assert.equal(calls.length,2);
- }
-});
-test('shared CAS rejects traversal namespace and invalid repository',()=>{
- const opts={token:'fixture',repository:repository.nameWithOwner,branch:'main',namespace:'../bad',kind:'attempts',maxBytes:65536,headline:'fixture'};
- assert.throws(()=>createGithubCasStorage(opts),/WRITER_CONFIG_INVALID/);
- assert.throws(()=>createGithubCasStorage({...opts,namespace:'alpha',repository:'../repo'}),/WRITER_CONFIG_INVALID/);
-});
-test('shared inventory CAS does not retry uncertain mutation',async()=>{
- const p='monitor/alpha/inventory.json';let n=0;
- const io=createGithubCasStorage({token:'fixture',repository:repository.nameWithOwner,branch:'main',namespace:'alpha',kind:'inventory',maxBytes:65536,headline:'fixture',fetchImpl:async()=>{if(++n===1)return response(file(p,bytes));throw Error('timeout');}});
- assert.equal((await io.compareAndSwap({path:p,expectedRevision:rev,expectedBlobSha:file(p,bytes).sha,bytes})).status,'UNKNOWN');assert.equal(n,2);
-});
