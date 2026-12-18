@@ -51,3 +51,45 @@ test('non-200 response',()=>{const x=fixture();x.apiResponse.httpStatus=503;asse
 test('oversized response',()=>{const x=fixture();x.apiResponse.body=' '.repeat(2000001);assert.equal(compare(x).code,'PUBLIC_BODY_INVALID');});
 test('invalid stored timestamp',()=>{const x=fixture();x.d1Row.stored_at=0;assert.equal(compare(x).code,'D1_CURRENT_MISSING');});
 test('unapproved spec digest',()=>{const x=fixture();x.expectedSha256='0'.repeat(64);assert.equal(compare(x).code,'SHA256_MISMATCH');});
+
+
+function employmentHistory() {
+  const x=fixture('employment',[field('trend',true,'ordered-series-digest')]);
+  for(const side of ['d1Row','apiResponse']) change(x,side,b=>{
+    const d=b.domains[0], calculatedAt=date+'T12:00:00.000Z';
+    d.lastCalculationEvent={calculatedAt};
+    d.trend=[{label:'2026-01-01',value:30},{label:'2026-02-01',value:35},
+      {label:date,value:42,pointKind:'R54_STORED_CALCULATION_EVENT_R1',calculatedAt}];
+  });
+  return x;
+}
+test('employment full history matches',()=>{
+  const r=compare(employmentHistory());
+  assert.equal(r.status,'PASS');
+  assert.equal(r.fields[0].d1.value.count,3);
+  assert.equal(r.fields[0].d1.value.firstDate,'2026-01-01');
+});
+for(const [name,mutate,expected] of [
+  ['intermediate score',d=>d.trend[1].value=36,'MISMATCH'],
+  ['missing intermediate',d=>d.trend.splice(1,1),'MISMATCH'],
+  ['duplicate',d=>d.trend.splice(1,0,{...d.trend[0]}),'INVALID'],
+  ['reversed',d=>d.trend.reverse(),'INVALID'],
+  ['invalid day',d=>d.trend[0].label='2026-02-30','INVALID'],
+  ['invalid score',d=>d.trend[0].value=101,'INVALID'],
+  ['missing history',d=>delete d.trend,'MISSING'],
+  ['oversized',d=>d.trend=Array(371).fill(d.trend[0]),'INVALID'],
+  ['future date',d=>d.trend[0].label='2027-01-01','INVALID'],
+  ['current score mismatch',d=>d.score=43,'INVALID'],
+  ['event timestamp mismatch',d=>d.lastCalculationEvent.calculatedAt='2026-12-17T13:00:00.000Z','INVALID'],
+  ['conflicting date aliases',d=>d.trend[0].date='2026-01-02','INVALID'],
+  ['unknown kind',d=>d.trend[0].pointKind='UNKNOWN','INVALID'],
+]) test('employment '+name,()=>{
+  const x=employmentHistory();change(x,'apiResponse',b=>mutate(b.domains[0]));
+  const r=compare(x);assert.equal(r.status,'FAIL');assert.equal(r.fields[0].status,expected);
+});
+test('employment date alias and private fields',()=>{
+  const x=employmentHistory();change(x,'apiResponse',b=>{
+    const p=b.domains[0].trend[0];p.date=p.label;delete p.label;p.privateToken='NEVER_RETURN_THIS';
+  });
+  const r=compare(x);assert.equal(r.status,'PASS');assert.ok(!JSON.stringify(r).includes('NEVER_RETURN_THIS'));
+});
