@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildSnapshot} from '../tools/shared-ops-snapshot.mjs';
+import {createSharedOpsPublisher} from '../tools/shared-ops-publisher.mjs';
+const repo='ansqhd5774-Choi/zgmini-pc-control',now='2026-12-19T00:00:00.000Z';
+const initial='prefix\n<!-- shared-ops-snapshot:start -->\n31. 공통 운영 원장 및 검증 증거 경로 — UNKNOWN\n<!-- shared-ops-snapshot:end -->\nsuffix';
+const snapshot=(at=now,value='x')=>buildSnapshot({now:at,maxAgeMs:60000,observations:{1:{verified:true,observedAt:at,source:'test',value}}});
+function fixture({body=initial,s=snapshot(),drift=false,badReadback=false}={}){
+ let writes=0,reads=0;
+ const transport={read:async()=>({repository:repo,issue:8074,state:'open',body:++reads===2&&drift?body+'drift':body}),updateBody:async x=>{writes++;body=badReadback?'wrong':x.body;}};
+ const publisher=createSharedOpsPublisher({transport,serialize:async(key,fn)=>{assert.equal(key,'shared-ops-8074');return fn();},collect:async()=>s});
+ return {publisher,writes:()=>writes,body:()=>body};
+}
+test('initial publication preserves surrounding body and 31 labels',async()=>{const f=fixture();assert.equal((await f.publisher.publish()).status,'PUBLISHED');assert.equal(f.writes(),1);assert.ok(f.body().startsWith('prefix'));assert.ok(f.body().endsWith('suffix'));assert.equal(f.body().split('\n').filter(x=>/^\d+\. /.test(x)).length,31);});
+test('unchanged skips writes',async()=>{const f=fixture();await f.publisher.publish();assert.equal((await f.publisher.publish()).status,'UNCHANGED');assert.equal(f.writes(),1);});
+test('older snapshot skipped',async()=>{const f=fixture({s:snapshot('2026-12-19T00:01:00.000Z')});await f.publisher.publish();const g=fixture({body:f.body()});assert.equal((await g.publisher.publish()).status,'OLDER_SKIPPED');assert.equal(g.writes(),0);});
+test('same time conflict',async()=>{const f=fixture();await f.publisher.publish();const g=fixture({body:f.body(),s:snapshot(now,'y')});await assert.rejects(g.publisher.publish(),/SAME_TIME_CONFLICT/);assert.equal(g.writes(),0);});
+test('body drift blocks update',async()=>{const f=fixture({drift:true});await assert.rejects(f.publisher.publish(),/BODY_CHANGED/);assert.equal(f.writes(),0);});
+test('readback mismatch',async()=>{const f=fixture({badReadback:true});await assert.rejects(f.publisher.publish(),/READBACK_MISMATCH/);assert.equal(f.writes(),1);});
+test('invalid markers',async()=>{const f=fixture({body:'no markers'});await assert.rejects(f.publisher.publish(),/MANAGED_REGION/);assert.equal(f.writes(),0);});
+test('invalid hash',async()=>{const f=fixture({s:{...snapshot(),hash:'a'.repeat(64)}});await assert.rejects(f.publisher.publish(),/HASH_MISMATCH/);assert.equal(f.writes(),0);});
+test('markup escaped',async()=>{const f=fixture({s:snapshot(now,'<!-- @user -->')});await f.publisher.publish();assert.ok(!f.body().includes('<!-- @user -->'));});
