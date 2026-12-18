@@ -224,7 +224,7 @@ export async function loadProtectedSharedOpsAuth(){
    const reader=pinnedUrl(sharedOpsAuthFiles[3]),approval=pinnedUrl(sharedOpsAuthFiles[1]),collector=pinnedUrl(sharedOpsAuthFiles[4]),official=pinnedUrl(sharedOpsAuthFiles[5]);
    for(const rel of sharedOpsAuthFiles)pinnedUrl(rel);
    if(!verified())throw Error('SHARED_AUTH_GENERATION_DRIFT');
-   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official)]).then(([reader,approval,collector,official])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader}));
+   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs'))]).then(([reader,approval,collector,official,provider])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier}));
 
   }
   const module=await sharedAuthModules;
@@ -307,8 +307,9 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
   return {component:'WriterA',complete:true,observedAt:new Date().toISOString(),evidenceSha256:raw.evidenceSha256,entries:[{current:true,scope:'WATCHDOG_CAS_BUNDLE',recordSha256:q.receiptSha256,request:q}]};
  };
  const guard=async fn=>{if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');const result=await fn();if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');return result;};
+ const controllerVerifier=options.controllerProvenance?auth.createControllerInstallationVerifier(createControllerProtectedReadback(options.controllerProvenance)):null;
  const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
- return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
+ return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
 }
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 // Current installation bytes are not proof of a live process or an approved
