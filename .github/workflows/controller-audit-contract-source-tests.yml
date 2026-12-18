@@ -106,24 +106,6 @@ jobs:
         run: node --test tests/controller-cline-development-child-failure-diagnostic.test.mjs
       - name: Run Cline Host milestone and termination regression
         run: node --test tests/controller-cline-development-host.test.mjs
-      - name: Prepare fixed Child runtime on hosted Windows
-        shell: pwsh
-        run: |
-          $node = (Get-Command node.exe -CommandType Application -ErrorAction Stop).Source
-          if (-not (Test-Path 'E:\' -PathType Container)) {
-            $driveRoot = Join-Path $env:RUNNER_TEMP 'zgmini-child-drive'
-            New-Item -ItemType Directory -Path $driveRoot -ErrorAction Stop | Out-Null
-            subst E: $driveRoot
-            if ($LASTEXITCODE -ne 0) { throw 'FIXED_CHILD_DRIVE_SETUP_FAILED' }
-          }
-          $runtime = 'E:\ZGmini\runtime'
-          $target = Join-Path $runtime 'node.exe'
-          if (Test-Path $target) { throw 'FIXED_CHILD_RUNTIME_ALREADY_EXISTS' }
-          New-Item -ItemType Directory -Path $runtime -Force -ErrorAction Stop | Out-Null
-          Copy-Item -LiteralPath $node -Destination $target -ErrorAction Stop
-          if ((Get-FileHash -LiteralPath $node).Hash -ne (Get-FileHash -LiteralPath $target).Hash) { throw 'FIXED_CHILD_RUNTIME_HASH_MISMATCH' }
-          & $target --version
-          if ($LASTEXITCODE -ne 0) { throw 'FIXED_CHILD_RUNTIME_EXECUTION_FAILED' }
       - name: Run Cline Controller operation return and timing regression
         run: node --test tests/controller-cline-development-route.test.mjs
       - name: Run Cline monitor cycle and delivery evidence regression
