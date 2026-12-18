@@ -34,12 +34,12 @@ export async function observeMonitorRuntime({required,readPage,readInventory,rea
   if(!inventory.durableVerified)return incomplete('DEDUP_STATE_UNAVAILABLE');
   const batch=await readCandidates(observed);
   if(batch?.complete!==true||!Array.isArray(batch.items))return incomplete('CANDIDATES_INCOMPLETE');
-  const expectedIds=new Set();
+  const expectedIds=new Map();
   for(const issueId of observed.find(x=>x.name==='requests').pages.flatMap(p=>p.ids)){
    if(!/^[1-9][0-9]*$/.test(issueId)||typeof readRequestIdentity!=='function')return incomplete('REQUEST_IDENTITY_UNVERIFIED');
    const identity=await readRequestIdentity(issueId);
-   if(identity?.issueId!==issueId||typeof identity.requestId!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(identity.requestId)||expectedIds.has(identity.requestId))return incomplete('REQUEST_IDENTITY_UNVERIFIED');
-   expectedIds.add(identity.requestId);
+   if(identity?.issueId!==issueId||typeof identity.requestId!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(identity.requestId)||! /^[a-f0-9]{40}$/.test(identity.sourceSha??'')||expectedIds.has(identity.requestId))return incomplete('REQUEST_IDENTITY_UNVERIFIED');
+   expectedIds.set(identity.requestId,identity.sourceSha);
   }
   const ids=new Set();
   const candidates=[];
@@ -47,6 +47,7 @@ export async function observeMonitorRuntime({required,readPage,readInventory,rea
    const id=item?.expectedExecution?.requestId;
    if(typeof id!=='string'||!id||ids.has(id))return incomplete('CANDIDATE_IDENTITY_CONFLICT');
    if(!expectedIds.has(id))return incomplete('CANDIDATE_SCOPE_MISMATCH');
+   if(item.expectedExecution.sourceSha!==expectedIds.get(id))return incomplete('REQUEST_SOURCE_MISMATCH');
    ids.add(id);
    // A candidate cannot self-declare that it is old; only verified inventory may suppress it.
    const result=evaluateMonitorCycle({...item,newResult:true,required,observed,inventory});
