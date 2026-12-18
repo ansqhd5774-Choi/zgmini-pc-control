@@ -132,10 +132,10 @@ async function main(env=process.env){
 
  if(developmentRequest?.operation==='public-market-spec-readback-readonly'){
   if(!hasAttestedReadbackSources(host))stop('PUBLIC_READBACK_STAGE_UNVERIFIED');
-  const {stagePublicReadback,publicReadbackStageFile}=await import('./public-readback-stage.mjs');
+  const {stagePublicReadback,writePublicReadbackStage}=await import('./public-readback-stage.mjs');
   const staged=await stagePublicReadback({env,event,policy});
   if(!staged)stop('PUBLIC_READBACK_STAGE_UNVERIFIED');
-  fs.writeFileSync(publicReadbackStageFile(env),JSON.stringify(staged),{flag:'wx',mode:0o600});
+  writePublicReadbackStage({env,issueNumber:event.issue.number,request:developmentRequest,stage:staged});
   process.stdout.write('PUBLIC_READBACK_STAGE_READY\n');return;
  }
  output=await stagePreimageManifest({env,event,policy});
