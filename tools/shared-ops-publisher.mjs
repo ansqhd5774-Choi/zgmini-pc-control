@@ -61,7 +61,9 @@ export function createSharedOpsPublisher({transport,serialize,collect}={}){
   if(old&&s.hash===old.hash)return {status:'UNCHANGED',writes:0};
   if(old&&s.generatedAt===old.at)throw Error('SAME_TIME_CONFLICT');
   if(await read()!==body)throw Error('BODY_CHANGED');
-  const next=body.slice(0,a)+renderManagedSnapshot(s)+body.slice(b);
+  const notice="**상태: NOT_INITIALIZED — 자동 수집·갱신 기능 미개발. 아래 UNKNOWN은 실제 운영 장애를 의미하지 않는다.**\n\n";
+  const prefix=body.slice(0,a);
+  const next=(!old&&prefix.endsWith(notice+start)?prefix.slice(0,-(notice.length+start.length))+start:prefix)+renderManagedSnapshot(s)+body.slice(b);
   if(Buffer.byteLength(next,'utf8')>65536)throw Error('BODY_LIMIT');
   await transport.updateBody({repository:repo,issue,body:next});
   if(await read()!==next)throw Error('READBACK_MISMATCH');

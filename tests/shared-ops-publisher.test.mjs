@@ -47,3 +47,9 @@ test('restart restores published values and blocks duplicate writes',async()=>{
  body=body.replace('x &amp;','z &amp;');
  await assert.rejects(make().publish(),/HASH_MISMATCH/);assert.equal(writes,2);
 });
+
+const notice="**상태: NOT_INITIALIZED — 자동 수집·갱신 기능 미개발. 아래 UNKNOWN은 실제 운영 장애를 의미하지 않는다.**\n\n";
+const withNotice=initial.replace('<!-- shared-ops-snapshot:start -->',notice+'<!-- shared-ops-snapshot:start -->');
+test('first publication removes exact initialization notice once',async()=>{const f=fixture({body:withNotice});await f.publisher.publish();assert.ok(!f.body().includes(notice));assert.ok(f.body().startsWith('prefix\\n<!-- shared-ops-snapshot:start -->'));assert.ok(f.body().endsWith('suffix'));assert.equal((await f.publisher.publish()).status,'UNCHANGED');assert.equal(f.writes(),1);});
+test('failed initial publication preserves notice',async()=>{const f=fixture({body:withNotice,drift:true});await assert.rejects(f.publisher.publish(),/BODY_CHANGED/);assert.equal(f.body(),withNotice);assert.equal(f.writes(),0);});
+test('unrelated initialization text remains untouched',async()=>{const body=withNotice.replace('미개발.','미개발 상태.');const f=fixture({body});await f.publisher.publish();assert.ok(f.body().includes('미개발 상태.'));});
