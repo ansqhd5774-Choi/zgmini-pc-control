@@ -8,7 +8,7 @@
     "issueNumber": 8048,
     "sourceRepository": "ansqhd5774-Choi/zgmini",
     "sourceSha": "9b057b09e95251324d134f630a6c5c118fce4184",
-    "targetBranch": "codex/7057-cline-operations-improvement-20261213",
+    "targetBranch": "codex/7057-8048-timing-source-20261218",
     "operation": "development-patch",
     "allowedFiles": [
       "docs/CLINE_GLOBAL_RULES.md"
@@ -21,7 +21,7 @@
     "issueNumber": 8048,
     "sourceRepository": "ansqhd5774-Choi/zgmini",
     "sourceSha": "9b057b09e95251324d134f630a6c5c118fce4184",
-    "targetBranch": "codex/7057-cline-operations-improvement-20261213",
+    "targetBranch": "codex/7057-8048-timing-source-20261218",
     "operation": "development-patch",
     "approvedAllowedFiles": [
       "docs/CLINE_GLOBAL_RULES.md"
