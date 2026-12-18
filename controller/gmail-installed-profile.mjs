@@ -35,7 +35,21 @@ export function createGmailDeadline(now=()=>performance.now()){
   }
  });
 }
+export function createGmailCallAccounting(){
+ let githubCliAttempts=0;
+ let gmailHttpAttempts=null;
+ return Object.freeze({
+  recordGithubCliAttempt(){githubCliAttempts++;},
+  acceptBridgeAccounting(value){
+   if(value&&Number.isSafeInteger(value.oauthHttpAttempts)&&value.oauthHttpAttempts>=0&&value.oauthHttpAttempts<=1&&Number.isSafeInteger(value.gmailHttpAttempts)&&value.gmailHttpAttempts>=0&&value.gmailHttpAttempts<=1){
+    gmailHttpAttempts=value.oauthHttpAttempts+value.gmailHttpAttempts;
+   }
+  },
+  snapshot(){return {providerCalls:gmailHttpAttempts,githubCliAttempts};}
+ });
+}
 export async function runInstalledGmailProfile(request,host){
+ const accounting=createGmailCallAccounting();
  const deadline=createGmailDeadline();
  if(!verifyGmailRuntime(host))return blocked();
  try{
@@ -45,12 +59,13 @@ export async function runInstalledGmailProfile(request,host){
    const timeout=deadline.nextApiTimeout();
    const args=['api',endpoint,'--method',options.method??'GET'];
    if(options.body)args.push('--input','-');
+   accounting.recordGithubCliAttempt();
    try{return JSON.parse(execFileSync('C:/Program Files/GitHub CLI/gh.exe',args,{input:options.body?JSON.stringify(options.body):undefined,encoding:'utf8',timeout,maxBuffer:16*1024*1024,windowsHide:true,stdio:['pipe','pipe','pipe']}));}
    catch(e){if(/\(HTTP 404\)/.test(String(e.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});throw Error('GMAIL_PRIVATE_API_FAILED');}
   };
-  const result=await createGmailProfileOperation({executeBridge:async request=>{deadline.assertBridgeBudget();const result=await createGmailBridge()(request);if(deadline.remaining()<1)throw Error('GMAIL_DEADLINE_EXCEEDED');return result;},api})(request);
+  const result=await createGmailProfileOperation({executeBridge:async request=>{deadline.assertBridgeBudget();const result=await createGmailBridge()(request);accounting.acceptBridgeAccounting(result.accounting);if(deadline.remaining()<1)throw Error('GMAIL_DEADLINE_EXCEEDED');return result;},api})(request);
   // Bridge success implies its close event; failures do not prove tree termination.
   const verified=result.status==='PASS';
-  return {...result,status:result.status==='UNKNOWN'?'STATE_UNKNOWN':result.status,providerCalls:null,terminationVerified:verified};
- }catch{return {status:'STATE_UNKNOWN',code:'GMAIL_EXECUTION_UNVERIFIED',operationalWrites:0,d1Writes:0,providerCalls:null,terminationVerified:false};}
+  return {...result,status:result.status==='UNKNOWN'?'STATE_UNKNOWN':result.status,...accounting.snapshot(),terminationVerified:verified};
+ }catch{return {status:'STATE_UNKNOWN',code:'GMAIL_EXECUTION_UNVERIFIED',operationalWrites:0,d1Writes:0,...accounting.snapshot(),terminationVerified:false};}
 }
