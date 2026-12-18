@@ -35,7 +35,8 @@ import {createHash} from 'node:crypto';
 import {createOfficialInstallationEvidenceReader} from '../tools/shared-ops-integrated-collector.mjs';
 function evidenceFixture(patch={},badBlob=false){
  const snapshot={[repo]:main},calls=[];
- const reader={repositorySnapshot:async()=>snapshot,get:async(path)=>{calls.push(path);return {data:[]};},snapshotFile:async(pin,path)=>{
+ const reader={repositorySnapshot:async()=>snapshot,get:async(repository,path)=>{assert.equal(repository,repo);calls.push(path);return {data:[]};},snapshotFile:async(pin,repository,path)=>{
+ assert.equal(repository,repo);
  assert.deepEqual(pin,snapshot);calls.push(path);
  const bytes=Buffer.from(JSON.stringify(path.includes('maintenance-')?linkedInstall:linkedReceipt));
  return {revision:main,bytes,blobSha:badBlob?'b'.repeat(40):createHash('sha1').update(Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes])).digest('hex')};
