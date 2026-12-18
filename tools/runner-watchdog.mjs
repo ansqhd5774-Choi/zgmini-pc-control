@@ -114,15 +114,21 @@ export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
 }
 // #8072 Separate authentication dependency manifest; never changes CAS admission.
 const sharedOpsAuthFiles=Object.freeze(['tools/shared-ops-watchdog-health.mjs','tools/shared-ops-install-approval.mjs','tools/shared-ops-approved-source.mjs','tools/shared-ops-approved-source-readers.mjs','tools/shared-ops-ledger-backed-installation-collector.mjs','tools/shared-ops-official-result-reader.mjs','tools/shared-ops-writer-a-bundle-verifier.mjs','tools/shared-ops-installation-ledger-selector.mjs','tools/shared-ops-installation-result-provider.mjs','tools/shared-ops-retained-result-reader.mjs','tools/shared-ops-independent-receipt-reader.mjs','tools/shared-ops-operation-evidence-reader.mjs','tools/shared-ops-maintenance-result-reader.mjs','tools/shared-ops-general-paged-result-reader.mjs','tools/shared-ops-maintenance-comment-reader.mjs','tools/shared-ops-installation-collector.mjs','tools/monitor-repository-reader.mjs','tools/shared-ops-maintenance-origin.mjs','tools/shared-ops-maintenance-delivery.mjs']);
+const startupNativePath='tools/shared-ops-startup-native.ps1';
+const sharedOpsAuthFilesV2=Object.freeze([...sharedOpsAuthFiles,'tools/shared-ops-startup-protection.mjs','tools/shared-ops-native-source.mjs','tools/shared-ops-startup-windows.mjs',startupNativePath]);
+export function sharedOpsAuthLoaderPaths(manifest){
+ const paths=manifest?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'?sharedOpsAuthFiles:manifest?.schema==='ZGMINI_SHARED_OPS_AUTH_V2'?sharedOpsAuthFilesV2:null;
+ if(!paths||Object.keys(manifest).length!==2||!Array.isArray(manifest.files)||manifest.files.length!==paths.length)return null;
+ return paths.every((p,i)=>{const e=manifest.files[i];return e&&typeof e==='object'&&!Array.isArray(e)&&Object.keys(e).length===2&&Object.hasOwn(e,'path')&&Object.hasOwn(e,'sha256')&&e.path===p&&typeof e.sha256==='string'&&e.sha256.length===64&&/^[a-f0-9]+$/.test(e.sha256);})?paths:null;
+}
 export function verifySharedOpsAuthBeforeImport(installed,io=fs){
  try{
   const manifest=installed?.sharedOpsAuthManifest,digest=installed?.sharedOpsAuthManifestSha256;
-  if(!manifest||typeof manifest!=='object'||Array.isArray(manifest)||Object.keys(manifest).length!==2||
-     manifest.schema!=='ZGMINI_SHARED_OPS_AUTH_V1'||!Array.isArray(manifest.files)||
-     manifest.files.length!==sharedOpsAuthFiles.length||!sha64.test(digest??'')||
+  const paths=sharedOpsAuthLoaderPaths(manifest);
+  if(!paths||typeof digest!=='string'||digest.length!==64||!sha64.test(digest)||
      sha(Buffer.from(JSON.stringify(manifest)))!==digest)return false;
-  for(let i=0;i<sharedOpsAuthFiles.length;i++){
-   const entry=manifest.files[i],relative=sharedOpsAuthFiles[i];
+  for(let i=0;i<paths.length;i++){
+   const entry=manifest.files[i],relative=paths[i];
    if(!entry||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).length!==2||
       !Object.hasOwn(entry,'path')||!Object.hasOwn(entry,'sha256')||entry.path!==relative||
       !sha64.test(entry.sha256??''))return false;
@@ -189,9 +195,11 @@ export async function loadProtectedSharedOpsAuth(){
    if(!directWindowsDirectoryChain(path.dirname(file),fs)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||bytes.length!==a.size||['size','mtimeMs','ctimeMs','ino','dev'].some(k=>a[k]!==z[k]))throw Error('SHARED_AUTH_DRIFT');
    return bytes;
   };
-  const acl=readSharedOpsAuthAcl();if(!acl)return null;
   const bytes=stable(manifest,131072),installed=JSON.parse(bytes);
-  const verified=()=>readSharedOpsAuthAcl()===acl&&stable(manifest,131072).equals(bytes)&&sha(stable(entry,4194304))===installed.sha256&&verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)&&verifySharedOpsAuthBeforeImport(installed);
+  const authPaths=sharedOpsAuthLoaderPaths(installed.sharedOpsAuthManifest);if(!authPaths)return null;
+  const aclOptions={additionalPaths:authPaths.slice(sharedOpsAuthFiles.length).map(p=>control+'/'+p)};
+  const acl=readSharedOpsAuthAcl(aclOptions);if(!acl)return null;
+  const verified=()=>readSharedOpsAuthAcl(aclOptions)===acl&&stable(manifest,131072).equals(bytes)&&sha(stable(entry,4194304))===installed.sha256&&verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)&&verifySharedOpsAuthBeforeImport(installed);
   if(!verified())return null;
   const owner=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
   if(owner.pid!==process.pid||typeof owner.nonce!=='string'||!owner.nonce)return null;
@@ -206,7 +214,8 @@ export async function loadProtectedSharedOpsAuth(){
    for(const pin of installed.sharedOpsAuthManifest.files){
     const raw=stable(path.join(control,pin.path),4194304);
     if(sha(raw)!==pin.sha256){sharedAuthPoisoned=true;return null;}
-    sources.set(pin.path,raw.toString('utf8'));
+    if(pin.path===startupNativePath){if(raw.length>65536||raw.some(x=>x===0||x>127))throw Error('SHARED_AUTH_NATIVE_BYTES');}
+    else sources.set(pin.path,raw.toString('utf8'));
    }
    // Include the existing CAS closure when a collector imports its verifier.
    for(const pin of installed.independentCasPolicy.bundleManifest.files){
@@ -230,15 +239,22 @@ export async function loadProtectedSharedOpsAuth(){
     urls.set(rel,url);return url;
    };
    const reader=pinnedUrl(sharedOpsAuthFiles[3]),approval=pinnedUrl(sharedOpsAuthFiles[1]),collector=pinnedUrl(sharedOpsAuthFiles[4]),official=pinnedUrl(sharedOpsAuthFiles[5]);
-   for(const rel of sharedOpsAuthFiles)pinnedUrl(rel);
+   for(const rel of authPaths)if(rel!==startupNativePath)pinnedUrl(rel);
+   const startup=authPaths===sharedOpsAuthFilesV2?import(pinnedUrl('tools/shared-ops-startup-windows.mjs')):Promise.resolve(null);
    if(!verified())throw Error('SHARED_AUTH_GENERATION_DRIFT');
-   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs'))]).then(([reader,approval,collector,official,provider,origin,delivery])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader,loadVerifiedControllerNormalizer:delivery.loadVerifiedControllerNormalizer}));
+   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs')),startup]).then(([reader,approval,collector,official,provider,origin,delivery,startup])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader,loadVerifiedControllerNormalizer:delivery.loadVerifiedControllerNormalizer,...(startup?{verifyWindowsStartup:startup.verifyWindowsStartup}: {})}));
 
   }
   const module=await sharedAuthModules;
   if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function'||typeof module.createInstallApprovalContract!=='function'){sharedAuthPoisoned=true;return null;}
   const current=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
   if(current.pid!==owner.pid||current.nonce!==owner.nonce){sharedAuthPoisoned=true;return null;}
+  if(authPaths===sharedOpsAuthFilesV2){
+   if(typeof module.verifyWindowsStartup!=='function')throw Error('SHARED_AUTH_STARTUP_EXPORT');
+   const pin=installed.sharedOpsAuthManifest.files.at(-1).sha256;
+   const check=()=>{if(sharedAuthPoisoned||sharedAuthGeneration!==generation||!verified())throw Error('SHARED_AUTH_GENERATION_DRIFT');const o=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));if(o.pid!==process.pid||o.nonce!==owner.nonce)throw Error('SHARED_AUTH_OWNER_DRIFT');};
+   return Object.freeze({...module,readAuthenticatedStartupManifest:()=>{check();return Object.freeze({files:Object.freeze({[startupNativePath]:pin})});},readProtectedStartupSource:rel=>{check();if(rel!==startupNativePath)throw Error('SHARED_AUTH_NATIVE_PATH');const raw=stable(path.join(control,rel),65536);if(sha(raw)!==pin||raw.some(x=>x===0||x>127))throw Error('SHARED_AUTH_NATIVE_DRIFT');check();return Buffer.from(raw);}});
+  }
   return module;
  }catch{sharedAuthPoisoned=true;return null;}
 }
