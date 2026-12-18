@@ -23,7 +23,7 @@ test('case duplicate',()=>assert.throws(()=>readRuntimeZip(zip([{path:'a'},{path
 test('symlink',()=>assert.throws(()=>readRuntimeZip(zip([{path:'a',attr:0xa0000000}])),/ZIP_LINK/));
 test('reparse',()=>assert.throws(()=>readRuntimeZip(zip([{path:'a',attr:0x400}])),/ZIP_LINK/));
 test('encrypted',()=>assert.throws(()=>readRuntimeZip(zip([{path:'a',flags:1}])),/ZIP_FEATURE/));
-test('descriptor unsupported',()=>assert.throws(()=>readRuntimeZip(zip([{path:'a',flags:8}])),/ZIP_FEATURE/));
+test('missing descriptor rejected',()=>assert.throws(()=>readRuntimeZip(zip([{path:'a',flags:8}])),/ZIP_DESCRIPTOR/));
 test('CRC corruption',()=>{const b=zip([{path:'a'}]);b[31]^=1;assert.throws(()=>readRuntimeZip(b),/ZIP_CRC/);});
 test('local name mismatch',()=>{const b=zip([{path:'a'}]);b[30]=98;assert.throws(()=>readRuntimeZip(b),/ZIP_LOCAL_MISMATCH/);});
 test('truncated archive',()=>assert.throws(()=>readRuntimeZip(zip([{path:'a'}]).subarray(0,-1)),/ZIP_END/));
@@ -64,3 +64,19 @@ function entry64(){
 test('ZIP64 entry sizes and offset accepted',()=>assert.equal(readRuntimeZip(entry64())[0].bytes.toString(),'abc'));
 test('ZIP64 local size mismatch',()=>{const b=entry64();b.writeBigUInt64LE(4n,35);assert.throws(()=>readRuntimeZip(b),/ZIP_LOCAL_MISMATCH/);});
 test('ZIP64 entry range rejected',()=>{const b=entry64();b.writeBigUInt64LE(2n**63n,35);assert.throws(()=>readRuntimeZip(b),/ZIP64_RANGE/);});
+
+function descriptorZip(signed,wide){
+ const b=zip([{path:'a',flags:8}]),p=b.readUInt32LE(b.length-6),l=Buffer.from(b.subarray(0,p)),c=b.subarray(p,b.length-22),e=Buffer.from(b.subarray(b.length-22));
+ const d=Buffer.alloc((signed?4:0)+(wide?20:12)),q=signed?4:0;
+ if(signed)d.writeUInt32LE(0x08074b50);
+ d.writeUInt32LE(l.readUInt32LE(14),q);
+ if(wide){d.writeBigUInt64LE(3n,q+4);d.writeBigUInt64LE(3n,q+12);}else{d.writeUInt32LE(3,q+4);d.writeUInt32LE(3,q+8);}
+ l.fill(0,14,26);e.writeUInt32LE(p+d.length,16);
+ return Buffer.concat([l,d,c,e]);
+}
+for(const signed of [false,true])for(const wide of [false,true])test('descriptor '+signed+'/'+wide,()=>assert.equal(readRuntimeZip(descriptorZip(signed,wide))[0].bytes.toString(),'abc'));
+test('descriptor CRC mismatch',()=>{const b=descriptorZip(true,false);b[38]^=1;assert.throws(()=>readRuntimeZip(b),/ZIP_DESCRIPTOR/);});
+test('descriptor size mismatch',()=>{const b=descriptorZip(false,false);b.writeUInt32LE(4,38);assert.throws(()=>readRuntimeZip(b),/ZIP_DESCRIPTOR/);});
+test('MSIX exact content types name',()=>assert.equal(readRuntimeZip(zip([{path:'[Content_Types].xml'}]),{msix:true})[0].path,'[Content_Types].xml'));
+test('runtime content types name rejected',()=>assert.throws(()=>readRuntimeZip(zip([{path:'[Content_Types].xml'}])),/RUNTIME_PATH/));
+test('MSIX arbitrary bracket name rejected',()=>assert.throws(()=>readRuntimeZip(zip([{path:'[other].xml'}]),{msix:true}),/RUNTIME_PATH/));
