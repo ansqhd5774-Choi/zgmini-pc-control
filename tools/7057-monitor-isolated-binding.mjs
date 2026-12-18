@@ -1,3 +1,4 @@
+import {bindReobservedReceipt} from './monitor-receipt-binding.mjs';
 import {createHash} from 'node:crypto';
 import {bindProposalJob} from './7057-monitor-receipt-job-binding.mjs';
 import {validateIsolatedVerifyRequest} from '../controller/cline-development-isolated-verify.mjs';
@@ -31,6 +32,5 @@ export function bindMonitorJob(input={}){
  if(op!==OP)return fail('OPERATION_UNSUPPORTED');
  const r=identifyIsolatedResult(input),e=input.receipt;
  if(r.status!=='IDENTIFIED')return r;
- if(e?.status!=='REOBSERVED'||e.productionAuthenticated!==false||e.key!==r.key||e.issueNumber!==r.issueNumber||e.runId!==r.runId||!/^gmail:[a-zA-Z0-9_-]{1,100}$/.test(e.receiptId??'')||!digest(e.evidenceSha256))return fail('RECEIPT_JOB_MISMATCH');
- return {status:'BOUND',key:r.key,issueNumber:r.issueNumber,runId:r.runId,receiptId:e.receiptId,evidenceSha256:e.evidenceSha256,productionAuthenticated:false};
+ return bindReobservedReceipt(r,e);
 }
