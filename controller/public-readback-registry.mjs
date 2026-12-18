@@ -38,6 +38,30 @@ const registry = Object.freeze({
     status: scalar((b,d) => d.status, oneOf('READY')),
     methodologyVersion: scalar((b,d) => d.methodologyVersion, oneOf(METHOD)),
     calculatedAt: scalar((b,d) => d.lastCalculationEvent?.calculatedAt, iso),
+    trend: Object.freeze({
+      operator: 'ordered-series-digest',
+      read: (b,d) => {
+        if (d.trend == null) return d.trend;
+        if (!Array.isArray(d.trend) || d.trend.length > 370) return false;
+        return d.trend.map(p => ({
+          date: p?.label ?? p?.date,
+          value: p?.value,
+          pointKind: p?.pointKind,
+          calculatedAt: p?.calculatedAt,
+          conflictingDate: p?.label != null && p?.date != null && p.label !== p.date,
+        }));
+      },
+      valid: (v,b) => Array.isArray(v) && v.length > 0 && v.length <= 370 &&
+        v.every((p,i) => !p.conflictingDate && day(p.date) && score(p.value) &&
+          p.date <= b.asOfDate && (i === 0 || v[i-1].date < p.date) &&
+          ((p.pointKind === undefined && p.calculatedAt === undefined) ||
+            (p.pointKind === EVENT && iso(p.calculatedAt) &&
+              p.calculatedAt.slice(0,10) === p.date))) &&
+        v.at(-1).date === b.asOfDate &&
+        v.at(-1).pointKind === EVENT &&
+        v.at(-1).value === selectPublicReadbackDomain(b,'employment')?.score &&
+        v.at(-1).calculatedAt === selectPublicReadbackDomain(b,'employment')?.lastCalculationEvent?.calculatedAt,
+    }),
     trendLastDate: scalar((b,d) => Array.isArray(d.trend) ? d.trend.at(-1)?.label : undefined, day),
     trendLastScore: scalar((b,d) => Array.isArray(d.trend) ? d.trend.at(-1)?.value : undefined, score),
     trendLastKind: scalar((b,d) => Array.isArray(d.trend) ? d.trend.at(-1)?.pointKind : undefined, oneOf(EVENT)),
