@@ -108,3 +108,19 @@ test('fixture ledger survives independent Node process readback',()=>{
   assert.equal(child.status,0,child.stderr);assert.deepEqual(JSON.parse(child.stdout),{complete:true,durableVerified:true,keys:[ledgerRecord.key]});
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+import {spawn} from 'node:child_process';
+test('fixture competing processes reject stale CAS under exclusive lock',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'monitor-7057-race-'));
+ try{
+  const file=join(dir,'ledger.json'),lock=join(dir,'ledger.lock'),initial=ledgerInput();
+  writeFileSync(file,initial.bytes);
+  const expected=createHash('sha256').update(initial.bytes).digest('hex');
+  const plan=planMonitorLedgerAppend(initial);assert.equal(plan.status,'PLANNED');
+  const script=`import {openSync,closeSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs';import {createHash} from 'node:crypto';const [file,lock,expected,next]=process.argv.slice(1);let fd;try{fd=openSync(lock,'wx');}catch(e){if(e.code!=='EEXIST')throw e;console.log('CONFLICT');process.exit(0);}try{if(createHash('sha256').update(readFileSync(file)).digest('hex')!==expected){console.log('CONFLICT');}else{writeFileSync(file,Buffer.from(next,'base64'));console.log('WRITTEN');}}finally{closeSync(fd);unlinkSync(lock);}`;
+  const run=()=>new Promise((resolve,reject)=>{const child=spawn(process.execPath,['--input-type=module','-e',script,file,lock,expected,plan.bytes.toString('base64')],{timeout:10000});let out='',err='';child.stdout.on('data',x=>out+=x);child.stderr.on('data',x=>err+=x);child.on('error',reject);child.on('close',code=>code===0?resolve(out.trim()):reject(Error(err||String(code))));});
+  const outcomes=await Promise.allSettled([run(),run()]);
+  assert.deepEqual(outcomes.map(x=>{assert.equal(x.status,'fulfilled');return x.value;}).sort(),['CONFLICT','WRITTEN']);
+  assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'),plan.sha256);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
