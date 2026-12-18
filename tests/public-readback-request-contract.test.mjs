@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {validateRequest} from '../controller/common.mjs';
 import {assessPublicPcJobCandidate} from '../tools/public-pc-job-candidate.mjs';
 import {buildPcJobIssue,submitPcJob} from '../tools/pc-job-request.mjs';
-import {bindPublicReadbackScope} from '../controller/public-readback-request-contract.mjs';
+import {bindPublicReadbackScope,PUBLIC_READBACK_SOURCE_FILES,hasAttestedReadbackSources} from '../controller/public-readback-request-contract.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner={id:327938088,login:'ansqhd5774-Choi'};
 const policy=JSON.parse(readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
 const eventSha='b'.repeat(40);
@@ -90,4 +90,19 @@ test('existing request skips spec fetch and POST; ambiguous POST never retries',
  const f=fixture(),existing=apiFixture(f,{existing:true}),lost=apiFixture(f,{lost:true});
  assert.equal(submitPcJob(f.request,existing).state,'EXISTING_REQUEST_REVIEW_REQUIRED');assert.equal(existing.calls.length,2);
  const out=submitPcJob(f.request,lost);assert.equal(out.state,'SUBMISSION_STATE_UNKNOWN');assert.equal(out.automaticRetries,0);assert.equal(lost.calls.filter(c=>c.method==='POST').length,1);
+});
+
+test('readback source attestation rejects every missing or malformed required hash',()=>{
+ const files=Object.fromEntries(PUBLIC_READBACK_SOURCE_FILES.map(p=>[p,'a'.repeat(64)]));
+ assert.equal(hasAttestedReadbackSources({controllerFiles:files}),true);
+ for(const p of PUBLIC_READBACK_SOURCE_FILES){
+  const missing={...files};delete missing[p];
+  assert.equal(hasAttestedReadbackSources({controllerFiles:missing}),false,p);
+  assert.equal(hasAttestedReadbackSources({controllerFiles:{...files,[p]:'bad'}}),false,p);
+ }
+});
+test('old installed-tree spec path is rejected',()=>{
+ const f=fixture();f.request.readbackSpecPath='controller/specs/public-readback/consumption-v1.json';
+ assert.equal(bindPublicReadbackScope(f.request,eventSha),null);
+ assert.throws(()=>validateRequest(f.request,policy));
 });
