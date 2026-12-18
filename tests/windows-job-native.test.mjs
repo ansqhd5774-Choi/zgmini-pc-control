@@ -40,7 +40,10 @@ async function until(fn,ms=10000){
  const end=Date.now()+ms;while(Date.now()<end){if(fn())return;await delay(25);}assert.fail('condition deadline exceeded');
 }
 function gone(pid){try{process.kill(pid,0);return false;}catch(e){if(e.code==='ESRCH')return true;throw e;}}
-async function tree(f,ms=10000){
+async function tree(f,ms=10000,broker=null){
+ if(broker){
+  await Promise.race([until(()=>fs.existsSync(f.output)&&fs.existsSync(f.output+'.child'),ms),broker.done.then(r=>{throw new Error('Broker exited before worker observation: '+JSON.stringify(r));})]);
+ }
  await until(()=>fs.existsSync(f.output)&&fs.existsSync(f.output+'.child'),ms);
  const ids=JSON.parse(fs.readFileSync(f.output,'utf8'));
  assert.equal(Number(fs.readFileSync(f.output+'.child','utf8')),ids.child);
@@ -111,7 +114,7 @@ test('outer broker rejects wrong executable digest',{skip:!windows,timeout:10000
  assert.notEqual(r.code,0);assert.equal(validateOuterJobReceipt(r.stdout,r.code,r.signal),null);assert.equal(fs.existsSync(f.output),false);
 });
 test('outer broker death terminates nested process tree',{skip:!windows,timeout:70000},async t=>{
- const f=fixture(t,'hold'),r=outer(t,f,20000),ids=await tree(f,45000);
+ const f=fixture(t,'hold'),r=outer(t,f,20000),ids=await tree(f,45000,r);
  assert.equal(r.p.kill(),true);const result=await r.done;assert.equal(validateOuterJobReceipt(result.stdout,result.code,result.signal),null);
  await until(()=>gone(ids.parent)&&gone(ids.child));assert.equal(fs.existsSync(f.output+'.done'),false);
 });
@@ -159,7 +162,7 @@ test('integrated outer broker holds executable and ancestor locks during worker 
  fs.cpSync(path.dirname(python),parent,{recursive:true});
  const executable=path.join(parent,path.basename(python));
  const pin=createHash('sha256').update(fs.readFileSync(executable)).digest('hex');
- const r=outer(t,f,20000,pin,executable),ids=await tree(f,45000);
+ const r=outer(t,f,20000,pin,executable),ids=await tree(f,45000,r);
  assert.throws(()=>fs.openSync(executable,'r+'));
  assert.throws(()=>fs.unlinkSync(executable));
  assert.throws(()=>fs.renameSync(executable,executable+'.old'));
@@ -170,4 +173,11 @@ test('integrated outer broker holds executable and ancestor locks during worker 
  assert.equal(validateOuterJobReceipt(result.stdout,result.code,result.signal),null);
  await until(()=>gone(ids.parent)&&gone(ids.child));
  fs.renameSync(parent,moved);
+});
+
+test('outer broker PowerShell source parses before native execution',{skip:!windows},async()=>{
+ const exe=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
+ const command='$s=[Console]::In.ReadToEnd(); $tokens=$null; $errors=$null; [void][System.Management.Automation.Language.Parser]::ParseInput($s,[ref]$tokens,[ref]$errors); if($errors.Count){$errors | ForEach-Object { [Console]::Error.WriteLine($_.ErrorId) }; exit 1}';
+ const p=spawn(exe,['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(command,'utf16le').toString('base64')],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+ let err='';p.stderr.on('data',b=>err+=b);const done=new Promise((resolve,reject)=>{p.once('error',reject);p.once('close',resolve);});p.stdin.end(WINDOWS_OUTER_JOB_LOCK_SOURCE);assert.equal(await done,0,err);
 });
