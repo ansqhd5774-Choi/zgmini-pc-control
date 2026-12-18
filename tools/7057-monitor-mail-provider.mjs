@@ -1,8 +1,22 @@
 // Read-only evidence boundary. Connector observations are not self-authenticating.
-import {notificationIdentity,monitorNotificationMarker,verifyMonitorMailObservation} from './7057-monitor-mail-correlation.mjs';
+import {createHash} from 'node:crypto';
+import {monitorNotificationMarker,verifyMonitorMailObservation} from './7057-monitor-mail-correlation.mjs';
 import {parseMonitorReceiverAuthentication} from './7057-monitor-mail-headers.mjs';
-export const notificationAttemptMarker=notificationIdentity.attemptMarker;
-export const normalizeMailPreview=notificationIdentity.normalizePreview;
+export function notificationAttemptMarker(key,attemptId){
+ const base=monitorNotificationMarker(key);
+ if(typeof attemptId!=='string'||! /^[a-f0-9]{32}$/.test(attemptId))throw Error('ATTEMPT_INVALID');
+ return 'ZGMINI-7057-'+createHash('sha256').update(base+'\n'+attemptId).digest('hex');
+}
+export function normalizeMailPreview(body,marker){
+ if(typeof body!=='string'||body.length>1048576)return null;
+ // Only the first nonempty result line, optionally following the known mail wrapper.
+ const lines=body.replace(/\r\n/g,'\n').split('\n').map(x=>x.trim()).filter(Boolean);
+ if(lines[0]?.startsWith('[ChatGPT]('))lines.shift();
+ if(lines[0]==='#7057 결과 감시')lines.shift();
+ const first=lines[0]??'';
+ if(first!==marker&&!first.startsWith(marker+' '))return null;
+ return marker+'\n';
+}
 export async function collectMailEvidence({key,attemptId,automationId,runId,messageId,expectedRecipient,expectedSubject,io}={}){
  const blocked=code=>({status:'BLOCKED',code,productionAuthenticated:false});
  let marker;try{marker=notificationAttemptMarker(key,attemptId);}catch{return blocked('ATTEMPT_INVALID');}
