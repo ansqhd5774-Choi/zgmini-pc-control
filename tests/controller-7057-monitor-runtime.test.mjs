@@ -19,3 +19,13 @@ test('two pages',async()=>assert.equal((await observeMonitorRuntime({...good,rea
 
 test('omitted candidate cannot yield NO_UPDATE',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async(n,cursor)=>({cursor,nextCursor:null,ids:['1'],total:1,evidenceComplete:true,terminalVerified:true})})).reason,'CANDIDATE_SCOPE_MISMATCH'));
 test('unobserved candidate rejected',async()=>assert.equal((await observeMonitorRuntime({...good,readCandidates:async()=>({complete:true,items:[{expectedExecution:{requestId:'unseen'}}]})})).reason,'CANDIDATE_SCOPE_MISMATCH'));
+
+import {createMonitorGithubReader} from '../tools/7057-monitor-github.mjs';
+const mockReader=(data,status=200)=>{const calls=[];const reader=createMonitorGithubReader({token:'fixture-token',fetchImpl:async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify(data),{status});}});return {reader,calls};};
+test('transport GET only and fixed origin',async()=>{const {reader,calls}=mockReader({id:123});await reader.issue(123);assert.equal(calls[0].url,'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/123');assert.equal(calls[0].options.method,'GET');assert.equal(calls[0].options.redirect,'error');});
+test('transport rejects missing auth',()=>assert.throws(()=>createMonitorGithubReader({token:''}),/AUTH_REQUIRED/));
+test('transport rejects foreign repository',async()=>{const {reader,calls}=mockReader({});await assert.rejects(reader.repositoryIdentity('other/repo'),/REPOSITORY_DENIED/);assert.equal(calls.length,0);});
+test('transport rejects HTTP failure without retry',async()=>{const {reader,calls}=mockReader({},403);await assert.rejects(reader.issue(1),/GITHUB_HTTP_403/);assert.equal(calls.length,1);});
+test('transport requires pinned file ref',async()=>{const {reader,calls}=mockReader({});await assert.rejects(reader.file('ansqhd5774-Choi/zgmini-private-results','a.json','main'),/FILE_IDENTITY/);assert.equal(calls.length,0);});
+test('transport reads exact file bytes',async()=>{const {reader}=mockReader({type:'file',path:'a.json',encoding:'base64',content:'YWJj',size:3,sha:'a'.repeat(40)});assert.equal((await reader.file('ansqhd5774-Choi/zgmini-private-results','a.json','b'.repeat(40))).bytes.toString(),'abc');});
+test('transport rejects incorrect byte size',async()=>{const {reader}=mockReader({type:'file',path:'a.json',encoding:'base64',content:'YWJj',size:4,sha:'a'.repeat(40)});await assert.rejects(reader.file('ansqhd5774-Choi/zgmini-private-results','a.json','b'.repeat(40)),/FILE_BYTES/);});
