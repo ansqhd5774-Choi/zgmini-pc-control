@@ -72,3 +72,26 @@ test('V2 projection recognizes confirmed receipt after restart',()=>{const p=pla
 test('V2 projection rejects unverified receipt',()=>assert.equal(readVerifiedMonitorLedger({...ledgerInput([ledgerRecord]),verifyReceipt:()=>false}).durableVerified,false));
 test('runtime consumes V2 snapshot with verifier',async()=>{const snapshot=ledgerInput([ledgerRecord]);assert.equal((await observeMonitorRuntime({...good,readInventory:async()=>snapshot,verifyReceipt:()=>true})).observation,'NO_UPDATE');});
 test('runtime blocks V2 snapshot without verified receipt',async()=>assert.equal((await observeMonitorRuntime({...good,readInventory:async()=>ledgerInput([ledgerRecord]),verifyReceipt:()=>false})).reason,'DEDUP_STATE_UNAVAILABLE'));
+
+import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+test('fixture ledger sequential CAS readback and fresh snapshot projection',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'monitor-7057-'));
+ try{
+  const file=join(dir,'ledger.json');
+  const initial=ledgerInput();
+  writeFileSync(file,initial.bytes);
+  const blob=b=>createHash('sha1').update(Buffer.from('blob '+b.length+'\\0'.replace('\\0','\0'))).update(b).digest('hex');
+  const snapshot=()=>{const bytes=readFileSync(file);return {bytes,expectedSha256:createHash('sha256').update(bytes).digest('hex'),blobSha:blob(bytes),record:ledgerRecord,verifyReceipt:r=>r.receiptId===ledgerRecord.receiptId};};
+  const first=snapshot(), plan=planMonitorLedgerAppend(first);
+  assert.equal(plan.status,'PLANNED');
+  const fixtureCAS=p=>{if(blob(readFileSync(file))!==p.expectedBlobSha)return false;writeFileSync(file,p.bytes);return true;};
+  assert.equal(fixtureCAS(plan),true);
+  assert.equal(fixtureCAS(plan),false);
+  const fresh=snapshot();
+  assert.equal(fresh.expectedSha256,plan.sha256);
+  assert.equal(planMonitorLedgerAppend(fresh).status,'UNCHANGED');
+  assert.deepEqual(readVerifiedMonitorLedger(fresh).keys,[ledgerRecord.key]);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
