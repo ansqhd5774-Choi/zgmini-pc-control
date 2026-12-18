@@ -17,3 +17,25 @@ export function bindPublicReadbackScope(request,eventSha){
  return Object.freeze({target:request.readbackTarget,path:request.readbackSpecPath,
   specSha256:request.readbackSpecSha256,sourceSha:eventSha});
 }
+
+ // Shared installed-source requirements; the outer immutable host gate must
+ // authenticate these bytes before either entrypoint is loaded.
+export const COMMON_READBACK_SOURCE_FILES=Object.freeze([
+ 'controller/common.mjs','controller/public-readback-request-contract.mjs',
+ 'controller/core-source-context.mjs','controller/core-native-readonly.mjs',
+ 'controller/fixed-readonly-bytes.mjs','controller/native-release-inventory-readonly.mjs',
+ 'controller/cline-development-isolated-verify.mjs',
+ 'controller/cline-development-request-contract.mjs','controller/cline-development-patch-validator.mjs'
+]);
+export const PUBLIC_READBACK_SOURCE_FILES=Object.freeze([...new Set([
+ ...COMMON_READBACK_SOURCE_FILES,
+ 'config/operations.json','controller/preimage-manifest-stager.mjs',
+ 'controller/public-readback-stage.mjs','controller/public-readback-spec.mjs',
+ 'controller/public-readback-adapter.mjs','controller/public-readback-spec-loader.mjs',
+ 'controller/public-readback-engine.mjs','controller/public-readback-registry.mjs',
+ 'controller/consumption-r5-d1-api-readback-readonly.mjs',
+ 'controller/consumption-r5-d1-api-comparator.mjs','controller/employment-r6-d1-readback-readonly.mjs'
+])]);
+export function hasAttestedReadbackSources(host,required=PUBLIC_READBACK_SOURCE_FILES){
+ return !!host?.controllerFiles&&required.every(rel=>Object.hasOwn(host.controllerFiles,rel)&&sha(host.controllerFiles[rel],64));
+}
