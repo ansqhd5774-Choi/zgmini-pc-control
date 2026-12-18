@@ -30,3 +30,29 @@ test('integrated collector projects verified latest linked postcheck',async()=>{
 test('unverified latest or reused postcheck remains unknown',async()=>{for(const postcheck of [{...linked,latestVerified:false},{...linked,record:{...linkedReceipt,reused:true}},{...linked,authenticated:false}]){const s=await withPostcheck(postcheck).collect(args);assert.equal(s.fields[16].status,'UNKNOWN');assert.equal(s.fields[15].status,'VALID');}});
 test('missing latest evidence preserves previous postcheck as stale',async()=>{const previous=await withPostcheck(linked).collect(args);const s=await withPostcheck(undefined).collect({...args,previous});assert.equal(s.fields[16].status,'STALE');assert.deepEqual(s.fields[16].value,previous.fields[16].value);});
 test('direct field 16 cannot bypass official projection',async()=>{const s=await fixture({installationEvidence:{collect:async()=>({16:obs('PASS')})}}).collect(args);assert.equal(s.fields[16].status,'UNKNOWN');});
+
+import {createHash} from 'node:crypto';
+import {createOfficialInstallationEvidenceReader} from '../tools/shared-ops-integrated-collector.mjs';
+function evidenceFixture(patch={},badBlob=false){
+ const snapshot={[repo]:main},calls=[];
+ const reader={repositorySnapshot:async()=>snapshot,get:async(path)=>{calls.push(path);return {data:[]};},snapshotFile:async(pin,path)=>{
+ assert.deepEqual(pin,snapshot);calls.push(path);
+ const bytes=Buffer.from(JSON.stringify(path.includes('maintenance-')?linkedInstall:linkedReceipt));
+ return {revision:main,bytes,blobSha:badBlob?'b'.repeat(40):createHash('sha1').update(Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes])).digest('hex')};
+ }};
+ const locate=async({get})=>{await get('issues');return {revision:main,requestId:linkedInstall.requestId,observedAt:now,latestVerified:true,authenticated:true,publicationAllowed:true,postcheckLatestVerified:true,postcheckPath:'results/123-1-seat-1.json',...patch};};
+ return {calls,provider:createOfficialInstallationEvidenceReader({reader,repository:repo,locate})};
+}
+test('official artifact adapter reads pinned blobs and integrates both results',async()=>{
+ const {provider,calls}=evidenceFixture();
+ const s=await fixture({installationEvidence:provider}).collect(args);
+ assert.equal(s.fields[15].status,'VALID');assert.equal(s.fields[16].status,'VALID');
+ assert.deepEqual(calls,['issues','results/maintenance-'+linkedInstall.requestId+'.json','results/123-1-seat-1.json']);
+});
+test('official artifact adapter rejects unverified locator or wrong pin',async()=>{
+ for(const patch of [{latestVerified:false},{authenticated:false},{publicationAllowed:false},{revision:'b'.repeat(40)}]){
+ const {provider,calls}=evidenceFixture(patch);assert.deepEqual(await provider.collect(args),{});assert.deepEqual(calls,['issues']);
+ }
+});
+test('official artifact adapter rejects corrupt blob',async()=>{assert.deepEqual(await evidenceFixture({},true).provider.collect(args),{});});
+test('official artifact adapter keeps installation when postcheck not verified',async()=>{const result=await evidenceFixture({postcheckLatestVerified:false}).provider.collect(args);assert.ok(result[15]);assert.equal(result.postcheck,undefined);});
