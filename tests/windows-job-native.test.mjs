@@ -9,7 +9,7 @@ import {WINDOWS_JOB_SOURCE} from '../controller/windows-job-source.mjs';
 
 const windows=process.platform==='win32';
 const python=process.env.ZGMINI_NATIVE_TEST_PYTHON;
-const workerSource = "import fs from 'node:fs';\nimport {spawn} from 'node:child_process';\nconst [input,output]=process.argv.slice(2);\nconst mode=fs.readFileSync(input,'utf8');\nif(mode==='normal'||mode==='failure'){fs.writeFileSync(output,'ran');process.exit(mode==='failure'?7:0);}\nconst child=spawn(process.execPath,['-e',\"const fs=require('node:fs');fs.writeFileSync(process.argv[1]+'.child',String(process.pid));setTimeout(()=>fs.writeFileSync(process.argv[1]+'.done','done'),Number(process.argv[2]));\",output,mode==='early'?'1500':'60000'],{stdio:'ignore',windowsHide:true});\nfs.writeFileSync(output,JSON.stringify({parent:process.pid,child:child.pid}));\nchild.unref();\nif(mode!=='early')setTimeout(()=>{},60000);\n";
+const workerSource = "import fs from 'node:fs';\nimport {spawn} from 'node:child_process';\nconst [input,output]=process.argv.slice(2);\nconst mode=fs.readFileSync(input,'utf8');\nif(mode==='normal'||mode==='failure'){fs.writeFileSync(output,'ran');process.exit(mode==='failure'?7:0);}\nconst child=spawn(process.execPath,['-e',\"const fs=require('node:fs');fs.writeFileSync(process.argv[1]+'.child',String(process.pid));setTimeout(()=>fs.writeFileSync(process.argv[1]+'.done','done'),Number(process.argv[2]));\",output,mode==='early'?'1500':'60000'],{stdio:'ignore',windowsHide:true});\nfs.writeFileSync(output,JSON.stringify({parent:process.pid,child:child.pid}));\nchild.unref();\nif(mode==='early'){const timer=setInterval(()=>{if(fs.existsSync(output+'.child')){clearInterval(timer);process.exit(0);}},10);setTimeout(()=>process.exit(9),5000).unref();}else setTimeout(()=>{},60000);\n";
 function fixture(t,mode){
  assert.ok(python&&path.isAbsolute(python),'explicit Windows Python required');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-job-test-'));
@@ -55,8 +55,9 @@ test('nonzero worker exit remains nonzero in verified receipt',{skip:!windows,ti
 });
 test('parent exit does not release job while inherited child remains',{skip:!windows,timeout:30000},async t=>{
  const f=fixture(t,'early'),r=launch(t,f,10000);
+ const ids=await tree(f);await until(()=>gone(ids.parent));assert.equal(gone(ids.child),false);assert.equal(fs.existsSync(f.output+'.done'),false);
  proof(await r.done,0);assert.equal(fs.readFileSync(f.output+'.done','utf8'),'done');
- const ids=await tree(f);await until(()=>gone(ids.parent)&&gone(ids.child));
+ await until(()=>gone(ids.parent)&&gone(ids.child));
 });
 test('timeout terminates inherited process tree with zero active processes',{skip:!windows,timeout:40000},async t=>{
  const f=fixture(t,'hold'),r=launch(t,f,8000),ids=await tree(f);
