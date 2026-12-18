@@ -948,6 +948,10 @@ export async function runOperation(request,context){
  if(request.operation==='earnings-qfr-d1-snapshot-readonly')return await inspectEarningsQfrSnapshot(dataRoot);
  if(request.operation==='sec-native-ten-file-preflight-readonly')return await inspectSecDirectoryD1Readback(dataRoot,{preflightOnly:true});
  if(request.operation==='sec-directory-d1-readback-readonly')return await inspectSecDirectoryD1Readback(dataRoot);
+ if(request.operation==='public-market-spec-readback-readonly'){
+  const {inspectStagedPublicReadback}=await import('./public-readback-stage.mjs');
+  return inspectStagedPublicReadback({request,dataRoot,eventSha:context.approvedPublicReadback?.eventSha,stage:context.approvedPublicReadback?.stage});
+ }
  if(request.operation==='consumption-r5-d1-api-readback-readonly')return await inspectConsumptionR5D1Api(dataRoot);
  if(request.operation==='w05-cloudflare-deployment-readonly')return await inspectW05CloudflareActive(dataRoot);
  if(request.operation==='w05-cloudflare-build-active-parity-readonly')return await inspectW05BuildActiveParity(dataRoot,request.sourceSha);
