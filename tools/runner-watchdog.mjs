@@ -467,14 +467,15 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
   if(JSON.stringify(last)!==JSON.stringify(ledger))return null;
   return {authenticated:true,requestId:candidate.requestId,resultSha256:binding.resultSha256,evidenceSha256:ledger.evidenceSha256};
  };
- const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,
+ const controllerOfficialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,
   readProtectedReceipt:binding=>guard(async()=>{const x=await controllerReceipt(binding);return x&&binding.filename==='independent-job-'+binding.issueNumber+'.json'?x.receipt.bytes:null;}),
   verifyReceiptOrigin:binding=>guard(async()=>{const x=await controllerReceipt(binding);return !!x&&binding.grade==='B'&&binding.bodyDigest===x.candidate.bodyDigest&&binding.expectedSha256===x.receipt.receiptSha256;}),
   verifyMaintenanceOrigin:binding=>guard(()=>verifyControllerMaintenanceOrigin(binding)),
   verifyMaintenanceEvidenceCompleteness:(binding,result)=>guard(async()=>{const x=await controllerEvidence(binding);return x&&result?.requestId===x.requestId&&result.status==='SUCCEEDED'?{...x,status:'COMPLETE'}:null;}),
   readPostcheck:binding=>guard(async()=>{const x=await controllerEvidence(binding);return x?{...x,status:'PASS'}:null;}),
   readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
- return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():c==='Controller'?controllerLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):c==='Controller'?authenticateControllerLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
+ const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
+ return auth.createLedgerBackedInstallationCollector({officialReader,controllerOfficialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():c==='Controller'?controllerLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):c==='Controller'?authenticateControllerLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
 }
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 // Current installation bytes are not proof of a live process or an approved
