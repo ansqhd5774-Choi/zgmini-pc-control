@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {identifyIsolatedResult,bindMonitorJob} from '../tools/7057-monitor-isolated-binding.mjs';
-const C='ansqhd5774-Choi/zgmini-pc-control',op='cline-development-isolated-verify',requestId='fixture-isolated-7057',sourceSha='a'.repeat(40),executionSha='b'.repeat(40),sourceRepository='ansqhd5774-Choi/zgmini',sourceBranch='main';
+const C='ansqhd5774-Choi/zgmini-pc-control',op='cline-development-isolated-verify',requestId='fixture-isolated-7057',sourceSha='a'.repeat(40),executionSha='b'.repeat(40),sourceRepository='ansqhd5774-Choi/zgmini',sourceBranch='codex/fixture-isolated-7057';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(){
  const issue={number:123,repository_url:'https://api.github.com/repos/'+C,user:{id:327938088,login:'ansqhd5774-Choi'},title:'pc-job',labels:[{name:'pc-job'}],body:JSON.stringify({schema:'ZGMINI_PC_JOB_V1',operation:op,requestId,sourceSha,sourceRepository,sourceBranch,allowedFiles:['src/a.mjs'],testFiles:['tests/a.test.mjs'],proposal:{schema:'ZGMINI_CLINE_PATCH_V1',requestId,sourceSha}})};
