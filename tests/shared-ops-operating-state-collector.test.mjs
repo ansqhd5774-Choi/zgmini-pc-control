@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createOperatingStateCollector} from '../tools/shared-ops-operating-state-collector.mjs';
+import {buildSnapshot} from '../tools/shared-ops-snapshot.mjs';
+const now='2026-12-19T00:00:00.000Z';
+const scopes=['protection','integrity','compatibility','installation','recovery','locks','incidents','restrictions','availability'];
+const states=['PROTECTED','VERIFIED','COMPATIBLE','RUNNING','WAITING','LOCKED','ACTIVE','ACTIVE','AVAILABLE'];
+const fixture=()=>{const evidence=Object.fromEntries(scopes.map((scope,i)=>[scope,{scope,authenticated:true,complete:true,publicationAllowed:true,evidenceSha256:'a'.repeat(64),observedAt:now,rows:[{key:'Controller',state:states[i],private:'never publish'}]}]));return {evidence,publicKeys:Object.fromEntries(scopes.map(s=>[s,['Controller']])),readers:Object.fromEntries(scopes.map(s=>[s,async()=>evidence[s]])),authenticate:async(s,e)=>e};};
+const collect=f=>createOperatingStateCollector(f).collect({now,maxAgeMs:60000});
+test('all nine projections and redaction',async()=>{const o=await collect(fixture());assert.equal(Object.keys(o).length,9);assert.deepEqual(o[17].value.rows,[{key:'Controller',state:'PROTECTED'}]);assert.equal(buildSnapshot({observations:o,now,maxAgeMs:60000}).fields[25].status,'VALID');});
+for(const [name,mutate] of [['unauthenticated',e=>e.authenticated=false],['incomplete',e=>e.complete=false],['private',e=>e.publicationAllowed=false],['stale',e=>e.observedAt='2026-12-18T00:00:00.000Z'],['future',e=>e.observedAt='2026-12-20T00:00:00.000Z'],['wrong scope',e=>e.scope='integrity'],['bad digest',e=>e.evidenceSha256='bad'],['duplicate',e=>e.rows.push(e.rows[0])],['unknown key',e=>e.rows[0].key='secret'],['wrong state',e=>e.rows[0].state='PASS'],['missing coverage',e=>e.rows=[]]])test(name+' isolates field',async()=>{const f=fixture();mutate(f.evidence.protection);const o=await collect(f);assert.equal(o[17],undefined);assert.equal(Object.keys(o).length,8);});
+test('complete empty active inventory',async()=>{const f=fixture();f.evidence.installation.rows=[];assert.deepEqual((await collect(f))[20].value.rows,[]);});
+test('reader failure isolated',async()=>{const f=fixture();f.readers.locks=async()=>{throw Error('offline')};const o=await collect(f);assert.equal(o[22],undefined);assert.equal(Object.keys(o).length,8);});
