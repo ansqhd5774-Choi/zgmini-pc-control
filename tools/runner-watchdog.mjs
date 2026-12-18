@@ -146,14 +146,22 @@ export function verifySharedOpsAuthBeforeImport(installed,io=fs){
 }
 // Load only from the installed owner process and a stable pinned generation.
 // Conservative read-only DACL inspection. No ACL mutation or access grants.
+export function normalizeSharedAuthAclPath(file){
+ if(typeof file!=='string'||file.length>1024)return null;
+ const normalized=file.replaceAll('\\','/');
+ if(![control,maintenance].some(root=>normalized.startsWith(root+'/')))return null;
+ const parts=normalized.slice(3).split('/');
+ if(parts.length>32||parts.some(x=>!x||!/^[a-zA-Z0-9_.-]+$/.test(x)||x==='.'||x==='..'||x.endsWith('.')||/^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|$)/i.test(x)))return null;
+ return normalized;
+}
 export function readSharedOpsAuthAcl({run=execFileSync,additionalPaths=[]}={}){
  try{
   const paths=['E:/','E:/ZGmini','E:/ZGmini/automation',control,control+'/tools',home,home+'/receiver',home+'/receiver/owner.json',home+'/INSTALL.json',home+'/runner-watchdog.mjs',...sharedOpsAuthFiles.map(p=>control+'/'+p),control+'/watchdog-b',control+'/watchdog-b/guardian-rotate.vbs',home+'/STATUS.json'];
   if(!Array.isArray(additionalPaths)||additionalPaths.length>110)return null;
   for(const file of additionalPaths){
-   const normalized=file.replaceAll('\\','/');
-   if(!/^[a-zA-Z0-9_./:-]+$/.test(normalized)||!([control,maintenance].some(root=>normalized.startsWith(root+'/')))||normalized.split('/').some(x=>x==='..'||x==='.'))return null;
-   for(let q=normalized;q!=='E:/';q=path.win32.dirname(q).replaceAll('\\','/')){
+   const normalized=normalizeSharedAuthAclPath(file);if(!normalized)return null;
+   for(let q=normalized,depth=0;q!=='E:/';q=path.win32.dirname(q).replaceAll('\\','/')){
+    if(++depth>32)return null;
     if(!paths.includes(q))paths.push(q);
    }
   }
@@ -165,7 +173,7 @@ $rows=@(foreach($p in $paths){
  if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'REPARSE'}
  $acl=Get-Acl -LiteralPath $p
  $raw=[Security.AccessControl.RawSecurityDescriptor]::new($acl.GetSecurityDescriptorBinaryForm(),0)
- if($null -eq $raw.DiscretionaryAcl -or $trusted -notcontains $raw.Owner.Value){throw 'UNTRUSTED_OWNER_OR_DACL'}
+ if(($raw.ControlFlags -band [Security.AccessControl.ControlFlags]::DiscretionaryAclPresent) -eq 0 -or $null -eq $raw.DiscretionaryAcl -or $trusted -notcontains $raw.Owner.Value){throw 'UNTRUSTED_OWNER_OR_DACL'}
  foreach($ace in $raw.DiscretionaryAcl){
   if($ace -isnot [Security.AccessControl.CommonAce] -or $ace.IsCallback){throw 'UNSUPPORTED_ACE'}
   if($ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed -and $trusted -notcontains $ace.SecurityIdentifier.Value){

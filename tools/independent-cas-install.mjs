@@ -605,6 +605,7 @@ function automaticWriterSuccessor(snapshot,original){
 // Recovery is readback only: never repair a live generation by replacing files.
 // Read-only installation planning. The live approval gate remains V1 until
 // recovery and owner loader support V2 together.
+export function sharedAuthPathAbsent(file,io=fs){try{io.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}}
 export function prepareSharedAuthInstall({approval,before,readBytes}){
  const schema=approval.sharedOpsAuthSchema??'ZGMINI_SHARED_OPS_AUTH_V1';
  const paths=schema==='ZGMINI_SHARED_OPS_AUTH_V2'?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
@@ -1244,11 +1245,11 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const destinations=[...independentCasFiles,...authPaths].map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
  destinations.push({rel:'watchdog/runner-watchdog.mjs',file:script,bytes:source(a.sourceSha,'tools/runner-watchdog.mjs')},{rel:'watchdog/INSTALL.json',file:install,bytes:Buffer.from(JSON.stringify(next,null,2)+'\n')});
  // Existing ten-module files may be replaced only after exact preimage CAS.
- if(!upgrading)for(const d of destinations.slice(0,-2))need(!fs.existsSync(d.file),'INSTALL_BUNDLE_ALREADY_EXISTS');
+ if(!upgrading)for(const d of destinations.slice(0,-2))need(sharedAuthPathAbsent(d.file),'INSTALL_BUNDLE_ALREADY_EXISTS');
  else for(const d of destinations.slice(0,-2)){
   if(authPreimages.has(d.rel)){direct(d.file);need(fs.readFileSync(d.file).equals(authPreimages.get(d.rel)),'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');}
   else if(prior.includes(d.rel))need(fs.existsSync(d.file)&&hash(fs.readFileSync(d.file))===upgradePreimage.files[d.rel],'INSTALL_UPGRADE_FILE_DRIFT');
-  else need(!fs.existsSync(d.file),'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS');
+  else need(sharedAuthPathAbsent(d.file),'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS');
  }
  const journal=home+'/independent-cas-install-'+a.requestId+'.json',backup=home+'/backups/independent-cas-'+a.requestId;
  need(!fs.existsSync(journal)&&!fs.existsSync(backup)&&!fs.existsSync(home+'/recovery-lane-install/cas-preclaim-'+a.requestId+'.json')&&
@@ -1398,8 +1399,9 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
      need(fs.readFileSync(rollbackTmp).equals(d.previousBytes),'INSTALL_ROLLBACK_STAGE_MISMATCH');
      fs.renameSync(rollbackTmp,d.file);
      need(fs.readFileSync(d.file).equals(d.previousBytes),'INSTALL_ROLLBACK_VERIFY_MISMATCH');
-    }else fs.unlinkSync(d.file);
+    }else{fs.unlinkSync(d.file);need(sharedAuthPathAbsent(d.file),'INSTALL_ROLLBACK_RESIDUE');}
    }
+   need(verifySharedAuthRecoveryFiles(before.m),'INSTALL_ROLLBACK_SHARED_AUTH_UNVERIFIED');
    lock.release();const result=record('ROLLED_BACK',e.code??'INSTALL_PREACTIVATION_FAILED');return finishWatchdogCasTransition(result,transition);
   }
   if(!lockReleased)lock.holdForRecovery();

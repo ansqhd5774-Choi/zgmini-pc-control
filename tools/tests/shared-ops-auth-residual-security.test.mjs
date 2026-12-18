@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeSharedAuthAclPath,readSharedOpsAuthAcl} from '../runner-watchdog.mjs';
+import {sharedAuthPathAbsent} from '../independent-cas-install.mjs';
+const base='E:/ZGmini/automation/pc-control/tools/';
+test('fixed ACL path accepted',()=>assert.equal(normalizeSharedAuthAclPath(base+'shared-ops-startup-native.ps1'),base+'shared-ops-startup-native.ps1'));
+for(const suffix of ['x:stream','../x','x//y','x.','NUL.txt','a/'.repeat(33)+'x'])test('ACL rejects '+suffix,()=>{assert.equal(normalizeSharedAuthAclPath(base+suffix),null);let called=false;assert.equal(readSharedOpsAuthAcl({additionalPaths:[base+suffix],run:()=>{called=true;throw Error('unexpected');}}),null);assert.equal(called,false);});
+test('absence requires ENOENT',()=>assert.equal(sharedAuthPathAbsent('fixture',{lstatSync:()=>{throw Object.assign(Error(),{code:'ENOENT'});}}),true));
+test('dangling link is not absence',()=>assert.equal(sharedAuthPathAbsent('fixture',{lstatSync:()=>({isSymbolicLink:()=>true})}),false));
+test('access denial is not absence',()=>assert.throws(()=>sharedAuthPathAbsent('fixture',{lstatSync:()=>{throw Object.assign(Error(),{code:'EACCES'});}})));
