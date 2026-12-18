@@ -14,7 +14,7 @@ test('missing engine dependency or host manifest yields uploadable BLOCKED point
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-entry-import-'));
  try{
   fs.mkdirSync(path.join(root,'controller'));
-  for(const file of ['entry.mjs','common.mjs','preimage-manifest-contract.mjs','core-native-readonly.mjs','core-source-context.mjs','fixed-readonly-bytes.mjs'])
+  for(const file of ['entry.mjs','common.mjs','public-readback-request-contract.mjs','preimage-manifest-contract.mjs','core-native-readonly.mjs','core-source-context.mjs','fixed-readonly-bytes.mjs'])
    fs.copyFileSync(path.join(controller,file),path.join(root,'controller',file));
   // Reproduce a selectively installed engine with an absent transitive import.
   fs.writeFileSync(path.join(root,'controller','engine.mjs'),
@@ -28,7 +28,7 @@ test('missing engine dependency or host manifest yields uploadable BLOCKED point
   }));
   // A valid installed manifest must attest a nonempty, scoped source inventory.
   const paths=['config/operations.json','controller/common.mjs','controller/engine.mjs',
-   'controller/entry.mjs','controller/fear-greed-archive-readonly.mjs',
+   'controller/entry.mjs','controller/public-readback-request-contract.mjs','controller/fear-greed-archive-readonly.mjs',
    'controller/operations.mjs','controller/supervisor.mjs',
    'controller/upload.mjs','controller/report-upload-atomic.mjs','controller/worker.mjs',
    'controller/preimage-manifest-contract.mjs','controller/preimage-manifest-stager.mjs','controller/core-native-readonly.mjs','controller/core-source-context.mjs','controller/fixed-readonly-bytes.mjs'];
