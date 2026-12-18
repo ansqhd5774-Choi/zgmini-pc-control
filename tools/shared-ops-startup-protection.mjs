@@ -19,11 +19,12 @@ export async function verifyProtectedStartupIdentity({readIdentity,readAcl,readS
   if(typeof expectedSha256!=='string'||!/^[a-f0-9]{64}$/.test(expectedSha256))throw Error('PIN');
   const observe=async()=>{
    const identity=await readIdentity(),file=resolveProtectedStartupPath(identity);
+   if(identity.startupSha256!==undefined&&identity.startupSha256!==expectedSha256)throw Error('RECEIVER_PIN');
    const acl=await readAcl(file,identity.watchdogSid);
    if(typeof acl!=='string'||!/^[a-f0-9]{64}$/.test(acl))throw Error('ACL');
    const bytes=await readStableBytes(file);
    if(!Buffer.isBuffer(bytes)||!bytes.length||bytes.length>131072||hash(bytes)!==expectedSha256)throw Error('BYTES');
-   return JSON.stringify([file,identity.watchdogSid,identity.captureSid,identity.identifySid,acl,hash(bytes)]);
+   return JSON.stringify([file,identity.watchdogSid,identity.captureSid,identity.identifySid,identity.receiverBinding??null,acl,hash(bytes)]);
   };
   const a=await observe(),b=await observe();
   if(a!==b)throw Error('DRIFT');

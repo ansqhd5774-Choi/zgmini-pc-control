@@ -14,7 +14,10 @@ export function createWindowsStartupPorts({readReceiverIdentity,run=execFileSync
   const receiver=await readReceiverIdentity();
   const host=query("$s=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $p=Get-ItemProperty -LiteralPath ('HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\'+$s); [pscustomobject]@{watchdogSid=$s;profilePath=[Environment]::ExpandEnvironmentVariables($p.ProfileImagePath);appData=[Environment]::GetFolderPath('ApplicationData')} | ConvertTo-Json -Compress");
   if(!host||typeof host!=='object'||Array.isArray(host)||Object.keys(host).sort().join(',')!=='appData,profilePath,watchdogSid'||Object.values(host).some(v=>typeof v!=='string'||!v))throw Error('HOST');
-  return {...host,captureSid:receiver?.captureSid,identifySid:receiver?.identifySid};
+  const r=receiver;
+  if(!r||!Number.isSafeInteger(r.pid)||r.pid<1||r.pid>2147483647||!Number.isSafeInteger(r.bootAt)||r.bootAt<1||typeof r.nonce!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(r.nonce)||typeof r.creationDate!=='string'||!/^\d{14}\.\d{6}[+-]\d{3}$/.test(r.creationDate)||typeof r.sessionId!=='string'||!/^\d{1,9}$/.test(r.sessionId)||typeof r.sourceSha!=='string'||!/^[a-f0-9]{40}$/.test(r.sourceSha)||typeof r.startupSha256!=='string'||!/^[a-f0-9]{64}$/.test(r.startupSha256))throw Error('RECEIVER');
+  const receiverBinding=hash(JSON.stringify([r.pid,r.nonce,r.bootAt,r.creationDate,r.sessionId,r.captureSid,r.identifySid,r.sourceSha,r.startupSha256]));
+  return {...host,captureSid:r.captureSid,identifySid:r.identifySid,receiverBinding,startupSha256:r.startupSha256};
  };
  const chain=file=>{
   const root=path.win32.parse(file).root,paths=[file];
