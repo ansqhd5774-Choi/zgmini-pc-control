@@ -14,13 +14,26 @@ export function readRuntimeZip(input){
   if(u32(p)===0x06054b50&&p+22+u16(p+20)===b.length){end=p;break;}
  }
  need(end>=0,'ZIP_END');
- const count=u16(end+10),start=u32(end+16),size=u32(end+12);
- need(u16(end+4)===0&&u16(end+6)===0&&u16(end+8)===count&&count>0&&count<10000&&start+size===end,'ZIP_DIRECTORY');
+ let count=u16(end+10),start=u32(end+16),size=u32(end+12),directoryEnd=end;
+ need(u16(end+4)===0&&u16(end+6)===0&&u16(end+8)===count,'ZIP_DIRECTORY');
+ if(count===0xffff||start===0xffffffff||size===0xffffffff){
+  const locator=end-20;
+  need(locator>=0&&u32(locator)===0x07064b50&&u32(locator+4)===0&&u32(locator+16)===1,'ZIP64_LOCATOR');
+  const safe=p=>{const n=b.readBigUInt64LE(p);need(n<=BigInt(Number.MAX_SAFE_INTEGER),'ZIP64_RANGE');return Number(n);};
+  const record=safe(locator+8);
+  need(record<=locator-56&&u32(record)===0x06064b50,'ZIP64_RECORD');
+  const recordSize=safe(record+4);
+  need(recordSize===44&&record+12+recordSize===locator&&u32(record+16)===0&&u32(record+20)===0,'ZIP64_RECORD');
+  const actualCount=safe(record+32),actualSize=safe(record+40),actualStart=safe(record+48);
+  need(safe(record+24)===actualCount&&(count===0xffff||count===actualCount)&&(size===0xffffffff||size===actualSize)&&(start===0xffffffff||start===actualStart),'ZIP64_CONFLICT');
+  count=actualCount;size=actualSize;start=actualStart;directoryEnd=record;
+ }
+ need(count>0&&count<10000&&start<=directoryEnd&&size===directoryEnd-start,'ZIP_DIRECTORY');
  let p=start,total=0;const seen=new Set(),ranges=[],out=[];
  for(let i=0;i<count;i++){
-  need(p+46<=end&&u32(p)===0x02014b50,'ZIP_CENTRAL');
+  need(p+46<=directoryEnd&&u32(p)===0x02014b50,'ZIP_CENTRAL');
   const flags=u16(p+8),method=u16(p+10),crc=u32(p+16),packed=u32(p+20),length=u32(p+24),n=u16(p+28),x=u16(p+30),c=u16(p+32),attr=u32(p+38),off=u32(p+42);
-  need(p+46+n+x+c<=end&&u16(p+34)===0&&(flags&~0x806)===0&&(method===0||method===8),'ZIP_FEATURE');
+  need(p+46+n+x+c<=directoryEnd&&u16(p+34)===0&&(flags&~0x806)===0&&(method===0||method===8),'ZIP_FEATURE');
   const name=b.subarray(p+46,p+46+n).toString('utf8');
   const dir=name.endsWith('/'),path=dir?name.slice(0,-1):name;
   validateRuntimeRelativePath(path);
@@ -43,7 +56,7 @@ export function readRuntimeZip(input){
   if(!dir)out.push({path,kind:'file',bytes});
   p+=46+n+x+c;
  }
- need(p===end,'ZIP_DIRECTORY_LENGTH');
+ need(p===directoryEnd,'ZIP_DIRECTORY_LENGTH');
  ranges.sort((a,b)=>a[0]-b[0]);
  for(let i=1;i<ranges.length;i++)need(ranges[i-1][1]<=ranges[i][0],'ZIP_OVERLAP');
  return out;
