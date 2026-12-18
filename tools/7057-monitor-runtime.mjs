@@ -41,11 +41,12 @@ export async function observeMonitorRuntime({required,readPage,readInventory,rea
    if(typeof id!=='string'||!id||ids.has(id))return incomplete('CANDIDATE_IDENTITY_CONFLICT');
    if(!expectedIds.has(id))return incomplete('CANDIDATE_SCOPE_MISMATCH');
    ids.add(id);
-   const result=evaluateMonitorCycle({...item,required,observed,inventory});
-   candidates.push({requestId:id,observation:result.observation,newCandidate:result.newCandidate});
+   // A candidate cannot self-declare that it is old; only verified inventory may suppress it.
+   const result=evaluateMonitorCycle({...item,newResult:true,required,observed,inventory});
+   candidates.push({requestId:id,observation:result.observation,newCandidate:result.newCandidate,dedup:result.dedup});
   }
   if(ids.size!==expectedIds.size)return incomplete('CANDIDATE_SCOPE_MISMATCH');
-  const observation=candidates.some(x=>x.observation==='INCOMPLETE')?'INCOMPLETE':candidates.some(x=>x.observation==='FAILED')?'FAILED':candidates.some(x=>x.observation==='BLOCKED')?'BLOCKED':candidates.some(x=>x.observation==='PASS')?'PASS':candidates.every(x=>x.observation==='NO_UPDATE')?'NO_UPDATE':'INCOMPLETE';
+  const observation=candidates.some(x=>x.observation==='INCOMPLETE')?'INCOMPLETE':candidates.some(x=>x.observation==='FAILED')?'FAILED':candidates.some(x=>x.observation==='BLOCKED')?'BLOCKED':candidates.some(x=>x.observation==='PASS')?'PASS':candidates.some(x=>x.observation==='RUNNING')?'RUNNING':candidates.every(x=>x.observation==='NO_UPDATE')?'NO_UPDATE':'INCOMPLETE';
   return {observation,coverage,candidates};
  }catch{return incomplete('TRANSPORT_OR_EVIDENCE_FAILED');}
 }
