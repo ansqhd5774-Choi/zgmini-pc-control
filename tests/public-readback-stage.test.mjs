@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdtempSync,rmSync,writeFileSync,linkSync,existsSync,realpathSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {stagePublicReadback,inspectStagedPublicReadback} from '../controller/public-readback-stage.mjs';
+import {stagePublicReadback,inspectStagedPublicReadback,writePublicReadbackStage,readPublicReadbackStage,publicReadbackStageFile} from '../controller/public-readback-stage.mjs';
 import {bindPublicReadbackScope} from '../controller/public-readback-request-contract.mjs';
 function fixture(){
  const path='specs/data/public-readback/consumption-v1.json';
  const bytes=readFileSync(new URL('../'+path,import.meta.url));
  const request={operation:'public-market-spec-readback-readonly',requestId:'pc-test-readback',readbackTarget:'consumption',readbackSpecPath:path,readbackSpecSha256:createHash('sha256').update(bytes).digest('hex')};
  const eventSha='a'.repeat(40);
- const stage={schema:'ZGMINI_PUBLIC_READBACK_STAGE_V1',requestId:request.requestId,scope:bindPublicReadbackScope(request,eventSha),base64:bytes.toString('base64')};
+ const stage={schema:'ZGMINI_PUBLIC_READBACK_STAGE_V2',requestId:request.requestId,issueNumber:6565,runId:'12345',attempt:'1',scope:bindPublicReadbackScope(request,eventSha),base64:bytes.toString('base64')};
  return {request,eventSha,stage,dataRoot:'relative'};
 }
 test('unauthenticated event never fetches',async()=>{
@@ -38,7 +40,7 @@ function authenticatedFixture(){
  const x=fixture(),repo='ansqhd5774-Choi/zgmini-pc-control',owner={login:'ansqhd5774-Choi',id:327938088};
  Object.assign(x.request,{schema:'ZGMINI_PC_JOB_V1',chatId:'chat-6565',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'b'.repeat(40)});
  const event={action:'opened',sender:owner,repository:{id:1442936296,full_name:repo,private:true,owner},issue:{number:6565,title:'pc-job',state:'open',user:owner,labels:[{name:'pc-job'}],body:JSON.stringify(x.request)}};
- const env={GITHUB_REPOSITORY:repo,GITHUB_EVENT_NAME:'issues',GITHUB_REF:'refs/heads/main',GITHUB_WORKFLOW_REF:repo+'/.github/workflows/pc-job.yml@refs/heads/main',GITHUB_RUN_ATTEMPT:'1',GITHUB_ACTOR:owner.login,GITHUB_SHA:x.eventSha,GITHUB_TOKEN:'fixture-token-not-real-0000'};
+ const env={GITHUB_REPOSITORY:repo,GITHUB_EVENT_NAME:'issues',GITHUB_REF:'refs/heads/main',GITHUB_WORKFLOW_REF:repo+'/.github/workflows/pc-job.yml@refs/heads/main',GITHUB_RUN_ID:'12345',GITHUB_RUN_ATTEMPT:'1',GITHUB_ACTOR:owner.login,GITHUB_SHA:x.eventSha,GITHUB_TOKEN:'fixture-token-not-real-0000'};
  const policy={controlRepository:repo,sourceRepository:x.request.sourceRepository,mutationsEnabled:false,maxAutomaticRetries:0,operations:{[x.request.operation]:{grade:'A'}}};
  const bytes=Buffer.from(x.stage.base64,'base64'),blobSha=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
  const ids=['1','2','3','4'].map(v=>v.repeat(40)),parts=x.request.readbackSpecPath.split('/');
@@ -64,4 +66,45 @@ for(const [name,mutate,count] of [
  ['wrong owner',f=>f.env.GITHUB_ACTOR='other',0]
 ])test('authenticated lookup rejects '+name,async()=>{
  const f=authenticatedFixture();mutate(f);assert.equal(await stagePublicReadback(f),null);assert.equal(f.calls.length,count);
+});
+
+function diskFixture(t){
+ const x=fixture(),dir=mkdtempSync(path.join(realpathSync(tmpdir()),'readback-stage-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const env={RUNNER_TEMP:dir,GITHUB_RUN_ID:'12345',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:x.eventSha};
+ return {env,issueNumber:6565,request:x.request,stage:x.stage};
+}
+test('stage file is exclusively created and consumed once',t=>{
+ const f=diskFixture(t),file=publicReadbackStageFile(f.env,f.issueNumber);
+ writePublicReadbackStage(f);
+ assert.throws(()=>writePublicReadbackStage(f),{code:'PUBLIC_READBACK_STAGE_UNVERIFIED'});
+ assert.deepEqual(readPublicReadbackStage(f),f.stage);
+ assert.equal(existsSync(file),false);
+ assert.equal(existsSync(file+'.consumed'),true);
+ writeFileSync(file,JSON.stringify(f.stage));
+ assert.throws(()=>readPublicReadbackStage(f),{code:'PUBLIC_READBACK_STAGE_UNVERIFIED'});
+});
+for(const [name,mutate] of [
+ ['issue',s=>s.issueNumber++],['run',s=>s.runId='999'],['attempt',s=>s.attempt='2'],
+ ['request',s=>s.requestId='other'],['extra key',s=>s.extra=true],
+ ['scope extra key',s=>s.scope={...s.scope,extra:true}],
+ ['event SHA',s=>s.scope={...s.scope,sourceSha:'b'.repeat(40)}],
+ ['bytes',s=>s.base64=Buffer.from('{}').toString('base64')]
+])test('disk stage rejects changed '+name,t=>{
+ const f=diskFixture(t);mutate(f.stage);
+ writeFileSync(publicReadbackStageFile(f.env,f.issueNumber),JSON.stringify(f.stage));
+ assert.throws(()=>readPublicReadbackStage(f),{code:'PUBLIC_READBACK_STAGE_UNVERIFIED'});
+});
+test('disk stage rejects hardlink and noncanonical JSON',t=>{
+ const f=diskFixture(t),file=publicReadbackStageFile(f.env,f.issueNumber);
+ writeFileSync(file,JSON.stringify(f.stage));linkSync(file,file+'.link');
+ assert.throws(()=>readPublicReadbackStage(f),{code:'PUBLIC_READBACK_STAGE_UNVERIFIED'});
+ rmSync(file+'.link');writeFileSync(file,JSON.stringify(f.stage)+'\n');
+ assert.throws(()=>readPublicReadbackStage(f),{code:'PUBLIC_READBACK_STAGE_UNVERIFIED'});
+});
+test('stage path rejects traversal, missing attempt and invalid issue',t=>{
+ const f=diskFixture(t);
+ for(const env of [{...f.env,RUNNER_TEMP:'relative'},{...f.env,GITHUB_RUN_ID:'../1'},{...f.env,GITHUB_RUN_ATTEMPT:undefined}])
+  assert.throws(()=>publicReadbackStageFile(env,f.issueNumber),{code:'PUBLIC_READBACK_STAGE_UNVERIFIED'});
+ assert.throws(()=>publicReadbackStageFile(f.env,0),{code:'PUBLIC_READBACK_STAGE_UNVERIFIED'});
 });
