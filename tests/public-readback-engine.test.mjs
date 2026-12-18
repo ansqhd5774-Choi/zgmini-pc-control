@@ -93,3 +93,14 @@ test('employment date alias and private fields',()=>{
   });
   const r=compare(x);assert.equal(r.status,'PASS');assert.ok(!JSON.stringify(r).includes('NEVER_RETURN_THIS'));
 });
+
+
+for(const value of [true,[123],{},' 123','1e3','0x10','0123',1.5,Number.MAX_SAFE_INTEGER+1])
+ test('reject stored timestamp '+JSON.stringify(value),()=>{
+  const x=fixture();x.d1Row.stored_at=value;
+  assert.equal(compare(x).code,'D1_CURRENT_MISSING');
+ });
+test('accept canonical decimal stored timestamp',()=>{
+ const x=fixture();x.d1Row.stored_at='123';
+ assert.equal(compare(x).d1StoredAt,123);
+});
