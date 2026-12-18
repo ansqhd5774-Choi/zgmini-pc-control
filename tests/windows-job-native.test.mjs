@@ -93,8 +93,8 @@ test('broker environment excludes unapproved variables',()=>{
  const e=brokerEnvironment({SystemRoot:'C:\\Windows',PATH:'C:\\Node',PYTHONPATH:'bad',ZGMINI_LOCK_PIN:'bad',GH_TOKEN:'bad'},'C:\\Python\\python.exe','a'.repeat(64),['-I','-'],'C:\\Temp');
  assert.ok(e);assert.equal(e.PYTHONPATH,undefined);assert.equal(e.GH_TOKEN,undefined);assert.equal(e.ZGMINI_LOCK_PIN,'a'.repeat(64));
 });
-function outer(t,f,ms,pin){
- const env=brokerEnvironment(process.env,python,pin??createHash('sha256').update(fs.readFileSync(python)).digest('hex'),['-I','-S','-B','-',process.execPath,f.worker,f.input,f.output,String(ms)],f.dir);
+function outer(t,f,ms,pin,executable=python){
+ const env=brokerEnvironment(process.env,executable,pin??createHash('sha256').update(fs.readFileSync(executable)).digest('hex'),['-I','-S','-B','-',process.execPath,f.worker,f.input,f.output,String(ms)],f.dir);
  assert.ok(env);
  const exe=path.join(env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
  const p=spawn(exe,['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(WINDOWS_OUTER_JOB_LOCK_SOURCE,'utf16le').toString('base64')],{cwd:f.dir,env,windowsHide:true,stdio:['pipe','pipe','pipe']});
@@ -150,4 +150,24 @@ test('native path locks reject ancestor junction before approval',{skip:!windows
  const lock=await acquirePythonFileLock(path.join(link,'fixture.exe'),pin,process.env);
  if(lock)await lock.release();
  assert.equal(lock,null);
+});
+
+test('integrated outer broker holds executable and ancestor locks during worker execution',{skip:!windows,timeout:100000},async t=>{
+ const f=fixture(t,'hold');
+ const parent=path.join(f.dir,'runtime'),moved=path.join(f.dir,'runtime-moved');
+ // Copy the complete interpreter directory so DLL and standard library resolution remain local.
+ fs.cpSync(path.dirname(python),parent,{recursive:true});
+ const executable=path.join(parent,path.basename(python));
+ const pin=createHash('sha256').update(fs.readFileSync(executable)).digest('hex');
+ const r=outer(t,f,20000,pin,executable),ids=await tree(f,45000);
+ assert.throws(()=>fs.openSync(executable,'r+'));
+ assert.throws(()=>fs.unlinkSync(executable));
+ assert.throws(()=>fs.renameSync(executable,executable+'.old'));
+ assert.throws(()=>fs.renameSync(parent,moved));
+ assert.equal(createHash('sha256').update(fs.readFileSync(executable)).digest('hex'),pin);
+ assert.equal(r.p.kill(),true);
+ const result=await r.done;
+ assert.equal(validateOuterJobReceipt(result.stdout,result.code,result.signal),null);
+ await until(()=>gone(ids.parent)&&gone(ids.child));
+ fs.renameSync(parent,moved);
 });
