@@ -10,7 +10,7 @@
     "w06-fixed-receipt-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "controller-operating-audit-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "controller-s6-4069-journal-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
-    "gmail-profile-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "gmail-profile-readonly": {"grade":"A","timeoutSeconds":180,"resource":"light"},
     "core-status": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "core-publication-failure-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "d05-lineage-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
