@@ -50,6 +50,21 @@ export function developmentTerminationUncertain(
   result?.code==='DEV_HOST_TERMINATION_UNVERIFIED'&&
   result?.terminationVerified===false;
 }
+// Only the fixed Gmail operation receives the account-profile directories.
+export function gmailWorkerEnvironment(operation,base,source){
+ if(operation!=='gmail-profile-readonly')return base;
+ const env={...base};
+ for(const key of ['LOCALAPPDATA','APPDATA','USERPROFILE','HOMEDRIVE','HOMEPATH']){
+  if(typeof source[key]==='string'&&source[key].length)env[key]=source[key];
+ }
+ return env;
+}
+export function gmailTerminationUncertain(operation,childResult,result){
+ return operation==='gmail-profile-readonly'&&(
+ childResult.timedOut||childResult.terminationUnknown||
+ (Number.isSafeInteger(childResult.pid)&&childResult.pid>0&&
+ (!result||result.terminationVerified!==true)));
+}
 export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,queryTask=nativeTaskXmlAsync,retiredTaskEvidence=nativeRetiredIranEvidenceAsync,fixture=false,terminateTree=null,terminationGraceMs=5000,fixtureFreeMiB=null,fixtureMemoryWaitMs=20,fixtureMemoryPollMs=2,approvedPreimageScope=null,approvedDevelopmentScope=null,independentAuthority=null}={}){
  need(Number.isInteger(seat)&&seat>=1&&seat<=policy.seats,'SEAT_NOT_ALLOWED');need(/^\d{1,20}$/.test(String(runId)),'RUN_ID');
  const workspaceId=`run-${runId}-${attempt}-seat-${seat}`,workspace=path.join(root,'jobs',workspaceId);fs.mkdirSync(workspace,{recursive:true});
@@ -152,9 +167,10 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     report.providerCalls=null;
     report.modelInferenceCalls=null;
    }
+   if(request.operation==='gmail-profile-readonly')report.providerCalls=null;
    preflightOperation='WORKER_START_CLAIM';writeJson(ledger,{payloadSha,report:{...report,status:'STATE_UNKNOWN',code:'WORKER_START_OUTCOME_UNVERIFIED',phase:'WORKER_START',failureOperation:'WORKER_START',nextAction:'RECONCILE_WORKER_START_BEFORE_RETRY'}});
    preflightOperation='WORKER_EXECUTION';const childResult=await new Promise(resolve=>{
-   const env={SystemRoot:process.env.SystemRoot,ComSpec:process.env.ComSpec,PATH:path.dirname(process.execPath),TEMP:workspace,TMP:workspace};
+   const env=gmailWorkerEnvironment(request.operation,{SystemRoot:process.env.SystemRoot,ComSpec:process.env.ComSpec,PATH:path.dirname(process.execPath),TEMP:workspace,TMP:workspace},process.env);
    if(request.operation==='cline-development-proposal'){
     env.DO_NOT_TRACK='1';
     env.CLINE_TELEMETRY_DISABLED='1';
@@ -223,6 +239,11 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     childResult.terminationUnknown=true;
    }
   }
+  if(request.operation==='gmail-profile-readonly'){
+   let candidate=null;
+   try{candidate=JSON.parse(fs.readFileSync(output,'utf8'));}catch{}
+   if(gmailTerminationUncertain(request.operation,childResult,candidate))childResult.terminationUnknown=true;
+  }
   if(childResult.terminationUnknown){uncertainChild=true;report.resourceLeasesRetained=true;report.status='STATE_UNKNOWN';report.code='WORKER_TERMINATION_UNVERIFIED';report.firstFail='OWN_WORKER_TERMINATION';report.workerPid=childResult.pid;report.next='RECONCILE_WORKER_AND_RETAIN_RESOURCE_LEASES';}
   else if(childResult.timedOut){
    report.status='FAIL';report.code='JOB_EXECUTION_TIMEOUT';report.firstFail='OWN_WORKER_TIMEOUT';
@@ -241,6 +262,8 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
      ?result.providerCalls:null;
     report.modelInferenceCalls=Number.isSafeInteger(result.modelInferenceCalls)
      ?result.modelInferenceCalls:null;
+   }if(request.operation==='gmail-profile-readonly'){
+    report.providerCalls=Number.isSafeInteger(result.providerCalls)?result.providerCalls:null;
    }report.lastPass=result.status==='PASS'?'ALLOWLISTED_OPERATION_COMPLETED':report.lastPass;report.firstFail=result.status==='PASS'?null:'ALLOWLISTED_OPERATION';}
   else{report.status='FAIL';report.code='WORKER_RESULT_MISSING';report.firstFail='RESULT_FILE';}
 
