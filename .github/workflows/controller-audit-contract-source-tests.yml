@@ -37,7 +37,6 @@ on:
       - 'tools/7057-monitor-*.mjs'
       - 'tools/monitor-receipt-binding.mjs'
       - 'tools/monitor-notification-identity.mjs'
-      - 'tools/monitor-repository-reader.mjs'
       - 'tests/controller-7057-monitor-cycle.test.mjs'
       - 'tests/controller-7057-monitor-runtime.test.mjs'
       - 'tests/controller-7057-monitor-request-list.test.mjs'
