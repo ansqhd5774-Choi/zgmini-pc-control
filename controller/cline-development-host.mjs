@@ -195,14 +195,10 @@ export async function executeBoundHost(input, trusted) {
     clearTimeout
   };
 
-  const started=process.hrtime.bigint();
-  const elapsed=()=>Number((process.hrtime.bigint()-started)/1000000n);
-  const hostTiming={};
   let cwd;
 
   try {
     cwd = trusted.createTemp();
-    hostTiming.tempReadyMs=elapsed();
   } catch {
     return result('FAILED', 'TEMP_CREATION_FAILED');
   }
@@ -264,8 +260,7 @@ export async function executeBoundHost(input, trusted) {
         }
       }
 
-      hostTiming.hostFinishedMs=elapsed();
-      resolve({...value,hostTiming:{...hostTiming}});
+      resolve(value);
     }
 
     function requestStop(code) {
@@ -300,7 +295,6 @@ export async function executeBoundHost(input, trusted) {
         env: filterEnvironment(trusted.env || {}),
         stdio: ['pipe', 'pipe', 'pipe']
       });
-      hostTiming.spawnReturnedMs=elapsed();
     } catch {
       finish(result('FAILED', 'SPAWN_FAILED'), true);
       return;
@@ -319,12 +313,10 @@ export async function executeBoundHost(input, trusted) {
     child.on('exit', (code, signal) => {
       if (settled) return;
       observedExit = { code, signal };
-      hostTiming.exitObservedMs=elapsed();
     });
 
     child.on('close', (code, signal) => {
       if (settled) return;
-      hostTiming.closeObservedMs=elapsed();
 
       const details = {
         exitCode: code ?? null,
@@ -347,7 +339,6 @@ export async function executeBoundHost(input, trusted) {
 
     child.stdout.on('data', data => {
       if (settled || reason) return;
-      if(!Object.hasOwn(hostTiming,'firstOutputMs'))hostTiming.firstOutputMs=elapsed();
 
       const chunk = Buffer.isBuffer(data)
         ? data
