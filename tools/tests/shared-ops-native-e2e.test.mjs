@@ -29,7 +29,12 @@ test('real Windows verified source execution rejects wrong SID',{skip},async()=>
  const execute=createNativeSourceExecutor({readAuthenticatedManifest:()=>({files:{[nativeRelativePath]:sha}}),readProtectedSource:()=>source});
  await assert.rejects(execute({file,sid:'S-1-0-0',allowedMask:0x201200a9}),e=>e.status!==0 && /(?:^|\s)SID(?:\s|$)/.test(String(e.stderr??'')) && /FullyQualifiedErrorId\s*:\s*SID\b/.test(String(e.stderr??'')));
 }));
-test('real Windows verified source full path policy and bytes',{skip},async()=>withFixture(async dir=>{
+async function withProtectedFixture(fn){
+ const base=shell("$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$profile=(Get-ItemProperty -LiteralPath ('HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\'+$sid)).ProfileImagePath;$profile=[Environment]::ExpandEnvironmentVariables($profile);$roaming=[Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData);if($roaming -ine [IO.Path]::Combine($profile,'AppData','Roaming')){throw 'PROFILE_PATH'};$roaming");
+ const dir=fs.mkdtempSync(path.join(base,'zgmini-native-e2e-'));
+ try{await fn(dir);}finally{fs.rmSync(dir,{recursive:true,force:true});}
+}
+test('real Windows verified source full path policy and bytes',{skip},async()=>withProtectedFixture(async dir=>{
  const file=path.join(dir,'fixture.bin'),bytes=Buffer.from('native-e2e');fs.writeFileSync(file,bytes);
  const sid=shell('[Security.Principal.WindowsIdentity]::GetCurrent().User.Value');
  const execute=createNativeSourceExecutor({readAuthenticatedManifest:()=>({files:{[nativeRelativePath]:sha}}),readProtectedSource:()=>source});
@@ -45,4 +50,12 @@ test('real Windows verified source full path policy and bytes',{skip},async()=>w
  }
  assert.deepEqual(Buffer.from(result.bytes,'base64'),bytes);assert.equal(result.rows.at(-1).links,1);assert.equal(result.rows.at(-1).size,bytes.length);assert.match(result.rows.at(-1).fileId128,/^[A-F0-9]{32}$/);
  fs.renameSync(file,file+'.renamed');
+}));
+
+test('real Windows Temp fixture rejects explicit untrusted modify ACE',{skip},async()=>withFixture(async dir=>{
+ const file=path.join(dir,'fixture.bin');fs.writeFileSync(file,'negative-fixture');
+ const sid=shell('[Security.Principal.WindowsIdentity]::GetCurrent().User.Value');
+ shell("$p="+quote(file)+";$a=Get-Acl -LiteralPath $p;$rule=[Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new('S-1-1-0'),[Security.AccessControl.FileSystemRights]::Modify,[Security.AccessControl.AccessControlType]::Allow);$a.AddAccessRule($rule);Set-Acl -LiteralPath $p -AclObject $a;$r=[Security.AccessControl.RawSecurityDescriptor]::new((Get-Acl -LiteralPath $p).GetSecurityDescriptorBinaryForm(),0);if(-not @($r.DiscretionaryAcl | Where-Object {$_.SecurityIdentifier.Value -eq 'S-1-1-0' -and $_.AceQualifier -eq 'AccessAllowed' -and ($_.AccessMask -band 2) -ne 0}).Count){throw 'FIXTURE_ACE'}");
+ const execute=createNativeSourceExecutor({readAuthenticatedManifest:()=>({files:{[nativeRelativePath]:sha}}),readProtectedSource:()=>source});
+ await assert.rejects(execute({file,sid,allowedMask:0x201200a9}),e=>e.status!==0 && /FullyQualifiedErrorId\s*:\s*ACCESS\b/.test(String(e.stderr??'')));
 }));
