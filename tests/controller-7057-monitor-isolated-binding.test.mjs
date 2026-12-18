@@ -24,3 +24,16 @@ for(const [name,change,code] of [
 test('tampered bytes',()=>{const f=fixture();f.reportBytes[0]^=1;assert.equal(identifyIsolatedResult(f).code,'REPORT_BYTES');});
 test('wrong bot comment',()=>{const f=fixture();f.comment.body+='';f.comment.user.login='other';assert.equal(identifyIsolatedResult(f).code,'COMMENT_MISMATCH');});
 test('proposal dispatch preserves original verifier',()=>{const f=fixture();f.issue.body=f.issue.body.replace(op,'cline-development-proposal');f.issue.user.id=1;assert.equal(bindMonitorJob(f).code,'ISSUE_INVALID');});
+
+import {bindReobservedReceipt} from '../tools/monitor-receipt-binding.mjs';
+test('shared receipt binding works across independent job identities without configuration changes',()=>{
+ const ids=[{key:'job-alpha/'+'1'.repeat(40)+'/'+'2'.repeat(64),issueNumber:100,runId:1000},{key:'job-beta/'+'3'.repeat(40)+'/'+'4'.repeat(64),issueNumber:200,runId:2000}];
+ const receipts=ids.map((x,i)=>({...x,status:'REOBSERVED',productionAuthenticated:false,receiptId:'gmail:message-'+i,evidenceSha256:'e'.repeat(64)}));
+ for(let i=0;i<2;i++){assert.equal(bindReobservedReceipt(ids[i],receipts[i]).status,'BOUND');assert.equal(bindReobservedReceipt(ids[i],receipts[1-i]).status,'BLOCKED');}
+});
+test('shared receipt binding rejects invalid identity and unsupported authentication assertion',()=>{
+ const id={key:'job-alpha/'+'1'.repeat(40)+'/'+'2'.repeat(64),issueNumber:100,runId:1000};
+ const receipt={...id,status:'REOBSERVED',productionAuthenticated:false,receiptId:'gmail:message',evidenceSha256:'e'.repeat(64)};
+ assert.equal(bindReobservedReceipt({...id,issueNumber:0},receipt).status,'BLOCKED');
+ assert.equal(bindReobservedReceipt(id,{...receipt,productionAuthenticated:true}).status,'BLOCKED');
+});
