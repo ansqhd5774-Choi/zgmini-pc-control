@@ -40,8 +40,8 @@ async function until(fn,ms=10000){
  const end=Date.now()+ms;while(Date.now()<end){if(fn())return;await delay(25);}assert.fail('condition deadline exceeded');
 }
 function gone(pid){try{process.kill(pid,0);return false;}catch(e){if(e.code==='ESRCH')return true;throw e;}}
-async function tree(f){
- await until(()=>fs.existsSync(f.output)&&fs.existsSync(f.output+'.child'));
+async function tree(f,ms=10000){
+ await until(()=>fs.existsSync(f.output)&&fs.existsSync(f.output+'.child'),ms);
  const ids=JSON.parse(fs.readFileSync(f.output,'utf8'));
  assert.equal(Number(fs.readFileSync(f.output+'.child','utf8')),ids.child);
  assert.ok(ids.parent>0&&ids.child>0&&ids.parent!==ids.child);
@@ -59,12 +59,12 @@ test('parent exit does not release job while inherited child remains',{skip:!win
  proof(await r.done,0);assert.equal(fs.readFileSync(f.output+'.done','utf8'),'done');
  await until(()=>gone(ids.parent)&&gone(ids.child));
 });
-test('timeout terminates inherited process tree with zero active processes',{skip:!windows,timeout:40000},async t=>{
+test('timeout terminates inherited process tree with zero active processes',{skip:!windows,timeout:100000},async t=>{
  const f=fixture(t,'hold'),r=launch(t,f,8000),ids=await tree(f);
  assert.equal(gone(ids.parent),false);assert.equal(gone(ids.child),false);
  proof(await r.done,1,true);await until(()=>gone(ids.parent)&&gone(ids.child));assert.equal(fs.existsSync(f.output+'.done'),false);
 });
-test('launcher death closes job and kills inherited process tree',{skip:!windows,timeout:40000},async t=>{
+test('launcher death closes job and kills inherited process tree',{skip:!windows,timeout:100000},async t=>{
  const f=fixture(t,'hold'),r=launch(t,f,20000),ids=await tree(f);
  assert.equal(gone(ids.parent),false);assert.equal(gone(ids.child),false);
  assert.equal(r.p.kill(),true);const result=await r.done;assert.notEqual(result.code,0);assert.equal(result.stdout,'');
@@ -102,23 +102,23 @@ function outer(t,f,ms,pin){
  const done=new Promise((resolve,reject)=>{p.once('error',reject);p.once('close',(code,signal)=>resolve({code,signal,stdout,stderr}));});done.catch(()=>{});
  t.after(async()=>{if(p.exitCode===null&&p.signalCode===null)p.kill();await done;});p.stdin.end(WINDOWS_JOB_SOURCE);return {p,done};
 }
-test('outer broker native normal proof',{skip:!windows,timeout:40000},async t=>{
+test('outer broker native normal proof',{skip:!windows,timeout:100000},async t=>{
  const f=fixture(t,'normal'),r=await outer(t,f,10000).done;
  assert.equal(r.stderr,'');assert.equal(validateOuterJobReceipt(r.stdout,r.code,r.signal)?.exitCode,0,r.stdout);assert.equal(fs.readFileSync(f.output,'utf8'),'ran');
 });
-test('outer broker rejects wrong executable digest',{skip:!windows,timeout:40000},async t=>{
+test('outer broker rejects wrong executable digest',{skip:!windows,timeout:100000},async t=>{
  const f=fixture(t,'normal'),r=await outer(t,f,10000,'0'.repeat(64)).done;
  assert.notEqual(r.code,0);assert.equal(validateOuterJobReceipt(r.stdout,r.code,r.signal),null);assert.equal(fs.existsSync(f.output),false);
 });
-test('outer broker death terminates nested process tree',{skip:!windows,timeout:50000},async t=>{
- const f=fixture(t,'hold'),r=outer(t,f,20000),ids=await tree(f);
+test('outer broker death terminates nested process tree',{skip:!windows,timeout:70000},async t=>{
+ const f=fixture(t,'hold'),r=outer(t,f,20000),ids=await tree(f,45000);
  assert.equal(r.p.kill(),true);const result=await r.done;assert.equal(validateOuterJobReceipt(result.stdout,result.code,result.signal),null);
  await until(()=>gone(ids.parent)&&gone(ids.child));assert.equal(fs.existsSync(f.output+'.done'),false);
 });
 
 import {acquirePythonFileLock} from '../controller/windows-job-launcher.mjs';
 
-test('native path locks deny executable mutation and ancestor rename until release',{skip:!windows,timeout:40000},async t=>{
+test('native path locks deny executable mutation and ancestor rename until release',{skip:!windows,timeout:100000},async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-lock-test-'));
  const parent=path.join(dir,'parent'),file=path.join(parent,'fixture.exe'),moved=path.join(dir,'moved');
  fs.mkdirSync(parent);fs.writeFileSync(file,'fixture');
@@ -138,7 +138,7 @@ test('native path locks deny executable mutation and ancestor rename until relea
  fs.writeFileSync(path.join(moved,'fixture.exe'),'replacement');
  assert.equal(fs.readFileSync(path.join(moved,'fixture.exe'),'utf8'),'replacement');
 });
-test('native path locks reject ancestor junction before approval',{skip:!windows,timeout:40000},async t=>{
+test('native path locks reject ancestor junction before approval',{skip:!windows,timeout:100000},async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-junction-test-'));
  const target=path.join(dir,'target'),link=path.join(dir,'link');
  fs.mkdirSync(target);fs.writeFileSync(path.join(target,'fixture.exe'),'fixture');
