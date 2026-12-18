@@ -112,6 +112,32 @@ export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
   return true;
  }catch{return false;}
 }
+// #8072 Separate authentication dependency manifest; never changes CAS admission.
+const sharedOpsAuthFiles=Object.freeze(['tools/shared-ops-watchdog-health.mjs','tools/shared-ops-install-approval.mjs','tools/shared-ops-approved-source.mjs','tools/shared-ops-approved-source-readers.mjs']);
+export function verifySharedOpsAuthBeforeImport(installed,io=fs){
+ try{
+  const manifest=installed?.sharedOpsAuthManifest,digest=installed?.sharedOpsAuthManifestSha256;
+  if(!manifest||typeof manifest!=='object'||Array.isArray(manifest)||Object.keys(manifest).length!==2||
+     manifest.schema!=='ZGMINI_SHARED_OPS_AUTH_V1'||!Array.isArray(manifest.files)||
+     manifest.files.length!==sharedOpsAuthFiles.length||!sha64.test(digest??'')||
+     sha(Buffer.from(JSON.stringify(manifest)))!==digest)return false;
+  for(let i=0;i<sharedOpsAuthFiles.length;i++){
+   const entry=manifest.files[i],relative=sharedOpsAuthFiles[i];
+   if(!entry||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).length!==2||
+      !Object.hasOwn(entry,'path')||!Object.hasOwn(entry,'sha256')||entry.path!==relative||
+      !sha64.test(entry.sha256??''))return false;
+   const target=path.join(control,relative);
+   if(!directWindowsDirectoryChain(path.dirname(target),io))return false;
+   const a=io.lstatSync(target);
+   if(!a.isFile()||a.isSymbolicLink()||a.nlink!==1||!Number.isSafeInteger(a.size)||a.size<1||a.size>4194304)return false;
+   const bytes=io.readFileSync(target),z=io.lstatSync(target);
+   if(!directWindowsDirectoryChain(path.dirname(target),io)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||
+      ['size','mtimeMs','ctimeMs','ino','dev'].some(k=>a[k]!==z[k])||
+      bytes.length!==a.size||sha(bytes)!==entry.sha256)return false;
+  }
+  return true;
+ }catch{return false;}
+}
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 // Current installation bytes are not proof of a live process or an approved
 // Git source. The protected owner must supply independent provenance.
