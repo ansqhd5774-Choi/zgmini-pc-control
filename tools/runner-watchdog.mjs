@@ -232,7 +232,7 @@ export async function loadProtectedSharedOpsAuth(){
    const reader=pinnedUrl(sharedOpsAuthFiles[3]),approval=pinnedUrl(sharedOpsAuthFiles[1]),collector=pinnedUrl(sharedOpsAuthFiles[4]),official=pinnedUrl(sharedOpsAuthFiles[5]);
    for(const rel of sharedOpsAuthFiles)pinnedUrl(rel);
    if(!verified())throw Error('SHARED_AUTH_GENERATION_DRIFT');
-   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs'))]).then(([reader,approval,collector,official,provider,origin,delivery])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader}));
+   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs'))]).then(([reader,approval,collector,official,provider,origin,delivery])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader,loadVerifiedControllerNormalizer:delivery.loadVerifiedControllerNormalizer}));
 
   }
   const module=await sharedAuthModules;
@@ -418,6 +418,16 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
  const guard=async fn=>{if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');const result=await fn();if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');return result;};
  const controllerReadback=createControllerProtectedReadback({verifyProtectedPaths:paths=>readSharedOpsAuthAcl({additionalPaths:paths}),verifyApprovedControllerSource:verifyControllerGitHubSource});
  const controllerVerifier=auth.createControllerInstallationVerifier(controllerReadback);
+ const delivery=auth.createMaintenanceDeliveryReader({readProtectedGeneration:q=>guard(()=>controllerReadback.readProtectedGeneration(q)),loadVerifiedNormalizer:auth.loadVerifiedControllerNormalizer});
+ const origin=auth.createMaintenanceOriginReader({token,repositories,fetchImpl,readAuthenticatedDelivery:delivery});
+ const verifyControllerMaintenanceOrigin=async binding=>{
+  const candidate=await controllerReadback.selectControllerRequestCandidate();
+  if(!candidate||candidate.issueNumber!==binding.issueNumber||candidate.requestId!==binding.requestId)return false;
+  const receipt=await controllerReadback.readControllerReceipt(candidate);
+  if(!receipt||receipt.receiptSha256!==binding.receiptSha256)return false;
+  const result=await origin.read(candidate);
+  return !!result&&result.repository===binding.repository&&result.revision===binding.revision&&result.resultSha256===binding.resultSha256&&result.continuation===binding.continuation&&result.ledgerSha256===candidate.requestLedgerSha256&&JSON.stringify(await controllerReadback.selectControllerRequestCandidate())===JSON.stringify(candidate);
+ };
  const controllerLedger=async()=>{
   const candidate=await controllerReadback.selectControllerRequestCandidate();
   if(!candidate||typeof ledgerAuthority?.readLedger!=='function')return null;
@@ -430,7 +440,7 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
   const again=await controllerReadback.selectControllerRequestCandidate();
   return JSON.stringify(again)===JSON.stringify(candidate)?raw:null;
  };
- const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
+ const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,verifyMaintenanceOrigin:async binding=>guard(async()=>{const candidate=await controllerReadback.selectControllerRequestCandidate();if(candidate?.issueNumber===binding.issueNumber)return verifyControllerMaintenanceOrigin(binding);return typeof authorities?.verifyMaintenanceOrigin==='function'&&await authorities.verifyMaintenanceOrigin(binding)===true;}),readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
  return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():c==='Controller'?controllerLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
 }
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
