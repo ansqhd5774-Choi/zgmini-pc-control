@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {performance} from 'node:perf_hooks';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
@@ -20,16 +21,33 @@ export function verifyGmailRuntime(host,{runtimeRoot=root,io=fs,pins=GMAIL_RUNTI
   return true;
  }catch{return false;}
 }
+export function createGmailDeadline(now=()=>performance.now()){
+ const start=now();
+ const remaining=()=>Math.max(0,75000-(now()-start));
+ let calls=0;
+ return Object.freeze({
+  remaining,
+  assertBridgeBudget(){if(remaining()<35000)throw Error('GMAIL_DEADLINE_EXCEEDED');},
+  nextApiTimeout(){
+   if(calls>=4||remaining()<1)throw Error('GMAIL_DEADLINE_EXCEEDED');
+   calls++;
+   return Math.min(10000,Math.floor(remaining()));
+  }
+ });
+}
 export async function runInstalledGmailProfile(request,host){
+ const deadline=createGmailDeadline();
  if(!verifyGmailRuntime(host))return blocked();
  try{
   const {createGmailBridge}=await import(pathToFileURL(path.resolve(root,'gmail_api_bridge.mjs')).href);
+  deadline.assertBridgeBudget();
   const api=(endpoint,options={})=>{
+   const timeout=deadline.nextApiTimeout();
    const args=['api',endpoint,'--method',options.method??'GET'];
    if(options.body)args.push('--input','-');
-   try{return JSON.parse(execFileSync('C:/Program Files/GitHub CLI/gh.exe',args,{input:options.body?JSON.stringify(options.body):undefined,encoding:'utf8',timeout:20000,maxBuffer:16*1024*1024,windowsHide:true,stdio:['pipe','pipe','pipe']}));}
+   try{return JSON.parse(execFileSync('C:/Program Files/GitHub CLI/gh.exe',args,{input:options.body?JSON.stringify(options.body):undefined,encoding:'utf8',timeout,maxBuffer:16*1024*1024,windowsHide:true,stdio:['pipe','pipe','pipe']}));}
    catch(e){if(/\(HTTP 404\)/.test(String(e.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});throw Error('GMAIL_PRIVATE_API_FAILED');}
   };
-  return await createGmailProfileOperation({executeBridge:createGmailBridge(),api})(request);
+  return await createGmailProfileOperation({executeBridge:async request=>{deadline.assertBridgeBudget();const result=await createGmailBridge()(request);if(deadline.remaining()<1)throw Error('GMAIL_DEADLINE_EXCEEDED');return result;},api})(request);
  }catch{return {status:'STATE_UNKNOWN',code:'GMAIL_EXECUTION_UNVERIFIED',operationalWrites:0,d1Writes:0,providerCalls:null};}
 }
