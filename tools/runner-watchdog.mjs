@@ -113,7 +113,7 @@ export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
  }catch{return false;}
 }
 // #8072 Separate authentication dependency manifest; never changes CAS admission.
-const sharedOpsAuthFiles=Object.freeze(['tools/shared-ops-watchdog-health.mjs','tools/shared-ops-install-approval.mjs','tools/shared-ops-approved-source.mjs','tools/shared-ops-approved-source-readers.mjs']);
+const sharedOpsAuthFiles=Object.freeze(['tools/shared-ops-watchdog-health.mjs','tools/shared-ops-install-approval.mjs','tools/shared-ops-approved-source.mjs','tools/shared-ops-approved-source-readers.mjs','tools/shared-ops-ledger-backed-installation-collector.mjs','tools/shared-ops-official-result-reader.mjs','tools/shared-ops-writer-a-bundle-verifier.mjs','tools/shared-ops-installation-ledger-selector.mjs','tools/shared-ops-installation-result-provider.mjs','tools/shared-ops-retained-result-reader.mjs','tools/shared-ops-independent-receipt-reader.mjs','tools/shared-ops-operation-evidence-reader.mjs','tools/shared-ops-maintenance-result-reader.mjs','tools/shared-ops-general-paged-result-reader.mjs','tools/shared-ops-maintenance-comment-reader.mjs','tools/shared-ops-installation-collector.mjs','tools/monitor-repository-reader.mjs']);
 export function verifySharedOpsAuthBeforeImport(installed,io=fs){
  try{
   const manifest=installed?.sharedOpsAuthManifest,digest=installed?.sharedOpsAuthManifestSha256;
