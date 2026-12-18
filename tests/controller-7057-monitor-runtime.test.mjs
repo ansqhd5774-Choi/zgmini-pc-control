@@ -5,7 +5,7 @@ import {observeMonitorRuntime,collectMonitorScope} from '../tools/7057-monitor-r
 import {readMonitorInventory} from '../tools/7057-monitor-inventory.mjs';
 const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_CLINE_MONITOR_INVENTORY_V1',complete:true,keys:[]}));
 const expectedSha256=createHash('sha256').update(bytes).digest('hex');
-const good={required:['runs'],readPage:async(name,cursor)=>({cursor,nextCursor:null,ids:['1'],total:1,evidenceComplete:true,terminalVerified:true}),readInventory:async()=>({bytes,expectedSha256}),readCandidates:async()=>({complete:true,items:[]})};
+const good={required:['requests','runs'],readPage:async(name,cursor)=>({cursor,nextCursor:null,ids:name==='requests'?[]:['1'],total:name==='requests'?0:1,evidenceComplete:true,terminalVerified:true}),readInventory:async()=>({bytes,expectedSha256}),readCandidates:async()=>({complete:true,items:[]})};
 test('complete empty candidate set',async()=>assert.equal((await observeMonitorRuntime(good)).observation,'NO_UPDATE'));
 test('access failure',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async()=>{throw Error('denied')}})).reason,'COVERAGE_INCOMPLETE'));
 test('missing terminal evidence',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async()=>({cursor:null,nextCursor:null,ids:['1'],total:1,evidenceComplete:true})})).reason,'COVERAGE_INCOMPLETE'));
@@ -15,4 +15,7 @@ test('page bound',async()=>assert.equal((await collectMonitorScope('runs',async(
 test('tampered inventory',async()=>assert.equal((await observeMonitorRuntime({...good,readInventory:async()=>({bytes,expectedSha256:'0'.repeat(64)})})).reason,'DEDUP_STATE_UNAVAILABLE'));
 test('incomplete candidate scan',async()=>assert.equal((await observeMonitorRuntime({...good,readCandidates:async()=>({complete:false,items:[]})})).observation,'INCOMPLETE'));
 test('snapshot re-read after restart',()=>assert.deepEqual(readMonitorInventory(Buffer.from(bytes),expectedSha256),readMonitorInventory(bytes,expectedSha256)));
-test('two pages',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async(n,cursor)=>({cursor,nextCursor:cursor===null?'next':null,ids:[cursor===null?'1':'2'],total:2,evidenceComplete:true,terminalVerified:cursor!==null})})).observation,'NO_UPDATE'));
+test('two pages',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async(n,cursor)=>n==='requests'?({cursor,nextCursor:null,ids:[],total:0,evidenceComplete:true,terminalVerified:true}):({cursor,nextCursor:cursor===null?'next':null,ids:[cursor===null?'1':'2'],total:2,evidenceComplete:true,terminalVerified:cursor!==null})})).observation,'NO_UPDATE'));
+
+test('omitted candidate cannot yield NO_UPDATE',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async(n,cursor)=>({cursor,nextCursor:null,ids:['1'],total:1,evidenceComplete:true,terminalVerified:true})})).reason,'CANDIDATE_SCOPE_MISMATCH'));
+test('unobserved candidate rejected',async()=>assert.equal((await observeMonitorRuntime({...good,readCandidates:async()=>({complete:true,items:[{expectedExecution:{requestId:'unseen'}}]})})).reason,'CANDIDATE_SCOPE_MISMATCH'));
