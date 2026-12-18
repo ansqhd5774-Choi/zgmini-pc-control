@@ -17,10 +17,5 @@ export async function createProtectedWatchdogInstallationCollector({token,reposi
  const entry=pathToFileURL('E:/ZGmini/automation/pc-watchdog/runner-watchdog.mjs').href;
  if(!process.argv[1]||pathToFileURL(process.argv[1]).href!==entry)throw Error('PROTECTED_WATCHDOG_ENTRY_REQUIRED');
  const watchdog=await import(entry);
- if(!await watchdog.loadProtectedSharedOpsAuth())throw Error('PROTECTED_SHARED_AUTH_UNVERIFIED');
- const receipts=watchdog.createProtectedWriterBundleReceiptAuthority();
- const current=watchdog.createProtectedCurrentWriterBundleAuthority();
- const {createOfficialResultReader}=await import('./shared-ops-official-result-reader.mjs');
- const officialReader=createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,readAuthenticatedWriterBundleReceipt:q=>receipts.readAuthenticatedWriterBundleReceipt(q)}});
- return createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>ledgerAuthority.readLedger(c),authenticateLedger:(c,raw)=>ledgerAuthority.authenticateLedger(c,raw),verifyCurrentInstallation:(c,raw)=>ledgerAuthority.verifyCurrentInstallation(c,raw),readAuthenticatedCurrentBundle:raw=>current.readAuthenticatedCurrentBundle(raw)},publicRepositories,now,maxAgeMs});
+ return watchdog.createProtectedWatchdogInstallationCollector({token,repositories,fetchImpl,authorities,ledgerAuthority,publicRepositories,now,maxAgeMs});
 }
