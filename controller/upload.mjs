@@ -82,5 +82,6 @@ if(report.operation==='cline-development-proposal'&&report.status==='PASS'){
 // Only after the durable JSON/TXT pair and matching comment are confirmed may
 // optional local temporary cleanup begin; its failure remains non-fatal.
 const cleanup=cleanupVerifiedJobTemps({root,runId,attempt,seat,issueNumber:pointer.issueNumber,
- report,remoteFilesVerified:files.length===2+parts.length,commentVerified:true});
+ report,remoteFilesVerified:files.length===2+parts.length,commentVerified:true,
+ developmentDelivery});
 console.log(JSON.stringify({tempCleanup:cleanup.status,code:cleanup.code??null,removedFiles:cleanup.files??0}));

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 
 // Run only after both GitHub files and the bot comment have been read back.
@@ -27,7 +28,8 @@ function loadJsonFile(file){
 }
 
 export function cleanupVerifiedJobTemps({
- root,runId,attempt,seat,issueNumber,report,remoteFilesVerified=false,commentVerified=false
+ root,runId,attempt,seat,issueNumber,report,remoteFilesVerified=false,commentVerified=false,
+ developmentDelivery=null
 }){
  if(!remoteFilesVerified||!commentVerified)return skipped('REMOTE_RESULT_UNVERIFIED');
  if(!/^\d{1,20}$/.test(String(runId))||!/^\d{1,3}$/.test(String(attempt))||
@@ -91,12 +93,50 @@ export function cleanupVerifiedJobTemps({
   const coreStage='core-status-readonly-stage.json';
   if(!reused&&report.operation==='core-status'&&entries.includes(coreStage))
    expected.push(coreStage);
+  // A proposal is eligible only after independently verified private delivery.
+  // Unknown/partial receipts preserve the workspace for reconciliation.
+  const proposalName='CLINE_PROPOSAL.json';
+  const proposalRun=!reused&&report.operation==='cline-development-proposal';
+  if(proposalRun){
+   if(developmentDelivery?.status!=='DELIVERED'||
+    developmentDelivery.code!=='DEV_PRIVATE_DELIVERY_VERIFIED'||
+    developmentDelivery.receiptPersisted!==true||
+    developmentDelivery.requestId!==report.requestId||
+    developmentDelivery.sha256!==report.result?.proposal?.sha256||
+    developmentDelivery.bytes!==report.result?.proposal?.bytes||
+    report.result?.proposal?.status!=='PROPOSAL_STORED'||
+    report.result?.proposal.proposalOnly!==true||
+    !/^[a-f0-9]{64}$/.test(report.result?.proposal.sha256??'')||
+    !Number.isSafeInteger(report.result?.proposal.bytes)||
+    report.result?.proposal.bytes<=0||report.result?.proposal.bytes>1024*1024)
+    return skipped('DEV_PRIVATE_DELIVERY_UNVERIFIED');
+   expected.push(proposalName,'CLINE_DELIVERY.json');
+  }
   if(entries.length!==expected.length||expected.some(name=>!entries.includes(name)))
    return skipped('WORKSPACE_FILES_UNEXPECTED');
   for(const name of expected){
    const file=path.join(workspace,name);
    if(!samePath(normalPath(file,'file'),path.join(rootReal,'jobs',jobId,name)))
     return skipped('WORKSPACE_FILE_UNSAFE');
+  }
+  if(proposalRun){
+   const privateReceipt=loadJsonFile(path.join(workspace,'CLINE_DELIVERY.json'));
+   if(privateReceipt.schema!=='ZGMINI_CLINE_DELIVERY_RECEIPT_V1'||
+    privateReceipt.status!=='DELIVERED'||
+    privateReceipt.code!=='DEV_PRIVATE_DELIVERY_VERIFIED'||
+    privateReceipt.requestId!==report.requestId||
+    privateReceipt.sourceSha!==report.requestedSourceSha||
+    privateReceipt.sha256!==developmentDelivery.sha256||
+    privateReceipt.bytes!==developmentDelivery.bytes||
+    privateReceipt.repository!=='ansqhd5774-Choi/zgmini-private-results'||
+    privateReceipt.proposalOnly!==true||
+    privateReceipt.path!=='cline-development/'+report.requestId+'/'+
+     report.requestedSourceSha+'/'+developmentDelivery.sha256+'.json')
+    return skipped('DEV_PRIVATE_RECEIPT_MISMATCH');
+   const proposalBytes=fs.readFileSync(path.join(workspace,proposalName));
+   if(proposalBytes.length!==report.result?.proposal.bytes||
+    createHash('sha256').update(proposalBytes).digest('hex')!==report.result?.proposal.sha256)
+    return skipped('DEV_PROPOSAL_LOCAL_MISMATCH');
   }
   const result=loadJsonFile(path.join(workspace,'RESULT.json'));
   if(expected.includes(coreStage)&&
