@@ -239,11 +239,31 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
  const auth=await loadProtectedSharedOpsAuth();
  if(!auth)throw Error('PROTECTED_SHARED_AUTH_UNVERIFIED');
  const {token,repositories,fetchImpl,authorities={},ledgerAuthority,publicRepositories,now,maxAgeMs}=options;
- for(const key of ['readLedger','authenticateLedger','verifyCurrentInstallation'])if(typeof ledgerAuthority?.[key]!=='function')throw Error('OPERATING_LEDGER_AUTHORITY_REQUIRED');
+ if(ledgerAuthority)for(const key of ['readLedger','authenticateLedger','verifyCurrentInstallation'])if(typeof ledgerAuthority[key]!=='function')throw Error('OPERATING_LEDGER_AUTHORITY_REQUIRED');
  const receipts=createProtectedWriterBundleReceiptAuthority(),current=createProtectedCurrentWriterBundleAuthority();
+ // A missing external authority never becomes an authenticated projection.
+ const writerCandidate=async()=>{
+  const installed=read(path.join(home,'INSTALL.json'));
+  if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return null;
+  const runtime=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+  const q=runtime.readWriterBundleLedgerCandidate({installed});
+  if(!q)return null;
+  const proof=await receipts.readAuthenticatedWriterBundleReceipt({issueNumber:q.issueNumber,requestId:q.requestId,expectedReceiptSha256:q.receiptSha256,expectedRequestBodySha256:q.requestBodySha256});
+  return proof?.status==='EXISTING'&&proof.receiptSha256===q.receiptSha256?q:null;
+ };
+ const readWriterLedger=async()=>{
+  const q=await writerCandidate();if(!q)return null;
+  return {component:'WriterA',complete:true,observedAt:new Date().toISOString(),evidenceSha256:sha(Buffer.from(JSON.stringify(q))),entries:[{current:true,scope:'WATCHDOG_CAS_BUNDLE',recordSha256:q.receiptSha256,request:q}]};
+ };
+ const authenticateWriterLedger=async raw=>{
+  if(!raw||raw.component!=='WriterA'||raw.entries?.length!==1)return null;
+  const q=await writerCandidate();
+  if(!q||JSON.stringify(q)!==JSON.stringify(raw.entries[0].request)||raw.evidenceSha256!==sha(Buffer.from(JSON.stringify(q))))return null;
+  return {component:'WriterA',complete:true,observedAt:new Date().toISOString(),evidenceSha256:raw.evidenceSha256,entries:[{current:true,scope:'WATCHDOG_CAS_BUNDLE',recordSha256:q.receiptSha256,request:q}]};
+ };
  const guard=async fn=>{if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');const result=await fn();if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');return result;};
  const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
- return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>ledgerAuthority.readLedger(c)),authenticateLedger:(c,raw)=>guard(()=>ledgerAuthority.authenticateLedger(c,raw)),verifyCurrentInstallation:(c,raw)=>guard(()=>ledgerAuthority.verifyCurrentInstallation(c,raw)),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
+ return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
 }
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 // Current installation bytes are not proof of a live process or an approved
