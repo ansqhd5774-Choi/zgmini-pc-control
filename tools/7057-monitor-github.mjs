@@ -31,6 +31,11 @@ export function createMonitorGithubReader({token,fetchImpl=fetch}={}){
  }
  return {
   runPage,
+  async inventorySnapshot(ref,expectedSha256){
+   if(! /^[a-f0-9]{64}$/.test(expectedSha256??''))throw Error('INVENTORY_DIGEST');
+   const file=await this.file(PRIVATE,'monitor/7057/inventory.json',ref);
+   return {bytes:file.bytes,expectedSha256};
+  },
   async repositoryIdentity(repo){const {data}=await get(repo,'');if(data.full_name!==repo||data.private!==(repo===PRIVATE))throw Error('REPOSITORY_IDENTITY');return {id:data.id,fullName:data.full_name,private:data.private};},
   async issue(number){if(!Number.isSafeInteger(number)||number<1)throw Error('ISSUE_ID');return (await get(CONTROL,'issues/'+number)).data;},
   async run(id){if(!Number.isSafeInteger(id)||id<1)throw Error('RUN_ID');return (await get(CONTROL,'actions/runs/'+id)).data;},
