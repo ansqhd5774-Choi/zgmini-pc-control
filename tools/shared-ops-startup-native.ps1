@@ -19,6 +19,37 @@ public static class StartupNative {
  [DllImport("advapi32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi)] public static extern uint GetSecurityInfo(SafeFileHandle h,uint type,uint flags,out IntPtr owner,out IntPtr group,out IntPtr dacl,out IntPtr sacl,out IntPtr sd);
  [DllImport("advapi32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi)] public static extern uint GetSecurityDescriptorLength(IntPtr sd);
  [DllImport("kernel32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi)] public static extern IntPtr LocalFree(IntPtr p);
+ [StructLayout(LayoutKind.Sequential)] public struct Luid { public uint Low; public int High; }
+ [DllImport("kernel32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi)] public static extern IntPtr GetCurrentProcess();
+ [DllImport("advapi32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi,SetLastError=true)]
+ [return: MarshalAs(UnmanagedType.Bool)] public static extern bool OpenProcessToken(IntPtr process,uint access,out SafeFileHandle token);
+ [DllImport("advapi32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi,SetLastError=true)]
+ [return: MarshalAs(UnmanagedType.Bool)] public static extern bool GetTokenInformation(SafeFileHandle token,int kind,IntPtr buffer,uint length,out uint needed);
+ [DllImport("advapi32.dll",CharSet=CharSet.Unicode,ExactSpelling=true,CallingConvention=CallingConvention.Winapi,SetLastError=true)]
+ [return: MarshalAs(UnmanagedType.Bool)] public static extern bool LookupPrivilegeValueW(string system,string name,out Luid luid);
+ public static void ValidatePrivileges() {
+ if(Marshal.SizeOf(typeof(Luid))!=8 || Marshal.OffsetOf(typeof(Luid),"High").ToInt32()!=4)throw new InvalidOperationException("TOKEN_ABI");
+ SafeFileHandle token;
+ if(!OpenProcessToken(GetCurrentProcess(),8,out token))throw new IOException("TOKEN_OPEN");
+ using(token) {
+ Luid backup,restore;
+ if(!LookupPrivilegeValueW(null,"SeBackupPrivilege",out backup)||!LookupPrivilegeValueW(null,"SeRestorePrivilege",out restore))throw new IOException("TOKEN_LOOKUP");
+ uint needed;
+ if(GetTokenInformation(token,3,IntPtr.Zero,0,out needed)||Marshal.GetLastWin32Error()!=122||needed<4||needed>1048576)throw new IOException("TOKEN_SIZE");
+ IntPtr b=Marshal.AllocHGlobal((int)needed);
+ try {
+ uint actual;
+ if(!GetTokenInformation(token,3,b,needed,out actual)||actual<4||actual>needed)throw new IOException("TOKEN_READ");
+ int count=Marshal.ReadInt32(b);
+ if(count<0||4L+12L*count!=actual)throw new IOException("TOKEN_LAYOUT");
+ for(int i=0;i<count;i++){
+ int offset=4+12*i;
+ uint low=unchecked((uint)Marshal.ReadInt32(b,offset));int high=Marshal.ReadInt32(b,offset+4);int attributes=Marshal.ReadInt32(b,offset+8);
+ if((attributes&2)!=0&&((low==backup.Low&&high==backup.High)||(low==restore.Low&&high==restore.High)))throw new IOException("TOKEN_PRIVILEGE_ENABLED");
+ }
+ }finally{Marshal.FreeHGlobal(b);}
+ }
+ }
  public static void ValidateAbi() {
  if(Environment.OSVersion.Platform!=PlatformID.Win32NT || (IntPtr.Size!=4 && IntPtr.Size!=8) || Marshal.SizeOf(typeof(Info))!=52) throw new InvalidOperationException("ABI_SIZE");
  string[] fields={"Attributes","CreationLow","CreationHigh","AccessLow","AccessHigh","WriteLow","WriteHigh","Volume","SizeHigh","SizeLow","Links","IndexHigh","IndexLow"};
@@ -31,6 +62,7 @@ public static class StartupNative {
 }
 '@
 [StartupNative]::ValidateAbi()
+[StartupNative]::ValidatePrivileges()
 $trusted=@('S-1-5-18','S-1-5-32-544',$Sid)
 $paths=[Collections.Generic.List[string]]::new()
 $q=$File
@@ -55,6 +87,7 @@ function Read-Info($h,$p,$leaf){
 }
 try{
  for($j=0;$j -lt $paths.Count;$j++){
+ [StartupNative]::ValidatePrivileges()
  $leaf=$j -eq ($paths.Count-1)
  $access=[uint32]0x20080
  if($leaf){$access=[uint32]0x20081}
