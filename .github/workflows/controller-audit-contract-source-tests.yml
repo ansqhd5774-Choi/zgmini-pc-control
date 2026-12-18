@@ -34,6 +34,8 @@ on:
       - 'controller/cline-development-host.mjs'
       - 'tests/controller-cline-development-route.test.mjs'
       - 'tests/controller-cline-development-host.test.mjs'
+      - 'tools/gmail-read-adapter.mjs'
+      - 'tests/gmail-read-adapter.test.mjs'
       - 'tools/7057-monitor-*.mjs'
       - 'tools/monitor-receipt-binding.mjs'
       - 'tools/monitor-notification-identity.mjs'
@@ -153,3 +155,6 @@ jobs:
         run: node --test tests/core-publication-failure-readonly.test.mjs
       - name: Run fixed QFR SQLite and D1 snapshot read-only tests
         run: node --test tests/earnings-qfr-snapshot-readonly.test.mjs
+
+      - name: Run Gmail read adapter source tests
+        run: node --test tests/gmail-read-adapter.test.mjs
