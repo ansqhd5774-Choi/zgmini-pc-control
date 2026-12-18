@@ -140,7 +140,7 @@ try{
   importFailureStage='PUBLIC_READBACK_STAGE_IMPORT';
   need(hasAttestedReadbackSources(host),'PUBLIC_READBACK_STAGE_UNVERIFIED');
   const {readPublicReadbackStage}=await import('./public-readback-stage.mjs');
-  approvedPublicReadback={eventSha:process.env.GITHUB_SHA,stage:readPublicReadbackStage(process.env)};
+  approvedPublicReadback={eventSha:process.env.GITHUB_SHA,stage:readPublicReadbackStage({env:process.env,issueNumber:event.issue.number,request:raw})};
  }
  failureStage='ENGINE_IMPORT';
  importFailureStage='ENGINE_IMPORT';
