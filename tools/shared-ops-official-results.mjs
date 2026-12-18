@@ -15,14 +15,3 @@ export function projectOfficialInstallationResult({record,observedAt,evidenceSha
  return {};
 }
 
-// The existing official reader selects the latest result, including failures.
-// Never search backwards for a successful result or invent an observation time.
-export function createOfficialInstallationEvidenceCollector({readLatestInstallationResult}={}){
- if(typeof readLatestInstallationResult!=='function')throw Error('OFFICIAL_RESULT_READER_REQUIRED');
- return Object.freeze({async collect({now,maxAgeMs}={}){
-  if(!iso(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)throw Error('INVALID_CLOCK');
-  const envelope=await readLatestInstallationResult();
-  if(!iso(envelope?.observedAt)||Date.parse(envelope.observedAt)>Date.parse(now))return {};
-  return projectOfficialInstallationResult(envelope);
- }});
-}
