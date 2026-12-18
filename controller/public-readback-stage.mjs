@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {attestOwnerPcJobEvent,validateRequest} from './common.mjs';
 import {bindPublicReadbackScope,PUBLIC_READBACK_OPERATION} from './public-readback-request-contract.mjs';
 import {validatePublicReadbackSpec} from './public-readback-spec.mjs';
@@ -46,4 +48,15 @@ export async function inspectStagedPublicReadback({request,eventSha,stage,dataRo
     return Buffer.from(bytes);
    }});
  }catch{return denied();}
+}
+
+export function publicReadbackStageFile(env){
+ const run=String(env.GITHUB_RUN_ID??''),attempt=String(env.GITHUB_RUN_ATTEMPT??'1');
+ if(!/^\d{1,18}$/.test(run)||!/^[1-9]\d{0,4}$/.test(attempt)||typeof env.RUNNER_TEMP!=='string'||!path.isAbsolute(env.RUNNER_TEMP))throw Error('PUBLIC_READBACK_STAGE_UNVERIFIED');
+ return path.join(env.RUNNER_TEMP,'zgmini-public-readback-'+run+'-'+attempt+'.json');
+}
+export function readPublicReadbackStage(env){
+ const file=publicReadbackStageFile(env),stat=fs.lstatSync(file);
+ if(!stat.isFile()||stat.isSymbolicLink()||stat.size>32768)throw Error('PUBLIC_READBACK_STAGE_UNVERIFIED');
+ return JSON.parse(fs.readFileSync(file,'utf8'));
 }
