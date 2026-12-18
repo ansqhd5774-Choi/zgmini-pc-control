@@ -1,5 +1,5 @@
 const policies=Object.freeze({
- Controller:['controller-operating-audit-readonly'],
+ Controller:['controller-operating-audit-readonly','CONTROLLER_INSTALLATION'],
  WriterA:['WATCHDOG_CAS_BUNDLE'],
  WriterB:['WRITER_B_RECEIVER_INSTALLATION'],
  Core:['core-status','pc-source-origin-readonly']
@@ -23,7 +23,8 @@ export function createInstallationLedgerSelector({readLedger,authenticateLedger,
   if(component==='WriterA'&&(q.route!=='INDEPENDENT_CAS_WRITER_A'||q.operation!=='writer-bundle-refresh-preimage-readonly'||!hash(q.requestBodySha256)||typeof q.requestId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(q.requestId)))return null;
   if(component!=='WriterA'&&q.route==='INDEPENDENT_CAS_WRITER_A')return null;
   if(component==='WriterB'&&q.route!=='INDEPENDENT_B')return null;
-  if((component==='Controller'||component==='Core')&&q.route==='INDEPENDENT_B')return null;
+  if(component==='Core'&&q.route==='INDEPENDENT_B')return null;
+  if(component==='Controller'&&q.route==='INDEPENDENT_B'&&e.scope!=='CONTROLLER_INSTALLATION')return null;
   if(q.route==='GENERAL_PAGED'||q.route==='GENERAL_RETAINED'){
    if(!sha(q.revision)||!hash(q.expectedSha256)||typeof q.repository!=='string'||typeof q.jobId!=='string'||typeof q.requestId!=='string'||!policies[component].includes(q.operation))return null;
    if(q.route==='GENERAL_PAGED'&&!hash(q.envelopeSha256))return null;
