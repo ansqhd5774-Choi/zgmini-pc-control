@@ -36,7 +36,6 @@ on:
       - 'tests/controller-cline-development-host.test.mjs'
       - 'tools/7057-monitor-*.mjs'
       - 'tools/monitor-receipt-binding.mjs'
-      - 'tools/monitor-notification-identity.mjs'
       - 'tests/controller-7057-monitor-cycle.test.mjs'
       - 'tests/controller-7057-monitor-runtime.test.mjs'
       - 'tests/controller-7057-monitor-request-list.test.mjs'
