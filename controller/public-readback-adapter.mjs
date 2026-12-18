@@ -29,3 +29,13 @@ export async function inspectPublicReadback({request,approvedSource,readApproved
   return comparePublicReadback({specBytes:loaded.bytes,expectedSha256:loaded.sha256,
     d1Row:row,apiResponse:api});
 }
+
+ // Production composition boundary: dataRoot and approval are trusted controller
+ // context. Request properties cannot override either fixed I/O function.
+export async function inspectFixedMarketPublicReadback({dataRoot,request,approvedSource,readApprovedBlob} = {}) {
+  const {queryFixedMarketCurrent,fetchFixedMarketPublic} =
+    await import('./consumption-r5-d1-api-readback-readonly.mjs');
+  return inspectPublicReadback({request,approvedSource,readApprovedBlob,
+    queryFixedCurrent:()=>queryFixedMarketCurrent(dataRoot),
+    fetchFixedPublic:()=>fetchFixedMarketPublic()});
+}
