@@ -5,6 +5,25 @@ const need=(v,c)=>{if(!v)throw Error(c);};
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const LIMIT=512*1024*1024;
 const TARGET='bundled/pythoncore-3.15-64-3.15.0.zip';
+function zip64Extra(extra,values){
+ let p=0,field=null;
+ while(p<extra.length){
+  need(p+4<=extra.length,'ZIP_EXTRA');
+  const id=extra.readUInt16LE(p),n=extra.readUInt16LE(p+2);p+=4;
+  need(p+n<=extra.length,'ZIP_EXTRA');
+  if(id===1){need(field===null,'ZIP64_EXTRA_DUPLICATE');field=extra.subarray(p,p+n);}
+  p+=n;
+ }
+ const required=values.filter(v=>v===0xffffffff).length;
+ if(!required){need(field===null,'ZIP64_EXTRA_UNEXPECTED');return values;}
+ need(field!==null&&field.length===required*8,'ZIP64_EXTRA_LENGTH');
+ let at=0;
+ return values.map(v=>{
+  if(v!==0xffffffff)return v;
+  const n=field.readBigUInt64LE(at);at+=8;
+  need(n<=BigInt(LIMIT),'ZIP64_RANGE');return Number(n);
+ });
+}
 export function readRuntimeZip(input){
  need(Buffer.isBuffer(input)&&input.length>=22&&input.length<=LIMIT,'ZIP_SIZE');
  const b=Buffer.from(input);
@@ -32,8 +51,9 @@ export function readRuntimeZip(input){
  let p=start,total=0;const seen=new Set(),ranges=[],out=[];
  for(let i=0;i<count;i++){
   need(p+46<=directoryEnd&&u32(p)===0x02014b50,'ZIP_CENTRAL');
-  const flags=u16(p+8),method=u16(p+10),crc=u32(p+16),packed=u32(p+20),length=u32(p+24),n=u16(p+28),x=u16(p+30),c=u16(p+32),attr=u32(p+38),off=u32(p+42);
+  const flags=u16(p+8),method=u16(p+10),crc=u32(p+16),packed32=u32(p+20),length32=u32(p+24),n=u16(p+28),x=u16(p+30),c=u16(p+32),attr=u32(p+38),off32=u32(p+42);
   need(p+46+n+x+c<=directoryEnd&&u16(p+34)===0&&(flags&~0x806)===0&&(method===0||method===8),'ZIP_FEATURE');
+  const [length,packed,off]=zip64Extra(b.subarray(p+46+n,p+46+n+x),[length32,packed32,off32]);
   const name=b.subarray(p+46,p+46+n).toString('utf8');
   const dir=name.endsWith('/'),path=dir?name.slice(0,-1):name;
   validateRuntimeRelativePath(path);
@@ -43,7 +63,9 @@ export function readRuntimeZip(input){
   need((attr&0x400)===0&&(type===0||type===(dir?0x4000:0x8000)),'ZIP_LINK');
   need(off+30<=start&&u32(off)===0x04034b50,'ZIP_LOCAL');
   const ln=u16(off+26),lx=u16(off+28),data=off+30+ln+lx;
-  need(data+packed<=start&&u16(off+6)===flags&&u16(off+8)===method&&u32(off+14)===crc&&u32(off+18)===packed&&u32(off+22)===length&&b.subarray(off+30,off+30+ln).equals(b.subarray(p+46,p+46+n)),'ZIP_LOCAL_MISMATCH');
+  need(data<=start,'ZIP_LOCAL_MISMATCH');
+  const [localLength,localPacked]=zip64Extra(b.subarray(off+30+ln,data),[u32(off+22),u32(off+18)]);
+  need(data+packed<=start&&u16(off+6)===flags&&u16(off+8)===method&&u32(off+14)===crc&&localPacked===packed&&localLength===length&&b.subarray(off+30,off+30+ln).equals(b.subarray(p+46,p+46+n)),'ZIP_LOCAL_MISMATCH');
   total+=length;need(total<=LIMIT&&length<=128*1024*1024,'ZIP_EXPANSION');
   const raw=b.subarray(data,data+packed);
   const bytes=method===0?Buffer.from(raw):inflateRawSync(raw,{maxOutputLength:Math.max(1,length)});
