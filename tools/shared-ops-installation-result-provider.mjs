@@ -7,7 +7,10 @@ export function createOfficialInstallationCollector({officialReader,selectReques
   const request=await selectRequest(component);
   if(!request)return null;
   const result=await officialReader.read(request);
-  if(result?.schema!=='ZGMINI_SHARED_OFFICIAL_RESULT_V1'||result.route!==request.route||result.issueNumber!==request.issueNumber||result.transferStatus!=='VERIFIED'||result.evidenceStatus!=='COMPLETE'||result.executionStatus!=='PASS')return null;
+  if(result?.schema!=='ZGMINI_SHARED_OFFICIAL_RESULT_V1'||result.route!==request.route||result.issueNumber!==request.issueNumber||result.transferStatus!=='VERIFIED'||result.evidenceStatus!=='COMPLETE')return null;
+  if(request.route==='INDEPENDENT_B'){
+   if(result.executionStatus!=='SUCCEEDED'||result.details?.resultStatus!=='SUCCEEDED'||result.installationStatus!=='SUCCEEDED')return null;
+  }else if(!['GENERAL_RETAINED','GENERAL_PAGED','INDEPENDENT_A'].includes(request.route)||result.executionStatus!=='PASS')return null;
   return {request,result};
  }]));
  return createInstallationCollector({providers,publicRepositories,verifyEvidence:async(component,raw)=>{
