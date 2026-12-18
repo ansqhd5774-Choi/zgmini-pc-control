@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {activationReady} from './shared-ops-watchdog-health.mjs';
 import {createApprovedSourceVerifier} from './shared-ops-approved-source.mjs';
 const repository='ansqhd5774-Choi/zgmini-pc-control',home='E:/ZGmini/automation/pc-watchdog';
 const gh='C:/Program Files/GitHub CLI/gh.exe';
@@ -42,5 +43,23 @@ export function createProtectedApprovedSourceVerifier({validateInstallApproval,i
   if(q.mainSha!==q.sourceSha){const c=api('repos/'+repository+'/compare/'+q.sourceSha+'...'+q.mainSha);if(c.status!=='ahead'||c.merge_base_commit?.sha!==q.sourceSha)return null;}
   return sourceFile(q.sourceSha,q.path);
  }
- return createApprovedSourceVerifier({readAuthenticatedGeneration,readAuthenticatedSourceFile,validateInstallApproval,independentCasFiles});
+ const verifyApprovedSource=createApprovedSourceVerifier({readAuthenticatedGeneration,readAuthenticatedSourceFile,validateInstallApproval,independentCasFiles});
+ async function verifyCurrentHost(binding){
+  try{
+   if(!quiet()||await verifyApprovedSource(binding)!==true)return false;
+   const g=await readAuthenticatedGeneration(binding);if(!g)return false;
+   const a=validateInstallApproval(JSON.parse(g.approvalBytes));
+   const script='E:/ZGmini/automation/pc-control/watchdog-b/guardian-rotate.vbs';
+   const approved=await readAuthenticatedSourceFile({repository,mainSha:g.mainSha,sourceSha:binding.sourceSha,path:'watchdog-b/guardian-rotate.vbs'});
+   if(!Buffer.isBuffer(approved)||digest(approved)!==a.files['watchdog-b/guardian-rotate.vbs']||!readFixed(script).equals(approved))return false;
+   const ownerFile=home+'/receiver/owner.json',statusFile=home+'/STATUS.json';
+   const ownerBytes=readFixed(ownerFile),owner=JSON.parse(ownerBytes),status=JSON.parse(readFixed(statusFile));
+   if(owner.pid!==process.pid||typeof owner.nonce!=='string'||!owner.nonce||!activationReady(status,owner.pid,false))return false;
+   if(!quiet()||!readFixed(script).equals(approved))return false;
+   const result=execFileSync('C:/Windows/System32/cscript.exe',['//Nologo',script,'ATTEST',String(owner.pid)],{encoding:'utf8',windowsHide:true,timeout:15000,maxBuffer:4096});
+   if(result.trim()!=='WATCHDOG_RUNTIME_ATTESTED'||!readFixed(script).equals(approved)||!readFixed(ownerFile).equals(ownerBytes)||!activationReady(JSON.parse(readFixed(statusFile)),owner.pid,false)||!quiet())return false;
+   return digest(readFixed(home+'/INSTALL.json'))===binding.installManifestSha256;
+  }catch{return false;}
+ }
+ return Object.freeze({verifyApprovedSource,verifyCurrentHost});
 }
