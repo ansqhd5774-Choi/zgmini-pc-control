@@ -37,3 +37,21 @@ export function createMaintenanceDeliveryReader({readProtectedGeneration,loadVer
   }catch{return null;}
  };
 }
+
+// Controller-only projection of the reviewed normalizer generation.
+// No Maintenance agent or its executable dependencies are imported.
+export function loadVerifiedControllerNormalizer({files}={}){
+ const bytes=files?.['tools/maintenance-agent.mjs'];
+ if(!Buffer.isBuffer(bytes)||createHash('sha1').update('blob '+bytes.length).update(Buffer.from([0])).update(bytes).digest('hex')!=='fc3c968e86cdd2accdac1e4ec10ce429c2c277c5')return null;
+ const safe=x=>typeof x==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(x)?x:'UNSPECIFIED_FAILURE';
+ return (q,f,code)=>{
+  if(q.operation!=='controller-update'||f.status!=='SUCCEEDED')return null;
+  return {schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId:q.requestId,targetControllerSha:q.targetControllerSha,
+   ...(/^[a-z0-9][a-z0-9-]{7,79}$/.test(f.effectSuccessorOf??'')&&Number.isSafeInteger(f.effectSuccessorIssueNumber)&&f.effectSuccessorIssueNumber>0&&hash(f.effectSuccessorEvidenceSha256)?{effectSuccessorOf:f.effectSuccessorOf,effectSuccessorIssueNumber:f.effectSuccessorIssueNumber,effectSuccessorEvidenceSha256:f.effectSuccessorEvidenceSha256}:{}),
+   status:'SUCCEEDED',code:safe(code??f.code??'UNKNOWN_OUTCOME'),lastPass:safe(f.lastPass??'NONE'),firstFail:safe(f.firstFail??'NONE'),
+   actualControllerSha:sha(f.actualControllerSha??f.actualInstalledSha)?(f.actualControllerSha??f.actualInstalledSha):null,recoverySha:sha(f.recoverySha)?f.recoverySha:null,
+   protectedStateUnchanged:typeof f.protectedStateUnchanged==='boolean'?f.protectedStateUnchanged:null,workflowEnabled:typeof f.workflowEnabled==='boolean'?f.workflowEnabled:null,
+   ...(f.originalFailureCode?{originalFailureCode:safe(f.originalFailureCode),rollbackFailureCode:f.rollbackFailureCode?safe(f.rollbackFailureCode):null}:{}),
+   ...(f.supervisorIdleWait&&Number.isSafeInteger(f.supervisorIdleWait.retryCount)&&f.supervisorIdleWait.retryCount>=0&&Number.isSafeInteger(f.supervisorIdleWait.elapsedMs)&&f.supervisorIdleWait.elapsedMs>=0&&typeof f.supervisorIdleWait.observedBusy==='boolean'?{supervisorIdleWait:{retryCount:f.supervisorIdleWait.retryCount,elapsedMs:f.supervisorIdleWait.elapsedMs,observedBusy:f.supervisorIdleWait.observedBusy}}:{})};
+ };
+}
