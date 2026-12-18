@@ -5,7 +5,7 @@ import {observeMonitorRuntime,collectMonitorScope} from '../tools/7057-monitor-r
 import {readMonitorInventory} from '../tools/7057-monitor-inventory.mjs';
 const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_CLINE_MONITOR_INVENTORY_V1',complete:true,keys:[]}));
 const expectedSha256=createHash('sha256').update(bytes).digest('hex');
-const good={required:['requests','runs'],readPage:async(name,cursor)=>({cursor,nextCursor:null,ids:name==='requests'?[]:['1'],total:name==='requests'?0:1,evidenceComplete:true,terminalVerified:true}),readInventory:async()=>({bytes,expectedSha256}),readCandidates:async()=>({complete:true,items:[]})};
+const good={required:['requests','runs'],readPage:async(name,cursor)=>({cursor,nextCursor:null,ids:name==='requests'?[]:['1'],total:name==='requests'?0:1,evidenceComplete:true,terminalVerified:true}),readInventory:async()=>ledgerInput(),verifyReceipt:()=>true,readRequestIdentity:async issueId=>({issueId,requestId:'request-'+issueId}),readCandidates:async()=>({complete:true,items:[]})};
 test('complete empty candidate set',async()=>assert.equal((await observeMonitorRuntime(good)).observation,'NO_UPDATE'));
 test('access failure',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async()=>{throw Error('denied')}})).reason,'COVERAGE_INCOMPLETE'));
 test('missing terminal evidence',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async()=>({cursor:null,nextCursor:null,ids:['1'],total:1,evidenceComplete:true})})).reason,'COVERAGE_INCOMPLETE'));
@@ -40,7 +40,7 @@ test('inventory uses fixed private path and pinned ref',async()=>{const {reader,
 test('inventory rejects missing trusted digest before fetch',async()=>{const {reader,calls}=mockReader({});await assert.rejects(reader.inventorySnapshot('b'.repeat(40)),/INVENTORY_DIGEST/);assert.equal(calls.length,0);});
 
 test('candidate cannot suppress unverified result by declaring newResult false',async()=>{
- const result=await observeMonitorRuntime({...good,readPage:async(n,cursor)=>({cursor,nextCursor:null,ids:['request-1'],total:1,evidenceComplete:true,terminalVerified:true}),readCandidates:async()=>({complete:true,items:[{expectedExecution:{requestId:'request-1'},newResult:false,executionStatus:'PASS'}]})});
+ const result=await observeMonitorRuntime({...good,readPage:async(n,cursor)=>({cursor,nextCursor:null,ids:['1'],total:1,evidenceComplete:true,terminalVerified:true}),readCandidates:async()=>({complete:true,items:[{expectedExecution:{requestId:'request-1'},newResult:false,executionStatus:'PASS'}]})});
  assert.equal(result.observation,'INCOMPLETE');
  assert.equal(result.candidates.length,1);
  assert.equal(result.candidates[0].observation,'INCOMPLETE');
@@ -124,3 +124,7 @@ test('fixture competing processes reject stale CAS under exclusive lock',async()
   assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'),plan.sha256);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('runtime rejects V1 even with verifier',async()=>assert.equal((await observeMonitorRuntime({...good,readInventory:async()=>({bytes,expectedSha256})})).reason,'DEDUP_STATE_UNAVAILABLE'));
+test('runtime rejects missing receipt verifier',async()=>assert.equal((await observeMonitorRuntime({...good,verifyReceipt:undefined})).reason,'DEDUP_STATE_UNAVAILABLE'));
+test('runtime rejects mismatched issue mapping',async()=>assert.equal((await observeMonitorRuntime({...good,readPage:async(n,cursor)=>({cursor,nextCursor:null,ids:['8048'],total:1,evidenceComplete:true,terminalVerified:true}),readRequestIdentity:async()=>({issueId:'8049',requestId:'request-1'})})).reason,'REQUEST_IDENTITY_UNVERIFIED'));
