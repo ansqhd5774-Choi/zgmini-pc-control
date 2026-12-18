@@ -18,3 +18,24 @@ test('unverified install skipped',async()=>{const {calls,collector}=fixture();co
 test('failed compare unknown',async()=>{const {collector}=fixture({fail:true});assert.equal((await collector.collect({installations:[installation]})).results.Controller.lineage,'UNKNOWN');});
 test('wrong head unknown',async()=>{const {collector}=fixture({head:a});assert.equal((await collector.collect({installations:[installation]})).results.Controller.lineage,'UNKNOWN');});
 test('file cap not treated as complete',async()=>{const {collector}=fixture({files:Array.from({length:300},(_,i)=>({filename:String(i)}))});const x=await collector.collect({installations:[installation]});assert.equal(x.results.Controller.pendingCommits,1);assert.equal(x.results.Controller.changedFiles,null);});
+
+function largeFixture({duplicate=false,missingNext=false,drift=false,treeTruncated=false,treeFallback=false}={}){
+ const calls=[],commits=Array.from({length:101},(_,i)=>({sha:(i+1).toString(16).padStart(40,'0')}));commits[100]={sha:b};
+ const treeA='c'.repeat(40),treeB='d'.repeat(40);
+ const fetchImpl=async(url,opts)=>{
+  calls.push(url);const u=new URL(url),p=u.pathname,page=Number(u.searchParams.get('page'));
+  const json=(data,headers={})=>new Response(JSON.stringify(data),{headers});
+  if(p.endsWith('/git/ref/heads/main'))return json({ref:'refs/heads/main',object:{type:'commit',sha:b}});
+  if(p.includes('/compare/'))return json({base_commit:{sha:a},merge_base_commit:{sha:a},status:'ahead',ahead_by:101,behind_by:0,total_commits:page===2&&drift?102:101,commits:page===1?commits.slice(0,100):[duplicate?commits[0]:commits[100]],files:page===1?(treeFallback?Array.from({length:300},(_,i)=>({filename:String(i)})):[{filename:'x'}]):undefined},page===1&&!missingNext?{link:'<https://api.github.com/example?page=2>; rel="next"'}:{});
+  if(p.includes('/git/commits/')){const rev=p.split('/').at(-1);return json({sha:rev,tree:{sha:rev===a?treeA:treeB}});}
+  if(p.includes('/git/trees/')){const rev=p.split('/').at(-1);return json({sha:rev,truncated:treeTruncated,tree:Array.from({length:301},(_,i)=>({path:'file'+i,type:'blob',mode:'100644',sha:rev===treeA?a:b}))});}
+  return json({id:1,full_name:repo,private:false});
+ };
+ return {calls,collector:create({token:'fixture',repositories:[{name:repo,private:false,publishComparison:true}],fetchImpl})};
+}
+test('101 commits complete across two pages',async()=>{const {collector,calls}=largeFixture();const x=await collector.collect({installations:[installation]});assert.equal(x.results.Controller.pendingCommits,101);assert.equal(calls.filter(c=>c.includes('/compare/')).length,2);});
+test('duplicate across pages rejected',async()=>{const {collector}=largeFixture({duplicate:true});assert.equal((await collector.collect({installations:[installation]})).results.Controller.lineage,'UNKNOWN');});
+test('missing next rejected',async()=>{const {collector}=largeFixture({missingNext:true});assert.equal((await collector.collect({installations:[installation]})).results.Controller.lineage,'UNKNOWN');});
+test('page metadata drift rejected',async()=>{const {collector}=largeFixture({drift:true});assert.equal((await collector.collect({installations:[installation]})).results.Controller.lineage,'UNKNOWN');});
+test('complete trees recover 301 changed paths',async()=>{const {collector}=largeFixture({treeFallback:true});assert.equal((await collector.collect({installations:[installation]})).results.Controller.changedFiles.length,301);});
+test('truncated trees retain count but no file list',async()=>{const {collector}=largeFixture({treeFallback:true,treeTruncated:true});const x=await collector.collect({installations:[installation]});assert.equal(x.results.Controller.pendingCommits,101);assert.equal(x.results.Controller.changedFiles,null);});
