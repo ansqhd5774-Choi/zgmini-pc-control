@@ -140,9 +140,17 @@ export function verifySharedOpsAuthBeforeImport(installed,io=fs){
 }
 // Load only from the installed owner process and a stable pinned generation.
 // Conservative read-only DACL inspection. No ACL mutation or access grants.
-export function readSharedOpsAuthAcl({run=execFileSync}={}){
+export function readSharedOpsAuthAcl({run=execFileSync,additionalPaths=[]}={}){
  try{
   const paths=['E:/','E:/ZGmini','E:/ZGmini/automation',control,control+'/tools',home,home+'/receiver',home+'/receiver/owner.json',home+'/INSTALL.json',home+'/runner-watchdog.mjs',...sharedOpsAuthFiles.map(p=>control+'/'+p),control+'/watchdog-b',control+'/watchdog-b/guardian-rotate.vbs',home+'/STATUS.json'];
+  if(!Array.isArray(additionalPaths)||additionalPaths.length>110)return null;
+  for(const file of additionalPaths){
+   const normalized=file.replaceAll('\\','/');
+   if(!/^[a-zA-Z0-9_./:-]+$/.test(normalized)||!([control,maintenance].some(root=>normalized.startsWith(root+'/')))||normalized.split('/').some(x=>x==='..'||x==='.'))return null;
+   for(let q=normalized;q!=='E:/';q=path.win32.dirname(q).replaceAll('\\','/')){
+    if(!paths.includes(q))paths.push(q);
+   }
+  }
   const script=String.raw`$ErrorActionPreference='Stop'
 $trusted=@('S-1-5-18','S-1-5-32-544',[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
 $paths=@(`+paths.map(p=>"'"+p+"'").join(',')+String.raw`)
@@ -237,6 +245,26 @@ export async function loadProtectedSharedOpsAuth(){
 // Fixed-path Controller readback. ACL and source provenance must both be
 // established by the existing protected owner; local self-reported hashes alone
 // are not an authentication authority.
+// GitHub source bytes are independently verified; installation approval remains
+// bound to the authenticated Maintenance result and its protected ledger.
+export function verifyControllerGitHubSource(sourceSha,files,{run=execFileSync}={}){
+ try{
+  if(!/^[a-f0-9]{40}$/.test(sourceSha)||!files||Object.keys(files).length<5)return false;
+  const api=route=>JSON.parse(run(gh,['api','--method','GET','repos/'+repo+route],{encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:8388608}));
+  const identity=api('');if(identity.id!==1442936296||identity.owner?.id!==327938088||identity.full_name!==repo||identity.default_branch!=='main')return false;
+  const main=api('/git/ref/heads/main').object?.sha;
+  if(!/^[a-f0-9]{40}$/.test(main??''))return false;
+  if(main!==sourceSha){const c=api('/compare/'+sourceSha+'...'+main);if(c.status!=='ahead'||c.merge_base_commit?.sha!==sourceSha)return false;}
+  for(const [rel,expected] of Object.entries(files)){
+   if(!/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(rel)||!/^[a-f0-9]{64}$/.test(expected))return false;
+   const x=api('/contents/'+rel+'?ref='+sourceSha);
+   if(x.type!=='file'||x.path!==rel||x.encoding!=='base64'||typeof x.content!=='string'||!Number.isSafeInteger(x.size)||x.size<1||x.size>4194304)return false;
+   const raw=Buffer.from(x.content,'base64');
+   if(raw.length!==x.size||sha(raw)!==expected||createHash('sha1').update('blob '+raw.length).update(Buffer.from([0])).update(raw).digest('hex')!==x.sha)return false;
+  }
+  return api('/git/ref/heads/main').object?.sha===main;
+ }catch{return false;}
+}
 export function createControllerProtectedReadback({verifyProtectedPaths,verifyApprovedControllerSource}={}){
  if(typeof verifyProtectedPaths!=='function'||typeof verifyApprovedControllerSource!=='function')throw Error('CONTROLLER_PROVENANCE_REQUIRED');
  const fixed=(file)=>{
@@ -307,7 +335,7 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
   return {component:'WriterA',complete:true,observedAt:new Date().toISOString(),evidenceSha256:raw.evidenceSha256,entries:[{current:true,scope:'WATCHDOG_CAS_BUNDLE',recordSha256:q.receiptSha256,request:q}]};
  };
  const guard=async fn=>{if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');const result=await fn();if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');return result;};
- const controllerVerifier=options.controllerProvenance?auth.createControllerInstallationVerifier(createControllerProtectedReadback(options.controllerProvenance)):null;
+ const controllerVerifier=auth.createControllerInstallationVerifier(createControllerProtectedReadback({verifyProtectedPaths:paths=>readSharedOpsAuthAcl({additionalPaths:paths}),verifyApprovedControllerSource:verifyControllerGitHubSource}));
  const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
  return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
 }
