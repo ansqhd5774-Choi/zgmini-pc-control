@@ -1,7 +1,7 @@
 import {monitorCoverage} from './7057-monitor-coverage.mjs';
 import {evaluateMonitorCycle} from './7057-monitor-cycle.mjs';
 import {readVerifiedMonitorLedger} from './7057-monitor-ledger-plan.mjs';
-import {readMonitorInventory} from './7057-monitor-inventory.mjs';
+
 // Transport adapter must authenticate the repository, pin the snapshot, and supply
 // actual cursor/terminal/count evidence. This module never writes or sends alerts.
 export async function collectMonitorScope(name, readPage, maxPages=100) {
@@ -22,7 +22,7 @@ export async function collectMonitorScope(name, readPage, maxPages=100) {
  }catch{return result;}
  return result;
 }
-export async function observeMonitorRuntime({required,readPage,readInventory,readCandidates,maxPages,verifyReceipt}={}){
+export async function observeMonitorRuntime({required,readPage,readInventory,readCandidates,maxPages,verifyReceipt,readRequestIdentity}={}){
  const incomplete=reason=>({observation:'INCOMPLETE',reason,candidates:[]});
  if(!Array.isArray(required)||!required.includes('requests')||!required.length||new Set(required).size!==required.length||required.some(x=>typeof x!=='string'||!x))return incomplete('INVALID_SCOPE');
  const observed=await Promise.all(required.map(name=>collectMonitorScope(name,readPage,maxPages)));
@@ -30,11 +30,17 @@ export async function observeMonitorRuntime({required,readPage,readInventory,rea
  if(!coverage.coverageComplete)return {...incomplete('COVERAGE_INCOMPLETE'),coverage};
  try{
   const snapshot=await readInventory();
-  const inventory=typeof verifyReceipt==='function'?readVerifiedMonitorLedger({...snapshot,verifyReceipt}):readMonitorInventory(snapshot?.bytes,snapshot?.expectedSha256);
+  const inventory=readVerifiedMonitorLedger({...snapshot,verifyReceipt});
   if(!inventory.durableVerified)return incomplete('DEDUP_STATE_UNAVAILABLE');
   const batch=await readCandidates(observed);
   if(batch?.complete!==true||!Array.isArray(batch.items))return incomplete('CANDIDATES_INCOMPLETE');
-  const expectedIds=new Set(observed.find(x=>x.name==='requests').pages.flatMap(p=>p.ids));
+  const expectedIds=new Set();
+  for(const issueId of observed.find(x=>x.name==='requests').pages.flatMap(p=>p.ids)){
+   if(!/^[1-9][0-9]*$/.test(issueId)||typeof readRequestIdentity!=='function')return incomplete('REQUEST_IDENTITY_UNVERIFIED');
+   const identity=await readRequestIdentity(issueId);
+   if(identity?.issueId!==issueId||typeof identity.requestId!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(identity.requestId)||expectedIds.has(identity.requestId))return incomplete('REQUEST_IDENTITY_UNVERIFIED');
+   expectedIds.add(identity.requestId);
+  }
   const ids=new Set();
   const candidates=[];
   for(const item of batch.items){
