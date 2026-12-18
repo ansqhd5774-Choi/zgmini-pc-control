@@ -149,6 +149,23 @@ export function readTrustedIndependentCasTerminalReadonly({installed,request,iss
  }catch{return safe('BLOCKED','RECEIPT_PATH_UNVERIFIED');}
 }
 // Recover an existing open, authenticated CAS request only. No dispatch.
+// Existing authenticated inventory and receipt store only; no dispatch or writes.
+export function readWriterBundleLedgerCandidate({installed,run=execFileSync,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
+ try{
+  const inventory=readAuthenticatedIndependentCasRequests({run});
+  if(inventory.status!=='ADMITTED')return null;
+  const selected=selectIndependentCasIntents(inventory);
+  if(selected.rejected.length)return null;
+  const candidates=selected.admitted.filter(x=>x.request.operation==='writer-bundle-refresh-preimage-readonly');
+  if(candidates.length!==1)return null;
+  const {issueNumber,request}=candidates[0];
+  const issues=inventory.issues.filter(x=>x.number===issueNumber);
+  if(issues.length!==1)return null;
+  const result=readTrustedIndependentCasTerminalReadonly({installed,request,issueNumber,run,io,readAcl});
+  if(result.status!=='EXISTING'||result.receipt?.status!=='PASS'||result.receipt.code!=='WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED'||!/^[a-f0-9]{64}$/.test(result.receiptSha256??''))return null;
+  return {route:'INDEPENDENT_CAS_WRITER_A',operation:request.operation,issueNumber,requestId:request.requestId,receiptSha256:result.receiptSha256,requestBodySha256:createHash('sha256').update(issues[0].body,'utf8').digest('hex')};
+ }catch{return null;}
+}
 export function readAuthenticatedWriterBundleReceiptReadonly({installed,issueNumber,requestId,expectedReceiptSha256,expectedRequestBodySha256,run=execFileSync,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
  try{
   if(!Number.isSafeInteger(issueNumber)||issueNumber<1||
