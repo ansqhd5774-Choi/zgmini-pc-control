@@ -1,16 +1,10 @@
+import {createRepositoryReader} from './monitor-repository-reader.mjs';
 // Fixed-repository, GET-only GitHub transport. No retries or redirects.
 const CONTROL='ansqhd5774-Choi/zgmini-pc-control';
 const PRIVATE='ansqhd5774-Choi/zgmini-private-results';
 export function createMonitorGithubReader({token,fetchImpl=fetch}={}){
- if(typeof token!=='string'||!token.trim()||/[\r\n]/.test(token))throw Error('AUTH_REQUIRED');
- async function get(repo,path,params={}){
-  if(![CONTROL,PRIVATE].includes(repo))throw Error('REPOSITORY_DENIED');
-  const url=new URL(path==='@issue-search'&&repo===CONTROL?'https://api.github.com/search/issues':'https://api.github.com/repos/'+repo+'/'+path);
-  for(const [k,v] of Object.entries(params))url.searchParams.set(k,String(v));
-  const res=await fetchImpl(url.href,{method:'GET',redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},signal:AbortSignal.timeout(15000)});
-  if(!res.ok)throw Error('GITHUB_HTTP_'+res.status);
-  return {data:await res.json(),link:res.headers.get('link')};
- }
+ const reader=createRepositoryReader({token,fetchImpl,repositories:[{name:CONTROL,private:false,id:1442936296,issueSearch:true},{name:PRIVATE,private:true}]});
+ const {get}=reader;
  // Runs endpoint supplies total_count; issues endpoint does not, so do not
  // fabricate a total or claim complete issue coverage from this adapter.
  async function runPage(cursor){
@@ -31,24 +25,8 @@ export function createMonitorGithubReader({token,fetchImpl=fetch}={}){
  }
  return {
   runPage,
-  // Resolve each repository independently for each observation cycle.
-  async repositorySnapshot(){
-   const revisions={};
-   for(const repo of [CONTROL,PRIVATE]){
-    const identity=await this.repositoryIdentity(repo);
-    if(!Number.isSafeInteger(identity.id)||identity.id<1||(repo===CONTROL&&identity.id!==1442936296))throw Error('REPOSITORY_IDENTITY');
-    const {data}=await get(repo,'git/ref/heads/main');
-    if(data.ref!=='refs/heads/main'||data.object?.type!=='commit'||! /^[a-f0-9]{40}$/.test(data.object.sha??''))throw Error('SNAPSHOT_REF');
-    revisions[repo]=data.object.sha;
-   }
-   return Object.freeze(revisions);
-  },
-  async snapshotFile(snapshot,repo,path){
-   if(![CONTROL,PRIVATE].includes(repo)||!Object.hasOwn(snapshot??{},repo))throw Error('SNAPSHOT_REPOSITORY');
-   const revision=snapshot[repo];
-   const file=await this.file(repo,path,revision);
-   return {...file,revision};
-  },
+  repositorySnapshot:reader.repositorySnapshot,
+  snapshotFile:reader.snapshotFile,
   // Bounded indexed search; never claim global coverage or a consistent snapshot.
   async requestSearchPage(cursor,from,to){
    const validDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(x)&&Number.isFinite(Date.parse(x));
@@ -71,7 +49,7 @@ export function createMonitorGithubReader({token,fetchImpl=fetch}={}){
    const file=await this.file(PRIVATE,'monitor/7057/inventory.json',ref);
    return {bytes:file.bytes,expectedSha256};
   },
-  async repositoryIdentity(repo){const {data}=await get(repo,'');if(data.full_name!==repo||data.private!==(repo===PRIVATE))throw Error('REPOSITORY_IDENTITY');return {id:data.id,fullName:data.full_name,private:data.private};},
+  repositoryIdentity:reader.repositoryIdentity,
   async issue(number){if(!Number.isSafeInteger(number)||number<1)throw Error('ISSUE_ID');return (await get(CONTROL,'issues/'+number)).data;},
   async requestIdentity(issueId){
    if(typeof issueId!=='string'||!/^[1-9][0-9]*$/.test(issueId)||!Number.isSafeInteger(Number(issueId)))throw Error('ISSUE_ID');
@@ -82,13 +60,6 @@ export function createMonitorGithubReader({token,fetchImpl=fetch}={}){
    return {issueId,requestId:body.requestId,sourceSha:body.sourceSha,operation:body.operation};
   },
   async run(id){if(!Number.isSafeInteger(id)||id<1)throw Error('RUN_ID');return (await get(CONTROL,'actions/runs/'+id)).data;},
-  async file(repo,path,ref){
-   if(typeof path!=='string'||!path.split('/').every(x=>/^[a-zA-Z0-9_.-]+$/.test(x)&&x!=='.'&&x!=='..')||! /^[a-f0-9]{40}$/.test(ref??''))throw Error('FILE_IDENTITY');
-   const {data}=await get(repo,'contents/'+path,{ref});
-   if(data.type!=='file'||data.path!==path||data.encoding!=='base64'||typeof data.content!=='string'||! /^[a-f0-9]{40}$/.test(data.sha??''))throw Error('FILE_RESPONSE');
-   const encoded=data.content.replace(/\s/g,'');const bytes=Buffer.from(encoded,'base64');
-   if(bytes.toString('base64')!==encoded||bytes.length!==data.size||bytes.length>1048576)throw Error('FILE_BYTES');
-   return {bytes,blobSha:data.sha};
-  }
+  file:reader.file
  };
 }
