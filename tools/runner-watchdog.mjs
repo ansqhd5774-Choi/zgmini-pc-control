@@ -234,6 +234,51 @@ export async function loadProtectedSharedOpsAuth(){
   return module;
  }catch{sharedAuthPoisoned=true;return null;}
 }
+// Fixed-path Controller readback. ACL and source provenance must both be
+// established by the existing protected owner; local self-reported hashes alone
+// are not an authentication authority.
+export function createControllerProtectedReadback({verifyProtectedPaths,verifyApprovedControllerSource}={}){
+ if(typeof verifyProtectedPaths!=='function'||typeof verifyApprovedControllerSource!=='function')throw Error('CONTROLLER_PROVENANCE_REQUIRED');
+ const fixed=(file)=>{
+  if(!directWindowsDirectoryChain(path.dirname(file),fs))throw Error('CONTROLLER_PATH');
+  const a=fs.lstatSync(file);
+  if(!a.isFile()||a.isSymbolicLink()||a.nlink!==1||a.size<1||a.size>4194304)throw Error('CONTROLLER_FILE');
+  const raw=fs.readFileSync(file),z=fs.lstatSync(file);
+  if(!directWindowsDirectoryChain(path.dirname(file),fs)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||raw.length!==a.size||['dev','ino','size','mtimeMs','ctimeMs'].some(k=>a[k]!==z[k]))throw Error('CONTROLLER_DRIFT');
+  return raw;
+ };
+ const guard=async(paths,fn)=>{
+  if(!await loadProtectedSharedOpsAuth())return null;
+  const acl=await verifyProtectedPaths(paths);
+  if(!/^[a-f0-9]{64}$/.test(acl??''))return null;
+  const value=await fn();
+  return await verifyProtectedPaths(paths)===acl&&await loadProtectedSharedOpsAuth()?value:null;
+ };
+ return Object.freeze({
+  async readAuthenticatedMaintenanceLedger(id){
+   try{
+    if(!/^(?:pc-update-)?[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id))return null;
+    const file=path.join(maintenance,'ledger',id+'.json');
+    return await guard([file],()=>{const raw=fixed(file),v=JSON.parse(raw);return v.requestId===id&&fixed(file).equals(raw)?{...v,evidenceSha256:sha(raw)}:null;});
+   }catch{return null;}
+  },
+  async readAuthenticatedControllerHost(){
+   try{
+    const files=['host.json','SUPERVISOR_STATUS.json','leases/supervisor/owner.json'].map(p=>path.join(control,p));
+    const initial=fixed(files[0]),h=JSON.parse(initial),entries=Object.entries(h.controllerFiles??{});
+    if(!/^[a-f0-9]{40}$/.test(h.controllerSourceSha??'')||entries.length<5||entries.length>100||entries.some(([p,v])=>!/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(p)||!/^[a-f0-9]{64}$/.test(v)))return null;
+    const paths=[...files,...entries.map(([p])=>path.join(control,p))];
+    return await guard(paths,async()=>{
+     const raw=files.map(fixed),status=JSON.parse(raw[1]),owner=JSON.parse(raw[2]);
+     if(!raw[0].equals(initial)||!owner.nonce||owner.pid!==status.pid||alive(owner.pid)!==true||status.sourceSha!==h.controllerSourceSha||status.mode!=='LISTENING'||status.children?.length!==6||new Set(status.children.map(c=>c.pid)).size!==6||!Array.from({length:6},(_,i)=>i+1).every(seat=>status.children.filter(c=>c.seat===seat&&c.alive===true&&alive(c.pid)===true).length===1))return null;
+     if(!entries.every(([p,v])=>sha(fixed(path.join(control,p)))===v)||await verifyApprovedControllerSource(h.controllerSourceSha,Object.fromEntries(entries))!==true)return null;
+     const age=Date.now()-Date.parse(status.at);if(!Number.isFinite(age)||age<0||age>=45000||!files.every((p,i)=>fixed(p).equals(raw[i]))||!entries.every(([p,v])=>sha(fixed(path.join(control,p)))===v))return null;
+     return {repository:repo,actualControllerSha:h.controllerSourceSha,supervisorIdentityVerified:true,supervisorFresh:true,supervisorChildrenVerified:true,controllerFilesVerified:true,observedAt:new Date().toISOString(),evidenceSha256:sha(Buffer.concat(raw))};
+    });
+   }catch{return null;}
+  }
+ });
+}
 // Owner-local entry; no polling or publication is enabled by this factory.
 export async function createProtectedWatchdogInstallationCollector(options={}){
  const auth=await loadProtectedSharedOpsAuth();
