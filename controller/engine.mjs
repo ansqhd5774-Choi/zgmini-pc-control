@@ -59,6 +59,10 @@ export function gmailWorkerEnvironment(operation,base,source){
  }
  return env;
 }
+export function projectGmailCallAccounting(result){
+ const bounded=(value,max)=>Number.isSafeInteger(value)&&value>=0&&value<=max?value:null;
+ return {providerCalls:bounded(result?.providerCalls,2),githubCliAttempts:bounded(result?.githubCliAttempts,4)};
+}
 export function gmailTerminationUncertain(operation,childResult,result){
  return operation==='gmail-profile-readonly'&&(
  childResult.timedOut||childResult.terminationUnknown||
@@ -167,7 +171,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     report.providerCalls=null;
     report.modelInferenceCalls=null;
    }
-   if(request.operation==='gmail-profile-readonly')report.providerCalls=null;
+   if(request.operation==='gmail-profile-readonly')Object.assign(report,projectGmailCallAccounting(null));
    preflightOperation='WORKER_START_CLAIM';writeJson(ledger,{payloadSha,report:{...report,status:'STATE_UNKNOWN',code:'WORKER_START_OUTCOME_UNVERIFIED',phase:'WORKER_START',failureOperation:'WORKER_START',nextAction:'RECONCILE_WORKER_START_BEFORE_RETRY'}});
    preflightOperation='WORKER_EXECUTION';const childResult=await new Promise(resolve=>{
    const env=gmailWorkerEnvironment(request.operation,{SystemRoot:process.env.SystemRoot,ComSpec:process.env.ComSpec,PATH:path.dirname(process.execPath),TEMP:workspace,TMP:workspace},process.env);
@@ -263,7 +267,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     report.modelInferenceCalls=Number.isSafeInteger(result.modelInferenceCalls)
      ?result.modelInferenceCalls:null;
    }if(request.operation==='gmail-profile-readonly'){
-    report.providerCalls=Number.isSafeInteger(result.providerCalls)?result.providerCalls:null;
+    Object.assign(report,projectGmailCallAccounting(result));
    }report.lastPass=result.status==='PASS'?'ALLOWLISTED_OPERATION_COMPLETED':report.lastPass;report.firstFail=result.status==='PASS'?null:'ALLOWLISTED_OPERATION';}
   else{report.status='FAIL';report.code='WORKER_RESULT_MISSING';report.firstFail='RESULT_FILE';}
 
