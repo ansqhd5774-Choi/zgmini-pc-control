@@ -5,7 +5,6 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {activationReady} from './shared-ops-watchdog-health.mjs';
 import {createApprovedSourceVerifier} from './shared-ops-approved-source.mjs';
-import {sharedOpsAuthFilesV2} from './shared-ops-install-approval.mjs';
 const repository='ansqhd5774-Choi/zgmini-pc-control',home='E:/ZGmini/automation/pc-watchdog';
 const gh='C:/Program Files/GitHub CLI/gh.exe';
 const hex=(v,n)=>typeof v==='string'&&v.length===n&&/^[a-f0-9]+$/.test(v);
@@ -21,7 +20,7 @@ function quiet(){return [home+'/PAUSE',home+'/GUARDIAN_STOP.txt',home+'/recovery
 export function createProtectedApprovedSourceVerifier({validateInstallApproval,independentCasFiles,readProtectedAcl}={}){
  if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)throw Error('PROTECTED_HOST_REQUIRED');
  if(typeof readProtectedAcl!=='function')throw Error('ATTEST_ACL_REQUIRED');
- const allowed=new Set([...independentCasFiles,'tools/runner-watchdog.mjs','watchdog-b/guardian-rotate.vbs',...sharedOpsAuthFilesV2]);
+ const allowed=new Set([...independentCasFiles,'tools/runner-watchdog.mjs','watchdog-b/guardian-rotate.vbs']);
  async function readAuthenticatedGeneration(binding){
   if(binding.repository!==repository||!quiet())return null;
   const installBytes=readFixed(home+'/INSTALL.json');if(digest(installBytes)!==binding.installManifestSha256)return null;

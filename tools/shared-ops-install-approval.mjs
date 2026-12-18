@@ -21,7 +21,7 @@ return function validateInstallApproval(a){
   need(t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>/^[a-f0-9]{64}$/.test(t[k]??'')),'INSTALL_TASK_PREIMAGE_INVALID');
  }
  const expected=installSourceFiles;
- need(a.files&&typeof a.files==='object'&&!Array.isArray(a.files)&&Object.keys(a.files).length===expected.length&&expected.every(p=>Object.hasOwn(a.files,p)&&typeof a.files[p]==='string'&&a.files[p].length===64&&/^[a-f0-9]+$/.test(a.files[p])),'INSTALL_FILE_SET_INVALID');
+ need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
  if(Object.hasOwn(a,'independentControllerPolicy')){
   need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
   need(validIndependentRuntimeManifestPins(a.externalRuntimeManifestPins),'INSTALL_EXTERNAL_RUNTIME_PINS_INVALID');
@@ -56,43 +56,16 @@ export const currentWriterCasFiles=Object.freeze([
 ]);
 
 export const sharedOpsAuthFiles=Object.freeze(['tools/shared-ops-watchdog-health.mjs','tools/shared-ops-install-approval.mjs','tools/shared-ops-approved-source.mjs','tools/shared-ops-approved-source-readers.mjs','tools/shared-ops-ledger-backed-installation-collector.mjs','tools/shared-ops-official-result-reader.mjs','tools/shared-ops-writer-a-bundle-verifier.mjs','tools/shared-ops-installation-ledger-selector.mjs','tools/shared-ops-installation-result-provider.mjs','tools/shared-ops-retained-result-reader.mjs','tools/shared-ops-independent-receipt-reader.mjs','tools/shared-ops-operation-evidence-reader.mjs','tools/shared-ops-maintenance-result-reader.mjs','tools/shared-ops-general-paged-result-reader.mjs','tools/shared-ops-maintenance-comment-reader.mjs','tools/shared-ops-installation-collector.mjs','tools/monitor-repository-reader.mjs','tools/shared-ops-maintenance-origin.mjs','tools/shared-ops-maintenance-delivery.mjs']);
-export function createInstallApprovalContract({need,independentControllerEnabled,independentCasFiles,validIndependentRuntimeManifestPins,enableSharedAuthV2=false}){
+export function createInstallApprovalContract({need,independentControllerEnabled,independentCasFiles,validIndependentRuntimeManifestPins}){
  const legacyInstallSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','tools/independent-cas-remote-refresh-contract.mjs','watchdog-b/guardian-rotate.vbs',
  'tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs',
  'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml']);
 const installSourceFiles=Object.freeze([...legacyInstallSourceFiles,...sharedOpsAuthFiles]);
 
 
- const installSourceFilesV2=Object.freeze([...legacyInstallSourceFiles,...sharedOpsAuthFilesV2]);
  const validateInstallApproval=a=>{
- const version=a?.sharedOpsAuthSchema;
- const hasV2=sharedOpsAuthFilesV2.slice(sharedOpsAuthFiles.length).some(p=>Object.hasOwn(a?.files??{},p));
- const hasV1=sharedOpsAuthFiles.some(p=>Object.hasOwn(a?.files??{},p));
- need(version===undefined||version==='ZGMINI_SHARED_OPS_AUTH_V1'||version==='ZGMINI_SHARED_OPS_AUTH_V2','INSTALL_SHARED_AUTH_SCHEMA_INVALID');
- const v2=version==='ZGMINI_SHARED_OPS_AUTH_V2';
- need(!hasV2||v2,'INSTALL_SHARED_AUTH_SCHEMA_REQUIRED');
- if(v2)need(enableSharedAuthV2===true&&a.mode==='REFRESH_19_TO_19_CAS','INSTALL_SHARED_AUTH_V2_DISABLED_OR_MODE_INVALID');
- const expected=v2?installSourceFilesV2:hasV1||version==='ZGMINI_SHARED_OPS_AUTH_V1'?installSourceFiles:legacyInstallSourceFiles;
+ const expected=sharedOpsAuthFiles.some(p=>Object.hasOwn(a?.files??{},p))?installSourceFiles:legacyInstallSourceFiles;
  return createInstallApprovalValidator({need,independentControllerEnabled,independentCasFiles,priorWriterCasFiles,currentWriterCasFiles,legacyIndependentCasFiles,installSourceFiles:expected,validIndependentRuntimeManifestPins})(a);
  };
- return Object.freeze({validateInstallApproval,installSourceFiles,legacyInstallSourceFiles,installSourceFilesV2});
-}
-
- // Versioned contract only: live installer and loader remain V1 until wired together.
-export const sharedOpsAuthFilesV2=Object.freeze([...sharedOpsAuthFiles,
- 'tools/shared-ops-startup-protection.mjs','tools/shared-ops-native-source.mjs',
- 'tools/shared-ops-startup-windows.mjs','tools/shared-ops-startup-native.ps1']);
-export function sharedAuthManifestPaths(manifest){
- const paths=manifest?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'?sharedOpsAuthFiles:manifest?.schema==='ZGMINI_SHARED_OPS_AUTH_V2'?sharedOpsAuthFilesV2:null;
- if(!paths||Object.keys(manifest).length!==2||!Array.isArray(manifest.files)||manifest.files.length!==paths.length)return null;
- return paths.every((p,i)=>{const e=manifest.files[i];return e&&typeof e==='object'&&!Array.isArray(e)&&Object.keys(e).length===2&&Object.hasOwn(e,'path')&&Object.hasOwn(e,'sha256')&&e.path===p&&typeof e.sha256==='string'&&e.sha256.length===64&&/^[a-f0-9]+$/.test(e.sha256);})?paths:null;
-}
-export function planSharedAuthV2Transition({prior,priorDigest,target,targetDigest,readDigest,hash}={}){
- try{
-  const before=sharedAuthManifestPaths(prior),after=sharedAuthManifestPaths(target);
-  if(!before||after!==sharedOpsAuthFilesV2||typeof hash!=='function'||typeof readDigest!=='function'||hash(JSON.stringify(prior))!==priorDigest||hash(JSON.stringify(target))!==targetDigest)return null;
-  const existing=new Map(prior.files.map(e=>[e.path,e.sha256]));
-  for(const p of after)if(readDigest(p)!==(existing.get(p)??null))return null;
-  return Object.freeze({replace:Object.freeze([...before]),create:Object.freeze(after.filter(p=>!existing.has(p))),restore:Object.freeze([...before]),remove:Object.freeze(after.filter(p=>!existing.has(p)))});
- }catch{return null;}
+ return Object.freeze({validateInstallApproval,installSourceFiles,legacyInstallSourceFiles});
 }
