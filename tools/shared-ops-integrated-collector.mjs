@@ -1,12 +1,14 @@
+import {createOfficialInstallationEvidenceCollector} from './shared-ops-official-results.mjs';
 import {buildSnapshot} from './shared-ops-snapshot.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const iso=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;
 const components=['Controller','WriterA','WriterB','Core'];
 const repoName=x=>typeof x==='string'&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(x);
 // Trusted existing collectors only; no new operational authorization.
-export function createIntegratedSnapshotCollector({reader,publicRepositories,installation,comparison,operating,resources,installationEvidence}={}){
+export function createIntegratedSnapshotCollector({reader,publicRepositories,installation,comparison,operating,resources,installationEvidence,readLatestInstallationResult}={}){
  if(typeof reader?.repositorySnapshot!=='function'||!Array.isArray(publicRepositories)||!publicRepositories.length||!publicRepositories.every(repoName))throw Error('INTEGRATION_POLICY');
  const allowed=new Set(publicRepositories);
+ const evidenceCollector=installationEvidence??(typeof readLatestInstallationResult==='function'?createOfficialInstallationEvidenceCollector({readLatestInstallationResult}):null);
  return Object.freeze({async collect({now,maxAgeMs,previous=null}={}){
   if(!iso(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)throw Error('INVALID_CLOCK');
   const observations={};
@@ -21,7 +23,7 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
    safe(()=>installation.collect({now,maxAgeMs})),
    safe(()=>operating.collect({now,maxAgeMs})),
    complete?safe(()=>resources.collect({snapshot,now,maxAgeMs})):null,
-   safe(()=>installationEvidence.collect({now,maxAgeMs}))
+   safe(()=>evidenceCollector?.collect({now,maxAgeMs}))
   ]);
   merge(installed?.observations,5,9);merge(evidence,15,16);merge(states,17,25);merge(resource,26,31);
   if(complete&&Array.isArray(installed?.installations)){
