@@ -35,6 +35,8 @@ on:
       - 'tests/controller-cline-development-route.test.mjs'
       - 'tests/controller-cline-development-host.test.mjs'
       - 'controller/gmail-controller-read-operation.mjs'
+      - 'controller/gmail-runtime-manifest.mjs'
+      - 'tests/gmail-runtime-integrity.test.mjs'
       - 'controller/gmail-installed-profile.mjs'
       - 'tests/gmail-controller-read-operation.test.mjs'
       - 'controller/gmail-read-adapter.mjs'
@@ -160,4 +162,4 @@ jobs:
         run: node --test tests/earnings-qfr-snapshot-readonly.test.mjs
 
       - name: Run Gmail read adapter source tests
-        run: node --test tests/gmail-read-adapter.test.mjs tests/gmail-controller-read-operation.test.mjs
+        run: node --test tests/gmail-read-adapter.test.mjs tests/gmail-controller-read-operation.test.mjs tests/gmail-runtime-integrity.test.mjs
