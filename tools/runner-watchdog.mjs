@@ -283,6 +283,27 @@ export function createControllerProtectedReadback({verifyProtectedPaths,verifyAp
   return await verifyProtectedPaths(paths)===acl&&await loadProtectedSharedOpsAuth()?value:null;
  };
  return Object.freeze({
+  async selectControllerRequestCandidate(){
+   try{
+    const dir=path.join(maintenance,'ledger'),requestDir=path.join(maintenance,'requests'),hostFile=path.join(control,'host.json');
+    return await guard([dir,requestDir,hostFile],async()=>{
+     const initial=fixed(hostFile),host=JSON.parse(initial),names=fs.readdirSync(dir).sort();
+     if(names.length>10000||!/^([a-f0-9]{40})$/.test(host.controllerSourceSha??''))return null;
+     const matches=[];
+     for(const name of names){
+      if(!/^(?:pc-update-)?[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.json$/.test(name))continue;
+      const file=path.join(dir,name),id=name.slice(0,-5);
+      const candidate=await guard([file],()=>{const raw=fixed(file),v=JSON.parse(raw);return v.requestId===id&&v.schema==='ZGMINI_PC_UPDATE_RESULT_V1'&&v.status==='PASS'&&v.phase==='PASS'&&v.actualInstalledSha===host.controllerSourceSha&&v.targetSha===host.controllerSourceSha&&v.postcheck?.status==='PASS'&&v.postcheck.actualExecutionSha===host.controllerSourceSha?{id,hash:sha(raw)}:null;});
+      if(candidate)matches.push(candidate);
+     }
+     if(matches.length!==1)return null;
+     const {id,hash}=matches[0],file=path.join(requestDir,sha(Buffer.from(id))+'.json');
+     const q=await guard([file],()=>{const raw=fixed(file),v=JSON.parse(raw);if(v.requestId!==id||!Number.isSafeInteger(v.issueNumber)||v.issueNumber<1||v.reportUploadStatus!=='VERIFIED'||!/^[a-f0-9]{64}$/.test(v.bodyDigest??'')||typeof v.fingerprint!=='string')return null;return {requestId:id,issueNumber:v.issueNumber,bodyDigest:v.bodyDigest,requestLedgerSha256:sha(raw),installationLedgerSha256:hash,installedSha:host.controllerSourceSha};});
+     if(!q||!fixed(hostFile).equals(initial)||JSON.stringify(fs.readdirSync(dir).sort())!==JSON.stringify(names))return null;
+     return q;
+    });
+   }catch{return null;}
+  },
   async readAuthenticatedMaintenanceLedger(id){
    try{
     if(!/^(?:pc-update-)?[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id))return null;
@@ -335,9 +356,20 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
   return {component:'WriterA',complete:true,observedAt:new Date().toISOString(),evidenceSha256:raw.evidenceSha256,entries:[{current:true,scope:'WATCHDOG_CAS_BUNDLE',recordSha256:q.receiptSha256,request:q}]};
  };
  const guard=async fn=>{if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');const result=await fn();if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');return result;};
- const controllerVerifier=auth.createControllerInstallationVerifier(createControllerProtectedReadback({verifyProtectedPaths:paths=>readSharedOpsAuthAcl({additionalPaths:paths}),verifyApprovedControllerSource:verifyControllerGitHubSource}));
+ const controllerReadback=createControllerProtectedReadback({verifyProtectedPaths:paths=>readSharedOpsAuthAcl({additionalPaths:paths}),verifyApprovedControllerSource:verifyControllerGitHubSource});
+ const controllerVerifier=auth.createControllerInstallationVerifier(controllerReadback);
+ const controllerLedger=async()=>{
+  const candidate=await controllerReadback.selectControllerRequestCandidate();
+  if(!candidate||typeof ledgerAuthority?.readLedger!=='function')return null;
+  const raw=await ledgerAuthority.readLedger('Controller');
+  const authenticated=await ledgerAuthority.authenticateLedger('Controller',raw);
+  const entries=authenticated?.entries?.filter(e=>e.current===true);
+  if(authenticated?.component!=='Controller'||authenticated.complete!==true||entries?.length!==1||entries[0].scope!=='CONTROLLER_INSTALLATION'||entries[0].request?.route!=='INDEPENDENT_B'||entries[0].request.issueNumber!==candidate.issueNumber)return null;
+  const again=await controllerReadback.selectControllerRequestCandidate();
+  return JSON.stringify(again)===JSON.stringify(candidate)?raw:null;
+ };
  const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...authorities,readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
- return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
+ return auth.createLedgerBackedInstallationCollector({officialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():c==='Controller'?controllerLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs});
 }
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 // Current installation bytes are not proof of a live process or an approved
