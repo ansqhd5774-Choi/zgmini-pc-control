@@ -1,0 +1,57 @@
+{
+  "schema": "ZGMINI_PUBLIC_READBACK_SPEC_V1",
+  "version": 1,
+  "target": "employment",
+  "fields": [
+    {
+      "id": "asOfDate",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "score",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "status",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "methodologyVersion",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "calculatedAt",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "trendLastDate",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "trendLastScore",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "trendLastKind",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "trendLastCalculatedAt",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "trend",
+      "operator": "ordered-series-digest",
+      "required": true
+    }
+  ]
+}
