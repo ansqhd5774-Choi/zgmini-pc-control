@@ -23,6 +23,16 @@ Native 판정이 불명확하면 Native 성공으로 승격하지 않는다. 기
 
 설치 후 Task XML, outer/inner/leaf VBS, Legacy source, archive-core/checks 및 V3/V4 백업 hash 보존과 공유 잠금 해제를 직접 확인했다. 이는 설치·보호 readback 증거이며 자연 실행 성공 증거와 구분한다. 회차별 실제 Task 종료 코드와 Archive/공개 결과의 최종 증거는 [#6876](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6876)에 남긴다.
 
+## V6 시작 시각 정밀도 보정
+
+19:20 자연 회차의 실제 Core는 exit0/COMPLETE였지만, WMI origin은 `19:20:06.000`, Native pin은 `19:20:06.474`로 기록됐다. 기존 WMI parser가 소수 초를 절삭하는데 Archive가 두 값을 동일 정밀도로 비교해 차단한 결함이다. 본체 후속은 정확한 Native PID/부모/밀리초 pin을 유지하고, WMI의 초 단위 표현만 같은 초의 표현으로 해석한다. 임의 오차 창을 허용하지 않는다.
+
+- 부모는 Core 자식 종료 시 기존 완료 파일 원본 SHA256을 기존 기능 요약에 고정한다. 소비자는 원본 바이트를 대조하므로 같은 초의 pin 변조나 완료 기록 재작성도 거부한다. 별도 실행 파일/GC/Provider/DB 효과는 추가하지 않는다.
+- 수정 entry SHA256은 `89579a7c24bfd95014eb1b30b1b1753561f3fada49c1ff6e16ed7e9b2b358aef`, V6 Archive는 `90657fa5331154d1a1e4574091e510ed2953f7fcd329ae9825d7e3167e061291`이다. 정확히 설치 V5에서 전환하는 별도 V6 schema/후보/효과를 사용하며 V3/V4/V5 승인을 수정하지 않는다.
+- Native 실패는 실제 고정 predicate 코드로 보존한다. 선택 pointer는 실패 경로 분류에만 사용하며 retirement를 승인하지 않는다. Legacy source guard 이하의 기존 바이트는 V5와 동일하다. 현재 소스 후보와 실제 설치·자연 실행 증거는 구분한다.
+
+사용자가 작업 반복 간격을 1시간으로 변경했다. 후속 설치는 실제 최신 Task XML을 읽어 이 설정을 보존하고 새 manifest에 결속해야 하며, 과거 30분 Task hash로 되돌리거나 이를 현재 preimage로 제출하지 않는다. 추가 자동 관측/자동 이슈 종료는 중지 상태를 유지한다.
+
 ## 역사 자료와 checked-history
 
 기존 V3 바이트·백업·Task XML/VBS·원자료·checked-history를 보존한다. Native 중복 대체는 새로운 checked-history 생산을 하지 않는 범위다. `checkedHistoryProduction=NOT_PRODUCED`를 명시하고 기존 `HISTORY_DIVERGENCE`를 catch-up/PASS로 바꾸지 않는다. 새 수집·backfill·자료 삭제·스키마 변경은 포함하지 않는다.

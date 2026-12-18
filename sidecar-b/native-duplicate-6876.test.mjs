@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
-import {NATIVE_DUPLICATE_SCHEMA,NATIVE_DUPLICATE_AFTER,NATIVE_DUPLICATE_ENTRY,NATIVE_STATUS_SCHEMA,NATIVE_STATUS_AFTER,NATIVE_STATUS_ENTRY,nativeSidecarEntrySha256,V3_AFTER,TARGET,sha256,validateManifest,verifyCandidateBytes,verifyObservation,applyOneFile} from './contract.mjs';
+import {NATIVE_DUPLICATE_SCHEMA,NATIVE_DUPLICATE_AFTER,NATIVE_DUPLICATE_ENTRY,NATIVE_STATUS_SCHEMA,NATIVE_STATUS_AFTER,NATIVE_STATUS_ENTRY,NATIVE_ORIGIN_SCHEMA,NATIVE_ORIGIN_AFTER,NATIVE_ORIGIN_ENTRY,nativeSidecarEntrySha256,V3_AFTER,TARGET,sha256,validateManifest,verifyCandidateBytes,verifyObservation,applyOneFile} from './contract.mjs';
 import {classifyProtectedSidecarSnapshot,projectSidecarBManifestPreimageReadonly} from './operating-probe.mjs';
 import {validateArchive6876OwnerRequest,archive6876Terminal,attestArchive6876Closure} from './public-native-duplicate-owner-b-6876.mjs';
 const bytes=fs.readFileSync(new URL('./approved/archive-run-native-aware-6876.mjs',import.meta.url));
@@ -11,10 +11,12 @@ const manifest=()=>({schema:NATIVE_DUPLICATE_SCHEMA,status:'APPROVED_B',requestI
 const observed=m=>({target:TARGET,regularFile:true,realPathMatches:true,beforeSha256:V3_AFTER,head:m.installedHead,configSource:m.installedConfigSource,taskDefinitionSha256:m.taskDefinitionSha256,wrapperSha256:m.wrapperSha256,active:false,leaseOwned:true,sharedInstallLockOwned:true,sourceApproved:true,nativeEntrySha256:NATIVE_DUPLICATE_ENTRY});
 const statusManifest=()=>({...manifest(),schema:NATIVE_STATUS_SCHEMA,beforeSha256:NATIVE_DUPLICATE_AFTER,afterSha256:NATIVE_STATUS_AFTER,approvedContentSha256:NATIVE_STATUS_AFTER});
 const statusBytes=fs.readFileSync(new URL('./approved/archive-run-native-aware-6876-v5.mjs',import.meta.url));
-test('actual operating probe factory reads the fixed entry for both Native schemas before classification',()=>{
+const originManifest=()=>({...manifest(),schema:NATIVE_ORIGIN_SCHEMA,beforeSha256:NATIVE_STATUS_AFTER,afterSha256:NATIVE_ORIGIN_AFTER,approvedContentSha256:NATIVE_ORIGIN_AFTER});
+const originBytes=fs.readFileSync(new URL('./approved/archive-run-native-aware-6876-v6.mjs',import.meta.url));
+test('actual operating probe factory reads the fixed entry for all reviewed Native schemas before classification',()=>{
  const source=fs.readFileSync(new URL('./operating-probe.mjs',import.meta.url),'utf8');
  const match=/export function createOperatingSidecarProbe\([\s\S]+?\n}/.exec(source);assert.ok(match);
- for(const m of [manifest(),statusManifest()]){
+ for(const m of [manifest(),statusManifest(),originManifest()]){
   const entry=nativeSidecarEntrySha256(m.schema),reads=[];
   const context={process:{platform:'win32'},need:(ok,code)=>assert.ok(ok,code),path,nativeSidecarEntrySha256,
    observedHead:()=>m.installedHead,configSource:()=>m.installedConfigSource,taskXML:()=>m.taskDefinitionSha256,
@@ -25,6 +27,30 @@ test('actual operating probe factory reads the fixed entry for both Native schem
   const out=factory({manifest:m,requestId:m.requestId,sourceApproved:true})();
   assert.equal(out.nativeEntrySha256,entry);assert.equal(out.beforeSha256,m.beforeSha256);
   assert.ok(reads.includes('E:\\ZGmini\\data\\pc-writer\\core-release-entry.mjs'));
+ }
+});
+test('V6 accepts only the exact V5 successor and keeps the entire historical Legacy branch byte-identical',()=>{
+ const m=originManifest();assert.equal(validateManifest(m),m);assert.deepEqual(verifyCandidateBytes(m,originBytes),originBytes);
+ assert.equal(sha256(originBytes),NATIVE_ORIGIN_AFTER);assert.equal(sha256(statusBytes),NATIVE_STATUS_AFTER);
+ const marker='  const cfg=approvedCheck();';
+ assert.equal(originBytes.toString().slice(originBytes.indexOf(marker)),statusBytes.toString().slice(statusBytes.indexOf(marker)));
+ for(const delta of [{beforeSha256:NATIVE_DUPLICATE_AFTER},{afterSha256:NATIVE_STATUS_AFTER},{allowDbChanges:true},{runCount:2}])assert.throws(()=>validateManifest({...m,...delta}));
+ assert.throws(()=>verifyCandidateBytes(m,statusBytes));
+ const s={head:m.installedHead,configSource:m.installedConfigSource,taskDefinitionSha256:m.taskDefinitionSha256,wrapperSha256:m.wrapperSha256,targetSha256:NATIVE_STATUS_AFTER,clean:true,sourceApproved:true,coreQuiet:true,sidecarActive:false,maintenanceBusy:false,lockOwner:m.requestId,nativeEntrySha256:NATIVE_ORIGIN_ENTRY};
+ assert.equal(projectSidecarBManifestPreimageReadonly(s).code,'CNN_B_V6_PREIMAGE_PINS_COLLECTED');
+ assert.equal(verifyObservation(m,classifyProtectedSidecarSnapshot(s,m,m.requestId)).nativeEntrySha256,NATIVE_ORIGIN_ENTRY);
+ assert.throws(()=>classifyProtectedSidecarSnapshot({...s,nativeEntrySha256:NATIVE_STATUS_ENTRY},m,m.requestId));
+});
+test('V6 exact CAS/readback and failure rollback use the existing one-shot transaction',async()=>{
+ const m=originManifest(),o={...observed(m),beforeSha256:m.beforeSha256,nativeEntrySha256:NATIVE_ORIGIN_ENTRY};
+ for(const fail of [false,true]){
+  let current=m.beforeSha256,claimed=0,restored=0;
+  const io={acquire:async()=>{},observe:async()=>o,claimOnce:async()=>claimed++,backup:async()=>{},
+   atomicReplace:async b=>{assert.deepEqual(b,originBytes);current=m.afterSha256;},readbackSha256:async()=>fail&&current===m.afterSha256?'e'.repeat(64):current,
+   restoreBackup:async h=>{current=h;restored++;},release:async()=>{}};
+  if(fail)await assert.rejects(applyOneFile(m,originBytes,io),{code:'SIDECAR_B_READBACK_STOP'});
+  else assert.equal((await applyOneFile(m,originBytes,io)).status,'APPLIED_SOURCE_ONLY');
+  assert.equal(claimed,1);assert.equal(restored,Number(fail));assert.equal(current,fail?m.beforeSha256:m.afterSha256);
  }
 });
 test('V5 is exactly V4 with the reviewed Native entry pin replaced; historical V4 remains valid',()=>{
@@ -71,15 +97,30 @@ test('V4 operating probe retains source, Task, wrapper, natural idle and shared 
  for(const delta of [{coreQuiet:false},{sidecarActive:true},{maintenanceBusy:true},{lockOwner:'other'},{clean:false},{nativeEntrySha256:'e'.repeat(64)}])assert.throws(()=>classifyProtectedSidecarSnapshot({...s,...delta},m,m.requestId));
  const r=projectSidecarBManifestPreimageReadonly({...s,targetSha256:V3_AFTER});assert.equal(r.code,'CNN_B_V4_PREIMAGE_PINS_COLLECTED');assert.equal(r.operationalWrites,0);
 });
-function isolatedRun(native,cfg={coreRelease:{}},failSource=false){
- const source=bytes.toString('utf8'),start=source.indexOf('export async function run('),end=source.indexOf('\nif(process.argv[1]',start);
+function isolatedRun(native,cfg={coreRelease:{}},failSource=false,candidate=bytes){
+ const source=candidate.toString('utf8'),start=source.indexOf('export async function run('),end=source.indexOf('\nif(process.argv[1]',start);
  assert.ok(start>0&&end>start);let dbOpened=0,checked=0,inspected=0;
- const context={Object,Date,Error,JSON,APPROVED:'c8ed53a3991212dd1778742cda8a86ac133e0796',out:'fixed-last-run.json',path:{dirname:()=>'.'},fs:{existsSync:()=>false},
+ const context={Object,Date,Error,JSON,APPROVED:'c8ed53a3991212dd1778742cda8a86ac133e0796',HOME:'fixed-home',out:'fixed-last-run.json',path,fs:{existsSync:()=>false},fileOrNull:()=>cfg,
   nativeArchiveDisposition6876:async()=>{inspected++;return native;},approvedCheck:()=>{checked++;if(failSource)throw Error('SOURCE_SHA_CHANGED');return cfg;},activeCycle:()=>false,
   DatabaseSync:class{constructor(){dbOpened++;throw Error('FIXTURE_NO_DB');}}};
  const run=vm.runInNewContext('('+source.slice(start,end).replace('export async function run','async function run')+')',context);
  return {run,counts:()=>({dbOpened,checked,inspected})};
 }
+test('V6 preserves the real Native failed predicate before the unrelated Legacy source check',async()=>{
+ const x=isolatedRun({status:'BLOCKED',code:'ARCHIVE_NATIVE_COMPLETION_NOT_VERIFIED'},{coreRelease:{}},true,originBytes);
+ const r=await x.run();assert.equal(r.status,'BLOCKED');assert.equal(r.reason,'ARCHIVE_NATIVE_COMPLETION_NOT_VERIFIED');
+ assert.deepEqual(x.counts(),{dbOpened:0,checked:0,inspected:1});
+ const privateError=await isolatedRun({status:'BLOCKED',code:'PRIVATE_VALUE'},{coreRelease:{}},true,originBytes).run();
+ assert.equal(privateError.reason,'ARCHIVE_NATIVE_INVOCATION_UNVERIFIED');
+});
+test('V6 selection alone cannot grant retirement; Legacy and dry-run still enforce their original source guard',async()=>{
+ for(const dryRun of [false,true]){
+  const x=isolatedRun({status:'BLOCKED',code:'ARCHIVE_CORE_RECEIPT_CHANGED'},dryRun?{coreRelease:{}}:{},true,originBytes);
+  const r=await x.run({dryRun});assert.equal(r.reason,'SOURCE_SHA_CHANGED');assert.equal(x.counts().dbOpened,0);
+ }
+ const x=isolatedRun({status:'RETIRED_NATIVE_DUPLICATE',checkedHistoryProduction:'NOT_PRODUCED'},{coreRelease:{}},true,originBytes);
+ assert.equal((await x.run()).status,'RETIRED_NATIVE_DUPLICATE');assert.equal(x.counts().checked,0);assert.equal(x.counts().dbOpened,0);
+});
 test('same-invocation Native success returns distinct retirement before old source guard and opens no DB',async()=>{
  const x=isolatedRun({status:'RETIRED_NATIVE_DUPLICATE',coreCycleId:'fixed-cycle',checkedHistoryProduction:'NOT_PRODUCED',historicalDataPreserved:true,databaseWrites:0,d1Writes:0});
  const result=await x.run();assert.equal(result.status,'RETIRED_NATIVE_DUPLICATE');assert.equal(result.publication,'VERIFIED_BY_NATIVE_CORE');
@@ -105,6 +146,11 @@ test('public Owner B requires actual owner/repository/Issue identity and exact c
 });
 test('Owner B accepts only the fixed V5 approval path in addition to historical V4',()=>{
  const c=requestContext(),r=JSON.parse(c.issue.body);r.manifestPath='approvals/sidecar-b/6876-native-status-20261218.json';c.issue.body=JSON.stringify(r);
+ assert.equal(validateArchive6876OwnerRequest(c).manifestPath,r.manifestPath);
+ r.manifestPath+='x';c.issue.body=JSON.stringify(r);assert.throws(()=>validateArchive6876OwnerRequest(c));
+});
+test('Owner B V6 approval uses its one fixed path and retains owner, source and request checks',()=>{
+ const c=requestContext(),r=JSON.parse(c.issue.body);r.manifestPath='approvals/sidecar-b/6876-native-origin-20261218.json';c.issue.body=JSON.stringify(r);
  assert.equal(validateArchive6876OwnerRequest(c).manifestPath,r.manifestPath);
  r.manifestPath+='x';c.issue.body=JSON.stringify(r);assert.throws(()=>validateArchive6876OwnerRequest(c));
 });

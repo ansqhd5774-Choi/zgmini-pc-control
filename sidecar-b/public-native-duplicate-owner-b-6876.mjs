@@ -14,6 +14,8 @@ const APPROVAL='approvals/sidecar-b/6876-native-duplicate-20261218.json';
 const CANDIDATE='sidecar-b/approved/archive-run-native-aware-6876.mjs';
 const STATUS_APPROVAL='approvals/sidecar-b/6876-native-status-20261218.json';
 const STATUS_CANDIDATE='sidecar-b/approved/archive-run-native-aware-6876-v5.mjs';
+const ORIGIN_APPROVAL='approvals/sidecar-b/6876-native-origin-20261218.json';
+const ORIGIN_CANDIDATE='sidecar-b/approved/archive-run-native-aware-6876-v6.mjs';
 const MAINT='E:/ZGmini/automation/pc-maintenance',ANCESTRY='tools/maintenance-ancestry.vbs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const sha40=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
@@ -37,7 +39,7 @@ export function validateArchive6876OwnerRequest({repository,identity,issue,head,
  let request;try{request=JSON.parse(issue.body);}catch{need(false,'ARCHIVE_6876_REQUEST_JSON_STOP');}
  need(exact(request,['schema','requestId','controlSha','manifestPath','manifestSha256'])&&request.schema==='ZGMINI_ARCHIVE_NATIVE_DUPLICATE_OWNER_B_V1'&&
   /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')&&
-  sha40(head)&&request.controlSha===head&&[APPROVAL,STATUS_APPROVAL].includes(request.manifestPath)&&/^[a-f0-9]{64}$/.test(request.manifestSha256??''),'ARCHIVE_6876_REQUEST_SCOPE_STOP');
+  sha40(head)&&request.controlSha===head&&[APPROVAL,STATUS_APPROVAL,ORIGIN_APPROVAL].includes(request.manifestPath)&&/^[a-f0-9]{64}$/.test(request.manifestSha256??''),'ARCHIVE_6876_REQUEST_SCOPE_STOP');
  return Object.freeze(request);
 }
 export function attestArchive6876Closure(head,{readLocal=rel=>fixed(path.join(ROOT,rel),ROOT),readPinned=rel=>git(['cat-file','blob',head+':'+rel])}={}){
@@ -82,16 +84,17 @@ export async function main(args=process.argv.slice(2)){
  need(git(['status','--porcelain=v1','--untracked-files=all']).toString('utf8').trim()==='','ARCHIVE_6876_DIRTY_CONTROL_STOP');
  attestArchive6876Closure(head);attestOperator();
  // No project module is evaluated before its full committed import closure.
- const {validateManifest,verifyCandidateBytes,applyOneFile,NATIVE_DUPLICATE_SCHEMA,NATIVE_STATUS_SCHEMA,nativeSidecarEntrySha256}=await import('./contract.mjs');
+ const {validateManifest,verifyCandidateBytes,applyOneFile,NATIVE_DUPLICATE_SCHEMA,NATIVE_STATUS_SCHEMA,NATIVE_ORIGIN_SCHEMA,nativeSidecarEntrySha256}=await import('./contract.mjs');
  const {createOperatingSidecarProbe,inspectSidecarBManifestPreimageReadonly}=await import('./operating-probe.mjs');
  const {createWindowsSidecarIO}=await import('./windows-file-adapter.mjs');
  const {awaitNaturalSidecarIdle}=await import('./natural-idle-window.mjs');
  const statusCorrection=request.manifestPath===STATUS_APPROVAL;
- const approval=statusCorrection?STATUS_APPROVAL:APPROVAL,candidatePath=statusCorrection?STATUS_CANDIDATE:CANDIDATE;
+ const originCorrection=request.manifestPath===ORIGIN_APPROVAL;
+ const approval=originCorrection?ORIGIN_APPROVAL:statusCorrection?STATUS_APPROVAL:APPROVAL,candidatePath=originCorrection?ORIGIN_CANDIDATE:statusCorrection?STATUS_CANDIDATE:CANDIDATE;
  const raw=fixed(path.join(ROOT,approval),ROOT,8192);
  need(raw.equals(git(['cat-file','blob',head+':'+approval]))&&hash(raw)===request.manifestSha256,'ARCHIVE_6876_MANIFEST_BYTES_STOP');
  const manifest=validateManifest(JSON.parse(raw));
- need(manifest.schema===(statusCorrection?NATIVE_STATUS_SCHEMA:NATIVE_DUPLICATE_SCHEMA)&&manifest.requestId===request.requestId,'ARCHIVE_6876_MANIFEST_SCOPE_STOP');
+ need(manifest.schema===(originCorrection?NATIVE_ORIGIN_SCHEMA:statusCorrection?NATIVE_STATUS_SCHEMA:NATIVE_DUPLICATE_SCHEMA)&&manifest.requestId===request.requestId,'ARCHIVE_6876_MANIFEST_SCOPE_STOP');
  const candidate=fixed(path.join(ROOT,candidatePath),ROOT);
  need(candidate.equals(git(['cat-file','blob',manifest.approvedSourceSha+':'+candidatePath])),'ARCHIVE_6876_CANDIDATE_SOURCE_STOP');
  const lineage=api('repos/'+REPO+'/compare/'+manifest.approvedSourceSha+'...main');
