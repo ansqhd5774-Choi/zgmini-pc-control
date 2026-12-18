@@ -110,3 +110,16 @@ test('atomic containment source fails closed and cleans native resources',async(
  assert.match(s,/for handle in \(pi.thread,pi.process,job\):\s+if handle:k.CloseHandle\(handle\)/);
  assert.match(s,/result\['activeProcesses'\]==0 and k.WaitForSingleObject\(pi.process,0\)==0/);
 });
+
+test('native ABI guard checks x64 sizes and critical offsets before binding',async()=>{
+ const {WINDOWS_JOB_SOURCE:s}=await import('../controller/windows-job-source.mjs');
+ for(const x of ['(C.c_void_p,8)','(Startup,104)','(StartupEx,112)','(Process,24)','(BasicLimit,64)','(ExtendedLimit,144)','(Accounting,48)',"(Startup,'flags',60)","(StartupEx,'attributes',104)","(Accounting,'active',40)"])assert.ok(s.includes(x),x);
+ assert.match(s,/raise OSError\('WINDOWS_ABI_MISMATCH'\)/);
+ assert.match(s,/verify_abi\(\)\s+k=bind\(\)/);
+});
+test('native attribute sizing and resume deadline fail closed',async()=>{
+ const {WINDOWS_JOB_SOURCE:s}=await import('../controller/windows-job-source.mjs');
+ assert.match(s,/C.set_last_error\(0\)/);
+ assert.match(s,/C.get_last_error\(\)!=122:\s+raise OSError\('JOB_ATTRIBUTE_SIZE_QUERY_FAILED'\)/);
+ assert.match(s,/if time.monotonic\(\)>=deadline: raise OSError\('JOB_DEADLINE_EXCEEDED'\)\s+if k.ResumeThread/);
+});
