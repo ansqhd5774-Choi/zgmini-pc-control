@@ -1,0 +1,215 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "ec0b38e4e1502da88cd134c66a2f2a36ee63fa21",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "3e0d041002e9b23fbd31c882cee3d32ed7d4014c",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "cfb66918d64bc9e5fd817eca2e8d7f83d8a5a1811cc1f29646f44ceada2b6d2c",
+  "protectedAfterSha256": "cfb66918d64bc9e5fd817eca2e8d7f83d8a5a1811cc1f29646f44ceada2b6d2c",
+  "startedAt": "2026-12-18T23:16:21.364Z",
+  "finishedAt": "2026-12-18T23:16:26.845Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-50408804040-1-seat-2",
+  "requestId": "pc-update-7057d019-8fe2-4aef-9cf8-ec0b38e4e150-postcheck",
+  "operation": "core-status",
+  "seat": 2,
+  "status": "PASS",
+  "code": "CORE_READONLY_DIAGNOSIS",
+  "result": {
+    "status": "PASS",
+    "code": "CORE_READONLY_DIAGNOSIS",
+    "core": {
+      "lockPresent": false,
+      "checkpoints": {
+        "local-cycle-last-run.json": {
+          "exists": true,
+          "modifiedAt": "2026-12-18T23:03:02.020Z",
+          "bytes": 4592,
+          "status": "COMPLETE"
+        },
+        "local-collection-last-run.json": {
+          "exists": true,
+          "modifiedAt": "2026-12-18T22:51:32.715Z",
+          "bytes": 5264,
+          "status": "COMPLETE",
+          "employmentR6": {
+            "status": "NOOP",
+            "code": null,
+            "groups": [],
+            "plannedGroups": [
+              {
+                "status": "RELEASE_ALREADY_STORED",
+                "due": false
+              },
+              {
+                "status": "RELEASE_ALREADY_STORED",
+                "due": false
+              },
+              {
+                "status": "RELEASE_ALREADY_STORED",
+                "due": false
+              },
+              {
+                "status": "RELEASE_ALREADY_STORED",
+                "due": false
+              },
+              {
+                "status": "WAITING_FOR_COLLECTION_WINDOW",
+                "due": false
+              },
+              {
+                "status": "RELEASE_ALREADY_STORED",
+                "due": false
+              }
+            ]
+          }
+        },
+        "local-writer-last-run.json": {
+          "exists": true,
+          "modifiedAt": "2026-12-18T23:02:32.689Z",
+          "bytes": 9602,
+          "status": "VERIFIED",
+          "employmentR6": {
+            "status": "UNCHANGED",
+            "failureCode": null,
+            "asOfDate": "2026-12-18",
+            "localResultHash": "2a8e38de32ddacbd54f86cab3a7c401d18edeead9430312fa37df24b410e7eb6",
+            "localResultStored": false,
+            "formulaHash": "sha256:04486846cd6063452d1c764116d3a31209f074d23a8764bf5b6ec8467095210e"
+          }
+        }
+      },
+      "taskXmlHashes": {},
+      "approvedSourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "nativeCore": {
+        "status": "STATE_UNKNOWN",
+        "code": "NATIVE_CORE_SELECTED_TASK_BINDING_CHANGED",
+        "operationalWrites": 0,
+        "providerCalls": 0,
+        "d1Writes": 0,
+        "sqliteOpened": false
+      },
+      "legacyApprovedSourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "selectedSourceSha": null,
+      "usBreadthR2": {
+        "status": "PASS",
+        "code": "US_R2_PRIVATE_RECEIPTS_INVENTORIED",
+        "source": "FIXED_PC_MARKETPARQUET_PAID_RECEIPTS",
+        "evidenceLevel": "FILE_METADATA_ONLY",
+        "stockDaily": {
+          "state": "INVENTORIED_FILE_METADATA_ONLY",
+          "firstDate": "2023-11-27",
+          "lastDate": "2026-12-17",
+          "latest251FirstDate": "2025-12-18",
+          "selectedRawFilesPresent": 251,
+          "fullHistoryVerified": false,
+          "sourceShaReadbackVerified": false,
+          "calendarContinuityVerified": false
+        },
+        "etfDaily": {
+          "state": "INVENTORIED_FILE_METADATA_ONLY",
+          "firstDate": "2023-11-30",
+          "lastDate": "2026-12-17",
+          "latest251FirstDate": "2025-12-18",
+          "selectedRawFilesPresent": 251,
+          "fullHistoryVerified": false,
+          "sourceShaReadbackVerified": false,
+          "calendarContinuityVerified": false
+        },
+        "privateOutput": {
+          "state": "PRIVATE_FILE_SHA_READBACK_VERIFIED",
+          "lastDate": "2026-12-17",
+          "historyComplete": true,
+          "fileSha256": "2e34615acaa9d2866d563050ff4c27ab78a720a382a8c01e2090272826217a38",
+          "sourceReceiptsReadbackVerified": false,
+          "publicD1Verified": false
+        },
+        "nasdaqLastRun": {
+          "state": "RECORDED_SOURCE_UNVERIFIED",
+          "at": "2026-12-18T22:50:40.171Z",
+          "sourceMatchesApproved": null,
+          "backfill": {
+            "status": "DATES_PRESENT_UNVERIFIED",
+            "code": null,
+            "requestedDates": null,
+            "remaining": null
+          },
+          "calculation": {
+            "status": "ETF_FG_EXISTING_DATE_PRESERVED",
+            "code": null,
+            "reason": null,
+            "missingDates": null,
+            "ready": null,
+            "points": null,
+            "d1Writes": 0
+          },
+          "livePublicationVerified": false
+        },
+        "dowLastRun": {
+          "state": "RECORDED_SOURCE_UNVERIFIED",
+          "at": "2026-12-18T22:50:41.056Z",
+          "sourceMatchesApproved": null,
+          "calculation": {
+            "status": "ETF_FG_EXISTING_DATE_PRESERVED",
+            "observationDate": "2026-12-17",
+            "missingDates": null,
+            "ready": null,
+            "points": null,
+            "d1Writes": 0,
+            "providerCalls": 0
+          },
+          "derived": {
+            "state": "NOT_BOUND",
+            "receiptCount": null,
+            "points": null,
+            "firstDate": null,
+            "lastDate": null,
+            "rawSourceReadbackVerified": false,
+            "calendarContinuityVerified": false
+          },
+          "storedCasReadbackRecorded": false,
+          "livePublicationVerified": false
+        },
+        "dowCoreOutcome": {
+          "state": "RECORDED",
+          "at": "2026-12-18T23:03:02.016Z",
+          "calculation": {
+            "status": "ETF_FG_EXISTING_DATE_PRESERVED",
+            "missingDates": null,
+            "ready": null,
+            "d1Writes": 0
+          },
+          "sameRunVerified": false
+        },
+        "providerCalls": 0,
+        "d1Writes": 0,
+        "operationalWrites": 0,
+        "sqliteOpened": false
+      }
+    },
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 31,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "ec0b38e4e1502da88cd134c66a2f2a36ee63fa21",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "4e23396b2a42a7ebbe3addbae82385f65e765d033a170d701ed5a14b6e7b9049",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
