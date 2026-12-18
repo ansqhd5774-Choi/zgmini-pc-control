@@ -4,6 +4,7 @@ import {createIndependentReceiptReader} from './shared-ops-independent-receipt-r
 import {createOperationEvidenceReader} from './shared-ops-operation-evidence-reader.mjs';
 import {createMaintenanceResultReader} from './shared-ops-maintenance-result-reader.mjs';
 import {createGeneralPagedResultReader} from './shared-ops-general-paged-result-reader.mjs';
+import {createMaintenanceCommentReader} from './shared-ops-maintenance-comment-reader.mjs';
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const digest=b=>createHash('sha256').update(b).digest('hex');
 const need=(ok,code)=>{if(!ok)throw Error(code);};
@@ -16,6 +17,7 @@ export function createOfficialResultReader({token,repositories,fetchImpl=fetch,a
  const paged=createOperationEvidenceReader({...base,maxPages,verifyOrigin:authorities.verifyEvidenceOrigin});
  const maintenance=createMaintenanceResultReader({...base,receiptReader:receipt,verifyResultOrigin:authorities.verifyMaintenanceOrigin,readPostcheck:authorities.readPostcheck});
  const generalPaged=typeof authorities.verifyGeneralPagedOrigin==='function'?createGeneralPagedResultReader({...base,verifyOrigin:authorities.verifyGeneralPagedOrigin}):null;
+ const maintenanceComment=typeof authorities.verifyMaintenanceCommentOrigin==='function'?createMaintenanceCommentReader({...base,receiptReader:receipt,verifyCommentOrigin:authorities.verifyMaintenanceCommentOrigin}):null;
  const pending=new Map();
  async function recover(q){
   const out={schema:'ZGMINI_SHARED_OFFICIAL_RESULT_V1',route:q.route,issueNumber:q.issueNumber,executionStatus:'UNKNOWN',transferStatus:'VERIFIED',evidenceStatus:'UNKNOWN',installationStatus:'UNKNOWN',postcheckStatus:'UNKNOWN',evidenceSha256:null,receiptSha256:null,actualExecutionSha:null,details:null};
@@ -27,6 +29,11 @@ export function createOfficialResultReader({token,repositories,fetchImpl=fetch,a
   if(q.route==='GENERAL_RETAINED'){
    const x=await retained.read(q);
    return {...out,executionStatus:x.report.status,evidenceStatus:'COMPLETE',evidenceSha256:x.evidenceSha256,actualExecutionSha:x.report.actualExecutionSha,details:x.report};
+  }
+  if(q.route==='INDEPENDENT_B_COMMENT'){
+   need(maintenanceComment,'MAINTENANCE_COMMENT_AUTHORITY_REQUIRED');
+   const x=await maintenanceComment.read(q);
+   return {...out,executionStatus:x.receiptStatus,transferStatus:'SUMMARY_ONLY',evidenceStatus:'INCOMPLETE',evidenceSha256:x.evidenceSha256,receiptSha256:q.receiptSha256,details:x};
   }
   if(q.route==='INDEPENDENT_B'){
    const x=await maintenance.read(q);
@@ -50,8 +57,8 @@ export function createOfficialResultReader({token,repositories,fetchImpl=fetch,a
   return out;
  }
  return Object.freeze({read(input){
-  need(input&&['GENERAL_RETAINED','GENERAL_PAGED','INDEPENDENT_A','INDEPENDENT_B'].includes(input.route)&&Number.isSafeInteger(input.issueNumber)&&input.issueNumber>0,'OFFICIAL_ROUTE');
-  const keys=input.route==='GENERAL_PAGED'?['route','issueNumber','repository','revision','expectedSha256','envelopeSha256','requestId','jobId','operation']:input.route==='GENERAL_RETAINED'?['route','issueNumber','repository','revision','expectedSha256','requestId','jobId','operation']:input.route==='INDEPENDENT_A'?['route','issueNumber','receiptSha256']:['route','issueNumber','receiptSha256','revision','resultSha256','continuation'];
+  need(input&&['GENERAL_RETAINED','GENERAL_PAGED','INDEPENDENT_A','INDEPENDENT_B','INDEPENDENT_B_COMMENT'].includes(input.route)&&Number.isSafeInteger(input.issueNumber)&&input.issueNumber>0,'OFFICIAL_ROUTE');
+  const keys=input.route==='INDEPENDENT_B_COMMENT'?['route','issueNumber','receiptSha256','commentId','commentSha256','continuation']:input.route==='GENERAL_PAGED'?['route','issueNumber','repository','revision','expectedSha256','envelopeSha256','requestId','jobId','operation']:input.route==='GENERAL_RETAINED'?['route','issueNumber','repository','revision','expectedSha256','requestId','jobId','operation']:input.route==='INDEPENDENT_A'?['route','issueNumber','receiptSha256']:['route','issueNumber','receiptSha256','revision','resultSha256','continuation'];
   const q=Object.fromEntries(keys.filter(k=>Object.hasOwn(input,k)).map(k=>[k,input[k]]));
   need(Object.values(q).every(v=>['string','number','boolean'].includes(typeof v)),'OFFICIAL_INPUT');
   const key=JSON.stringify(canonical(q));
