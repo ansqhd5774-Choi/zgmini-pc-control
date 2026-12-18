@@ -34,3 +34,16 @@ test('collector connection publishes once and preserves stale data on failure',a
  assert.equal(writes,2);assert.match(body,/1\. 저장소 목록 및 접근 경로 — STALE/);
  assert.ok(body.startsWith('prefix')&&body.endsWith('suffix'));
 });
+
+test('restart restores published values and blocks duplicate writes',async()=>{
+ let body=initial,writes=0,at=now,available=true;
+ const transport={read:async()=>({repository:repo,issue:8074,state:'open',body}),updateBody:async x=>{body=x.body;writes++;}};
+ const make=()=>createCollectedSharedOpsPublisher({transport,serialize:async(k,fn)=>fn(),clock:()=>at,maxAgeMs:60000,collector:{collect:async({now,maxAgeMs,previous})=>buildSnapshot({now,maxAgeMs,previous,observations:available?{1:{verified:true,observedAt:now,source:'test',value:'x & < @ — 출처 "y"'}}:{}})}});
+ await make().publish();at='2026-12-19T00:00:01.000Z';
+ assert.equal((await make().publish()).status,'UNCHANGED');
+ available=false;at='2026-12-19T00:00:02.000Z';
+ assert.equal((await make().publish()).status,'PUBLISHED');
+ assert.match(body,/1\. 저장소 목록 및 접근 경로 — STALE/);assert.equal(writes,2);
+ body=body.replace('x &amp;','z &amp;');
+ await assert.rejects(make().publish(),/HASH_MISMATCH/);assert.equal(writes,2);
+});

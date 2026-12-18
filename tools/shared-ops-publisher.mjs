@@ -21,6 +21,30 @@ export function renderManagedSnapshot(s){
  const f=s.fields[i+1];return (i+1)+'. '+label+' — '+f.status+(f.value==null?'':' — '+escape(f.value))+(f.source?' — 출처 '+escape(f.source):'')+(f.observedAt?' — 관측 '+f.observedAt:'');
  }).join('\n')+'\n';
 }
+
+export function restoreManagedSnapshot(region){
+ const lines=region.split('\n');
+ const meta=/^<!-- shared-ops-meta:([a-f0-9]{64}):([^ ]+) -->$/.exec(lines[1]??'');
+ const status=/^\*\*상태: (VALID|PARTIAL)\*\*$/.exec(lines[2]??'');
+ if(!meta||!status||lines.length!==36)throw Error('RESTORE_FORMAT');
+ const decode=x=>JSON.parse(x.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#96;/g,'\x60').replace(/&#64;/g,'@').replace(/&amp;/g,'&'));
+ const fields={};
+ for(let i=1;i<=31;i++){
+  const prefix=i+'. '+labels[i-1]+' — ';
+  const line=lines[i+3];
+  if(!line?.startsWith(prefix))throw Error('RESTORE_FIELD');
+  const tail=line.slice(prefix.length);
+  if(tail==='UNKNOWN'){fields[i]={status:'UNKNOWN',value:null,source:null,observedAt:null};continue;}
+  const m=/^(VALID|STALE) — (.+) — 출처 ("(?:[^"\\]|\\.)*") — 관측 ([^ ]+)$/.exec(tail);
+  if(!m)throw Error('RESTORE_FIELD');
+  fields[i]={status:m[1],value:decode(m[2]),source:decode(m[3]),observedAt:m[4]};
+ }
+ const s={schema:'ZGMINI_SHARED_OPS_SNAPSHOT_V1',generatedAt:meta[2],publishedAt:fields[2].value,status:status[1],fields,hash:meta[1],changed:false};
+ validate(s);
+ if(fields[2].status!=='VALID'||fields[2].observedAt!==s.publishedAt||fields[3].status!=='VALID'||fields[3].value!==s.status||fields[3].observedAt!==s.generatedAt||renderManagedSnapshot(s)!==region)throw Error('RESTORE_MISMATCH');
+ return s;
+}
+
 // serialize is an injected cross-run exclusive mechanism; not a local mutex.
 export function createSharedOpsPublisher({transport,serialize,collect}={}){
  if(typeof transport?.read!=='function'||typeof transport?.updateBody!=='function'||typeof serialize!=='function'||typeof collect!=='function')throw Error('PUBLISHER_CONTRACT');
@@ -32,7 +56,7 @@ export function createSharedOpsPublisher({transport,serialize,collect}={}){
   const m=[...region.matchAll(/<!-- shared-ops-meta:([a-f0-9]{64}):([^ ]+) -->/g)];
   if(m.length>1||(m.length===1&&!iso(m[0][2]))||(!m.length&&(region.includes('shared-ops-meta:')||!region.includes('31. 공통 운영 원장 및 검증 증거 경로 — UNKNOWN'))))throw Error('METADATA_INVALID');
   const old=m.length?{hash:m[0][1],at:m[0][2]}:null;
-  const s=await collect({published:old});validate(s);
+  const s=await collect({published:old,previous:old?restoreManagedSnapshot(region):null});validate(s);
   if(old&&s.generatedAt<old.at)return {status:'OLDER_SKIPPED',writes:0};
   if(old&&s.hash===old.hash)return {status:'UNCHANGED',writes:0};
   if(old&&s.generatedAt===old.at)throw Error('SAME_TIME_CONFLICT');
@@ -50,8 +74,8 @@ export function createCollectedSharedOpsPublisher({transport,serialize,collector
  if(typeof collector?.collect!=='function'||typeof clock!=='function'||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)throw Error('COLLECTOR_CONTRACT');
  if(previous)validate(previous);
  let retained=previous;
- return createSharedOpsPublisher({transport,serialize,collect:async({published})=>{
-  const prior=published&&retained?.hash===published.hash?retained:null;
+ return createSharedOpsPublisher({transport,serialize,collect:async({published,previous:restored})=>{
+  const prior=restored??(published&&retained?.hash===published.hash?retained:null);
   const snapshot=await collector.collect({now:clock(),maxAgeMs,previous:prior});
   validate(snapshot);
   retained=snapshot;
