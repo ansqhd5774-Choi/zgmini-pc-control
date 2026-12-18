@@ -177,8 +177,10 @@ export function createProtectedCurrentWriterBundleAuthority({verifyApprovedSourc
    const receiptInput={issueNumber:q.issueNumber,requestId:q.requestId,expectedReceiptSha256:q.receiptSha256,expectedRequestBodySha256:q.requestBodySha256};
    const first=await receipts.readAuthenticatedWriterBundleReceipt(receiptInput);
    if(first?.status!=='EXISTING'||first.receiptSha256!==q.receiptSha256)return null;
+   const authModule=await loadProtectedSharedOpsAuth();
+   if(!authModule)return null;
    const installed=read(path.join(home,'INSTALL.json'));
-   if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return null;
+   if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)||!verifySharedOpsAuthBeforeImport(installed))return null;
    const runtime=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
    const writer=await import(pathToFileURL(path.join(control,'tools/independent-cas-writer-observation.mjs')).href);
    const policy=installed.independentCasPolicy;
@@ -187,6 +189,7 @@ export function createProtectedCurrentWriterBundleAuthority({verifyApprovedSourc
    if(a.status!=='PASS'||!writer.validWriterBundleRefreshObservation(a.observation)||JSON.stringify(a.observation)!==JSON.stringify(first.receipt.observation))return null;
    const binding=Object.freeze({repository:repo,sourceSha:a.observation.approvedTargetSourceSha,installManifestSha256:a.observation.installManifestSha256,bundleManifestSha256:a.observation.bundleManifestSha256,watchdogSourceSha256:a.observation.watchdogSourceSha256});
    if(await verifyApprovedSource(binding)!==true||await verifyCurrentHost(binding)!==true)return null;
+   if(await loadProtectedSharedOpsAuth()!==authModule)return null;
    const last=await receipts.readAuthenticatedWriterBundleReceipt(receiptInput),z=observe();
    if(last?.status!=='EXISTING'||last.receiptSha256!==first.receiptSha256||z.status!=='PASS'||JSON.stringify(z.observation)!==JSON.stringify(a.observation))return null;
    const evidence={repository:repo,issueNumber:q.issueNumber,requestId:q.requestId,requestBodySha256:q.requestBodySha256,receiptSha256:q.receiptSha256,observation:z.observation,observedAt:new Date().toISOString(),sourceBindingVerified:true,currentHostVerified:true,protectedOriginVerified:true,operationalWrites:0};
