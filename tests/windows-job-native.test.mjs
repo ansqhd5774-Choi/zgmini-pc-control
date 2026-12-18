@@ -15,7 +15,7 @@ function fixture(t,mode){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-job-test-'));
  const worker=path.join(dir,'worker.mjs'),input=path.join(dir,'input'),output=path.join(dir,'output');
  fs.writeFileSync(worker,workerSource);fs.writeFileSync(input,mode);
- t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100}));
+ t.after(async()=>{for(let i=0;i<50;i++){try{fs.rmSync(dir,{recursive:true,force:true});return;}catch(e){if(!['EPERM','EBUSY','ENOTEMPTY'].includes(e.code)||i===49)throw e;await delay(100);}}});
  return {dir,worker,input,output};
 }
 function launch(t,f,ms,source=WINDOWS_JOB_SOURCE){
@@ -104,7 +104,7 @@ function outer(t,f,ms,pin,executable=python){
 }
 test('outer broker native normal proof',{skip:!windows,timeout:100000},async t=>{
  const f=fixture(t,'normal'),r=await outer(t,f,10000).done;
- assert.equal(r.stderr,'');assert.equal(validateOuterJobReceipt(r.stdout,r.code,r.signal)?.exitCode,0,r.stdout);assert.equal(fs.readFileSync(f.output,'utf8'),'ran');
+ assert.equal(r.stderr,'');assert.equal(validateOuterJobReceipt(r.stdout,r.code,r.signal)?.exitCode,0,JSON.stringify(r));assert.equal(fs.readFileSync(f.output,'utf8'),'ran');
 });
 test('outer broker rejects wrong executable digest',{skip:!windows,timeout:100000},async t=>{
  const f=fixture(t,'normal'),r=await outer(t,f,10000,'0'.repeat(64)).done;
