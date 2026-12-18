@@ -1,6 +1,6 @@
 const policies=Object.freeze({
  Controller:['controller-operating-audit-readonly'],
- WriterA:['WRITER_A_INSTALLATION'],
+ WriterA:['WATCHDOG_CAS_BUNDLE'],
  WriterB:['WRITER_B_RECEIVER_INSTALLATION'],
  Core:['core-status','pc-source-origin-readonly']
 });
@@ -20,6 +20,7 @@ export function createInstallationLedgerSelector({readLedger,authenticateLedger,
   if(current.length!==1)return null;
   const e=current[0],q=e.request;
   if(!policies[component].includes(e.scope)||!hash(e.recordSha256)||!q||!routes.includes(q.route)||!Number.isSafeInteger(q.issueNumber)||q.issueNumber<1)return null;
+  if(component==='WriterA'&&(q.route!=='INDEPENDENT_A'||q.operation!=='writer-bundle-refresh-preimage-readonly'))return null;
   if(component==='WriterB'&&q.route!=='INDEPENDENT_B')return null;
   if((component==='Controller'||component==='Core')&&q.route==='INDEPENDENT_B')return null;
   if(q.route==='GENERAL_PAGED'||q.route==='GENERAL_RETAINED'){
