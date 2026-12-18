@@ -18,7 +18,7 @@ function fixture(mode){
   if(u.pathname===base+'/')data={id:1442936296,full_name:repository,private:false};
   else if(u.pathname===base+'/issues/1')data={number:1,user:{id:327938088,login:'ansqhd5774-Choi'},title:'pc-controller-update',body,labels:[{name:'pc-independent'}]};
   else if(u.pathname===base+'/contents/results/maintenance-'+requestId+'.json'){
-   assert.equal(u.searchParams.get('ref'),revision);data={type:'file',path:'results/maintenance-'+requestId+'.json',encoding:'base64',content:result.toString('base64'),size:result.length,sha:digest(Buffer.concat([Buffer.from('blob '+result.length+'\\0'),result]),'sha1')};
+   assert.equal(u.searchParams.get('ref'),revision);data={type:'file',path:'results/maintenance-'+requestId+'.json',encoding:'base64',content:result.toString('base64'),size:result.length,sha:digest(Buffer.concat([Buffer.concat([Buffer.from('blob '+result.length),Buffer.from([0])]),result]),'sha1')};
   }else throw Error('unexpected fixture URL');
   return new Response(JSON.stringify(data));
  };
