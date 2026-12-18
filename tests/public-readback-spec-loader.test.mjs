@@ -5,7 +5,7 @@ import { loadPublicReadbackSpec as load } from '../controller/public-readback-sp
 
 function fixture() {
   const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PUBLIC_READBACK_SPEC_V1',version:1,target:'consumption',fields:[{id:'score',operator:'equal',required:true}]}));
-  const request={target:'consumption',sourceSha:'a'.repeat(40),path:'controller/specs/public-readback/consumption-v1.json',specSha256:createHash('sha256').update(bytes).digest('hex')};
+  const request={target:'consumption',sourceSha:'a'.repeat(40),path:'specs/data/public-readback/consumption-v1.json',specSha256:createHash('sha256').update(bytes).digest('hex')};
   let calls=0;
   return {request,approvedSource:{...request},readApprovedBlob:async args=>{
     calls++;assert.deepEqual(args,{sourceSha:request.sourceSha,path:request.path,maxBytes:16384});return bytes;
