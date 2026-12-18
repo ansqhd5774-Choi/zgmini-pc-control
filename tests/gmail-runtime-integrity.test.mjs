@@ -41,7 +41,7 @@ test('existing installation contract accepts Gmail import closure and A transiti
 test('deadline starts with 75 seconds and four ten-second calls',()=>{const d=createGmailDeadline(()=>0);assert.equal(d.remaining(),75000);d.assertBridgeBudget();for(let i=0;i<4;i++)assert.equal(d.nextApiTimeout(),10000);assert.throws(()=>d.nextApiTimeout(),/GMAIL_DEADLINE_EXCEEDED/);});
 test('bridge blocked when less than 35 seconds remain',()=>{let now=0;const d=createGmailDeadline(()=>now);now=40000;d.assertBridgeBudget();now=40001;assert.throws(()=>d.assertBridgeBudget(),/GMAIL_DEADLINE_EXCEEDED/);});
 test('API timeout clipped to remaining budget',()=>{let now=0;const d=createGmailDeadline(()=>now);now=71000;assert.equal(d.nextApiTimeout(),4000);now=75000;assert.equal(d.remaining(),0);assert.throws(()=>d.nextApiTimeout(),/GMAIL_DEADLINE_EXCEEDED/);});
-test('35 second bridge and four API calls leave 15 seconds of controller budget',()=>{let now=0;const d=createGmailDeadline(()=>now);d.assertBridgeBudget();now=35000;for(let i=0;i<4;i++)now+=d.nextApiTimeout();assert.equal(now,75000);assert.equal(90000-now,15000);assert.throws(()=>d.nextApiTimeout(),/GMAIL_DEADLINE_EXCEEDED/);});
+test('35 second bridge and four API calls leave 105 seconds of controller budget',()=>{let now=0;const d=createGmailDeadline(()=>now);d.assertBridgeBudget();now=35000;for(let i=0;i<4;i++)now+=d.nextApiTimeout();assert.equal(now,75000);assert.equal(180000-now,105000);assert.throws(()=>d.nextApiTimeout(),/GMAIL_DEADLINE_EXCEEDED/);});
 
 test('Gmail worker environment only includes fixed account directories',async()=>{
  const {gmailWorkerEnvironment}=await import('../controller/engine.mjs');
@@ -122,4 +122,19 @@ test('native attribute sizing and resume deadline fail closed',async()=>{
  assert.match(s,/C.set_last_error\(0\)/);
  assert.match(s,/C.get_last_error\(\)!=122:\s+raise OSError\('JOB_ATTRIBUTE_SIZE_QUERY_FAILED'\)/);
  assert.match(s,/if time.monotonic\(\)>=deadline: raise OSError\('JOB_DEADLINE_EXCEEDED'\)\s+if k.ResumeThread/);
+});
+
+test('Gmail native deadlines leave independent termination and receipt margins',async()=>{
+ const {windowsJobTimeBudget}=await import('../controller/windows-job-launcher.mjs');
+ const {WINDOWS_JOB_SOURCE:s}=await import('../controller/windows-job-source.mjs');
+ const policy=JSON.parse(read('config/operations.json'));
+ const ms=policy.operations['gmail-profile-readonly'].timeoutSeconds*1000;
+ assert.equal(ms,180000);
+ const b=windowsJobTimeBudget(ms);
+ assert.deepEqual(b,{nativeMs:120000,launcherMs:150000});
+ assert.equal(windowsJobTimeBudget(179999),null);
+ assert.equal(windowsJobTimeBudget(NaN),null);
+ assert.ok(b.nativeMs+15000<b.launcherMs&&b.launcherMs<ms);
+ assert.match(s,/timeout_ms<=120000/);
+ assert.match(s,/grace=time.monotonic\(\)\+15/);
 });
