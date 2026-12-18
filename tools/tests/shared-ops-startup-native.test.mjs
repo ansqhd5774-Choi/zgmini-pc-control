@@ -43,3 +43,7 @@ test('relative open rejects reparse traversal',()=>assert.match(source,/a.Attrib
 test('parent reference released',()=>assert.match(source,/if\(retained\)parent.DangerousRelease\(\)/));
 test('relative open ABI gate',()=>assert.match(source,/CHILD_ABI/));
 test('canonical path and components required',()=>{assert.ok(source.includes('PATH_CANONICAL'));assert.ok(source.includes('PATH_COMPONENT'));});
+
+test('single native execution body',()=>{for(const marker of ['function Read-Info(', '$handles=[Collections.Generic.List', '[StartupNative]::CreateFileW(', '[StartupNative]::ReadBytes(', '[pscustomobject]@{rows='])assert.equal(source.split(marker).length-1,1,marker);});
+test('path component validation intact',()=>{const line=source.split('\n').find(x=>x.startsWith('foreach($part'));assert.ok(line.includes("'[. ]$'"));assert.ok(line.endsWith("{throw 'PATH_COMPONENT'}}"));assert.ok(!line.includes('$true'));});
+test('no absolute child open fallback',()=>assert.ok(source.includes('if($j -eq 0){$h=[StartupNative]::CreateFileW(')&&source.includes('}else{$h=[StartupNative]::OpenChild(')));
