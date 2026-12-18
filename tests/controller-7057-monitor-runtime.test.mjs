@@ -51,3 +51,9 @@ test('indexed issue discovery never proves complete coverage',async()=>{const {r
 test('issue search rejects incomplete index response',async()=>{const {reader}=mockReader({total_count:0,incomplete_results:true,items:[]});await assert.rejects(reader.requestSearchPage(null,...searchWindow),/SEARCH_INCOMPLETE/);});
 test('issue search rejects results beyond search cap',async()=>{const {reader}=mockReader({total_count:1001,incomplete_results:false,items:[]});await assert.rejects(reader.requestSearchPage(null,...searchWindow),/SEARCH_INCOMPLETE/);});
 test('issue search rejects foreign issue identity',async()=>{const {reader}=mockReader({total_count:1,incomplete_results:false,items:[{number:1,repository_url:'https://api.github.com/repos/other/repo'}]});await assert.rejects(reader.requestSearchPage(null,...searchWindow),/ISSUE_IDENTITY/);});
+
+import {reconcileRequestScope} from '../tools/7057-monitor-inventory.mjs';
+test('request scope requires independent authenticated inventory',()=>assert.equal(reconcileRequestScope(['8048'],{complete:true,ids:['8048']}).complete,false));
+test('request scope rejects missing or extra issue',()=>{const a={complete:true,authenticated:true,ids:['8048','8049']};assert.equal(reconcileRequestScope(['8048'],a).complete,false);assert.equal(reconcileRequestScope(['8048','8050'],a).complete,false);});
+test('request scope exact set match',()=>assert.deepEqual(reconcileRequestScope(['8049','8048'],{complete:true,authenticated:true,ids:['8048','8049']}),{complete:true,ids:['8049','8048']}));
+test('request scope rejects duplicates',()=>assert.equal(reconcileRequestScope(['8048','8048'],{complete:true,authenticated:true,ids:['8048','8048']}).complete,false));
