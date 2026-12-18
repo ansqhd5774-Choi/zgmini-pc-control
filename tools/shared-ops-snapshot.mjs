@@ -1,6 +1,5 @@
 import {createHash} from 'node:crypto';
 export const FIELD_IDS=Object.freeze(Array.from({length:31},(_,i)=>i+1));
-const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const time=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;
 function canonical(x){
  if(x===null||typeof x==='string'||typeof x==='boolean'||(typeof x==='number'&&Number.isFinite(x)))return JSON.stringify(x);
@@ -32,15 +31,4 @@ export function buildSnapshot({observations={},previous=null,now,maxAgeMs}={}){
  fields[2]={status:'VALID',value:publishedAt,source:'publisher',observedAt:publishedAt};
  fields[3]={status:'VALID',value:status,source:'publisher',observedAt:now};
  return {schema:'ZGMINI_SHARED_OPS_SNAPSHOT_V1',generatedAt:now,publishedAt,status,fields,hash,changed};
-}
-// Reuse existing policy-scoped repository reader, injected by trusted caller.
-export async function collectRepositoryFields(reader,{now,source}={}){
- if(!time(now)||typeof source!=='string'||!source)throw Error('INVALID_INPUT');
- const revisions=await reader.repositorySnapshot();
- if(!Object.keys(revisions).length||!Object.values(revisions).every(sha))throw Error('INVALID_REVISIONS');
- return {1:{verified:true,observedAt:now,source,value:Object.keys(revisions).sort()},4:{verified:true,observedAt:now,source,value:{...revisions}}};
-}
-export function compareIdentity(main,installed,{sameRepository=false,comparable=false}={}){
- if(!sha(main)||!sha(installed)||!sameRepository||!comparable)return 'UNKNOWN';
- return main===installed?'MATCH':'DIFFERENT';
 }
