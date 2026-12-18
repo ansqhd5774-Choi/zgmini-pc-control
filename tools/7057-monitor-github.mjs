@@ -31,6 +31,24 @@ export function createMonitorGithubReader({token,fetchImpl=fetch}={}){
  }
  return {
   runPage,
+  // Resolve each repository independently for each observation cycle.
+  async repositorySnapshot(){
+   const revisions={};
+   for(const repo of [CONTROL,PRIVATE]){
+    const identity=await this.repositoryIdentity(repo);
+    if(!Number.isSafeInteger(identity.id)||identity.id<1||(repo===CONTROL&&identity.id!==1442936296))throw Error('REPOSITORY_IDENTITY');
+    const {data}=await get(repo,'git/ref/heads/main');
+    if(data.ref!=='refs/heads/main'||data.object?.type!=='commit'||! /^[a-f0-9]{40}$/.test(data.object.sha??''))throw Error('SNAPSHOT_REF');
+    revisions[repo]=data.object.sha;
+   }
+   return Object.freeze(revisions);
+  },
+  async snapshotFile(snapshot,repo,path){
+   if(![CONTROL,PRIVATE].includes(repo)||!Object.hasOwn(snapshot??{},repo))throw Error('SNAPSHOT_REPOSITORY');
+   const revision=snapshot[repo];
+   const file=await this.file(repo,path,revision);
+   return {...file,revision};
+  },
   // Bounded indexed search; never claim global coverage or a consistent snapshot.
   async requestSearchPage(cursor,from,to){
    const validDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(x)&&Number.isFinite(Date.parse(x));
