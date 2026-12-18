@@ -24,7 +24,8 @@ function zip64Extra(extra,values){
   need(n<=BigInt(LIMIT),'ZIP64_RANGE');return Number(n);
  });
 }
-export function readRuntimeZip(input){
+export function readRuntimeZip(input,{msix=false}={}){
+
  need(Buffer.isBuffer(input)&&input.length>=22&&input.length<=LIMIT,'ZIP_SIZE');
  const b=Buffer.from(input);
  const u16=p=>b.readUInt16LE(p),u32=p=>b.readUInt32LE(p);
@@ -52,11 +53,11 @@ export function readRuntimeZip(input){
  for(let i=0;i<count;i++){
   need(p+46<=directoryEnd&&u32(p)===0x02014b50,'ZIP_CENTRAL');
   const flags=u16(p+8),method=u16(p+10),crc=u32(p+16),packed32=u32(p+20),length32=u32(p+24),n=u16(p+28),x=u16(p+30),c=u16(p+32),attr=u32(p+38),off32=u32(p+42);
-  need(p+46+n+x+c<=directoryEnd&&u16(p+34)===0&&(flags&~0x806)===0&&(method===0||method===8),'ZIP_FEATURE');
+  need(p+46+n+x+c<=directoryEnd&&u16(p+34)===0&&(flags&~0x80e)===0&&(method===0||method===8),'ZIP_FEATURE');
   const [length,packed,off]=zip64Extra(b.subarray(p+46+n,p+46+n+x),[length32,packed32,off32]);
   const name=b.subarray(p+46,p+46+n).toString('utf8');
   const dir=name.endsWith('/'),path=dir?name.slice(0,-1):name;
-  validateRuntimeRelativePath(path);
+  if(!(msix&&!dir&&path==='[Content_Types].xml'))validateRuntimeRelativePath(path);
   const key=path.toLowerCase();
   need(!seen.has(key),'ZIP_DUPLICATE');seen.add(key);
   const type=(attr>>>16)&0xf000;
@@ -65,7 +66,24 @@ export function readRuntimeZip(input){
   const ln=u16(off+26),lx=u16(off+28),data=off+30+ln+lx;
   need(data<=start,'ZIP_LOCAL_MISMATCH');
   const [localLength,localPacked]=zip64Extra(b.subarray(off+30+ln,data),[u32(off+22),u32(off+18)]);
-  need(data+packed<=start&&u16(off+6)===flags&&u16(off+8)===method&&u32(off+14)===crc&&localPacked===packed&&localLength===length&&b.subarray(off+30,off+30+ln).equals(b.subarray(p+46,p+46+n)),'ZIP_LOCAL_MISMATCH');
+  const descriptor=(flags&8)!==0;
+  need(data+packed<=start&&u16(off+6)===flags&&u16(off+8)===method&&b.subarray(off+30,off+30+ln).equals(b.subarray(p+46,p+46+n)),'ZIP_LOCAL_MISMATCH');
+  need(descriptor?((u32(off+14)===0||u32(off+14)===crc)&&(localPacked===0||localPacked===packed)&&(localLength===0||localLength===length)):(u32(off+14)===crc&&localPacked===packed&&localLength===length),'ZIP_LOCAL_MISMATCH');
+  let recordEnd=data+packed;
+  if(descriptor){
+   const matches=[];
+   for(const signed of [false,true]){
+    const q=recordEnd+(signed?4:0);
+    if(signed&&(recordEnd+4>start||u32(recordEnd)!==0x08074b50))continue;
+    for(const wide of [false,true]){
+     const stop=q+(wide?20:12);
+     if(stop>start||u32(q)!==crc)continue;
+     if(wide?(b.readBigUInt64LE(q+4)===BigInt(packed)&&b.readBigUInt64LE(q+12)===BigInt(length)):(u32(q+4)===packed&&u32(q+8)===length))matches.push(stop);
+    }
+   }
+   need(matches.length===1,'ZIP_DESCRIPTOR');
+   recordEnd=matches[0];
+  }
   total+=length;need(total<=LIMIT&&length<=128*1024*1024,'ZIP_EXPANSION');
   const raw=b.subarray(data,data+packed);
   const bytes=method===0?Buffer.from(raw):inflateRawSync(raw,{maxOutputLength:Math.max(1,length)});
@@ -73,7 +91,7 @@ export function readRuntimeZip(input){
   let check=0xffffffff;
   for(const v of bytes){check^=v;for(let j=0;j<8;j++)check=(check>>>1)^((check&1)?0xedb88320:0);}
   need(((check^0xffffffff)>>>0)===crc,'ZIP_CRC');
-  ranges.push([off,data+packed]);
+  ranges.push([off,recordEnd]);
   need(!dir||length===0,'ZIP_DIRECTORY_DATA');
   if(!dir)out.push({path,kind:'file',bytes});
   p+=46+n+x+c;
@@ -87,7 +105,7 @@ export function bindOfficialRuntime(packageBytes){
  need(Buffer.isBuffer(packageBytes)&&packageBytes.length<=LIMIT,'ZIP_SIZE');
  const snapshot=Buffer.from(packageBytes);
  verifyRuntimePackage(snapshot);
- const outer=readRuntimeZip(snapshot);
+ const outer=readRuntimeZip(snapshot,{msix:true});
  const entry=outer.find(e=>e.path===TARGET);
  need(entry,'RUNTIME_ZIP_MISSING');
  const inventory=planRuntimeInventory(readRuntimeZip(entry.bytes));
