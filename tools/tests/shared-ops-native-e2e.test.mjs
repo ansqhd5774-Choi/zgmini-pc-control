@@ -10,7 +10,10 @@ const ps='C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
 const source=fs.readFileSync(new URL('../shared-ops-startup-native.ps1',import.meta.url));
 const sha=createHash('sha256').update(source).digest('hex');
 const skip=process.platform!=='win32';
-const shell=script=>execFileSync(ps,['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from("$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';"+script,'utf16le').toString('base64')],{encoding:'utf8',timeout:30000,windowsHide:true,stdio:['ignore','pipe','pipe']}).trim();
+const shell=script=>{
+ const input="$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';try{"+script+";exit 0}catch{[Console]::Error.WriteLine($_.Exception.Message);exit 1}\n";
+ return execFileSync(ps,['-NoProfile','-NonInteractive','-Command','-'],{input,encoding:'utf8',timeout:30000,maxBuffer:1048576,windowsHide:true,stdio:['pipe','pipe','pipe']}).trim();
+};
 const quote=s=>"'"+s.replaceAll("'","''")+"'";
 const compile="$src=[Text.Encoding]::ASCII.GetString([Convert]::FromBase64String('"+source.toString('base64')+"'));$ast=[ScriptBlock]::Create($src).Ast;$cmd=@($ast.FindAll({param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Add-Type'},$true));if($cmd.Count -ne 1){throw 'AST'};Add-Type -TypeDefinition $cmd[0].CommandElements[2].Value;[StartupNative]::ValidateAbi();";
 function fixture(fn){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-native-e2e-'));try{return fn(dir);}catch(e){fs.rmSync(dir,{recursive:true,force:true});throw e;}}
@@ -24,13 +27,22 @@ test('real Windows token and retained relative file handle APIs',{skip},async()=
 test('real Windows verified source execution rejects wrong SID',{skip},async()=>withFixture(async dir=>{
  const file=path.join(dir,'fixture.bin');fs.writeFileSync(file,'fixture');
  const execute=createNativeSourceExecutor({readAuthenticatedManifest:()=>({files:{[nativeRelativePath]:sha}}),readProtectedSource:()=>source});
- await assert.rejects(execute({file,sid:'S-1-0-0',allowedMask:0x201200a9}));
+ await assert.rejects(execute({file,sid:'S-1-0-0',allowedMask:0x201200a9}),e=>e.status!==0 && /(?:^|\s)SID(?:\s|$)/.test(String(e.stderr??'')) && /FullyQualifiedErrorId\s*:\s*SID\b/.test(String(e.stderr??'')));
 }));
 test('real Windows verified source full path policy and bytes',{skip},async()=>withFixture(async dir=>{
  const file=path.join(dir,'fixture.bin'),bytes=Buffer.from('native-e2e');fs.writeFileSync(file,bytes);
  const sid=shell('[Security.Principal.WindowsIdentity]::GetCurrent().User.Value');
  const execute=createNativeSourceExecutor({readAuthenticatedManifest:()=>({files:{[nativeRelativePath]:sha}}),readProtectedSource:()=>source});
- const result=await execute({file,sid,allowedMask:0x201200a9});
+ let result;
+ try{result=await execute({file,sid,allowedMask:0x201200a9});}
+ catch(e){
+  if(/FullyQualifiedErrorId\s*:\s*OWNER\b/.test(String(e.stderr??''))){
+   const chain=[file];while(chain[0]!==path.parse(file).root)chain.unshift(path.dirname(chain[0]));
+   const rows=JSON.parse(shell("$trusted=@('S-1-5-18','S-1-5-32-544',"+quote(sid)+");$paths=@("+chain.map(quote).join(',')+");$rows=@(foreach($p in $paths){try{$a=Get-Acl -LiteralPath $p;$r=[Security.AccessControl.RawSecurityDescriptor]::new($a.GetSecurityDescriptorBinaryForm(),0);$o=$r.Owner.Value;$kind=if($o -eq $trusted[0]){'SYSTEM'}elseif($o -eq $trusted[1]){'ADMINISTRATORS'}elseif($o -eq $trusted[2]){'CURRENT_USER'}elseif($o -eq 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'){'TRUSTED_INSTALLER'}else{'OTHER'};[pscustomobject]@{ownerKind=$kind;ownerTrusted=($trusted -contains $o);daclPresent=($null -ne $r.DiscretionaryAcl)}}catch{[pscustomobject]@{diagnostic='UNAVAILABLE'}}});ConvertTo-Json -InputObject $rows -Compress"));
+   assert.fail('OWNER_READONLY_DIAGNOSTIC '+JSON.stringify(rows.map((row,index)=>({depth:index,...row}))));
+  }
+  throw e;
+ }
  assert.deepEqual(Buffer.from(result.bytes,'base64'),bytes);assert.equal(result.rows.at(-1).links,1);assert.equal(result.rows.at(-1).size,bytes.length);assert.match(result.rows.at(-1).fileId128,/^[A-F0-9]{32}$/);
  fs.renameSync(file,file+'.renamed');
 }));
