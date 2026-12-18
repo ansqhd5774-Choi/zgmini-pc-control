@@ -32,10 +32,24 @@ public static class StartupNative {
  [return: MarshalAs(UnmanagedType.Bool)] public static extern bool GetTokenInformation(SafeFileHandle token,int kind,IntPtr buffer,uint length,out uint needed);
  [DllImport("advapi32.dll",CharSet=CharSet.Unicode,ExactSpelling=true,CallingConvention=CallingConvention.Winapi,SetLastError=true)]
  [return: MarshalAs(UnmanagedType.Bool)] public static extern bool LookupPrivilegeValueW(string system,string name,out Luid luid);
+ [DllImport("kernel32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi)] public static extern IntPtr GetCurrentThread();
+ [DllImport("advapi32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi,SetLastError=true)]
+ [return: MarshalAs(UnmanagedType.Bool)] public static extern bool OpenThreadToken(IntPtr thread,uint access,[MarshalAs(UnmanagedType.Bool)] bool openAsSelf,out SafeFileHandle token);
+ public static void RejectImpersonation() {
+ SafeFileHandle token;
+ bool opened=OpenThreadToken(GetCurrentThread(),8,true,out token);
+ int error=Marshal.GetLastWin32Error();
+ try {
+ if(opened)throw new IOException("THREAD_IMPERSONATION");
+ if(error!=1008)throw new IOException("THREAD_TOKEN_QUERY");
+ }finally{if(token!=null)token.Dispose();}
+ }
  public static void ValidatePrivileges() {
+ RejectImpersonation();
  if(Marshal.SizeOf(typeof(Luid))!=8 || Marshal.OffsetOf(typeof(Luid),"High").ToInt32()!=4)throw new InvalidOperationException("TOKEN_ABI");
  SafeFileHandle token;
- if(!OpenProcessToken(GetCurrentProcess(),8,out token))throw new IOException("TOKEN_OPEN");
+ if(!OpenProcessToken(GetCurrentProcess(),8,out token)){if(token!=null)token.Dispose();throw new IOException("TOKEN_OPEN");}
+ if(token==null||token.IsInvalid){if(token!=null)token.Dispose();throw new IOException("TOKEN_INVALID");}
  using(token) {
  Luid backup,restore;
  if(!LookupPrivilegeValueW(null,"SeBackupPrivilege",out backup)||!LookupPrivilegeValueW(null,"SeRestorePrivilege",out restore))throw new IOException("TOKEN_LOOKUP");
@@ -61,6 +75,7 @@ public static class StartupNative {
  [DllImport("kernel32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi,SetLastError=true)]
  [return: MarshalAs(UnmanagedType.Bool)] public static extern bool GetFileInformationByHandleEx(SafeFileHandle h,int kind,out FileIdInfo info,uint size);
  public static string[] ReadFileIdentity(SafeFileHandle h) {
+ RejectImpersonation();
  StringBuilder fs=new StringBuilder(256);uint serial,maxComponent,flags;
  if(!GetVolumeInformationByHandleW(h,null,0,out serial,out maxComponent,out flags,fs,256))throw new IOException("VOLUME_INFO");
  string type=fs.ToString();
@@ -73,6 +88,7 @@ public static class StartupNative {
  [DllImport("kernel32.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi,SetLastError=true)]
  [return: MarshalAs(UnmanagedType.Bool)] public static extern bool ReadFile(SafeFileHandle h,byte[] buffer,uint count,out uint read,IntPtr overlapped);
  public static byte[] ReadBytes(SafeFileHandle h,int size) {
+ RejectImpersonation();
  if(h==null||h.IsInvalid||h.IsClosed||size<1||size>131072)throw new IOException("READ_ARGUMENT");
  byte[] result=new byte[size];byte[] chunk=new byte[Math.Min(size,16384)];int offset=0;
  while(offset<size){
@@ -88,6 +104,7 @@ public static class StartupNative {
  [DllImport("ntdll.dll",ExactSpelling=true,CallingConvention=CallingConvention.Winapi)]
  public static extern int NtCreateFile(out SafeFileHandle handle,uint access,ref ObjectAttributes attributes,out IoStatus status,IntPtr allocation,uint fileAttributes,uint share,uint disposition,uint options,IntPtr ea,uint eaLength);
  public static SafeFileHandle OpenChild(SafeFileHandle parent,string name,bool leaf) {
+ RejectImpersonation();
  if(parent==null||parent.IsClosed||parent.IsInvalid||String.IsNullOrEmpty(name)||name=="."||name==".."||name.IndexOfAny(new char[]{'\\','/',':','\0'})>=0||name.Length>255)throw new IOException("CHILD_NAME");
  IntPtr buffer=IntPtr.Zero,us=IntPtr.Zero;bool retained=false;
  try {
@@ -111,6 +128,7 @@ public static class StartupNative {
  for(int i=0;i<fields.Length;i++) if(Marshal.OffsetOf(typeof(Info),fields[i]).ToInt64()!=4L*i) throw new InvalidOperationException("ABI_OFFSET");
  }
  public static byte[] Descriptor(SafeFileHandle h) {
+ RejectImpersonation();
  IntPtr o,g,d,s,p; uint rc=GetSecurityInfo(h,1,7,out o,out g,out d,out s,out p);
  try { if(rc!=0 || p==IntPtr.Zero) throw new IOException("ACL"); uint n=GetSecurityDescriptorLength(p); if(n==0||n>65536)throw new IOException("ACL_SIZE"); byte[] b=new byte[n];Marshal.Copy(p,b,0,(int)n);return b; } finally {if(p!=IntPtr.Zero && LocalFree(p)!=IntPtr.Zero)throw new IOException("ACL_FREE");}
  }
@@ -127,6 +145,7 @@ while($true){$paths.Insert(0,$q);$parent=[IO.Path]::GetDirectoryName($q);if([str
 $handles=[Collections.Generic.List[Microsoft.Win32.SafeHandles.SafeFileHandle]]::new()
 $rows=[Collections.Generic.List[object]]::new()
 function Read-Info($h,$p,$leaf){
+ [StartupNative]::ValidatePrivileges()
  $i=New-Object StartupNative+Info
  if(-not [StartupNative]::GetFileInformationByHandle($h,[ref]$i)){throw 'INFO'}
  if(($i.Attributes -band 1024) -ne 0){throw 'REPARSE'}

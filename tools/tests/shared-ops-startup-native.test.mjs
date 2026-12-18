@@ -9,7 +9,7 @@ test('native cleanup',()=>assert.match(source,/finally\{for\(\$j=\$handles.Count
 test('ABI gate precedes handle open',()=>{const gate=source.indexOf('[StartupNative]::ValidateAbi()');assert.ok(gate>=0&&gate<source.indexOf('[StartupNative]::CreateFileW('));});
 test('ABI size and pointer width',()=>{assert.match(source,/Marshal\.SizeOf\(typeof\(Info\)\)!=52/);assert.match(source,/IntPtr\.Size!=4 && IntPtr\.Size!=8/);});
 test('ABI offsets cover all fields in order',()=>{assert.match(source,/string\[\] fields=\{"Attributes","CreationLow","CreationHigh","AccessLow","AccessHigh","WriteLow","WriteHigh","Volume","SizeHigh","SizeLow","Links","IndexHigh","IndexLow"\}/);assert.match(source,/Marshal\.OffsetOf\(typeof\(Info\),fields\[i\]\)\.ToInt64\(\)!=4L\*i/);});
-test('all imports exact Winapi',()=>{const imports=source.match(/\[DllImport\([^\n]+/g);assert.equal(imports.length,14);for(const i of imports){assert.match(i,/ExactSpelling=true/);assert.match(i,/CallingConvention=CallingConvention.Winapi/);}});
+test('all imports exact Winapi',()=>{const imports=source.match(/\[DllImport\([^\n]+/g);assert.equal(imports.length,16);for(const i of imports){assert.match(i,/ExactSpelling=true/);assert.match(i,/CallingConvention=CallingConvention.Winapi/);}});
 test('BOOL explicitly marshalled',()=>assert.match(source,/\[return: MarshalAs\(UnmanagedType.Bool\)\]/));
 test('descriptor release checked',()=>assert.match(source,/finally \{if\(p!=IntPtr.Zero && LocalFree\(p\)!=IntPtr.Zero\)throw/));
 
@@ -65,3 +65,10 @@ test('Windows CSharp compiles and validates ABI without opening files',{skip:pro
  const script=parse+"$commands=@($ast.FindAll({param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Add-Type'},$true));if($commands.Count -ne 1){throw 'ADD_TYPE_COUNT'};$elements=$commands[0].CommandElements;if($elements.Count -ne 3 -or $elements[1].ParameterName -ne 'TypeDefinition' -or $elements[2] -isnot [System.Management.Automation.Language.StringConstantExpressionAst]){throw 'ADD_TYPE_SHAPE'};Add-Type -TypeDefinition $elements[2].Value;[StartupNative]::ValidateAbi();'COMPILE_ABI_OK'";
  assert.equal(windowsCheck(script),'COMPILE_ABI_OK');
 });
+
+test('thread token queried read only as self',()=>assert.match(source,/OpenThreadToken\(GetCurrentThread\(\),8,true,out token\)/));
+test('any impersonation rejected',()=>assert.match(source,/if\(opened\)throw new IOException\("THREAD_IMPERSONATION"\)/));
+test('only ERROR_NO_TOKEN permits continuation',()=>assert.match(source,/if\(error!=1008\)throw new IOException\("THREAD_TOKEN_QUERY"\)/));
+test('thread token always disposed',()=>assert.match(source,/finally\{if\(token!=null\)token.Dispose\(\);\}/));
+test('thread gate inside privilege validation',()=>assert.match(source,/ValidatePrivileges\(\) \{\s*RejectImpersonation\(\);/));
+test('thread gate inside native child and read operations',()=>{for(const name of ['OpenChild','ReadBytes','Descriptor','ReadFileIdentity'])assert.match(source,new RegExp(name+'\\([^\\n]+\\) \\{\\s*RejectImpersonation\\(\\);'));});
