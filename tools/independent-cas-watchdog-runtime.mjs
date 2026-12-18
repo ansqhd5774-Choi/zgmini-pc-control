@@ -410,6 +410,13 @@ export function readIndependentWriterSummary({fileSystem=fs}={}){
  if(!read.ok)return null;
  try{const w=JSON.parse(read.bytes.toString('utf8'));return projectIndependentWriterSummary({writer:{at:w.at,source:w.source},w01:w.inflation30});}catch{return null;}
 }
+export async function attachProtectedOperatingAudit(request,output,readProtectedOperatingAudit){
+ if(request?.operation!=='controller-operating-audit-readonly'||output?.report?.schema!=='ZGMINI_PC_RESULT_V1'||output.report.operation!==request.operation||output.report.status!=='PASS'||!output.report.result||typeof output.report.result!=='object'||Array.isArray(output.report.result))return output;
+ let evidence={status:'UNKNOWN'};
+ try{if(typeof readProtectedOperatingAudit==='function')evidence=await readProtectedOperatingAudit()??evidence;}catch{}
+ const prior=output.report.result;
+ return {...output,report:{...output.report,result:prior.returnContract?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'?{...prior,value:{...prior.value,protectedInstallationAudit:evidence}}:{...prior,protectedInstallationAudit:evidence}}};
+}
 export async function executeIndependentJob(issue,{executeA,executeB}={}){
  const grade=independentExecutionRoute(issue);
  if(!grade)return {status:'BLOCKED',code:'UNREGISTERED_OPERATION'};
@@ -1126,13 +1133,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
       const summary=readIndependentWriterSummary();
       if(summary)output.report.result={...output.report.result,...summary};
      }
-     if(request.operation==='controller-operating-audit-readonly'&&output?.report?.schema==='ZGMINI_PC_RESULT_V1'&&output.report.operation===request.operation&&output.report.status==='PASS'&&output.report.result&&typeof output.report.result==='object'&&!Array.isArray(output.report.result)){
-      let evidence={status:'UNKNOWN'};
-      try{if(typeof readProtectedOperatingAudit==='function')evidence=await readProtectedOperatingAudit();}catch{}
-      const prior=output.report.result;
-      output.report.result=prior.returnContract?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'?{...prior,value:{...prior.value,protectedInstallationAudit:evidence}}:{...prior,protectedInstallationAudit:evidence};
-     }
-     return output;
+     return attachProtectedOperatingAudit(request,output,readProtectedOperatingAudit);
     }),
     executeB:executeBPort??(async issue=>{
      const maintenancePin=verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance});
