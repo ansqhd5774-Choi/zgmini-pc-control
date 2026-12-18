@@ -427,7 +427,3 @@ Cline은 담당 GPT가 분석한 제한된 작업을 기존 승인된 GitHub→C
 - `testFiles`는 `tests/*.test.mjs` 최대 16개만 허용하고, 테스트 서브프로세스는 토큰·비밀키를 제거한 환경(`buildSanitizedTestEnv`)에서 실행한다.
 - `core.autocrlf=false` detached 임시 worktree에서만 적용·실행하며 `finally`에서 완전 제거한다(`operationalWrites: 0`, `providerCalls: 0`, `d1Writes: 0`).
 - 기존 직접 개발·시험이 가능한 작업에 본 절차를 강제 Gate로 붙이지 않는다.
-
-## 예약 자동화 조회 오류의 범위와 대체 조회
-
-ChatGPT 예약 작업, Codex 자동화, GitHub Actions는 서로 다른 대상이다. 현재 제공되는 공식 도구와 정확한 기존 ID를 사용한다. 호출 전 `404: Action not found`는 조회 도구 연결 실패 증거이며 예약 실행 실패 증거가 아니다. 같은 실패 호출을 반복하거나 새 예약을 만들지 않는다. 현재 이용 가능한 동일 대상의 공식 읽기 전용 조회로 전환하고, 없으면 조회만 AUTOMATION_BLOCKED로 한정해 독립적인 본 작업을 계속한다. 조회가 본 작업에 반드시 필요할 때만 그 의존 단계가 차단된다. 실제 실행 기록의 completed·결과 전달·업무 성공은 각각 구분한다. [대체 실행 정본의 상세 절차](FREE_TOOL_FALLBACK_RUNBOOK.md#예약-자동화-조회의-action-not-found-처리)를 적용하며 새 승인·전역 사전점검을 추가하지 않는다.
