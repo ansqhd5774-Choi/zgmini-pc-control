@@ -283,6 +283,21 @@ export function createControllerProtectedReadback({verifyProtectedPaths,verifyAp
   return await verifyProtectedPaths(paths)===acl&&await loadProtectedSharedOpsAuth()?value:null;
  };
  return Object.freeze({
+  async readControllerReceipt(candidate){
+   try{
+    if(!Number.isSafeInteger(candidate?.issueNumber)||candidate.issueNumber<1)return null;
+    const file=path.join(home,'independent-cas-receipts','independent-job-'+candidate.issueNumber+'.json');
+    const installed=JSON.parse(fixed(path.join(home,'INSTALL.json')));
+    const expected=installed.independentCasPolicy?.receiptPathAclSha256;
+    if(!/^[a-f0-9]{64}$/.test(expected??''))return null;
+    const runtime=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+    if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)||runtime.readTrustedReceiptAclDigest()!==expected)return null;
+    const raw=fixed(file),v=JSON.parse(raw);
+    if(raw.length>16384||v.schema!=='ZGMINI_INDEPENDENT_JOB_RECEIPT_V1'||v.grade!=='B'||v.status!=='SUCCEEDED'||v.issueNumber!==candidate.issueNumber||v.maintenanceRequestId!==candidate.requestId||v.bodyDigest!==candidate.bodyDigest||v.resumeAllowed===true)return null;
+    if(!fixed(file).equals(raw)||runtime.readTrustedReceiptAclDigest()!==expected||!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return null;
+    return {receiptSha256:sha(raw),bytes:raw};
+   }catch{return null;}
+  },
   async selectControllerRequestCandidate(){
    try{
     const dir=path.join(maintenance,'ledger'),requestDir=path.join(maintenance,'requests'),hostFile=path.join(control,'host.json');
@@ -365,6 +380,8 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
   const authenticated=await ledgerAuthority.authenticateLedger('Controller',raw);
   const entries=authenticated?.entries?.filter(e=>e.current===true);
   if(authenticated?.component!=='Controller'||authenticated.complete!==true||entries?.length!==1||entries[0].scope!=='CONTROLLER_INSTALLATION'||entries[0].request?.route!=='INDEPENDENT_B'||entries[0].request.issueNumber!==candidate.issueNumber)return null;
+  const receipt=await controllerReadback.readControllerReceipt(candidate);
+  if(!receipt||entries[0].request.receiptSha256!==receipt.receiptSha256)return null;
   const again=await controllerReadback.selectControllerRequestCandidate();
   return JSON.stringify(again)===JSON.stringify(candidate)?raw:null;
  };
