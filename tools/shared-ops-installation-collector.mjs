@@ -40,3 +40,16 @@ export function createInstallationCollector({providers,publicRepositories}={}){
   return {observations,installations};
  }});
 }
+
+ // Normalize an existing authenticated process-inventory result; never infer
+ // current installation from a maintenance completion or execution SHA.
+export function projectControllerInventory({record,repository,evidenceSha256,authenticated,publicationAllowed}={}){
+ const m=record?.maintenance;
+ if(repository!=='ansqhd5774-Choi/zgmini-pc-control'||authenticated!==true||publicationAllowed!==true||!hash(evidenceSha256)||
+ record?.schema!=='ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1'||record.status!=='PASS'||record.code!=='PROCESS_INVENTORY_COLLECTED'||
+ record.role!=='operating'||record.operationalWrites!==0||record.providerCalls!==0||record.d1Writes!==0||
+ m?.status!=='PASS'||m.code!=='MAINTENANCE_SOURCE_READONLY'||m.localRuntimeObservation!=='OBSERVED'||m.integrityState!=='VERIFIED'||
+ m.runtimeSignals?.controllerFilesVerified!==true||m.controllerFilesVerified===false||!sha(m.actualControllerSha)||!iso(m.observedAtUtc)||
+ m.installLockReadbackVerified!==true||m.installLockHeld!==false||m.installLockRecoveryRequired!==false)return null;
+ return {component:'Controller',repository,authenticated:true,publicationAllowed:true,evidenceSha256,observedAt:m.observedAtUtc,installedSha:m.actualControllerSha,installationVerified:true,comparable:false};
+}
