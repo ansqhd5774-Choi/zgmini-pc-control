@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {verifyGmailRuntime,runInstalledGmailProfile,createGmailDeadline} from '../controller/gmail-installed-profile.mjs';
+import {verifyGmailRuntime,runInstalledGmailProfile,createGmailDeadline,createGmailCallAccounting} from '../controller/gmail-installed-profile.mjs';
 import {GMAIL_RUNTIME_FILES} from '../controller/gmail-runtime-manifest.mjs';
 import {validateControllerImportClosure,validateControllerConfigTransition,validateControllerOnlyInstallDelta} from '../tools/maintenance-contract.mjs';
 const modules=['gmail-installed-profile.mjs','gmail-runtime-manifest.mjs','gmail-controller-read-operation.mjs','gmail-read-adapter.mjs'].map(x=>'controller/'+x);
@@ -57,3 +57,6 @@ test('Gmail worker timeout or missing termination evidence retains leases',async
  assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42},{terminationVerified:true}),false);
  assert.equal(gmailTerminationUncertain('core-status',{pid:42,timedOut:true},null),false);
 });
+
+test('accounting never guesses missing provider evidence',()=>{const a=createGmailCallAccounting();a.recordGithubCliAttempt();assert.deepEqual(a.snapshot(),{providerCalls:null,githubCliAttempts:1});a.acceptBridgeAccounting({oauthHttpAttempts:2,gmailHttpAttempts:1});assert.equal(a.snapshot().providerCalls,null);});
+test('accounting accepts bounded observed attempts',()=>{const a=createGmailCallAccounting();a.acceptBridgeAccounting({oauthHttpAttempts:1,gmailHttpAttempts:1});a.recordGithubCliAttempt();a.recordGithubCliAttempt();assert.deepEqual(a.snapshot(),{providerCalls:2,githubCliAttempts:2});});
