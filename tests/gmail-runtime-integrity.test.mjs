@@ -54,7 +54,10 @@ test('Gmail worker timeout or missing termination evidence retains leases',async
  assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42,timedOut:true},{terminationVerified:true}),true);
  assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42},null),true);
  assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42},{terminationVerified:false}),true);
- assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42},{terminationVerified:true}),false);
+ assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42},{terminationVerified:true}),true);
+ assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42,terminationUnknown:false,containmentVerified:true},null),false);
+ assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42,timedOut:true,terminationUnknown:false,containmentVerified:true},null),false);
+ assert.equal(gmailTerminationUncertain('gmail-profile-readonly',{pid:42,terminationUnknown:true,containmentVerified:true},null),true);
  assert.equal(gmailTerminationUncertain('core-status',{pid:42,timedOut:true},null),false);
 });
 
