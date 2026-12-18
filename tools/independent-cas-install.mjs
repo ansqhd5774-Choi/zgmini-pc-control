@@ -1184,13 +1184,27 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
  const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:hash(JSON.stringify(bundleManifest)),receiptPathAclSha256:a.receiptPathAclSha256};
  if(Object.hasOwn(a,'independentControllerPolicy'))need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
- const next={...before.m,...(a.independentControllerPolicy?{independentControllerPolicy,externalRuntimeManifestPins:a.externalRuntimeManifestPins}:{}),sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
- const destinations=independentCasFiles.map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
+ const authManifest={schema:'ZGMINI_SHARED_OPS_AUTH_V1',files:sharedOpsAuthFiles.map(path=>({path,sha256:a.files[path]}))};
+ const authPrior=before.m.sharedOpsAuthManifest;
+ const authPreimages=new Map();
+ if(authPrior!==undefined){
+  need(authPrior.schema==='ZGMINI_SHARED_OPS_AUTH_V1'&&Array.isArray(authPrior.files)&&authPrior.files.length===sharedOpsAuthFiles.length&&hash(JSON.stringify(authPrior))===before.m.sharedOpsAuthManifestSha256,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+  for(const [i,rel] of sharedOpsAuthFiles.entries()){
+   const pin=authPrior.files[i];need(pin?.path===rel&&/^[a-f0-9]{64}$/.test(pin.sha256),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+   const file=path.join(control,rel);direct(file);const raw=fs.readFileSync(file);need(hash(raw)===pin.sha256,'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');authPreimages.set(rel,raw);
+  }
+ }else{
+  need(before.m.sharedOpsAuthManifestSha256===undefined,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+  for(const rel of sharedOpsAuthFiles){try{fs.lstatSync(path.join(control,rel));fail('INSTALL_SHARED_AUTH_UNEXPECTED_FILE');}catch(e){if(e.code!=='ENOENT')throw e;}}
+ }
+ const next={...before.m,sharedOpsAuthManifest:authManifest,sharedOpsAuthManifestSha256:hash(JSON.stringify(authManifest)),...(a.independentControllerPolicy?{independentControllerPolicy,externalRuntimeManifestPins:a.externalRuntimeManifestPins}:{}),sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
+ const destinations=[...independentCasFiles,...sharedOpsAuthFiles].map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
  destinations.push({rel:'watchdog/runner-watchdog.mjs',file:script,bytes:source(a.sourceSha,'tools/runner-watchdog.mjs')},{rel:'watchdog/INSTALL.json',file:install,bytes:Buffer.from(JSON.stringify(next,null,2)+'\n')});
  // Existing ten-module files may be replaced only after exact preimage CAS.
  if(!upgrading)for(const d of destinations.slice(0,-2))need(!fs.existsSync(d.file),'INSTALL_BUNDLE_ALREADY_EXISTS');
  else for(const d of destinations.slice(0,-2)){
-  if(prior.includes(d.rel))need(fs.existsSync(d.file)&&hash(fs.readFileSync(d.file))===upgradePreimage.files[d.rel],'INSTALL_UPGRADE_FILE_DRIFT');
+  if(authPreimages.has(d.rel)){direct(d.file);need(fs.readFileSync(d.file).equals(authPreimages.get(d.rel)),'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');}
+  else if(prior.includes(d.rel))need(fs.existsSync(d.file)&&hash(fs.readFileSync(d.file))===upgradePreimage.files[d.rel],'INSTALL_UPGRADE_FILE_DRIFT');
   else need(!fs.existsSync(d.file),'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS');
  }
  const journal=home+'/independent-cas-install-'+a.requestId+'.json',backup=home+'/backups/independent-cas-'+a.requestId;
@@ -1232,7 +1246,13 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    const saved=fs.readFileSync(target);
    need(saved.equals(b)&&hash(saved)===a.preimageBundleFiles[rel],'INSTALL_BUNDLE_BACKUP_MISMATCH');
   }
-  fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner},null,2)+'\n',{flag:'wx'});
+  for(const [rel,raw] of authPreimages){
+   const file=path.join(control,rel),target=path.join(backup,'shared-auth',rel);
+   direct(file);need(fs.readFileSync(file).equals(raw),'INSTALL_SHARED_AUTH_BACKUP_DRIFT');
+   fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,raw,{flag:'wx'});
+   need(fs.readFileSync(target).equals(raw),'INSTALL_SHARED_AUTH_BACKUP_MISMATCH');
+  }
+  fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner,sharedOpsAuthPreimage:authPrior??null},null,2)+'\n',{flag:'wx'});
   stage='BACKUP_VERIFIED';
   assertCurrentRefreshExternalPins(a);
   need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256&&readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_PREWRITE_CAS_MISMATCH');
@@ -1252,10 +1272,11 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
     previousBytes=fs.readFileSync(d.file);
     if(d.file===script)need(hash(previousBytes)===a.preimageSourceSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
     else if(d.file===install)need(hash(previousBytes)===a.preimageManifestSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
+    else if(authPreimages.has(d.rel))need(previousBytes.equals(authPreimages.get(d.rel)),'INSTALL_SHARED_AUTH_DESTINATION_CAS_MISMATCH');
     else if(upgrading&&prior.includes(d.rel))
      need(hash(previousBytes)===a.preimageBundleFiles[d.rel],'INSTALL_DESTINATION_CAS_MISMATCH');
     else fail(upgrading?'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS':'INSTALL_BUNDLE_ALREADY_EXISTS');
-   }else need(!upgrading||!prior.includes(d.rel),'INSTALL_UPGRADE_PREIMAGE_MISSING');
+   }else need(!authPreimages.has(d.rel)&&(!upgrading||!prior.includes(d.rel)),'INSTALL_UPGRADE_PREIMAGE_MISSING');
    // Same verified bytes need no replacement in a 19-to-19 refresh.
    // Postcheck still covers the complete 19-file manifest and Watchdog.
    if(currentRefresh&&previousBytes!==null&&previousBytes.equals(d.bytes))continue;
