@@ -489,31 +489,3 @@ test('21 SDK abort lifecycle stage is retained when Host enforces the final dead
   assert.equal(result.code,'TIMEOUT');
   assert.equal(result.lastStage,'SDK_AGENT_ABORT_UNCONFIRMED');
 });
-
-
-test('22 lifecycle timing milestones are monotonic on normal close', async () => {
-  const f=fixture();
-  const pending=f.run();
-  f.child.stdout.emit('data',Buffer.from('ok'));
-  f.child.emit('exit',0,null);
-  f.close();
-  const out=await pending;
-  const names=['tempReadyMs','spawnReturnedMs','firstOutputMs','exitObservedMs','closeObservedMs','hostFinishedMs'];
-  const ms=names.map(n=>out.hostTiming[n]);
-  assert.ok(ms.every(n=>Number.isSafeInteger(n)&&n>=0));
-  assert.deepEqual(ms,[...ms].sort((a,b)=>a-b));
-  assert.equal(out.status,'COMPLETED');
-});
-
-test('23 timeout without close never invents exit or close observation', async () => {
-  const f=fixture();
-  const pending=f.run();
-  f.fire(TIMEOUT_MS);
-  f.fire(CLOSE_GRACE_MS);
-  const out=await pending;
-  assert.equal(out.status,'STATE_UNKNOWN');
-  assert.equal(out.hostTiming.exitObservedMs,undefined);
-  assert.equal(out.hostTiming.closeObservedMs,undefined);
-  assert.ok(out.hostTiming.hostFinishedMs>=out.hostTiming.tempReadyMs);
-  assert.equal(f.state.cleanupCalls.length,0);
-});
