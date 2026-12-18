@@ -17,8 +17,9 @@ function main(){const r=api('repos/'+repository);if(r.id!==1442936296||r.owner?.
 function sourceFile(ref,rel){if(!hex(ref,40)||!rel.split('/').every(s=>/^[a-zA-Z0-9_.-]+$/.test(s)&&s!=='.'&&s!=='..'))throw Error('SOURCE_PATH');const x=api('repos/'+repository+'/contents/'+rel+'?ref='+ref);if(x.type!=='file'||x.path!==rel||x.encoding!=='base64'||!hex(x.sha,40)||!Number.isSafeInteger(x.size)||x.size<1||x.size>4194304)throw Error('SOURCE_FILE');const bytes=Buffer.from(x.content,'base64');const blob=createHash('sha1').update('blob '+bytes.length).update(Buffer.from([0])).update(bytes).digest('hex');if(bytes.length!==x.size||blob!==x.sha)throw Error('SOURCE_BLOB');return bytes;}
 function absent(p){try{fs.lstatSync(p);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}}
 function quiet(){return [home+'/PAUSE',home+'/GUARDIAN_STOP.txt',home+'/recovery-lane-install/active','E:/ZGmini/automation/pc-control/DRAIN','E:/ZGmini/automation/pc-maintenance/leases/controller-install','E:/ZGmini/automation/pc-maintenance/leases/controller-recovery'].every(absent);}
-export function createProtectedApprovedSourceVerifier({validateInstallApproval,independentCasFiles}={}){
+export function createProtectedApprovedSourceVerifier({validateInstallApproval,independentCasFiles,readProtectedAcl}={}){
  if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)throw Error('PROTECTED_HOST_REQUIRED');
+ if(typeof readProtectedAcl!=='function')throw Error('ATTEST_ACL_REQUIRED');
  const allowed=new Set([...independentCasFiles,'tools/runner-watchdog.mjs','watchdog-b/guardian-rotate.vbs']);
  async function readAuthenticatedGeneration(binding){
   if(binding.repository!==repository||!quiet())return null;
@@ -50,14 +51,17 @@ export function createProtectedApprovedSourceVerifier({validateInstallApproval,i
    const g=await readAuthenticatedGeneration(binding);if(!g)return false;
    const a=validateInstallApproval(JSON.parse(g.approvalBytes));
    const script='E:/ZGmini/automation/pc-control/watchdog-b/guardian-rotate.vbs';
+   const acl=readProtectedAcl();if(!hex(acl,64))return false;
+   const stamp=()=>{const x=fs.lstatSync(script);return JSON.stringify([x.dev,x.ino,x.size,x.mtimeMs,x.ctimeMs,x.nlink]);};
+   const initialStamp=stamp();
    const approved=await readAuthenticatedSourceFile({repository,mainSha:g.mainSha,sourceSha:binding.sourceSha,path:'watchdog-b/guardian-rotate.vbs'});
    if(!Buffer.isBuffer(approved)||digest(approved)!==a.files['watchdog-b/guardian-rotate.vbs']||!readFixed(script).equals(approved))return false;
    const ownerFile=home+'/receiver/owner.json',statusFile=home+'/STATUS.json';
    const ownerBytes=readFixed(ownerFile),owner=JSON.parse(ownerBytes),status=JSON.parse(readFixed(statusFile));
    if(owner.pid!==process.pid||typeof owner.nonce!=='string'||!owner.nonce||!activationReady(status,owner.pid,false))return false;
-   if(!quiet()||!readFixed(script).equals(approved))return false;
+   if(!quiet()||readProtectedAcl()!==acl||!readFixed(script).equals(approved)||stamp()!==initialStamp||!readFixed(ownerFile).equals(ownerBytes)||digest(readFixed(home+'/INSTALL.json'))!==binding.installManifestSha256)return false;
    const result=execFileSync('C:/Windows/System32/cscript.exe',['//Nologo',script,'ATTEST',String(owner.pid)],{encoding:'utf8',windowsHide:true,timeout:15000,maxBuffer:4096});
-   if(result.trim()!=='WATCHDOG_RUNTIME_ATTESTED'||!readFixed(script).equals(approved)||!readFixed(ownerFile).equals(ownerBytes)||!activationReady(JSON.parse(readFixed(statusFile)),owner.pid,false)||!quiet())return false;
+   if(result.trim()!=='WATCHDOG_RUNTIME_ATTESTED'||readProtectedAcl()!==acl||stamp()!==initialStamp||!readFixed(script).equals(approved)||!readFixed(ownerFile).equals(ownerBytes)||!activationReady(JSON.parse(readFixed(statusFile)),owner.pid,false)||!quiet())return false;
    return digest(readFixed(home+'/INSTALL.json'))===binding.installManifestSha256;
   }catch{return false;}
  }
