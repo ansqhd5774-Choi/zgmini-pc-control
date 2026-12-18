@@ -1,4 +1,5 @@
-import {projectOfficialPostcheckResult} from './shared-ops-official-results.mjs';
+import {createHash} from 'node:crypto';
+import {projectOfficialInstallationResult,projectOfficialPostcheckResult} from './shared-ops-official-results.mjs';
 import {createRepositoryReader} from './monitor-repository-reader.mjs';
 import {createSharedResourceCollector} from './shared-ops-resource-collector.mjs';
 import {buildSnapshot} from './shared-ops-snapshot.mjs';
@@ -24,7 +25,7 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
    safe(()=>installation.collect({now,maxAgeMs})),
    safe(()=>operating.collect({now,maxAgeMs})),
    complete?safe(()=>resources.collect({snapshot,now,maxAgeMs})):null,
-   safe(()=>installationEvidence?.collect({now,maxAgeMs}))
+   complete?safe(()=>installationEvidence?.collect({snapshot,now,maxAgeMs})):null
   ]);
   merge(installed?.observations,5,9);merge(evidence,15,15);
   if(evidence?.postcheck?.latestVerified===true)merge(projectOfficialPostcheckResult(evidence.postcheck),16,16);merge(states,17,25);merge(resource,26,31);
@@ -49,9 +50,41 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
 }
 
 // Existing authenticated GitHub reader; no operational request or installation.
-export function createRepositorySnapshotCollector({token,repositories,fetchImpl=fetch}={}){
+export function createRepositorySnapshotCollector({token,repositories,fetchImpl=fetch,officialResultLocator}={}){
  const publicPolicy=repositories.filter(p=>p.private===false);
  const identityUrls=new Set(publicPolicy.map(p=>'https://api.github.com/repos/'+p.name+'/'));
  const reader=createRepositoryReader({token,repositories:publicPolicy,fetchImpl:(url,options)=>fetchImpl(identityUrls.has(url)?url.slice(0,-1):url,options)});
- return createIntegratedSnapshotCollector({reader,publicRepositories:publicPolicy.map(p=>p.name),resources:createSharedResourceCollector({reader})});
+ return createIntegratedSnapshotCollector({reader,publicRepositories:publicPolicy.map(p=>p.name),resources:createSharedResourceCollector({reader}),installationEvidence:typeof officialResultLocator==='function'&&publicPolicy.some(p=>p.name==='ansqhd5774-Choi/zgmini-pc-control')?createOfficialInstallationEvidenceReader({reader,repository:'ansqhd5774-Choi/zgmini-pc-control',locate:officialResultLocator}):undefined});
+}
+
+ // Read existing official artifacts at the shared Main pin. The existing trusted
+ // locator supplies authenticated result references and latest-selection evidence.
+ // This adapter does not infer completeness from issue numbers or timestamps.
+export function createOfficialInstallationEvidenceReader({reader,repository,locate}={}){
+ if(!repoName(repository)||typeof locate!=='function'||typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function'||typeof reader?.repositorySnapshot!=='function')throw Error('OFFICIAL_EVIDENCE_READER_POLICY');
+ const digest=(algorithm,bytes)=>createHash(algorithm).update(bytes).digest('hex');
+ async function read(snapshot,path){
+  const f=await reader.snapshotFile(snapshot,repository,path);
+  if(f.revision!==snapshot[repository]||!Buffer.isBuffer(f.bytes)||digest('sha1',Buffer.concat([Buffer.from('blob '+f.bytes.length+'\0'),f.bytes]))!==f.blobSha)throw Error('OFFICIAL_EVIDENCE_BLOB');
+  return {record:JSON.parse(f.bytes.toString('utf8')),evidenceSha256:digest('sha256',f.bytes)};
+ }
+ return Object.freeze({async collect({snapshot,now,maxAgeMs}={}){
+  try{
+   const pin=snapshot??await reader.repositorySnapshot();
+   if(!sha(pin?.[repository]))return {};
+   const ref=await locate({snapshot:pin,repository,now,maxAgeMs,get:(path,params)=>reader.get(repository,path,params)});
+   if(ref?.latestVerified!==true||ref.authenticated!==true||ref.publicationAllowed!==true||ref.revision!==pin[repository]||!/^pc-update-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(ref.requestId??''))return {};
+   const installation=await read(pin,'results/maintenance-'+ref.requestId+'.json');
+   if(installation.record.requestId!==ref.requestId)return {};
+   const out=projectOfficialInstallationResult({...installation,observedAt:ref.observedAt,authenticated:true,publicationAllowed:true});
+   if(/^results\/[1-9][0-9]*-[1-9][0-9]*-seat-[1-9][0-9]*\.json$/.test(ref.postcheckPath??'')&&ref.postcheckLatestVerified===true){
+    try{
+     const post=await read(pin,ref.postcheckPath);
+     const envelope={...post,installation:installation.record,authenticated:true,publicationAllowed:true,latestVerified:true};
+     if(projectOfficialPostcheckResult(envelope)[16])out.postcheck=envelope;
+    }catch{}
+   }
+   return out;
+  }catch{return {};}
+ }});
 }
