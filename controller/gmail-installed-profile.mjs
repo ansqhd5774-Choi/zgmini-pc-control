@@ -8,7 +8,7 @@ import {createGmailProfileOperation} from './gmail-controller-read-operation.mjs
 import {GMAIL_RUNTIME_FILES} from './gmail-runtime-manifest.mjs';
 const root='E:/ZGmini';
 const files=['gmail_api_bridge.mjs','gmail_api_bridge.py','gmail_api_reader.py','gmail_api_client.py','gmail_oauth_runtime.py'];
-const blocked=()=>({status:'BLOCKED',code:'GMAIL_RUNTIME_MANIFEST_UNVERIFIED',operationalWrites:0,d1Writes:0,providerCalls:0});
+const blocked=()=>({status:'BLOCKED',code:'GMAIL_RUNTIME_MANIFEST_UNVERIFIED',operationalWrites:0,d1Writes:0,providerCalls:0,terminationVerified:true});
 export function verifyGmailRuntime(host,{runtimeRoot=root,io=fs,pins=GMAIL_RUNTIME_FILES}={}){
  const installed=['gmail-installed-profile.mjs','gmail-runtime-manifest.mjs','gmail-controller-read-operation.mjs','gmail-read-adapter.mjs'];
  if(!installed.every(name=>/^[a-f0-9]{64}$/.test(host?.controllerFiles?.['controller/'+name]??'')))return false;
@@ -48,6 +48,9 @@ export async function runInstalledGmailProfile(request,host){
    try{return JSON.parse(execFileSync('C:/Program Files/GitHub CLI/gh.exe',args,{input:options.body?JSON.stringify(options.body):undefined,encoding:'utf8',timeout,maxBuffer:16*1024*1024,windowsHide:true,stdio:['pipe','pipe','pipe']}));}
    catch(e){if(/\(HTTP 404\)/.test(String(e.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});throw Error('GMAIL_PRIVATE_API_FAILED');}
   };
-  return await createGmailProfileOperation({executeBridge:async request=>{deadline.assertBridgeBudget();const result=await createGmailBridge()(request);if(deadline.remaining()<1)throw Error('GMAIL_DEADLINE_EXCEEDED');return result;},api})(request);
- }catch{return {status:'STATE_UNKNOWN',code:'GMAIL_EXECUTION_UNVERIFIED',operationalWrites:0,d1Writes:0,providerCalls:null};}
+  const result=await createGmailProfileOperation({executeBridge:async request=>{deadline.assertBridgeBudget();const result=await createGmailBridge()(request);if(deadline.remaining()<1)throw Error('GMAIL_DEADLINE_EXCEEDED');return result;},api})(request);
+  // Bridge success implies its close event; failures do not prove tree termination.
+  const verified=result.status==='PASS';
+  return {...result,status:result.status==='UNKNOWN'?'STATE_UNKNOWN':result.status,providerCalls:null,terminationVerified:verified};
+ }catch{return {status:'STATE_UNKNOWN',code:'GMAIL_EXECUTION_UNVERIFIED',operationalWrites:0,d1Writes:0,providerCalls:null,terminationVerified:false};}
 }
