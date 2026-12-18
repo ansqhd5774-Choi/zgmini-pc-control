@@ -637,11 +637,22 @@ export function prepareSharedAuthInstall({approval,before,readBytes}){
 
 export function verifySharedAuthRecoveryManifest(m,approval,readDigest){
  try{
-  const pins=m?.sharedOpsAuthManifest,digest=m?.sharedOpsAuthManifestSha256;
-  const required=approval&&sharedOpsAuthFiles.some(p=>Object.hasOwn(approval.files??{},p));
-  if(pins===undefined)return !required&&digest===undefined&&sharedOpsAuthFiles.every(p=>readDigest(p)===null);
-  if(!pins||pins.schema!=='ZGMINI_SHARED_OPS_AUTH_V1'||Object.keys(pins).length!==2||!Array.isArray(pins.files)||pins.files.length!==sharedOpsAuthFiles.length||hash(JSON.stringify(pins))!==digest)return false;
-  return pins.files.every((pin,i)=>pin&&Object.keys(pin).length===2&&pin.path===sharedOpsAuthFiles[i]&&/^[a-f0-9]{64}$/.test(pin.sha256)&&(!approval||required&&approval.files[pin.path]===pin.sha256)&&readDigest(pin.path)===pin.sha256);
+  if(!m||typeof m!=='object'||typeof readDigest!=='function')return false;
+  const pins=m.sharedOpsAuthManifest,digest=m.sharedOpsAuthManifestSha256;
+  const version=approval?.sharedOpsAuthSchema;
+  if(version!==undefined&&version!=='ZGMINI_SHARED_OPS_AUTH_V1'&&version!=='ZGMINI_SHARED_OPS_AUTH_V2')return false;
+  const hasV2=sharedOpsAuthFilesV2.slice(sharedOpsAuthFiles.length).some(p=>Object.hasOwn(approval?.files??{},p));
+  const hasV1=sharedOpsAuthFiles.some(p=>Object.hasOwn(approval?.files??{},p));
+  if(hasV2&&version!=='ZGMINI_SHARED_OPS_AUTH_V2')return false;
+  const expected=version==='ZGMINI_SHARED_OPS_AUTH_V2'?sharedOpsAuthFilesV2:hasV1||version==='ZGMINI_SHARED_OPS_AUTH_V1'?sharedOpsAuthFiles:null;
+  if(pins===undefined)return !expected&&digest===undefined&&sharedOpsAuthFilesV2.every(p=>readDigest(p)===null);
+  const paths=sharedAuthManifestPaths(pins);
+  if(!paths||hash(JSON.stringify(pins))!==digest||(approval&&expected!==paths))return false;
+  const map=new Map(pins.files.map(e=>[e.path,e.sha256]));
+  return sharedOpsAuthFilesV2.every(p=>{
+   const pin=map.get(p);
+   return pin===undefined?readDigest(p)===null:(!approval||Object.hasOwn(approval.files??{},p)&&approval.files[p]===pin)&&readDigest(p)===pin;
+  });
  }catch{return false;}
 }
 function verifySharedAuthRecoveryFiles(m,approval=null,root=control){
@@ -649,9 +660,9 @@ function verifySharedAuthRecoveryFiles(m,approval=null,root=control){
   const file=path.join(root,rel);
   try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
   direct(file);const a=fs.lstatSync(file);
-  need(a.size>0&&a.size<=4194304,'INSTALL_SHARED_AUTH_RECOVERY_SIZE');
+  need(a.isFile()&&!a.isSymbolicLink()&&a.nlink===1&&a.size>0&&a.size<=4194304,'INSTALL_SHARED_AUTH_RECOVERY_SIZE');
   const raw=fs.readFileSync(file),z=fs.lstatSync(file);direct(file);
-  need(raw.length===a.size&&['size','mtimeMs','ctimeMs','ino','dev'].every(k=>a[k]===z[k]),'INSTALL_SHARED_AUTH_RECOVERY_DRIFT');
+  need(raw.length===a.size&&z.isFile()&&!z.isSymbolicLink()&&z.nlink===1&&['size','mtimeMs','ctimeMs','ino','dev'].every(k=>a[k]===z[k]),'INSTALL_SHARED_AUTH_RECOVERY_DRIFT');
   return hash(raw);
  });
 }
