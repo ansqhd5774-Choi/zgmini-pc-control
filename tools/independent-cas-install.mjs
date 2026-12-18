@@ -1,6 +1,7 @@
 // Owner-invoked Windows operator transaction. No Actions, generic commands,
 // task/ACL changes, Controller replacement, or request replay.
 import fs from 'node:fs';
+import {activationReady} from './shared-ops-watchdog-health.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
@@ -533,13 +534,8 @@ export function validateRemoteRefreshApproval(context){
  need(binding!==null,'INSTALL_REMOTE_REFRESH_BINDING_DENIED');
  return binding;
 }
-export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now()){
- return [pid,status?.standbyPid,status?.secondStandbyPid].every(n=>Number.isSafeInteger(n)&&n>0)&&status?.pid===pid&&status.state===(underLease?'PAUSED':'HEALTHY')&&
-  status.standbyReadyCount===2&&status.standbyRole==='READY'&&status.secondStandbyRole==='READY'&&
-  status.standbyPid!==status.secondStandbyPid&&status.standbyPid!==pid&&status.secondStandbyPid!==pid&&
-  isAlive(pid)===true&&isAlive(status.standbyPid)===true&&isAlive(status.secondStandbyPid)===true&&
-  Number.isFinite(Date.parse(status.at))&&now>=Date.parse(status.at)&&now-Date.parse(status.at)<30000;
-}
+export {activationReady};
+
 export function validateLateInstallRecovery({approval,journal,snapshot,lease,marker,leaseOwnerAlive,owner,status,underLease=true,isAlive=alive,now=Date.now()}){
  return journal?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&journal.requestId===approval.requestId&&journal.sourceSha===approval.sourceSha&&
   journal.status==='STATE_UNKNOWN'&&journal.stage==='NEW_ORIGIN_VERIFIED'&&journal.code==='INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED'&&
