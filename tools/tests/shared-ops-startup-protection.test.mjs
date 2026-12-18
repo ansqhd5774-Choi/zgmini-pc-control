@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {allowedMask,permitsUntrustedMask,resolveProtectedStartupPath,verifyProtectedStartupIdentity} from '../shared-ops-startup-protection.mjs';
+for(let bit=0;bit<32;bit++)test('ACL bit '+bit,()=>assert.equal(permitsUntrustedMask(2**bit),Boolean(allowedMask&(2**bit))));
+const identity={watchdogSid:'S-1-5-21-1',captureSid:'S-1-5-21-1',identifySid:'S-1-5-21-1',profilePath:'C:\\Users\\Test',appData:'C:\\Users\\Test\\AppData\\Roaming'};
+test('fixed path',()=>assert.equal(resolveProtectedStartupPath(identity),identity.appData+'\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ZGMINI_PC_MAINTENANCE.vbs'));
+for(const patch of [{captureSid:'S-1-5-21-2'},{identifySid:'S-1-5-21-2'},{watchdogSid:''},{appData:'C:\\Other'},{appData:'C:\\Users\\Test\\..\\AppData\\Roaming'},{profilePath:'\\\\server\\share'}])test('reject '+JSON.stringify(patch),()=>assert.throws(()=>resolveProtectedStartupPath({...identity,...patch})));
+const bytes=Buffer.from('fixture'),expectedSha256=createHash('sha256').update(bytes).digest('hex');
+const ports={readIdentity:async()=>identity,readAcl:async()=>'a'.repeat(64),readStableBytes:async()=>bytes,expectedSha256};
+test('stable authority evidence',async()=>assert.equal((await verifyProtectedStartupIdentity(ports)).status,'VERIFIED'));
+for(const patch of [{readAcl:async()=>null},{readStableBytes:async()=>Buffer.from('wrong')},{readIdentity:async()=>{throw Error('missing')}},{expectedSha256:'bad'}])test('fail closed '+Object.keys(patch)[0],async()=>assert.deepEqual(await verifyProtectedStartupIdentity({...ports,...patch}),{status:'UNKNOWN'}));
+test('ACL drift',async()=>{let n=0;assert.deepEqual(await verifyProtectedStartupIdentity({...ports,readAcl:async()=>String(++n).repeat(64)}),{status:'UNKNOWN'});});
