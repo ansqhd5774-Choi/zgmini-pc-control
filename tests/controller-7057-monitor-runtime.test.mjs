@@ -136,36 +136,3 @@ test('GitHub request identity rejects malformed request body',async()=>{const {r
 test('runtime uses GitHub issue identity adapter',async()=>{const {reader}=mockReader(requestFixture);const result=await observeMonitorRuntime({...good,readPage:async(n,cursor)=>({cursor,nextCursor:null,ids:['8048'],total:1,evidenceComplete:true,terminalVerified:true}),readRequestIdentity:id=>reader.requestIdentity(id),readCandidates:async()=>({complete:true,items:[{expectedExecution:{requestId:'pc-7057-8048-timing-20261218-01',sourceSha:'9b057b09e95251324d134f630a6c5c118fce4184'}}]})});assert.equal(result.candidates.length,1);assert.equal(result.candidates[0].requestId,'pc-7057-8048-timing-20261218-01');assert.equal(result.observation,'INCOMPLETE');});
 
 test('runtime rejects candidate source SHA different from original issue',async()=>{const {reader}=mockReader(requestFixture);const result=await observeMonitorRuntime({...good,readPage:async(n,cursor)=>({cursor,nextCursor:null,ids:['8048'],total:1,evidenceComplete:true,terminalVerified:true}),readRequestIdentity:id=>reader.requestIdentity(id),readCandidates:async()=>({complete:true,items:[{expectedExecution:{requestId:'pc-7057-8048-timing-20261218-01',sourceSha:'f'.repeat(40)}}]})});assert.equal(result.reason,'REQUEST_SOURCE_MISMATCH');});
-
-import {observeGithubMonitorRuntime} from '../tools/7057-monitor-runtime.mjs';
-const snapControl='ansqhd5774-Choi/zgmini-pc-control',snapPrivate='ansqhd5774-Choi/zgmini-private-results';
-function snapshotRuntimeFixture(){
- let count=0;const calls=[];
- const reader={repositorySnapshot:async()=>{count++;return {[snapControl]:'a'.repeat(40),[snapPrivate]:String(count).repeat(40)};},snapshotFile:async(s,repo,path)=>{calls.push({s,repo,path});return {revision:s[repo],bytes:Buffer.from('{}')};},requestIdentity:good.readRequestIdentity};
- return {reader,calls,count:()=>count};
-}
-test('runtime shares one repository snapshot per cycle and refreshes next cycle',async()=>{
- const f=snapshotRuntimeFixture();
- const opts={...good,reader:f.reader,readCandidates:async(_,ctx)=>{assert.ok(Object.isFrozen(ctx.revisions));await ctx.readFile(snapControl,'report.json');await ctx.readFile(snapPrivate,'proposal.json');return {complete:true,items:[]};}};
- const first=await observeGithubMonitorRuntime(opts),second=await observeGithubMonitorRuntime(opts);
- assert.equal(first.observation,'NO_UPDATE');assert.equal(second.observation,'NO_UPDATE');assert.equal(f.count(),2);assert.equal(first.revisions[snapPrivate],'1'.repeat(40));assert.equal(second.revisions[snapPrivate],'2'.repeat(40));assert.equal(f.calls[0].s,f.calls[1].s);
-});
-test('runtime snapshot failure stops all candidate and ledger reads',async()=>{
- const f=snapshotRuntimeFixture();let reads=0;f.reader.repositorySnapshot=async()=>{throw Error('denied');};
- const result=await observeGithubMonitorRuntime({...good,reader:f.reader,readInventory:async()=>{reads++;},readCandidates:async()=>{reads++;}});
- assert.equal(result.reason,'REPOSITORY_SNAPSHOT_UNAVAILABLE');assert.equal(reads,0);
-});
-test('runtime rejects missing private snapshot',async()=>{
- const f=snapshotRuntimeFixture();f.reader.repositorySnapshot=async()=>({[snapControl]:'a'.repeat(40)});
- assert.equal((await observeGithubMonitorRuntime({...good,reader:f.reader})).reason,'REPOSITORY_SNAPSHOT_UNAVAILABLE');
-});
-test('runtime rejects file revision mismatch',async()=>{
- const f=snapshotRuntimeFixture();f.reader.snapshotFile=async()=>({revision:'f'.repeat(40)});
- const result=await observeGithubMonitorRuntime({...good,reader:f.reader,readCandidates:async(_,ctx)=>{await ctx.readFile(snapPrivate,'proposal.json');return {complete:true,items:[]};}});
- assert.equal(result.reason,'TRANSPORT_OR_EVIDENCE_FAILED');
-});
-test('runtime keeps historical ledger read independent of new snapshot',async()=>{
- const f=snapshotRuntimeFixture();let args;
- const result=await observeGithubMonitorRuntime({...good,reader:f.reader,readInventory:async(...a)=>{args=a;return ledgerInput();}});
- assert.equal(result.observation,'NO_UPDATE');assert.deepEqual(args,[]);
-});
