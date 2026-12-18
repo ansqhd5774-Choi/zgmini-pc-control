@@ -157,9 +157,19 @@ function Read-Info($h,$p,$leaf){
  $fileIdentity=[StartupNative]::ReadFileIdentity($h)
  $descriptor=[StartupNative]::Descriptor($h)
  $raw=[Security.AccessControl.RawSecurityDescriptor]::new($descriptor,0)
- if($null -eq $raw.DiscretionaryAcl -or $trusted -notcontains $raw.Owner.Value){throw 'OWNER'}
+ $systemRoot=[IO.Path]::GetPathRoot([Environment]::SystemDirectory)
+ $isSystemRoot=(-not $leaf -and $p -ieq $paths[0] -and $p -ieq $systemRoot -and $p -match '\A[A-Za-z]:\\\z')
+ if($null -eq $raw.DiscretionaryAcl -or $null -eq $raw.Owner){throw 'OWNER'}
+ if($trusted -notcontains $raw.Owner.Value -and -not ($isSystemRoot -and $raw.Owner.Value -eq 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')){throw 'OWNER'}
  foreach($ace in $raw.DiscretionaryAcl){
  if($ace -isnot [Security.AccessControl.CommonAce] -or $ace.IsCallback){throw 'ACE'}
+ $flags=[int]$ace.AceFlags
+ if(($flags -band (-bnot 31)) -ne 0){throw 'ACE_FLAGS'}
+ if($ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessAllowed -and $ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessDenied){throw 'ACE'}
+ if(($flags -band 8) -ne 0){
+ if($leaf -or ($flags -band 3) -eq 0){throw 'ACE_FLAGS'}
+ continue
+ }
  if($ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed){if($trusted -notcontains $ace.SecurityIdentifier.Value -and ($ace.AccessMask -band (-bnot ([int]$mask))) -ne 0){throw 'ACCESS'}}elseif($ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessDenied){throw 'ACE'}
  }
  [pscustomobject]@{path=$p;filesystem=$fileIdentity[0];volumeSerial64=$fileIdentity[1];fileId128=$fileIdentity[2];volume=$i.Volume;indexHigh=$i.IndexHigh;indexLow=$i.IndexLow;size=$i.SizeLow;writeHigh=$i.WriteHigh;writeLow=$i.WriteLow;links=$i.Links;attributes=$i.Attributes;descriptor=[Convert]::ToBase64String($descriptor);sddl=$raw.GetSddlForm([Security.AccessControl.AccessControlSections]::Access -bor [Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Group)}

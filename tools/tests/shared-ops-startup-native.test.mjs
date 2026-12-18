@@ -78,3 +78,7 @@ test('native read output buffer explicit',()=>assert.match(source,/ReadFile\(Saf
 test('raw ACL descriptor included in readback',()=>assert.ok(source.includes('descriptor=[Convert]::ToBase64String($descriptor)')));
 test('invalid or closed handles denied',()=>assert.ok(source.includes('$null -eq $h -or $h.IsInvalid -or $h.IsClosed')));
 test('remaining ABI fields checked',()=>assert.ok(source.includes('ABI_FIRST_FIELDS')));
+
+test('system root owner exception bound to native final path and OS system directory',()=>{assert.ok(source.includes('[Environment]::SystemDirectory'));assert.ok(source.includes('$p -ieq $paths[0] -and $p -ieq $systemRoot'));assert.ok(source.includes('$isSystemRoot -and $raw.Owner.Value'));assert.ok(source.indexOf("throw 'FINAL_PATH'")<source.indexOf('$isSystemRoot='));});
+test('inherit only ACE requires directory and inheritance flags',()=>{assert.ok(source.includes('if($leaf -or ($flags -band 3) -eq 0)'));assert.ok(source.includes('if(($flags -band (-bnot 31)) -ne 0)'));assert.ok(source.indexOf('$ace.IsCallback')<source.indexOf('if(($flags -band 8)'));});
+test('root creation permission remains blocked by unchanged mask',()=>{assert.ok(source.includes('(-bnot ([int]$mask))'));assert.doesNotMatch(source,/AccessMask -eq 4/);});
