@@ -115,3 +115,39 @@ test('outer broker death terminates nested process tree',{skip:!windows,timeout:
  assert.equal(r.p.kill(),true);const result=await r.done;assert.equal(validateOuterJobReceipt(result.stdout,result.code,result.signal),null);
  await until(()=>gone(ids.parent)&&gone(ids.child));assert.equal(fs.existsSync(f.output+'.done'),false);
 });
+
+import {acquirePythonFileLock} from '../controller/windows-job-launcher.mjs';
+
+test('native path locks deny executable mutation and ancestor rename until release',{skip:!windows,timeout:40000},async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-lock-test-'));
+ const parent=path.join(dir,'parent'),file=path.join(parent,'fixture.exe'),moved=path.join(dir,'moved');
+ fs.mkdirSync(parent);fs.writeFileSync(file,'fixture');
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100}));
+ const pin=createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+ const lock=await acquirePythonFileLock(file,pin,process.env);
+ assert.ok(lock,'native lock must be acquired');
+ try{
+  assert.equal(lock.executionAuthorized,false);
+  assert.throws(()=>fs.writeFileSync(file,'replacement'));
+  assert.throws(()=>fs.unlinkSync(file));
+  assert.throws(()=>fs.renameSync(file,file+'.old'));
+  assert.throws(()=>fs.renameSync(parent,moved));
+  assert.equal(fs.readFileSync(file,'utf8'),'fixture');
+ }finally{await lock.release();}
+ fs.renameSync(parent,moved);
+ fs.writeFileSync(path.join(moved,'fixture.exe'),'replacement');
+ assert.equal(fs.readFileSync(path.join(moved,'fixture.exe'),'utf8'),'replacement');
+});
+test('native path locks reject ancestor junction before approval',{skip:!windows,timeout:40000},async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-junction-test-'));
+ const target=path.join(dir,'target'),link=path.join(dir,'link');
+ fs.mkdirSync(target);fs.writeFileSync(path.join(target,'fixture.exe'),'fixture');
+ fs.symlinkSync(target,link,'junction');
+ t.after(()=>{fs.unlinkSync(link);fs.rmSync(dir,{recursive:true,force:true});});
+ const pin=createHash('sha256').update('fixture').digest('hex');
+ const baseline=await acquirePythonFileLock(path.join(target,'fixture.exe'),pin,process.env);
+ assert.ok(baseline,'ordinary path must succeed');await baseline.release();
+ const lock=await acquirePythonFileLock(path.join(link,'fixture.exe'),pin,process.env);
+ if(lock)await lock.release();
+ assert.equal(lock,null);
+});
