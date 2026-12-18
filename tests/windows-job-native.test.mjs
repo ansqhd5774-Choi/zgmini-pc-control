@@ -77,3 +77,41 @@ for(const [name,from,to] of [['ABI mismatch','(Startup,104)','(Startup,105)'],['
   assert.equal(r.code,1);assert.equal(JSON.parse(r.stdout).terminationVerified,false);assert.equal(fs.existsSync(f.output),false);
  });
 }
+
+import {createHash} from 'node:crypto';
+import {brokerEnvironment,validateOuterJobReceipt} from '../controller/windows-job-launcher.mjs';
+import {WINDOWS_OUTER_JOB_LOCK_SOURCE} from '../controller/windows-outer-job-lock-source.mjs';
+
+test('outer broker requires both proofs and clean exit',()=>{
+ const inner=JSON.stringify({schema:'ZGMINI_WINDOWS_JOB_V1',terminationVerified:true,timedOut:false,exitCode:0,activeProcesses:0});
+ assert.ok(validateOuterJobReceipt(inner+'\nZGMINI_OUTER_JOB_ZERO_V1\n',0,null));
+ assert.equal(validateOuterJobReceipt(inner,0,null),null);
+ assert.equal(validateOuterJobReceipt(inner+'\nZGMINI_OUTER_JOB_ZERO_V1',1,null),null);
+ assert.equal(validateOuterJobReceipt(inner+'\nZGMINI_OUTER_JOB_ZERO_V1\nextra',0,null),null);
+});
+test('broker environment excludes unapproved variables',()=>{
+ const e=brokerEnvironment({SystemRoot:'C:\\Windows',PATH:'C:\\Node',PYTHONPATH:'bad',ZGMINI_LOCK_PIN:'bad',GH_TOKEN:'bad'},'C:\\Python\\python.exe','a'.repeat(64),['-I','-'],'C:\\Temp');
+ assert.ok(e);assert.equal(e.PYTHONPATH,undefined);assert.equal(e.GH_TOKEN,undefined);assert.equal(e.ZGMINI_LOCK_PIN,'a'.repeat(64));
+});
+function outer(t,f,ms,pin){
+ const env=brokerEnvironment(process.env,python,pin??createHash('sha256').update(fs.readFileSync(python)).digest('hex'),['-I','-S','-B','-',process.execPath,f.worker,f.input,f.output,String(ms)],f.dir);
+ assert.ok(env);
+ const exe=path.join(env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
+ const p=spawn(exe,['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(WINDOWS_OUTER_JOB_LOCK_SOURCE,'utf16le').toString('base64')],{cwd:f.dir,env,windowsHide:true,stdio:['pipe','pipe','pipe']});
+ let stdout='',stderr='';p.stdout.on('data',b=>stdout+=b);p.stderr.on('data',b=>stderr+=b);p.stdin.on('error',()=>{});
+ const done=new Promise((resolve,reject)=>{p.once('error',reject);p.once('close',(code,signal)=>resolve({code,signal,stdout,stderr}));});done.catch(()=>{});
+ t.after(async()=>{if(p.exitCode===null&&p.signalCode===null)p.kill();await done;});p.stdin.end(WINDOWS_JOB_SOURCE);return {p,done};
+}
+test('outer broker native normal proof',{skip:!windows,timeout:40000},async t=>{
+ const f=fixture(t,'normal'),r=await outer(t,f,10000).done;
+ assert.equal(r.stderr,'');assert.equal(validateOuterJobReceipt(r.stdout,r.code,r.signal)?.exitCode,0,r.stdout);assert.equal(fs.readFileSync(f.output,'utf8'),'ran');
+});
+test('outer broker rejects wrong executable digest',{skip:!windows,timeout:40000},async t=>{
+ const f=fixture(t,'normal'),r=await outer(t,f,10000,'0'.repeat(64)).done;
+ assert.notEqual(r.code,0);assert.equal(validateOuterJobReceipt(r.stdout,r.code,r.signal),null);assert.equal(fs.existsSync(f.output),false);
+});
+test('outer broker death terminates nested process tree',{skip:!windows,timeout:50000},async t=>{
+ const f=fixture(t,'hold'),r=outer(t,f,20000),ids=await tree(f);
+ assert.equal(r.p.kill(),true);const result=await r.done;assert.equal(validateOuterJobReceipt(result.stdout,result.code,result.signal),null);
+ await until(()=>gone(ids.parent)&&gone(ids.child));assert.equal(fs.existsSync(f.output+'.done'),false);
+});
