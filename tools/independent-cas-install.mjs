@@ -101,7 +101,7 @@ function observeControllerInstallLeaseReadOnly(){
  }
 }
 export function summarizeIndependentCasReadOnlyObservation({
- activeMarkers=[],controllerInstallLease={},files={},checks={},controllerRecovery=null,targetInstallEvidence=null
+ activeMarkers=[],controllerInstallLease={},files={},checks={},controllerRecovery=null,targetInstallEvidence=null,watchdogRuntime=null
 }={}){
  const allowedMarkers=new Set(independentCasTransitionMarkers.map(x=>x.id));
  const markers=Array.isArray(activeMarkers)?[...new Set(activeMarkers.filter(x=>allowedMarkers.has(x)))]:[];
@@ -124,6 +124,7 @@ export function summarizeIndependentCasReadOnlyObservation({
   files:files&&typeof files==='object'&&!Array.isArray(files)?files:{},
   checks:safeChecks,
   ...(controllerRecovery?{controllerRecovery}: {}),
+  ...(watchdogRuntime?{watchdogRuntime}:{}),
   ...(targetInstallEvidence?{targetInstallEvidence}: {})
  });
 }
@@ -262,6 +263,36 @@ export function installedObservationFiles(manifest){
   if(Array.isArray(paths)&&JSON.stringify(paths)===JSON.stringify(known))return known;
  return currentWriterCasFiles;
 }
+// Only the existing ATTEST mode is invoked; no rotation or install authority.
+export function observeWatchdogRuntimeCompatibility({snapshot,probe}={}){
+ const unknown=()=>({status:'UNKNOWN',nodeVersion:null,registerHooksAvailable:null,ownerVerified:false,installedBytesVerified:false,installedWatchdogSha256:null,evidenceScope:'FIXED_EXECUTABLE_PROBE_NOT_IN_PROCESS'});
+ try{
+  const before=snapshot();
+  if(!before||before.ownerVerified!==true||before.installedBytesVerified!==true||!(/^[a-f0-9]{64}$/.test(before.watchdogSha256??'')))return unknown();
+  const value=probe();
+  const after=snapshot();
+  if(JSON.stringify(before)!==JSON.stringify(after)||!/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(value?.nodeVersion??'')||typeof value.registerHooksAvailable!=='boolean')return unknown();
+  return {status:value.registerHooksAvailable?'COMPATIBLE':'INCOMPATIBLE',nodeVersion:value.nodeVersion,registerHooksAvailable:value.registerHooksAvailable,ownerVerified:true,installedBytesVerified:true,installedWatchdogSha256:before.watchdogSha256,evidenceScope:'FIXED_EXECUTABLE_PROBE_NOT_IN_PROCESS'};
+ }catch{return unknown();}
+}
+function observeFixedWatchdogRuntime(){
+ const binary='E:/ZGmini/runtime/node.exe';
+ const snapshot=()=>{
+  const owner=inspectReadOnlyFile(home+'/receiver/owner.json'),manifest=inspectReadOnlyFile(install),watchdog=inspectReadOnlyFile(script);
+  need([owner,manifest,watchdog].every(x=>x.status==='READ'),'OBSERVATION_RUNTIME_UNAVAILABLE');
+  const o=JSON.parse(owner.bytes),m=JSON.parse(manifest.bytes);
+  need(Number.isSafeInteger(o.pid)&&o.pid>0&&typeof o.nonce==='string'&&o.nonce.length>0&&alive(o.pid)===true&&m.sha256===watchdog.sha256,'OBSERVATION_RUNTIME_UNVERIFIED');
+  witness('ATTEST',o.pid);
+  const query="$ErrorActionPreference='Stop';$p=Get-CimInstance Win32_Process -Filter 'ProcessId = "+o.pid+"';if(@($p).Count -ne 1){throw 'identity'};[Console]::WriteLine($p.CreationDate.ToUniversalTime().ToString('o'))";
+  const born=execFileSync('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',['-NoProfile','-NonInteractive','-Command',query],{encoding:'utf8',windowsHide:true,timeout:15000,maxBuffer:4096}).trim();
+  need(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z$/.test(born),'OBSERVATION_RUNTIME_IDENTITY_INVALID');
+  direct(binary);const st=fs.lstatSync(binary);
+  need(st.size>0&&st.size<=256*1024*1024&&st.mtimeMs<=Date.parse(born)&&st.ctimeMs<=Date.parse(born),'OBSERVATION_RUNTIME_BINARY_CHANGED');
+  const digest=readProtectedAuthDigest(path.dirname(binary),path.basename(binary));
+  return {ownerVerified:true,installedBytesVerified:true,watchdogSha256:watchdog.sha256,ownerDigest:owner.sha256,manifestDigest:manifest.sha256,born,binaryDigest:digest,binaryIdentity:[st.dev,st.ino,st.size,st.mtimeMs,st.ctimeMs]};
+ };
+ return observeWatchdogRuntimeCompatibility({snapshot,probe:()=>JSON.parse(execFileSync(binary,['-e',"console.log(JSON.stringify({nodeVersion:process.version,registerHooksAvailable:typeof require('node:module').registerHooks==='function'}))"],{encoding:'utf8',windowsHide:true,timeout:15000,maxBuffer:4096,env:{SystemRoot:process.env.SystemRoot??'C:/Windows'}}))});
+}
 async function observeReadOnly(targetRequestId=null){
  const activeMarkers=findActiveIndependentCasTransitionMarkers();
  const controllerInstallLease=observeControllerInstallLeaseReadOnly();
@@ -314,7 +345,7 @@ async function observeReadOnly(targetRequestId=null){
    noOtherControllerLeases:false,supervisorVerified:false},
   operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false};}
  return summarizeIndependentCasReadOnlyObservation({
-  activeMarkers,controllerInstallLease,controllerRecovery,
+  activeMarkers,controllerInstallLease,controllerRecovery,watchdogRuntime:observeFixedWatchdogRuntime(),
   ...(targetRequestId?{targetInstallEvidence:observeTargetInstallEvidence(targetRequestId)}:{}),
   files:{
    manifest:publicReadOnlyFile(manifestFile),

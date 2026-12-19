@@ -1,3 +1,4 @@
+import * as nodeModule from 'node:module';
 // Independent recovery and explicitly installed registered A/B/C execution.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -175,9 +176,27 @@ ConvertTo-Json -InputObject $rows -Compress`;
   return sha(Buffer.from(JSON.stringify(rows)));
  }catch{return null;}
 }
-let sharedAuthGeneration=null,sharedAuthModules=null,sharedAuthPoisoned=false;
+export function createSharedAuthGenerationGuard(){
+ let generation=null,poisoned=false;
+ return Object.freeze({
+  admit(next){if(poisoned)return false;if(typeof next!=='string'||!next||(generation!==null&&generation!==next)){poisoned=true;return false;}generation=next;return true;},
+  reject(){if(generation!==null)poisoned=true;return null;},
+  poison(){poisoned=true;return null;},
+  async complete(pending){try{const value=await pending;return poisoned?null:value;}catch{poisoned=true;return null;}},
+  get poisoned(){return poisoned;}
+ });
+}
+const sharedAuthGuard=createSharedAuthGenerationGuard();
+let sharedAuthModules=null;
 export function createSharedOpsPinnedModuleResolver(sources){
- const urls=new Map(),visiting=new Set();
+ if(typeof nodeModule.registerHooks!=='function')throw Error('SHARED_AUTH_IMPORT_HOOK_UNAVAILABLE');
+ const urls=new Map(),visiting=new Set(),allowed=new Set();
+ nodeModule.registerHooks({resolve(specifier,context,next){
+  if(!allowed.has(context.parentURL))return next(specifier,context);
+  if(nodeModule.isBuiltin(specifier)&&specifier.startsWith('node:'))return next(specifier,context);
+  if(allowed.has(specifier))return {url:specifier,shortCircuit:true};
+  throw Error('SHARED_AUTH_IMPORT_UNSUPPORTED');
+ }});
  const pinnedUrl=rel=>{
   if(urls.has(rel))return urls.get(rel);
   if(!sources.has(rel)||visiting.has(rel))throw Error('SHARED_AUTH_IMPORT_CLOSURE');
@@ -190,7 +209,7 @@ export function createSharedOpsPinnedModuleResolver(sources){
   });
   visiting.delete(rel);
   const url='data:text/javascript;base64,'+Buffer.from(source).toString('base64');
-  urls.set(rel,url);return url;
+  urls.set(rel,url);allowed.add(url);return url;
  };
  return pinnedUrl;
 }
@@ -207,23 +226,24 @@ export async function loadProtectedSharedOpsAuth(){
    if(!directWindowsDirectoryChain(path.dirname(file),fs)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||bytes.length!==a.size||['size','mtimeMs','ctimeMs','ino','dev'].some(k=>a[k]!==z[k]))throw Error('SHARED_AUTH_DRIFT');
    return bytes;
   };
-  const acl=readSharedOpsAuthAcl();if(!acl)return null;
+  const reject=()=>sharedAuthGuard.reject();
+  if(sharedAuthGuard.poisoned)return null;
+  const acl=readSharedOpsAuthAcl();if(!acl)return reject();
   const bytes=stable(manifest,131072),installed=JSON.parse(bytes);
   const verified=()=>readSharedOpsAuthAcl()===acl&&stable(manifest,131072).equals(bytes)&&sha(stable(entry,4194304))===installed.sha256&&verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)&&verifySharedOpsAuthBeforeImport(installed);
-  if(!verified())return null;
+  if(!verified())return reject();
   const owner=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
-  if(owner.pid!==process.pid||typeof owner.nonce!=='string'||!owner.nonce)return null;
-  if(sharedAuthPoisoned)return null;
+  if(owner.pid!==process.pid||typeof owner.nonce!=='string'||!owner.nonce)return reject();
+  if(sharedAuthGuard.poisoned)return null;
   const generation=sha(bytes)+':'+owner.nonce+':'+acl;
-  if(sharedAuthGeneration!==null&&sharedAuthGeneration!==generation){sharedAuthPoisoned=true;return null;}
-  sharedAuthGeneration=generation;
+  if(!sharedAuthGuard.admit(generation))return null;
   // Import the verified bytes, not a mutable filesystem URL. Only the two
   // fixed relative imports in the reader are rewritten to pinned data URLs.
   if(!sharedAuthModules){
    const sources=new Map();
    for(const pin of installed.sharedOpsAuthManifest.files){
     const raw=stable(path.join(control,pin.path),4194304);
-    if(sha(raw)!==pin.sha256){sharedAuthPoisoned=true;return null;}
+    if(sha(raw)!==pin.sha256){return sharedAuthGuard.poison();}
     sources.set(pin.path,raw.toString('utf8'));
    }
    // Include the existing CAS closure when a collector imports its verifier.
@@ -235,16 +255,18 @@ export async function loadProtectedSharedOpsAuth(){
    const pinnedUrl=createSharedOpsPinnedModuleResolver(sources);
    const reader=pinnedUrl(sharedOpsAuthFiles[3]),approval=pinnedUrl(sharedOpsAuthFiles[1]),collector=pinnedUrl(sharedOpsAuthFiles[4]),official=pinnedUrl(sharedOpsAuthFiles[5]);
    for(const rel of sharedOpsAuthFiles)pinnedUrl(rel);
+   const writerRuntime=pinnedUrl('tools/independent-cas-watchdog-runtime.mjs');
    if(!verified())throw Error('SHARED_AUTH_GENERATION_DRIFT');
-   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs'))]).then(([reader,approval,collector,official,provider,origin,delivery])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createInstallationPublicationPolicy:provider.createInstallationPublicationPolicy,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader,loadVerifiedControllerNormalizer:delivery.loadVerifiedControllerNormalizer}));
+   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs')),import(writerRuntime)]).then(([reader,approval,collector,official,provider,origin,delivery,runtime])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createInstallationPublicationPolicy:provider.createInstallationPublicationPolicy,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader,loadVerifiedControllerNormalizer:delivery.loadVerifiedControllerNormalizer,readWriterBundleLedgerCandidate:runtime.readWriterBundleLedgerCandidate,readAuthenticatedWriterBundleReceiptReadonly:runtime.readAuthenticatedWriterBundleReceiptReadonly}));
 
   }
-  const module=await sharedAuthModules;
-  if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function'||typeof module.createInstallApprovalContract!=='function'){sharedAuthPoisoned=true;return null;}
+  const module=await sharedAuthGuard.complete(sharedAuthModules);
+  if(!module)return null;
+  if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function'||typeof module.createInstallApprovalContract!=='function'){return sharedAuthGuard.poison();}
   const current=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
-  if(current.pid!==owner.pid||current.nonce!==owner.nonce){sharedAuthPoisoned=true;return null;}
-  return module;
- }catch{sharedAuthPoisoned=true;return null;}
+  if(current.pid!==owner.pid||current.nonce!==owner.nonce){return sharedAuthGuard.poison();}
+  return sharedAuthGuard.poisoned?null:module;
+ }catch{return sharedAuthGuard.poison();}
 }
 // Fixed-path Controller readback. ACL and source provenance must both be
 // established by the existing protected owner; local self-reported hashes alone
@@ -403,8 +425,7 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
  const writerCandidate=async()=>{
   const installed=read(path.join(home,'INSTALL.json'));
   if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return null;
-  const runtime=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
-  const q=runtime.readWriterBundleLedgerCandidate({installed});
+  const q=auth.readWriterBundleLedgerCandidate({installed});
   if(!q)return null;
   const proof=await receipts.readAuthenticatedWriterBundleReceipt({issueNumber:q.issueNumber,requestId:q.requestId,expectedReceiptSha256:q.receiptSha256,expectedRequestBodySha256:q.requestBodySha256});
   return proof?.status==='EXISTING'&&proof.receiptSha256===q.receiptSha256?q:null;
@@ -542,8 +563,8 @@ export function createProtectedWriterBundleReceiptAuthority(){
    if(import.meta.url!==pathToFileURL(entry).href)return denied();
    const manifest=path.join(home,'INSTALL.json'),bytes=stable(manifest,131072),installed=JSON.parse(bytes.toString('utf8'));
    if(sha(stable(entry,4194304))!==installed.sha256||!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return denied();
-   const runtime=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
-   if(typeof runtime.readAuthenticatedWriterBundleReceiptReadonly!=='function')return denied();
+   const runtime=await loadProtectedSharedOpsAuth();
+   if(typeof runtime?.readAuthenticatedWriterBundleReceiptReadonly!=='function')return denied();
    const result=runtime.readAuthenticatedWriterBundleReceiptReadonly({installed,issueNumber:q?.issueNumber,requestId:q?.requestId,expectedReceiptSha256:q?.expectedReceiptSha256,expectedRequestBodySha256:q?.expectedRequestBodySha256});
    if(!stable(manifest,131072).equals(bytes)||sha(stable(entry,4194304))!==installed.sha256||!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return denied();
    return result;

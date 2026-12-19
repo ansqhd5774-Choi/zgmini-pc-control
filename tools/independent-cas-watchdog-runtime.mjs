@@ -1,3 +1,4 @@
+import {selectIndependentCasIntents} from './independent-cas-watchdog-adapter.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
@@ -7,7 +8,7 @@ import {processIndependentCasReadOnly,processIndependentCasReadOnlyBatch} from '
 import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {planIndependentRecovery} from './independent-cas-contract.mjs';
-import {recordIndependentIncident} from './independent-cas-receipt-store.mjs';
+import {recordIndependentIncident,readIndependentCasTerminalReadonly} from './independent-cas-receipt-store.mjs';
 import {pollIndependentResearch,independentResearchResultCodes,deliverRetainedResearchResult,privateResearchRepository,observeFixedIdentityCollection,projectFixedIdentityReceipt,deliverFixedIdentityResult} from './independent-cas-operation-handlers.mjs';
 import {readFixedReadonlyBytes} from './independent-writer/fixed-readonly-bytes.mjs';
 import {projectTechnicalEvidence,publicTechnicalCode,normalizeTechnicalEnvelope} from './independent-cas-projection.mjs';
@@ -135,6 +136,61 @@ export function trustedReceiptDirectory(policy,{run=execFileSync,io=fs,readAcl=r
   if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
  }
  return directory;
+}
+// Read-only bridge; installed is supplied by the existing authenticated
+// runtime owner. This does not authenticate the original GitHub request.
+export function readTrustedIndependentCasTerminalReadonly({installed,request,issueNumber,run=execFileSync,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
+ try{
+  if(!validInstalledPolicy(installed))return safe('BLOCKED','INSTALLED_POLICY_UNVERIFIED');
+  const policy=installed.independentCasPolicy;
+  const directory=trustedReceiptDirectory(policy,{run,io,readAcl});
+  return readIndependentCasTerminalReadonly({directory,trustedRoot:RECEIPT_TRUSTED_PATHS[0],request,issueNumber,io,
+   verifyTrustedPath:target=>target===trustedReceiptDirectory(policy,{run,io,readAcl})});
+ }catch{return safe('BLOCKED','RECEIPT_PATH_UNVERIFIED');}
+}
+// Recover an existing open, authenticated CAS request only. No dispatch.
+// Existing authenticated inventory and receipt store only; no dispatch or writes.
+export function readWriterBundleLedgerCandidate({installed,run=execFileSync,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
+ try{
+  const inventory=readAuthenticatedIndependentCasRequests({run});
+  if(inventory.status!=='ADMITTED')return null;
+  const selected=selectIndependentCasIntents(inventory);
+  if(selected.rejected.length)return null;
+  const candidates=selected.admitted.filter(x=>x.request.operation==='writer-bundle-refresh-preimage-readonly');
+  if(candidates.length!==1)return null;
+  const {issueNumber,request}=candidates[0];
+  const issues=inventory.issues.filter(x=>x.number===issueNumber);
+  if(issues.length!==1)return null;
+  const result=readTrustedIndependentCasTerminalReadonly({installed,request,issueNumber,run,io,readAcl});
+  if(result.status!=='EXISTING'||result.receipt?.status!=='PASS'||result.receipt.code!=='WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED'||!/^[a-f0-9]{64}$/.test(result.receiptSha256??''))return null;
+  return {route:'INDEPENDENT_CAS_WRITER_A',operation:request.operation,issueNumber,requestId:request.requestId,receiptSha256:result.receiptSha256,requestBodySha256:createHash('sha256').update(issues[0].body,'utf8').digest('hex')};
+ }catch{return null;}
+}
+export function readAuthenticatedWriterBundleReceiptReadonly({installed,issueNumber,requestId,expectedReceiptSha256,expectedRequestBodySha256,run=execFileSync,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
+ try{
+  if(!Number.isSafeInteger(issueNumber)||issueNumber<1||
+   !/^[a-f0-9]{64}$/.test(expectedReceiptSha256??'')||
+   !/^[a-f0-9]{64}$/.test(expectedRequestBodySha256??''))return safe('BLOCKED','RECEIPT_READ_INPUT_INVALID');
+  const select=()=>{
+   const inventory=readAuthenticatedIndependentCasRequests({run});
+   if(inventory.status!=='ADMITTED')return null;
+   const selected=selectIndependentCasIntents(inventory);
+   const matches=selected.admitted?.filter(x=>x.issueNumber===issueNumber&&x.request.requestId===requestId);
+   const issues=inventory.issues.filter(x=>x.number===issueNumber);
+   if(matches?.length!==1||issues.length!==1||matches[0].request.operation!=='writer-bundle-refresh-preimage-readonly')return null;
+   const bodySha256=createHash('sha256').update(issues[0].body,'utf8').digest('hex');
+   return bodySha256===expectedRequestBodySha256?matches[0].request:null;
+  };
+  const request=select();
+  if(!request)return safe('BLOCKED','WRITER_REQUEST_UNVERIFIED');
+  const result=readTrustedIndependentCasTerminalReadonly({installed,request,issueNumber,run,io,readAcl});
+  if(result.status!=='EXISTING')return result;
+  if(result.receiptSha256!==expectedReceiptSha256)return safe('BLOCKED','RECEIPT_DIGEST_MISMATCH');
+  if(result.receipt.status!=='PASS'||result.receipt.code!=='WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED'||!result.receipt.observation)
+   return safe('UNKNOWN','WRITER_BUNDLE_RECEIPT_NOT_SUCCESSFUL');
+  // Historical evidence only: no assertion of current installed source.
+  return {...result,request,requestBodySha256:expectedRequestBodySha256,repository:REPO};
+ }catch{return safe('UNKNOWN','WRITER_RECEIPT_AUTHENTICATION_UNAVAILABLE');}
 }
 export async function observeWriterWithCas({request,identity,observeCas,observeWriter}={}){
  const input={request:{...request,operation:'operating-policy-cas-readonly'},identity};
