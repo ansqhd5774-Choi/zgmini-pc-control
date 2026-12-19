@@ -176,6 +176,24 @@ ConvertTo-Json -InputObject $rows -Compress`;
  }catch{return null;}
 }
 let sharedAuthGeneration=null,sharedAuthModules=null,sharedAuthPoisoned=false;
+export function createSharedOpsPinnedModuleResolver(sources){
+ const urls=new Map(),visiting=new Set();
+ const pinnedUrl=rel=>{
+  if(urls.has(rel))return urls.get(rel);
+  if(!sources.has(rel)||visiting.has(rel))throw Error('SHARED_AUTH_IMPORT_CLOSURE');
+  visiting.add(rel);
+  const source=sources.get(rel).replace(/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"]+)\2/g,(all,prefix,quote,spec)=>{
+   if(spec.startsWith('node:'))return all;
+   if(!spec.startsWith('./')&&!spec.startsWith('../'))throw Error('SHARED_AUTH_IMPORT_UNSUPPORTED');
+   const target=path.posix.normalize(path.posix.join(path.posix.dirname(rel),spec));
+   return prefix+quote+pinnedUrl(target)+quote;
+  });
+  visiting.delete(rel);
+  const url='data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+  urls.set(rel,url);return url;
+ };
+ return pinnedUrl;
+}
 export async function loadProtectedSharedOpsAuth(){
  try{
   if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)return null;
@@ -214,21 +232,7 @@ export async function loadProtectedSharedOpsAuth(){
     if(sha(raw)!==pin.sha256)throw Error('SHARED_AUTH_CAS_DRIFT');
     sources.set(pin.path,raw.toString('utf8'));
    }
-   const urls=new Map(),visiting=new Set();
-   const pinnedUrl=rel=>{
-    if(urls.has(rel))return urls.get(rel);
-    if(!sources.has(rel)||visiting.has(rel))throw Error('SHARED_AUTH_IMPORT_CLOSURE');
-    visiting.add(rel);
-    const source=sources.get(rel).replace(/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"]+)\2/g,(all,prefix,quote,spec)=>{
-     if(spec.startsWith('node:'))return all;
-     if(!spec.startsWith('./')&&!spec.startsWith('../'))throw Error('SHARED_AUTH_IMPORT_UNSUPPORTED');
-     const target=path.posix.normalize(path.posix.join(path.posix.dirname(rel),spec));
-     return prefix+quote+pinnedUrl(target)+quote;
-    });
-    visiting.delete(rel);
-    const url='data:text/javascript;base64,'+Buffer.from(source).toString('base64');
-    urls.set(rel,url);return url;
-   };
+   const pinnedUrl=createSharedOpsPinnedModuleResolver(sources);
    const reader=pinnedUrl(sharedOpsAuthFiles[3]),approval=pinnedUrl(sharedOpsAuthFiles[1]),collector=pinnedUrl(sharedOpsAuthFiles[4]),official=pinnedUrl(sharedOpsAuthFiles[5]);
    for(const rel of sharedOpsAuthFiles)pinnedUrl(rel);
    if(!verified())throw Error('SHARED_AUTH_GENERATION_DRIFT');
