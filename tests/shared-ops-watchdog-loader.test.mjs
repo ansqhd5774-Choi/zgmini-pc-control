@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createSharedOpsPinnedModuleResolver,independentCasBundleFiles} from '../tools/runner-watchdog.mjs';
+import {sharedOpsAuthFiles} from '../tools/shared-ops-install-approval.mjs';
+const resolve=entries=>createSharedOpsPinnedModuleResolver(new Map(entries));
+test('production resolver loads static and dynamic pinned dependencies',async()=>{
+ const r=resolve([['tools/a.mjs',"import {x} from './b.mjs'; export const value=x; export const dynamic=()=>import('../c.mjs');"],['tools/b.mjs','export const x=42;'],['c.mjs','export const y=7;']]);
+ const url=r('tools/a.mjs');assert.match(url,/^data:text\/javascript;base64,/);assert.equal(r('tools/a.mjs'),url);
+ const m=await import(url);assert.equal(m.value,42);assert.equal((await m.dynamic()).y,7);
+});
+test('production resolver preserves Node builtin imports',async()=>{
+ const r=resolve([['a.mjs',"import {createHash} from 'node:crypto'; export const value=createHash('sha256').update('x').digest('hex');"]]);
+ assert.equal((await import(r('a.mjs'))).value.length,64);
+});
+test('production resolver rejects missing, cyclic and unsupported imports',()=>{
+ for(const [entries,error] of [
+  [[['a.mjs',"import './missing.mjs';"]],/SHARED_AUTH_IMPORT_CLOSURE/],
+  [[['a.mjs',"import './b.mjs';"],['b.mjs',"import './a.mjs';"]],/SHARED_AUTH_IMPORT_CLOSURE/],
+  [[['a.mjs',"import 'external-package';"]],/SHARED_AUTH_IMPORT_UNSUPPORTED/]
+ ])assert.throws(()=>resolve(entries)('a.mjs'),error);
+});
+test('production resolver loads real protected authentication manifest exports',async()=>{
+ const paths=[...sharedOpsAuthFiles,...independentCasBundleFiles];
+ assert.equal(new Set(paths).size,39);
+ const r=resolve(paths.map(p=>[p,readFileSync(new URL('../'+p,import.meta.url),'utf8')]));
+ for(const p of sharedOpsAuthFiles)r(p);
+ for(const [p,names] of [
+ ['tools/shared-ops-approved-source-readers.mjs',['createProtectedApprovedSourceVerifier']],
+ ['tools/shared-ops-install-approval.mjs',['createInstallApprovalContract']],
+ ['tools/shared-ops-ledger-backed-installation-collector.mjs',['createLedgerBackedInstallationCollector']],
+ ['tools/shared-ops-official-result-reader.mjs',['createOfficialResultReader']],
+ ['tools/shared-ops-installation-result-provider.mjs',['createControllerInstallationVerifier','createInstallationPublicationPolicy']],
+ ['tools/shared-ops-maintenance-origin.mjs',['createMaintenanceOriginReader']],
+ ['tools/shared-ops-maintenance-delivery.mjs',['createMaintenanceDeliveryReader','loadVerifiedControllerNormalizer']]
+ ]){const m=await import(r(p));for(const n of names)assert.equal(typeof m[n],'function',p+':'+n);}
+});
