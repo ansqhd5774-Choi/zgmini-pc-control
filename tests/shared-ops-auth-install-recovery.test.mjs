@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from '../tools/shared-ops-install-approval.mjs';
+import {createInstallApprovalContract,sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from '../tools/shared-ops-install-approval.mjs';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const fixture=()=>{
  const before=Object.fromEntries(sharedOpsAuthFiles.map((p,i)=>[p,i===0?null:hash('old:'+p)]));
@@ -22,3 +22,27 @@ test('postimage and rollback verify exact backups',()=>{const f=fixture(),plan=f
 test('missing backup blocks recovery',()=>{const f=fixture();assert.equal(verifySharedOpsAuthRecovery({plan:f.plan(),phase:'POSTIMAGE',readDigest:p=>f.after[p],readBackupDigest:()=>null}),false);});
 test('tampered postimage blocks recovery',()=>{const f=fixture();assert.equal(verifySharedOpsAuthRecovery({plan:f.plan(),phase:'POSTIMAGE',readDigest:p=>f.before[p],readBackupDigest:p=>f.before[p]}),false);});
 test('read errors fail closed',()=>{const f=fixture();assert.equal(verifySharedOpsAuthRecovery({plan:f.plan(),phase:'PREIMAGE',readDigest:()=>{throw Error('read')},readBackupDigest:p=>f.before[p]}),false);});
+
+import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
+import {validateInstallApproval as operationalValidate} from '../tools/independent-cas-install.mjs';
+const contract=createInstallApprovalContract({need:(ok,code)=>{if(!ok)throw Error(code);},independentControllerEnabled:()=>false,independentCasFiles,validIndependentRuntimeManifestPins:()=>false});
+function approvalFixture(auth){
+ const digest=hash('fixture');
+ const a={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',mode:'REFRESH_19_TO_19_CAS',sourceSha:'a'.repeat(40),requestId:'80720000-8072-4e7c-9a51-202612190502',preimageManifestSha256:digest,preimageSourceSha256:digest,receiptPathAclSha256:digest,preimageBundleManifestSha256:digest,preimageBundleFiles:Object.fromEntries(independentCasFiles.map(p=>[p,digest])),files:Object.fromEntries((auth?contract.installSourceFiles:contract.legacyInstallSourceFiles).map(p=>[p,digest]))};
+ if(auth)a.sharedOpsAuthPreimageFiles=Object.fromEntries(sharedOpsAuthFiles.map((p,i)=>[p,i===0?null:digest]));
+ return a;
+}
+for(const kind of ['legacy','auth','missing-pins','missing-pin','extra-pin','invalid-pin','partial-target','legacy-with-pins','wrong-mode'])test('common and operational approval compatibility '+kind,()=>{
+ const a=approvalFixture(!['legacy','legacy-with-pins'].includes(kind)),p=sharedOpsAuthFiles[0];
+ if(kind==='missing-pins')delete a.sharedOpsAuthPreimageFiles;
+ if(kind==='missing-pin')delete a.sharedOpsAuthPreimageFiles[p];
+ if(kind==='extra-pin')a.sharedOpsAuthPreimageFiles.extra=null;
+ if(kind==='invalid-pin')a.sharedOpsAuthPreimageFiles[p]='UNKNOWN';
+ if(kind==='partial-target')delete a.files[p];
+ if(kind==='legacy-with-pins')a.sharedOpsAuthPreimageFiles=approvalFixture(true).sharedOpsAuthPreimageFiles;
+ if(kind==='wrong-mode'){delete a.mode;delete a.preimageBundleManifestSha256;delete a.preimageBundleFiles;}
+ for(const validate of [contract.validateInstallApproval,operationalValidate]){
+  if(['legacy','auth'].includes(kind))assert.equal(validate(a),a);
+  else assert.throws(()=>validate(a),/INSTALL_(SHARED_AUTH_APPROVAL|FILE_SET)_INVALID/);
+ }
+});
