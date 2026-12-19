@@ -46,3 +46,25 @@ for(const kind of ['legacy','auth','missing-pins','missing-pin','extra-pin','inv
   else assert.throws(()=>validate(a),/INSTALL_(SHARED_AUTH_APPROVAL|FILE_SET)_INVALID/);
  }
 });
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {collectSharedOpsAuthPreimage} from '../tools/independent-cas-install.mjs';
+import {validSharedOpsAuthPreimage,collectPreflightSourceHashes} from '../tools/independent-cas-refresh-preflight-report.mjs';
+for(const kind of ['normal','missing-pin','invalid-pin','controller-drift','missing-source','hardlink','parent-alias','manifest-drift','read-drift'])test('protected auth preflight '+kind,t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'auth-preflight-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ for(const rel of sharedOpsAuthFiles){const file=path.join(root,rel);fs.mkdirSync(path.dirname(file),{recursive:true});if(rel!==sharedOpsAuthFiles[0])fs.writeFileSync(file,rel);}
+ const p=sharedOpsAuthFiles[1],file=path.join(root,p);
+ if(kind==='hardlink'){fs.linkSync(file,file+'.alias');assert.throws(()=>collectSharedOpsAuthPreimage(root,{}));return;}
+ if(kind==='parent-alias'){const dir=path.join(root,'tools');fs.renameSync(dir,dir+'-real');fs.symlinkSync(dir+'-real',dir,process.platform==='win32'?'junction':'dir');assert.throws(()=>collectSharedOpsAuthPreimage(root,{}));return;}
+ if(kind==='manifest-drift'){assert.throws(()=>collectSharedOpsAuthPreimage(root,{sharedOpsAuthManifestSha256:hash('orphan')}));return;}
+ const pins=collectSharedOpsAuthPreimage(root,{});assert.equal(Object.keys(pins).length,20);assert.equal(pins[sharedOpsAuthFiles[0]],null);
+ if(kind==='read-drift'){let n=0;assert.throws(()=>collectSharedOpsAuthPreimage(root,{},rel=>rel===p&&++n>1?hash('changed'):pins[rel]),/INSTALL_SHARED_AUTH_READ_DRIFT/);return;}
+ if(kind==='missing-pin')delete pins[p];
+ if(kind==='invalid-pin')pins[p]='UNKNOWN';
+ const checked={mode:'REFRESH_19_TO_19_CAS',sourceSha:'a'.repeat(40),sharedOpsAuthPreimageFiles:pins};
+ const read=(sha,rel)=>{assert.equal(sha,checked.sourceSha);if(kind==='missing-source'&&rel===p)throw Error('missing');return Buffer.from(kind==='controller-drift'&&rel.startsWith('controller/')?'changed':rel);};
+ if(kind==='normal'){assert.equal(validSharedOpsAuthPreimage(pins),true);const hashes=collectPreflightSourceHashes(checked,read);assert.equal(Object.keys(hashes).length,contract.installSourceFiles.length);assert.equal(hashes[p],hash(p));}
+ else assert.throws(()=>collectPreflightSourceHashes(checked,read));
+});
