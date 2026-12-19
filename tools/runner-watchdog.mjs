@@ -182,6 +182,7 @@ export function createSharedAuthGenerationGuard(){
   admit(next){if(poisoned)return false;if(typeof next!=='string'||!next||(generation!==null&&generation!==next)){poisoned=true;return false;}generation=next;return true;},
   reject(){if(generation!==null)poisoned=true;return null;},
   poison(){poisoned=true;return null;},
+  async complete(pending){try{const value=await pending;return poisoned?null:value;}catch{poisoned=true;return null;}},
   get poisoned(){return poisoned;}
  });
 }
@@ -259,11 +260,12 @@ export async function loadProtectedSharedOpsAuth(){
    sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs')),import(writerRuntime)]).then(([reader,approval,collector,official,provider,origin,delivery,runtime])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createInstallationPublicationPolicy:provider.createInstallationPublicationPolicy,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader,loadVerifiedControllerNormalizer:delivery.loadVerifiedControllerNormalizer,readWriterBundleLedgerCandidate:runtime.readWriterBundleLedgerCandidate,readAuthenticatedWriterBundleReceiptReadonly:runtime.readAuthenticatedWriterBundleReceiptReadonly}));
 
   }
-  const module=await sharedAuthModules;
+  const module=await sharedAuthGuard.complete(sharedAuthModules);
+  if(!module)return null;
   if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function'||typeof module.createInstallApprovalContract!=='function'){return sharedAuthGuard.poison();}
   const current=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
   if(current.pid!==owner.pid||current.nonce!==owner.nonce){return sharedAuthGuard.poison();}
-  return module;
+  return sharedAuthGuard.poisoned?null:module;
  }catch{return sharedAuthGuard.poison();}
 }
 // Fixed-path Controller readback. ACL and source provenance must both be
