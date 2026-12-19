@@ -34,7 +34,11 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
    const issues=await pages('issues',{state:'all',labels:'pc-maintenance',sort:'updated',direction:'desc'});
    const installs=[],unresolved=[];
    const classify=(i,code)=>{onDiagnostic({stage,issueNumber:i.number,code});unresolved.push({number:i.number,upper:Date.parse(i.updated_at??'')});};
-   for(const i of issues.filter(i=>!i.pull_request&&i.title==='pc-controller-update')){
+   const upper=i=>Date.parse(i.updated_at??'');
+   const ordered=issues.filter(i=>!i.pull_request&&i.title==='pc-controller-update').sort((a,b)=>(Number.isFinite(upper(b))?upper(b):Infinity)-(Number.isFinite(upper(a))?upper(a):Infinity));
+   let latest=-Infinity;
+   for(const i of ordered){
+    if(Number.isFinite(upper(i))&&upper(i)<latest)continue;
     issueNumber=i.number;stage='maintenance-request';
     let q;try{q=JSON.parse(i.body);}catch{classify(i,'REQUEST_JSON');continue;}
     if(i.user?.id!==owner||i.state!=='closed'||q.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||q.operation!=='controller-update'||q.controlRepository!==repo||!request(q.requestId)||!sha(q.targetControllerSha)){classify(i,'REQUEST_CONTRACT');continue;}
@@ -53,7 +57,9 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
     const uploadVerified=lines.includes('REPORT_UPLOAD: VERIFIED')||(lines.includes('REPORT_UPLOAD: REPORT_UPLOAD_PENDING')&&uploads.length===1&&uploads[0].user?.id===owner&&time(uploads[0].created_at)&&Date.parse(uploads[0].created_at)>=at&&Date.parse(uploads[0].created_at)<=Date.parse(now)&&['REPORT_UPLOAD_VERIFIED','RESULT_JSON: '+path,'RESULT_TXT: '+path.replace(/\.json$/,'.txt')].every(line=>uploads[0].body.split(/\r?\n/).includes(line)));
     if(!uploadVerified){classify(i,'UPLOAD_NOT_VERIFIED');continue;}
     if(v.requestId!==q.requestId||v.targetControllerSha!==q.targetControllerSha||!['STATUS: '+v.status,'CODE: '+v.code,'ACTUAL_CONTROLLER_SHA: '+(v.actualControllerSha===null?'UNVERIFIED':v.actualControllerSha),'RESULT_JSON: '+path].every(line=>c.body.split(/\r?\n/).includes(line))){classify(i,'RECEIPT_BLOB_MISMATCH');continue;}
+    if(Number.isFinite(upper(i))&&at>upper(i))return reject('RECEIPT_AFTER_ISSUE_BOUND');
     installs.push({q,evidence,at,observedAt:new Date(at).toISOString()});
+    latest=Math.max(latest,at);
    }
    installs.sort((a,b)=>b.at-a.at);
    if(!installs.length||installs[0].at===installs[1]?.at)return null;
