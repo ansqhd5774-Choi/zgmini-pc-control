@@ -10,7 +10,6 @@ export function createOfficialResultLocator({reader}={}){
  if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function')throw Error('OFFICIAL_LOCATOR_POLICY');
  return async ({repository,snapshot,now,maxAgeMs}={})=>{
   if(repository!==repo||!sha(snapshot?.[repo])||!time(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
-  const cutoff=Date.parse(now)-maxAgeMs;
   const get=(path,params)=>reader.get(repo,path,params);
   // Bounded complete pagination; any truncation or duplicate fails closed.
   async function pages(path,params={}){
@@ -29,8 +28,8 @@ export function createOfficialResultLocator({reader}={}){
    return {record:JSON.parse(f.bytes.toString('utf8')),evidenceSha256:hash('sha256',f.bytes)};
   }
   try{
-   // Include open requests and older requests updated during the observation window.
-   const issues=await pages('issues',{state:'all',since:new Date(cutoff).toISOString(),sort:'updated',direction:'desc'});
+   // Enumerate the official maintenance queue, independent of live-state TTL.
+   const issues=await pages('issues',{state:'all',labels:'pc-maintenance',sort:'updated',direction:'desc'});
    const installs=[];
    for(const i of issues.filter(i=>!i.pull_request&&i.title==='pc-controller-update')){
     const q=JSON.parse(i.body);
@@ -41,7 +40,6 @@ export function createOfficialResultLocator({reader}={}){
     if(receipts.length!==1||receipts[0].user?.id!==owner||!time(receipts[0].created_at))return null;
     const c=receipts[0],at=Date.parse(c.created_at);
     if(at>Date.parse(now))return null;
-    if(at<cutoff)continue;
     const path='results/maintenance-'+q.requestId+'.json';
     const evidence=await read(path),v=evidence.record;
     if(v.requestId!==q.requestId||v.targetControllerSha!==q.targetControllerSha||!['STATUS: '+v.status,'CODE: '+v.code,'ACTUAL_CONTROLLER_SHA: '+v.actualControllerSha,'REPORT_UPLOAD: VERIFIED','RESULT_JSON: '+path].every(line=>c.body.split(/\r?\n/).includes(line)))return null;
@@ -52,7 +50,8 @@ export function createOfficialResultLocator({reader}={}){
    const {q,evidence,observedAt}=installs[0];
    if(!projectOfficialInstallationResult({...evidence,observedAt,authenticated:true,publicationAllowed:true})[15])return null;
    const ref={requestId:q.requestId,observedAt,revision:snapshot[repo],authenticated:true,publicationAllowed:true,latestVerified:true};
-   const posts=issues.filter(i=>!i.pull_request&&i.title==='PC Update '+q.requestId+' postcheck');
+   const postIssues=await pages('issues',{state:'all',labels:'pc-job',since:new Date(installs[0].at-86400000).toISOString(),sort:'updated',direction:'desc'});
+   const posts=postIssues.filter(i=>!i.pull_request&&i.title==='PC Update '+q.requestId+' postcheck');
    if(posts.length!==1)return ref;
    const p=posts[0],pq=JSON.parse(p.body);
    if(p.user?.id!==owner||p.state!=='closed'||pq.schema!=='ZGMINI_PC_JOB_V1'||pq.requestId!==q.requestId+'-postcheck'||pq.operation!=='core-status')return ref;
@@ -69,7 +68,7 @@ export function createOfficialResultLocator({reader}={}){
    }
    if(candidates.length!==1)return ref;
    const {path,post}=candidates[0];
-   if(projectOfficialPostcheckResult({...post,installation:evidence.record,authenticated:true,publicationAllowed:true})[16]&&Date.parse(post.record.finishedAt)<=Date.parse(now)&&Date.parse(post.record.finishedAt)>=cutoff){
+   if(projectOfficialPostcheckResult({...post,installation:evidence.record,authenticated:true,publicationAllowed:true})[16]&&Date.parse(post.record.finishedAt)<=Date.parse(now)){
     ref.postcheckPath=path;ref.postcheckLatestVerified=true;
    }
    return ref;
