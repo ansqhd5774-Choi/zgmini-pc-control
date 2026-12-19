@@ -32,6 +32,24 @@ export function direct(p,directory=false){
  const s=fs.lstatSync(p);need(!s.isSymbolicLink()&&(directory?s.isDirectory():s.isFile()&&s.nlink===1),'INSTALL_PATH_ALIAS');
  for(let q=path.dirname(p);;q=path.dirname(q)){const s=fs.lstatSync(q);need(s.isDirectory()&&!s.isSymbolicLink(),'INSTALL_PARENT_ALIAS');if(path.dirname(q)===q)break;}
 }
+export function readProtectedAuthDigest(root,rel){
+  const file=path.join(root,rel);direct(path.dirname(file),true);
+  try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+  direct(file);const first=fs.lstatSync(file),bytes=fs.readFileSync(file),last=fs.lstatSync(file);
+  need(first.size===last.size&&first.mtimeMs===last.mtimeMs&&first.ctimeMs===last.ctimeMs&&first.ino===last.ino&&first.dev===last.dev&&bytes.length===last.size,'INSTALL_SHARED_AUTH_READ_DRIFT');
+  return hash(bytes);
+}
+export function collectSharedOpsAuthPreimage(root,installed,readDigest=rel=>readProtectedAuthDigest(root,rel)){
+ const pins=Object.fromEntries(sharedOpsAuthFiles.map(rel=>[rel,readDigest(rel)]));
+ const prior=installed?.sharedOpsAuthManifest;
+ if(prior!==undefined||installed?.sharedOpsAuthManifestSha256!==undefined){
+  need(prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'&&Object.keys(prior).length===2&&Array.isArray(prior.files)&&prior.files.length===sharedOpsAuthFiles.length&&hash(JSON.stringify(prior))===installed.sharedOpsAuthManifestSha256,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+  need(prior.files.every((e,i)=>e&&Object.keys(e).length===2&&e.path===sharedOpsAuthFiles[i]&&e.sha256===pins[e.path]&&/^[a-f0-9]{64}$/.test(e.sha256)),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+ }
+ need(sharedOpsAuthFiles.every(rel=>(pins[rel]===null||/^[a-f0-9]{64}$/.test(pins[rel]??''))&&(!rel.startsWith('controller/')||pins[rel]!==null)),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+ need(sharedOpsAuthFiles.every(rel=>readDigest(rel)===pins[rel]),'INSTALL_SHARED_AUTH_READ_DRIFT');
+ return pins;
+}
 function witness(mode,pid){
  const out=execFileSync('C:/Windows/System32/cscript.exe',['//Nologo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),mode,String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
  need(out.trim()==={PROBE:'WATCHDOG_ROTATION_VERIFIED',ATTEST:'WATCHDOG_RUNTIME_ATTESTED',ACTIVATE:'WATCHDOG_ROTATION_SIGNALLED'}[mode],'INSTALL_GUARDIAN_UNVERIFIED');
@@ -1279,12 +1297,14 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   }
   const externalRuntimeManifestPins=readExternalRuntimeManifestPins();
   const maintenancePreimage=current?collectMaintenancePreimage({pins:externalRuntimeManifestPins}):undefined;
+  const sharedOpsAuthPreimageFiles=current?collectSharedOpsAuthPreimage(control,state.m):undefined;
+  if(current){const finalState=readRefreshPreimage();need(finalState.manifestSha256===state.manifestSha256&&finalState.sourceSha256===state.sourceSha256,'INSTALL_PREIMAGE_DRIFT');}
   return {status:'UPGRADE_PREPARED',mode:current?'REFRESH_19_TO_19_CAS':refresh?'UPGRADE_16_TO_19_CAS_WITH_WRITER_A':writer?'UPGRADE_11_TO_16_WRITER_A':'UPGRADE_10_TO_11',
    receiptPathAclSha256:acl.sha256,
    preimageManifestSha256:state.manifestSha256,preimageSourceSha256:state.sourceSha256,
    preimageBundleManifestSha256:preimage.manifestSha256,preimageBundleFiles:preimage.files,
    externalRuntimeManifestPins,
-   ...(current?{maintenancePreimage}:{}),
+   ...(current?{maintenancePreimage,sharedOpsAuthPreimageFiles}:{}),
    installedModuleCount:files.length,
    expectedRunnerName:preflightContext?.runnerName??null,
    preflightRequestId:preflightContext?.requestId??null,
@@ -1322,13 +1342,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  if(Object.hasOwn(a,'independentControllerPolicy'))need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
  const authRequested=sharedOpsAuthFiles.some(p=>Object.hasOwn(a.files,p));
  need(authRequested||before.m.sharedOpsAuthManifest===undefined&&before.m.sharedOpsAuthManifestSha256===undefined,'INSTALL_SHARED_AUTH_DOWNGRADE_DENIED');
- const readAuthDigest=rel=>{
-  const file=path.join(control,rel);direct(path.dirname(file),true);
-  try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
-  direct(file);const first=fs.lstatSync(file),bytes=fs.readFileSync(file),last=fs.lstatSync(file);
-  need(first.size===last.size&&first.mtimeMs===last.mtimeMs&&first.ctimeMs===last.ctimeMs&&first.ino===last.ino&&first.dev===last.dev&&bytes.length===last.size,'INSTALL_SHARED_AUTH_READ_DRIFT');
-  return hash(bytes);
- };
+ const readAuthDigest=rel=>readProtectedAuthDigest(control,rel);
  const authPlan=authRequested?planSharedOpsAuthInstall({approval:a,installed:before.m,readDigest:readAuthDigest,hash}):null;
  const next={...before.m,...(authPlan?{sharedOpsAuthManifest:authPlan.manifest,sharedOpsAuthManifestSha256:authPlan.manifestSha256}:{}),...(a.independentControllerPolicy?{independentControllerPolicy,externalRuntimeManifestPins:a.externalRuntimeManifestPins}:{}),sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
  const destinations=independentCasFiles.map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
