@@ -1170,6 +1170,54 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
   requestId:id,sourceSha:a.sourceSha,mode,ownerSha256:hash(raw),originalJournalPreserved:true,
   installReexecuted:false,rotationReexecuted:false,at:new Date().toISOString()};
 }
+// Shared file effects; the production entry retains all host and lease checks.
+export function backupProtectedAuthFiles({authPlan,readAuthDigest,authBackupDigest,verifyAuth,control,backup,io=fs,checkPath=direct}){
+  if(authPlan){
+   for(const e of authPlan.entries){
+    need(readAuthDigest(e.path)===e.before,'INSTALL_SHARED_AUTH_BACKUP_DRIFT');
+    if(e.before===null)continue;
+    const bytes=io.readFileSync(path.join(control,e.path)),target=path.join(backup,'shared-auth',e.path);
+    need(hash(bytes)===e.before,'INSTALL_SHARED_AUTH_BACKUP_DRIFT');
+    io.mkdirSync(path.dirname(target),{recursive:true});checkPath(path.dirname(target),true);
+    io.writeFileSync(target,bytes,{flag:'wx'});
+    need(authBackupDigest(e.path)===e.before,'INSTALL_SHARED_AUTH_BACKUP_MISMATCH');
+   }
+   need(verifyAuth('PREIMAGE'),'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');
+  }
+
+}
+export function stageCasDestination({d,tmp,previousBytes,transition,written,io=fs}){
+ let createdTemp=false;
+   try{
+    if(previousBytes!==null){
+     io.copyFileSync(d.file,tmp,io.constants.COPYFILE_EXCL);createdTemp=true;
+     need(io.readFileSync(tmp).equals(previousBytes),'INSTALL_TEMP_PREIMAGE_COPY_MISMATCH');
+    }else{io.writeFileSync(tmp,'',{flag:'wx'});createdTemp=true;}
+    io.writeFileSync(tmp,d.bytes);
+    need(hash(io.readFileSync(tmp))===hash(d.bytes),'INSTALL_STAGED_BYTES_MISMATCH');
+    transition.assertOwned();
+    io.renameSync(tmp,d.file);createdTemp=false;
+    written.push({...d,previousBytes});
+   }catch(e){
+    if(createdTemp){try{const ts=io.lstatSync(tmp);if(ts.isFile()&&!ts.isSymbolicLink()&&ts.nlink===1)io.unlinkSync(tmp);}catch(cleanup){if(cleanup?.code!=='ENOENT')throw cleanup;}}
+    throw e;
+   }
+}
+export function rollbackCasDestinations({written,transition,requestId,io=fs}){
+   for(const d of written.reverse()){
+    transition.assertOwned();
+    need(io.readFileSync(d.file).equals(d.bytes),'INSTALL_ROLLBACK_CAS_MISMATCH');
+    if(d.previousBytes){
+     const rollbackTmp=d.file+'.'+requestId+'.rollback.tmp';
+     io.writeFileSync(rollbackTmp,d.previousBytes,{flag:'wx'});
+     need(io.readFileSync(rollbackTmp).equals(d.previousBytes),'INSTALL_ROLLBACK_STAGE_MISMATCH');
+     io.renameSync(rollbackTmp,d.file);
+     need(io.readFileSync(d.file).equals(d.previousBytes),'INSTALL_ROLLBACK_VERIFY_MISMATCH');
+    }else io.unlinkSync(d.file);
+   }
+
+}
+
 export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const operatorSession=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME;
  let preflightContext=null;
@@ -1320,18 +1368,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    const saved=fs.readFileSync(target);
    need(saved.equals(b)&&hash(saved)===a.preimageBundleFiles[rel],'INSTALL_BUNDLE_BACKUP_MISMATCH');
   }
-  if(authPlan){
-   for(const e of authPlan.entries){
-    need(readAuthDigest(e.path)===e.before,'INSTALL_SHARED_AUTH_BACKUP_DRIFT');
-    if(e.before===null)continue;
-    const bytes=fs.readFileSync(path.join(control,e.path)),target=path.join(backup,'shared-auth',e.path);
-    need(hash(bytes)===e.before,'INSTALL_SHARED_AUTH_BACKUP_DRIFT');
-    fs.mkdirSync(path.dirname(target),{recursive:true});direct(path.dirname(target),true);
-    fs.writeFileSync(target,bytes,{flag:'wx'});
-    need(authBackupDigest(e.path)===e.before,'INSTALL_SHARED_AUTH_BACKUP_MISMATCH');
-   }
-   need(verifyAuth('PREIMAGE'),'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');
-  }
+  backupProtectedAuthFiles({authPlan,readAuthDigest,authBackupDigest,verifyAuth,control,backup});
   fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner,...(authPlan?{sharedOpsAuthPlan:authPlan,sharedOpsAuthPreimage:before.m.sharedOpsAuthManifest??null}:{})},null,2)+'\n',{flag:'wx'});
   stage='BACKUP_VERIFIED';
   assertCurrentRefreshExternalPins(a);
@@ -1352,7 +1389,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
     if(!fs.existsSync(dir))fs.mkdirSync(dir);direct(dir,true);
    }
    const tmp=d.file+'.'+a.requestId+'.tmp';
-   let previousBytes=null,createdTemp=false,st=null;
+   let previousBytes=null,st=null;
    try{st=fs.lstatSync(d.file);}catch(e){if(e?.code!=='ENOENT')throw e;}
    if(st){
     need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1,'INSTALL_DESTINATION_UNTRUSTED');
@@ -1367,20 +1404,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    // Same verified bytes need no replacement in a 19-to-19 refresh.
    // Postcheck still covers the complete 19-file manifest and Watchdog.
    if(currentRefresh&&previousBytes!==null&&previousBytes.equals(d.bytes))continue;
-   try{
-    if(previousBytes!==null){
-     fs.copyFileSync(d.file,tmp,fs.constants.COPYFILE_EXCL);createdTemp=true;
-     need(fs.readFileSync(tmp).equals(previousBytes),'INSTALL_TEMP_PREIMAGE_COPY_MISMATCH');
-    }else{fs.writeFileSync(tmp,'',{flag:'wx'});createdTemp=true;}
-    fs.writeFileSync(tmp,d.bytes);
-    need(hash(fs.readFileSync(tmp))===hash(d.bytes),'INSTALL_STAGED_BYTES_MISMATCH');
-    transition.assertOwned();
-    fs.renameSync(tmp,d.file);createdTemp=false;
-    written.push({...d,previousBytes});
-   }catch(e){
-    if(createdTemp){try{const ts=fs.lstatSync(tmp);if(ts.isFile()&&!ts.isSymbolicLink()&&ts.nlink===1)fs.unlinkSync(tmp);}catch(cleanup){if(cleanup?.code!=='ENOENT')throw cleanup;}}
-    throw e;
-   }
+   stageCasDestination({d,tmp,previousBytes,transition,written});
   }
   need(verifyAuth('POSTIMAGE'),'INSTALL_SHARED_AUTH_POSTIMAGE_DRIFT');
   stage='STAGED';
@@ -1434,17 +1458,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  }catch(e){
   if(!rotated){
    transition.assertOwned();
-   for(const d of written.reverse()){
-    transition.assertOwned();
-    need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_ROLLBACK_CAS_MISMATCH');
-    if(d.previousBytes){
-     const rollbackTmp=d.file+'.'+a.requestId+'.rollback.tmp';
-     fs.writeFileSync(rollbackTmp,d.previousBytes,{flag:'wx'});
-     need(fs.readFileSync(rollbackTmp).equals(d.previousBytes),'INSTALL_ROLLBACK_STAGE_MISMATCH');
-     fs.renameSync(rollbackTmp,d.file);
-     need(fs.readFileSync(d.file).equals(d.previousBytes),'INSTALL_ROLLBACK_VERIFY_MISMATCH');
-    }else fs.unlinkSync(d.file);
-   }
+   rollbackCasDestinations({written,transition,requestId:a.requestId});
    if(authPlan&&stage!=='CLAIMED')need(verifyAuth('PREIMAGE'),'INSTALL_SHARED_AUTH_ROLLBACK_UNVERIFIED');
    lock.release();const result=record('ROLLED_BACK',e.code??'INSTALL_PREACTIVATION_FAILED');return finishWatchdogCasTransition(result,transition);
   }
