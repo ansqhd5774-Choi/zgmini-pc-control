@@ -55,6 +55,38 @@ jobs:
           const counts=new Map();
           const reader={...base,async get(r,p,q){const x=await base.get(r,p,q);if(p==='issues'){const k=JSON.stringify({labels:q?.labels,since:q?.since});const a=counts.get(k)??{pages:0,ids:new Set(),duplicate:0,next:false};a.pages++;for(const i of x.data){if(a.ids.has(i.id))a.duplicate++;a.ids.add(i.id);}a.next=/rel="next"/.test(x.link??'');counts.set(k,a);}return x;}};
           const snapshot=await reader.repositorySnapshot(),now=new Date().toISOString(),maxAgeMs=300000;
+          // Temporary read-only audit: classify every maintenance issue before strict selection.
+          const all=[];
+          for(let page=1;page<=10;page++){
+            const x=await base.get(repo,'issues',{state:'all',labels:'pc-maintenance',sort:'updated',direction:'desc',per_page:100,page});
+            all.push(...x.data);
+            if(!/rel="next"/.test(x.link??''))break;
+            if(page===10)throw Error('AUDIT_PAGE_LIMIT');
+          }
+          const groups=new Map();
+          const add=(type,i)=>{const a=groups.get(type)??[];a.push(i.number);groups.set(type,a);};
+          for(const i of all){
+            if(i.pull_request||i.title!=='pc-controller-update'){add('OTHER_MAINTENANCE',i);continue;}
+            let q;try{q=JSON.parse(i.body);}catch{add('INVALID_REQUEST_JSON',i);continue;}
+            if(i.user?.id!==327938088||q.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||q.operation!=='controller-update'||q.controlRepository!==repo||!/^pc-update-[a-f0-9-]{36}$/.test(q.requestId??'')){add('REQUEST_CONTRACT',i);continue;}
+            const comments=[];let complete=false;
+            for(let page=1;page<=10;page++){
+              const x=await base.get(repo,'issues/'+i.number+'/comments',{per_page:100,page});
+              comments.push(...x.data);
+              if(!/rel="next"/.test(x.link??'')){complete=true;break;}
+            }
+            if(!complete||new Set(comments.map(c=>c.id)).size!==comments.length){add('COMMENT_PAGINATION',i);continue;}
+            const receipts=comments.filter(c=>c.body?.startsWith('<!-- zgmini-pc-maintenance-result:'+q.requestId+' -->'));
+            if(receipts.length!==1){add('RECEIPT_COUNT_'+receipts.length,i);continue;}
+            const c=receipts[0],lines=c.body.split(/\r?\n/);
+            if(c.user?.id!==327938088){add('RECEIPT_OWNER',i);continue;}
+            const status=lines.find(l=>l.startsWith('STATUS: '))?.slice(8);
+            const upload=lines.find(l=>l.startsWith('REPORT_UPLOAD: '))?.slice(15);
+            const kind=['SUCCEEDED','BLOCKED','FAILED'].includes(status)?status:'OTHER_STATUS';
+            const delivery=upload==='VERIFIED'?'DIRECT':upload==='REPORT_UPLOAD_PENDING'?'DEFERRED':'OTHER_UPLOAD';
+            add(i.state.toUpperCase()+'_'+kind+'_'+delivery,i);
+          }
+          console.log('LEDGER_CLASSIFICATION='+JSON.stringify({total:all.length,unique:new Set(all.map(i=>i.id)).size,groups:[...groups].map(([type,issues])=>({type,count:issues.length,issues}))}));
           const locate=createOfficialResultLocator({reader,onDiagnostic:d=>console.log('LOCATOR_DIAGNOSTIC='+JSON.stringify(d))});
           const ref=await locate({repository:repo,snapshot,now,maxAgeMs});
           console.log('LEDGER_COUNTS='+JSON.stringify([...counts].map(([query,a])=>({query,pages:a.pages,count:a.ids.size,duplicate:a.duplicate,next:a.next}))));
