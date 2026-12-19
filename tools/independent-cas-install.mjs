@@ -1094,6 +1094,24 @@ export function selectWatchdogCasTransitionRecovery({owner,approval,approvalSha2
 // Explicit, approved operator reconciliation for current 19-to-19 refreshes.
 // All other unknown/legacy states remain retained for their original recovery
 // route. No runtime replacement, rotation, Controller lease removal or replay.
+export function publishReady2RecoveryProof(backup,proof){
+ const missing=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
+ direct(backup,true);
+  const proofDir=path.join(backup,'READY2-RECOVERY'),proofFile=path.join(proofDir,'proof.json');
+  const bytes=Buffer.from(JSON.stringify(proof)+'\n');
+  if(missing(proofDir)){
+   const stage=proofDir+'.'+randomUUID()+'.prepared';
+   fs.mkdirSync(stage);
+   const staged=path.join(stage,'proof.json'),fd=fs.openSync(staged,'wx');
+   try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+   direct(staged);need(fs.readFileSync(staged).equals(bytes),'INSTALL_READY2_PROOF_DRIFT');
+   if(missing(proofDir)){
+    try{fs.renameSync(stage,proofDir);}catch(e){if(missing(proofDir))throw e;}
+   }
+  }
+  direct(proofDir,true);direct(proofFile);
+  need(fs.readdirSync(proofDir).length===1&&fs.readFileSync(proofFile).equals(bytes),'INSTALL_READY2_PROOF_DRIFT');
+}
 async function reconcileWatchdogCasTransition(id,approvalDigest,{automaticReady2=false}={}){
  const approvalFile=path.join(repo,'approvals/independent-cas-activations',id+'.json');
  direct(approvalFile);const rawApproval=fs.readFileSync(approvalFile),a=validateInstallApproval(JSON.parse(rawApproval));
@@ -1236,21 +1254,9 @@ async function reconcileWatchdogCasTransition(id,approvalDigest,{automaticReady2
   direct(consumed);need(fs.readFileSync(consumed).equals(proof)&&verify()===mode,'INSTALL_CAS_PRECLAIM_RECEIPT_DRIFT');
  }
  if(automaticReady2){
-  const proofDir=path.join(backup,'READY2-RECOVERY'),proofFile=path.join(proofDir,'proof.json');
   const proof={schema:'ZGMINI_READY2_RECOVERY_PROOF_V1',requestId:id,sourceSha:a.sourceSha,approvalSha256:approvalDigest,ownerSha256:hash(raw),ownerNonce:owner.nonce,journalSha256:hash(journalBytes),checkpointSha256:hash(checkpointBytes),mode,at:checkpoint.at};
-  const bytes=Buffer.from(JSON.stringify(proof)+'\n');
-  if(absent(proofDir)){
-   const stage=proofDir+'.'+randomUUID()+'.prepared';
-   fs.mkdirSync(stage);
-   const staged=path.join(stage,'proof.json'),fd=fs.openSync(staged,'wx');
-   try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
-   direct(staged);need(fs.readFileSync(staged).equals(bytes),'INSTALL_READY2_PROOF_DRIFT');
-   if(absent(proofDir)){
-    try{fs.renameSync(stage,proofDir);}catch(e){if(absent(proofDir))throw e;}
-   }
-  }
-  direct(proofDir,true);direct(proofFile);
-  need(fs.readdirSync(proofDir).length===1&&fs.readFileSync(proofFile).equals(bytes)&&verify()===mode,'INSTALL_READY2_PROOF_DRIFT');
+  publishReady2RecoveryProof(backup,proof);
+  need(verify()===mode,'INSTALL_READY2_PROOF_DRIFT');
  }
  archiveWatchdogCasTransition(home,raw);
  return {schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_RECOVERY_V1',status:'PASS',code:'INSTALL_WATCHDOG_TRANSITION_ARCHIVED',
