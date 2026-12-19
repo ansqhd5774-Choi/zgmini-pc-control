@@ -48,3 +48,27 @@ test('all 39 manifest modules have closed literal import dependencies',()=>{
   assert.match(r(p),/^data:text\/javascript;base64,/,p);
  }
 });
+
+test('protected resolver blocks computed external imports at runtime',async()=>{
+ const r=resolve([['a.mjs',"export const dynamic=x=>import(x);"]]);
+ const m=await import(r('a.mjs'));
+ for(const target of ['data:text/javascript,export default 1','file:///tmp/unpinned.mjs','./missing.mjs','external-package'])
+  await assert.rejects(m.dynamic(target),/SHARED_AUTH_IMPORT_UNSUPPORTED/);
+});
+test('pinned Writer A runtime exposes both restored readonly functions',async()=>{
+ const paths=[...sharedOpsAuthFiles,...independentCasBundleFiles];
+ const r=resolve(paths.map(p=>[p,readFileSync(new URL('../'+p,import.meta.url),'utf8')]));
+ const m=await import(r('tools/independent-cas-watchdog-runtime.mjs'));
+ assert.equal(typeof m.readWriterBundleLedgerCandidate,'function');
+ assert.equal(typeof m.readAuthenticatedWriterBundleReceiptReadonly,'function');
+ assert.equal(m.readWriterBundleLedgerCandidate({run(){throw Error('unavailable')}}),null);
+ assert.equal(m.readAuthenticatedWriterBundleReceiptReadonly({}).executionAuthorized,false);
+});
+test('established generation early failures invoke permanent rejection',()=>{
+ const source=readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
+ assert.match(source,/const reject=\(\)=>\{if\(sharedAuthGeneration!==null\)sharedAuthPoisoned=true;return null;\}/);
+ assert.match(source,/if\(!acl\)return reject\(\)/);
+ assert.match(source,/if\(!verified\(\)\)return reject\(\)/);
+ assert.match(source,/!owner\.nonce\)return reject\(\)/);
+ assert.match(source,/const q=auth\.readWriterBundleLedgerCandidate\(\{installed\}\)/);
+});
