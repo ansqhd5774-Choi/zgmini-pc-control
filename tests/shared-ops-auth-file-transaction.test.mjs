@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from '../tools/shared-ops-install-approval.mjs';
-import {backupProtectedAuthFiles,stageCasDestination,rollbackCasDestinations,verifyLateSharedAuthEvidence,selectWatchdogCasTransitionRecovery,executeLateInstallRecovery} from '../tools/independent-cas-install.mjs';
+import {backupProtectedAuthFiles,stageCasDestination,rollbackCasDestinations,verifyLateSharedAuthEvidence,selectWatchdogCasTransitionRecovery,executeLateInstallRecovery,activationReady} from '../tools/independent-cas-install.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'cas-auth-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -78,7 +78,7 @@ function lateFixture(t){
  const status=()=>({pid:22,state:fs.existsSync(leaseDir)?'PAUSED':'HEALTHY',standbyPid:23,secondStandbyPid:24,standbyReadyCount:2,standbyRole:'READY',secondStandbyRole:'READY',at:new Date().toISOString()});
  put(home+'/STATUS.json',status());
  const attest=[];
- const env={repo,home,maint,control,install,script,fs,direct:(p,d=false)=>assert.ok(d?fs.lstatSync(p).isDirectory():fs.lstatSync(p).isFile()),load:p=>p===home+'/STATUS.json'?status():load(p),alive,activationReady:(s,p,held)=>s.pid===p&&s.state===(held?'PAUSED':'HEALTHY'),validateInstallApproval:x=>x,assertRecoveryNotStopped(){},assertCurrentRefreshExternalPins(){},protection:()=>({}),readTrustedReceiptAclDigest:()=>({sha256:a.receiptPathAclSha256}),witness:(mode,p)=>attest.push([mode,p]),wait:async()=>{},pid:process.pid,now:()=>new Date().toISOString()};
+ const env={repo,home,maint,control,install,script,fs,direct:(p,d=false)=>assert.ok(d?fs.lstatSync(p).isDirectory():fs.lstatSync(p).isFile()),load:p=>p===home+'/STATUS.json'?status():load(p),alive,activationReady:(s,p,held)=>activationReady(s,p,held,alive),validateInstallApproval:x=>x,assertRecoveryNotStopped(){},assertCurrentRefreshExternalPins(){},protection:()=>({}),readTrustedReceiptAclDigest:()=>({sha256:a.receiptPathAclSha256}),witness:(mode,p)=>attest.push([mode,p]),wait:async()=>{},pid:process.pid,now:()=>new Date().toISOString()};
  const approvalFile=repo+'/approvals/independent-cas-activations/'+id+'.json';
  const options={automatic:true,manifestSha256:hash(fs.readFileSync(approvalFile))};
  return {f,id,home,maint,control,backup,leaseDir,archive,journal,resultFile,original,env,attest,load,approvalFile,options};
@@ -140,4 +140,22 @@ for(const target of ['installed','backup','watchdog','manifest','archive','new-l
  if(target==='new-lease')fs.mkdirSync(x.leaseDir,{recursive:true});
  await assert.rejects(executeLateInstallRecovery(x.id,null,x.options,x.env));
  assert.deepEqual(fs.readFileSync(x.resultFile),bytes);assert.deepEqual(fs.readFileSync(x.journal),x.original);assert.equal(x.attest.length,count);
+});
+
+for(const kind of ['duplicate-pid','dead-standby','wrong-role','stale-status','future-status','wrong-state','wrong-count'])test('production activation predicate rejects '+kind+' after lease archive',async t=>{
+ const x=lateFixture(t),load=x.env.load;
+ x.env.load=p=>{
+  const s=load(p);if(p!==x.home+'/STATUS.json'||fs.existsSync(x.leaseDir))return s;
+  if(kind==='duplicate-pid')s.secondStandbyPid=s.standbyPid;
+  if(kind==='dead-standby')s.secondStandbyPid=99;
+  if(kind==='wrong-role')s.secondStandbyRole='STARTING';
+  if(kind==='stale-status')s.at=new Date(Date.now()-60000).toISOString();
+  if(kind==='future-status')s.at=new Date(Date.now()+60000).toISOString();
+  if(kind==='wrong-state')s.state='PAUSED';
+  if(kind==='wrong-count')s.standbyReadyCount=1;
+  return s;
+ };
+ await assert.rejects(executeLateInstallRecovery(x.id,null,x.options,x.env),/INSTALL_RECOVERY_POSTRELEASE_HEALTH_UNVERIFIED/);
+ assert.equal(fs.existsSync(x.leaseDir),false);assert.equal(fs.existsSync(x.archive),true);assert.equal(fs.existsSync(x.resultFile),false);assert.deepEqual(fs.readFileSync(x.journal),x.original);
+ x.env.load=load;assert.equal((await executeLateInstallRecovery(x.id,null,x.options,x.env)).status,'PASS');
 });
