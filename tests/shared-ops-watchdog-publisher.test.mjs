@@ -16,3 +16,22 @@ test('authorization and exclusive ownership fail closed',async()=>{for(const key
 test('owner mismatch blocks writes',async()=>{const f=fixture();f.state.owner.nonce='other';await assert.rejects(f.publisher.publish(),/UNVERIFIED/);assert.equal(f.state.writes,0);});
 test('concurrent publication rejected',async()=>{const f=fixture();const first=f.publisher.publish();await assert.rejects(f.publisher.publish(),/BUSY/);await first;assert.equal(f.state.writes,1);});
 test('readback mismatch never reports success',async()=>{const f=fixture();f.state.badRead=true;await assert.rejects(f.publisher.publish(),/READBACK_MISMATCH/);assert.equal(f.state.writes,1);});
+
+test('owner changes during authorization before any API call',async()=>{
+ const f=fixture();
+ let reads=0,calls=0;
+ const publisher=createWatchdogSharedOpsPublisher({pid:7,nonce:'n',readOwner:()=>({pid:7,nonce:++reads===1?'n':'changed'}),authorize:()=>true,exclusive:()=>true,run:async()=>{calls++;},createInstallation:async()=>null,reader:{repositorySnapshot:async()=>({})},publicRepositories:[repo]});
+ await assert.rejects(publisher.publish(),/WATCHDOG_OWNER_CHANGED/);
+ assert.equal(calls,0);
+});
+test('real Controller verifier rejects mismatched live SHA',async()=>{
+ const {createControllerInstallationVerifier}=await import('../tools/shared-ops-installation-result-provider.mjs');
+ const installed='a'.repeat(40),hash='b'.repeat(64),requestId='test';
+ const ledger={schema:'ZGMINI_PC_UPDATE_RESULT_V1',requestId,status:'PASS',phase:'PASS',code:'APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED',targetSha:installed,actualInstalledSha:installed,postcheck:{status:'PASS',actualExecutionSha:installed},evidenceSha256:hash};
+ const host={repository:repo,actualControllerSha:installed,supervisorIdentityVerified:true,supervisorFresh:true,supervisorChildrenVerified:true,controllerFilesVerified:true,evidenceSha256:hash,observedAt:now};
+ const verify=createControllerInstallationVerifier({readAuthenticatedMaintenanceLedger:async()=>ledger,readAuthenticatedControllerHost:async()=>host,authorizePublication:async()=>true});
+ const raw={request:{route:'INDEPENDENT_B',issueNumber:1,receiptSha256:hash,resultSha256:hash},result:{route:'INDEPENDENT_B',issueNumber:1,receiptSha256:hash,evidenceSha256:hash,executionStatus:'SUCCEEDED',installationStatus:'SUCCEEDED',postcheckStatus:'PASS',transferStatus:'VERIFIED',evidenceStatus:'COMPLETE',details:{actualControllerSha:installed,postcheckEvidenceSha256:hash,requestId}}};
+ assert.equal((await verify(raw)).installedSha,installed);
+ host.actualControllerSha='c'.repeat(40);
+ assert.equal(await verify(raw),null);
+});
