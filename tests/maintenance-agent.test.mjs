@@ -2754,10 +2754,14 @@ for(const generation of [0,1,2])test(`Watchdog refresh verifies exact isolated c
  await assert.rejects(()=>verify(prepared,checkout,{gitRun,loadInstaller}),/ISOLATED_SOURCE_INVALID/);
  assert.equal(imports,1);
  // Same-count substitution must fail before importing target code.
- const original=installSourceFiles[0];delete files[original];files['controller/unapproved.mjs']=h;
- bytes=Buffer.from(JSON.stringify(approval));prepared.admitted.manifestBytes=bytes;prepared.admitted.manifestSha256=digest(bytes);
+ const original=installSourceFiles[0];fs.writeFileSync(path.join(checkout,original),sourceFiles[original]);
+ await verify(prepared,checkout,{gitRun,loadInstaller});assert.equal(imports,2);
+ const unexpected='controller/unapproved.mjs',unexpectedBytes=Buffer.from('fixture '+unexpected);
+ fs.mkdirSync(path.dirname(path.join(checkout,unexpected)),{recursive:true});fs.writeFileSync(path.join(checkout,unexpected),unexpectedBytes);
+ sourceFiles[unexpected]=unexpectedBytes;delete files[original];files[unexpected]=digest(unexpectedBytes);
+ bytes=Buffer.from(JSON.stringify(approval));prepared.manifestBytes=bytes;prepared.admitted.manifestSha256=digest(bytes);
  await assert.rejects(()=>verify(prepared,checkout,{gitRun,loadInstaller}),/ISOLATED_SOURCE_INVALID/);
- assert.equal(imports,1);
+ assert.equal(imports,2);
 });
 
 test('Watchdog refresh stages exact manifest without overwriting different bytes',async t=>{
