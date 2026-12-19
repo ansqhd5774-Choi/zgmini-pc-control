@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from '../tools/shared-ops-install-approval.mjs';
-import {backupProtectedAuthFiles,stageCasDestination,rollbackCasDestinations,verifyLateSharedAuthEvidence,selectWatchdogCasTransitionRecovery,executeLateInstallRecovery,activationReady,direct} from '../tools/independent-cas-install.mjs';
+import {backupProtectedAuthFiles,stageCasDestination,rollbackCasDestinations,verifyLateSharedAuthEvidence,selectWatchdogCasTransitionRecovery,executeLateInstallRecovery,activationReady,direct,selectVerifiedWriterSuccessor,validateWriterConfigSuccessor} from '../tools/independent-cas-install.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'cas-auth-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -170,4 +170,24 @@ for(const kind of ['hardlink','directory','parent-alias'])test('production direc
  }
  await assert.rejects(executeLateInstallRecovery(x.id,null,x.options,x.env),/INSTALL_(PATH|PARENT)_ALIAS/);
  assert.equal(fs.existsSync(x.leaseDir),true);assert.equal(fs.existsSync(x.archive),false);assert.equal(fs.existsSync(x.resultFile),false);assert.deepEqual(fs.readFileSync(x.journal),x.original);assert.equal(x.attest.length,0);
+});
+
+for(const kind of ['valid','no-match','ambiguous','non-source','non-writer'])test('automatic recovery Writer successor '+kind,async t=>{
+ const x=lateFixture(t),config='E:/ZGmini/data/pc-writer/config.json',before=Buffer.from(JSON.stringify({source:'a'.repeat(40),enabled:true})),head='b'.repeat(40);
+ const current=Buffer.from(JSON.stringify({source:head,enabled:kind!=='non-source'})),expectedBefore=hash(before);
+ const snapshotFile=x.backup+'/SNAPSHOT.json',snapshot=x.load(snapshotFile);
+ snapshot.protectedState={[config]:expectedBefore,other:'unchanged'};fs.writeFileSync(snapshotFile,JSON.stringify(snapshot));
+ x.env.protection=()=>({[config]:hash(current),other:kind==='non-writer'?'changed':'unchanged'});
+ const ids=['80720000-8072-4e7c-9a51-202612190503','80720000-8072-4e7c-9a51-202612190504'],manifest='c'.repeat(64);
+ const proof=(id,installAt)=>validateWriterConfigSuccessor({requestId:id,before,current,expectedBefore,preimage:{requestId:id,originalConfigSha256:expectedBefore,head:'a'.repeat(40),manifestSha256:manifest},provenance:{schema:'ZGMINI_PC_WRITER_B_LOCAL_OVERLAY_PROVENANCE_V1',requestId:id,baseHead:'a'.repeat(40),manifestSha:manifest,preparedLocalSha:head},receipt:{schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId:id,status:kind==='no-match'?'FAILED':'SUCCEEDED',code:'WRITER_B_INSTALLED_VERIFIED',writerManifestSha256:manifest,writerSourceSha:head},head,finalizedAt:new Date(Date.parse(installAt)+1000).toISOString(),installAt});
+ x.env.automaticWriterSuccessor=(snap,original)=>selectVerifiedWriterSuccessor(kind==='ambiguous'?ids:ids.slice(0,1),id=>proof(id,original.at));
+ x.env.writerConfigSuccessorEvidence=(snap,id,at)=>proof(id,at);
+ if(kind==='valid'){
+  const receipt=await executeLateInstallRecovery(x.id,null,x.options,x.env);
+  assert.equal(receipt.status,'PASS');assert.equal(receipt.writerConfigSuccessor.requestId,ids[0]);assert.equal(receipt.writerConfigSuccessor.afterSha256,hash(current));
+ }else{
+  await assert.rejects(executeLateInstallRecovery(x.id,null,x.options,x.env),/INSTALL_RECOVERY_(WRITER_SUCCESSOR_UNVERIFIED|PROTECTION_DRIFT)/);
+  assert.equal(fs.existsSync(x.leaseDir),true);assert.equal(fs.existsSync(x.archive),false);assert.equal(fs.existsSync(x.resultFile),false);assert.equal(x.attest.length,0);
+ }
+ assert.deepEqual(fs.readFileSync(x.journal),x.original);
 });
