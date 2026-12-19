@@ -23,7 +23,7 @@ export function createOfficialInstallationCollector({officialReader,controllerOf
 
 // Bind existing authenticated Maintenance evidence to an independently authenticated
 // live Controller observation. This is a projection, not an authority or a writer.
-export function createControllerInstallationVerifier({readAuthenticatedMaintenanceLedger,readAuthenticatedControllerHost}={}){
+export function createControllerInstallationVerifier({readAuthenticatedMaintenanceLedger,readAuthenticatedControllerHost,authorizePublication=async()=>false}={}){
  if(typeof readAuthenticatedMaintenanceLedger!=='function'||typeof readAuthenticatedControllerHost!=='function')throw Error('CONTROLLER_AUTHORITY_REQUIRED');
  const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
  const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
@@ -38,7 +38,8 @@ export function createControllerInstallationVerifier({readAuthenticatedMaintenan
    if(h?.repository!=='ansqhd5774-Choi/zgmini-pc-control'||h.actualControllerSha!==d.actualControllerSha||h.supervisorIdentityVerified!==true||h.supervisorFresh!==true||h.supervisorChildrenVerified!==true||h.controllerFilesVerified!==true||!hash(h.evidenceSha256)||!Number.isFinite(Date.parse(h.observedAt)))return null;
    const z=await readAuthenticatedMaintenanceLedger(d.requestId),last=await readAuthenticatedControllerHost();
    if(JSON.stringify(z)!==JSON.stringify(a)||last?.evidenceSha256!==h.evidenceSha256||last.actualControllerSha!==h.actualControllerSha||last.supervisorFresh!==true)return null;
-   return {component:'Controller',repository:h.repository,installedSha:h.actualControllerSha,observedAt:h.observedAt,evidenceSha256:h.evidenceSha256,installationVerified:true,comparable:true};
+   const evidence={component:'Controller',repository:h.repository,installedSha:h.actualControllerSha,observedAt:h.observedAt,evidenceSha256:h.evidenceSha256,installationVerified:true,comparable:false,authenticated:true};
+   return {...evidence,publicationAllowed:await authorizePublication(Object.freeze({...evidence}))===true};
   }catch{return null;}
  };
 }
