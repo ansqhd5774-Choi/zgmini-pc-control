@@ -23,7 +23,7 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
   const complete=snapshot&&Object.keys(snapshot).length===allowed.size;
   if(complete){add(1,Object.keys(snapshot).map(repository=>({repository,url:'https://github.com/'+repository})));add(4,snapshot);}
   const [installed,states,resource,evidence]=await Promise.all([
-   safe(()=>installation.collect({now,maxAgeMs})),
+   safe(()=>installation.collect({now,maxAgeMs,snapshot:complete?snapshot:null})),
    safe(()=>operating.collect({now,maxAgeMs})),
    complete?safe(()=>resources.collect({snapshot,now,maxAgeMs})):null,
    complete?safe(()=>installationEvidence?.collect({snapshot,now,maxAgeMs})):null
@@ -55,7 +55,7 @@ export function createRepositorySnapshotCollector({token,repositories,fetchImpl=
  const publicPolicy=repositories.filter(p=>p.private===false);
  const identityUrls=new Set(publicPolicy.map(p=>'https://api.github.com/repos/'+p.name+'/'));
  const reader=createRepositoryReader({token,repositories:publicPolicy,fetchImpl:(url,options)=>fetchImpl(identityUrls.has(url)?url.slice(0,-1):url,options)});
- return createIntegratedSnapshotCollector({reader,publicRepositories:publicPolicy.map(p=>p.name),resources:createSharedResourceCollector({reader}),installation:typeof controllerInventoryReader==='function'?createInstallationCollector({publicRepositories:publicPolicy.map(p=>p.name),providers:{Controller:async()=>projectControllerInventory(await controllerInventoryReader())}}):undefined,installationEvidence:typeof officialResultLocator==='function'&&publicPolicy.some(p=>p.name==='ansqhd5774-Choi/zgmini-pc-control')?createOfficialInstallationEvidenceReader({reader,repository:'ansqhd5774-Choi/zgmini-pc-control',locate:officialResultLocator}):undefined});
+ return createIntegratedSnapshotCollector({reader,publicRepositories:publicPolicy.map(p=>p.name),resources:createSharedResourceCollector({reader}),installation:typeof controllerInventoryReader==='function'?createInstallationCollector({publicRepositories:publicPolicy.map(p=>p.name),providers:{Controller:async(context)=>projectControllerInventory(await controllerInventoryReader(context))}}):undefined,installationEvidence:typeof officialResultLocator==='function'&&publicPolicy.some(p=>p.name==='ansqhd5774-Choi/zgmini-pc-control')?createOfficialInstallationEvidenceReader({reader,repository:'ansqhd5774-Choi/zgmini-pc-control',locate:officialResultLocator}):undefined});
 }
 
  // Read existing official artifacts at the shared Main pin. The existing trusted
