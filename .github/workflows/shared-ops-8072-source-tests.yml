@@ -9,6 +9,8 @@ on:
       - '.github/workflows/shared-ops-8072-source-tests.yml'
 permissions:
   contents: read
+  issues: read
+  actions: read
 concurrency:
   group: shared-ops-8072-source-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -32,6 +34,7 @@ jobs:
       - name: Verify pinned commit and execute all shared-ops regressions
         shell: bash
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
