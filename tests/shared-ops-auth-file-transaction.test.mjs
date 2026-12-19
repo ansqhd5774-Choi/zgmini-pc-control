@@ -53,7 +53,7 @@ test('protected auth post-Guardian transition requires released lease, no replay
 });
 
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
-test('execute late recovery archives real lease and publishes immutable receipt',async t=>{
+function lateFixture(t){
  const f=fixture(t);f.apply();
  const id='80720000-8072-4e7c-9a51-202612190502',home=path.join(f.root,'home'),maint=path.join(f.root,'maint'),repo=path.join(f.root,'repo'),control=f.control;
  const backup=home+'/backups/independent-cas-'+id,leaseDir=maint+'/leases/controller-install',archive=backup+'/completed-install-lease';
@@ -79,8 +79,38 @@ test('execute late recovery archives real lease and publishes immutable receipt'
  put(home+'/STATUS.json',status());
  const attest=[];
  const env={repo,home,maint,control,install,script,fs,direct:(p,d=false)=>assert.ok(d?fs.lstatSync(p).isDirectory():fs.lstatSync(p).isFile()),load:p=>p===home+'/STATUS.json'?status():load(p),alive,activationReady:(s,p,held)=>s.pid===p&&s.state===(held?'PAUSED':'HEALTHY'),validateInstallApproval:x=>x,assertRecoveryNotStopped(){},assertCurrentRefreshExternalPins(){},protection:()=>({}),readTrustedReceiptAclDigest:()=>({sha256:a.receiptPathAclSha256}),witness:(mode,p)=>attest.push([mode,p]),wait:async()=>{},pid:process.pid,now:()=>new Date().toISOString()};
+ return {f,id,home,maint,control,backup,leaseDir,archive,journal,resultFile,original,env,attest,load};
+}
+test('execute late recovery archives real lease and publishes immutable receipt',async t=>{
+ const {id,env,leaseDir,archive,journal,resultFile,original,attest,load}=lateFixture(t);
  const receipt=await executeLateInstallRecovery(id,null,{},env);
  assert.equal(receipt.status,'PASS');assert.equal(receipt.installReexecuted,false);assert.equal(receipt.rotationReexecuted,false);
  assert.equal(fs.existsSync(leaseDir),false);assert.equal(fs.existsSync(archive+'/owner.json'),true);assert.equal(fs.existsSync(archive+'/RECOVERY_REQUIRED.json'),true);
  assert.deepEqual(fs.readFileSync(journal),original);assert.deepEqual(load(resultFile),receipt);assert.deepEqual(attest,[['ATTEST',22],['ATTEST',22]]);
+});
+for(const target of ['installed','backup'])test('late recovery rejects '+target+' tamper before lease move',async t=>{
+ const x=lateFixture(t),p=sharedOpsAuthFiles[1];
+ fs.writeFileSync(path.join(target==='installed'?x.control:path.join(x.backup,'shared-auth'),p),'tamper');
+ await assert.rejects(executeLateInstallRecovery(x.id,null,{},x.env),/INSTALL_RECOVERY_SHARED_AUTH_UNVERIFIED/);
+ assert.equal(fs.existsSync(x.leaseDir),true);assert.equal(fs.existsSync(x.archive),false);assert.equal(fs.existsSync(x.resultFile),false);assert.deepEqual(fs.readFileSync(x.journal),x.original);
+});
+test('late recovery preserves archived lease on unhealthy postrelease and resumes',async t=>{
+ const x=lateFixture(t),ready=x.env.activationReady;
+ x.env.activationReady=(s,p,held)=>held&&ready(s,p,held);
+ await assert.rejects(executeLateInstallRecovery(x.id,null,{},x.env),/INSTALL_RECOVERY_POSTRELEASE_HEALTH_UNVERIFIED/);
+ assert.equal(fs.existsSync(x.leaseDir),false);assert.equal(fs.existsSync(x.archive+'/owner.json'),true);assert.equal(fs.existsSync(x.resultFile),false);
+ x.env.activationReady=ready;
+ const r=await executeLateInstallRecovery(x.id,null,{},x.env);assert.equal(r.status,'PASS');assert.deepEqual(fs.readFileSync(x.journal),x.original);
+});
+test('late recovery receipt publication fault preserves archive and resumes',async t=>{
+ const x=lateFixture(t);
+ x.env.fs={...fs,linkSync(){throw Object.assign(Error('injected receipt publication failure'),{code:'EIO'});}};
+ await assert.rejects(executeLateInstallRecovery(x.id,null,{},x.env),/injected receipt publication failure/);
+ assert.equal(fs.existsSync(x.archive+'/RECOVERY_REQUIRED.json'),true);assert.equal(fs.existsSync(x.resultFile),false);assert.deepEqual(fs.readFileSync(x.journal),x.original);
+ x.env.fs=fs;assert.equal((await executeLateInstallRecovery(x.id,null,{},x.env)).status,'PASS');
+});
+test('late recovery existing receipt is not overwritten or replayed',async t=>{
+ const x=lateFixture(t),r=await executeLateInstallRecovery(x.id,null,{},x.env),bytes=fs.readFileSync(x.resultFile),count=x.attest.length;
+ assert.deepEqual(await executeLateInstallRecovery(x.id,null,{},x.env),r);
+ assert.deepEqual(fs.readFileSync(x.resultFile),bytes);assert.equal(x.attest.length,count);assert.deepEqual(fs.readFileSync(x.journal),x.original);
 });
