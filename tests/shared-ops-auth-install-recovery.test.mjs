@@ -133,7 +133,7 @@ for(const kind of ['normal','bad-arguments','request-drift','source-drift','dige
 });
 
 import {authenticateApprovalReceipt} from '../tools/independent-cas-refresh-preflight-report.mjs';
-for(const kind of ['normal','author','body','run-id','runner','source','time','retry','issue-owner','workflow','delivery','edited'])test('official approval receipt authentication '+kind,()=>{
+for(const kind of ['normal','author','body','run-id','runner','source','time','retry','issue-owner','workflow','delivery','edited','owner-followup','closed','issue-time-before','issue-time-invalid'])test('official approval receipt authentication '+kind,()=>{
  const requestId='80720000-8072-4e7c-9a51-202612190504',issueNumber=8122,commentId=123,runId=456;
  const owner={id:327938088,login:'ansqhd5774-Choi'},repo={id:1442936296},sourceSha='a'.repeat(40);
  const time=n=>new Date(Date.UTC(2026,11,19,13,0,n)).toISOString();
@@ -154,7 +154,11 @@ for(const kind of ['normal','author','body','run-id','runner','source','time','r
  if(kind==='workflow')run.path='other.yml';
  if(kind==='delivery')jobs[1].conclusion='failure';
  if(kind==='edited')comment.updated_at=time(21);
+ if(kind==='owner-followup')issue.updated_at=time(40);
+ if(kind==='closed'){issue.state='closed';issue.closed_at=time(45);issue.updated_at=time(45);}
+ if(kind==='issue-time-before')issue.updated_at=time(19);
+ if(kind==='issue-time-invalid')issue.updated_at='invalid';
  const args={issue,comment,run,jobs,requestId,issueNumber,commentId,runId,receiptSha256};
- if(kind==='normal')assert.deepEqual(authenticateApprovalReceipt(args),receipt);
+ if(['normal','owner-followup','closed'].includes(kind))assert.deepEqual(authenticateApprovalReceipt(args),receipt);
  else assert.throws(()=>authenticateApprovalReceipt(args),/REFRESH_APPROVAL_RECEIPT_UNVERIFIED/);
 });
