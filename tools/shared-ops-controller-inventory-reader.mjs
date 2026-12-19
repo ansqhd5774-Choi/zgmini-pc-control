@@ -20,7 +20,7 @@ export function createOfficialControllerInventoryReader({reader,locate}={}){
    if(!/^results\/pc-process-inventory-[A-Za-z0-9_-]+-1-operating\.json$/.test(ref.path??''))return null;
    const file=await reader.snapshotFile(snapshot,repository,ref.path);
    if(file.revision!==pin||!Buffer.isBuffer(file.bytes)||file.bytes.length>1048576)return null;
-   const blob=digest('sha1',Buffer.concat([Buffer.from('blob '+file.bytes.length+'\\0'),file.bytes]));
+   const blob=digest('sha1',Buffer.concat([Buffer.from('blob '+file.bytes.length+'\0'),file.bytes]));
    if(blob!==file.blobSha)return null;
    const record=JSON.parse(file.bytes.toString('utf8'));
    if(record.requestId!==ref.requestId||record.role!=='operating'||record.maintenance?.observedAtUtc!==ref.observedAt)return null;
