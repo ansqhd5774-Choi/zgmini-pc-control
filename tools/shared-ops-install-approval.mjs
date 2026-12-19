@@ -20,6 +20,9 @@ return function validateInstallApproval(a){
   const t=a.approvedTaskPreimages['ZGMINI-PC-Local-Core'];
   need(t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>/^[a-f0-9]{64}$/.test(t[k]??'')),'INSTALL_TASK_PREIMAGE_INVALID');
  }
+ const authRequested=sharedOpsAuthFiles.some(p=>Object.hasOwn(a.files??{},p));
+ const pins=a.sharedOpsAuthPreimageFiles;
+ need(authRequested? a.mode==='REFRESH_19_TO_19_CAS'&&pins&&typeof pins==='object'&&!Array.isArray(pins)&&Object.keys(pins).length===sharedOpsAuthFiles.length&&sharedOpsAuthFiles.every(p=>Object.hasOwn(pins,p)&&(pins[p]===null||/^[a-f0-9]{64}$/.test(pins[p]??''))):pins===undefined,'INSTALL_SHARED_AUTH_APPROVAL_INVALID');
  const expected=installSourceFiles;
  need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
  if(Object.hasOwn(a,'independentControllerPolicy')){
