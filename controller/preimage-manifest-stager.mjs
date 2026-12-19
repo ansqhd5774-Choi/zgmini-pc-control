@@ -1,3 +1,4 @@
+import {COMMON_READBACK_SOURCE_FILES,hasAttestedReadbackSources} from './public-readback-request-contract.mjs';
 // Credential-isolated GitHub Actions step. Never forwards GITHUB_TOKEN to
 // the installed Controller entry or its worker; writes only approved scope data.
 import fs from 'node:fs';
@@ -51,11 +52,12 @@ export function verifyInstalledStageSource(root,host,{fileSystem=fs}={}){
  // The preflight process holds a GitHub credential. Require the installed
  // maintainer's verified hashes before accessing it, including this script.
  const required=['controller/preimage-manifest-stager.mjs',
-  'controller/preimage-manifest-contract.mjs','controller/common.mjs'];
+  'controller/preimage-manifest-contract.mjs','config/operations.json',...COMMON_READBACK_SOURCE_FILES];
  if(!host?.controllerFiles||!required.every(x=>
    /^[0-9a-f]{64}$/.test(host.controllerFiles[x]??'')))
   stop('PREIMAGE_STAGE_SOURCE_NOT_ATTESTED');
  for(const rel of Object.keys(host.controllerFiles)){
+  if(!/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(rel))stop('PREIMAGE_STAGE_SOURCE_NOT_ATTESTED');
   const file=path.join(root,...rel.split('/'));
   let digest;
   try{digest=createHash('sha256').update(fileSystem.readFileSync(file)).digest('hex');}
@@ -128,6 +130,14 @@ async function main(env=process.env){
   }
  }
 
+ if(developmentRequest?.operation==='public-market-spec-readback-readonly'){
+  if(!hasAttestedReadbackSources(host))stop('PUBLIC_READBACK_STAGE_UNVERIFIED');
+  const {stagePublicReadback,writePublicReadbackStage}=await import('./public-readback-stage.mjs');
+  const staged=await stagePublicReadback({env,event,policy});
+  if(!staged)stop('PUBLIC_READBACK_STAGE_UNVERIFIED');
+  writePublicReadbackStage({env,issueNumber:event.issue.number,request:developmentRequest,stage:staged});
+  process.stdout.write('PUBLIC_READBACK_STAGE_READY\n');return;
+ }
  output=await stagePreimageManifest({env,event,policy});
  }catch(error){output=blockedPayload(error.code);}
  if(output){

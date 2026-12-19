@@ -1,3 +1,4 @@
+import {PUBLIC_READBACK_OPERATION, PUBLIC_READBACK_EXTRA, validPublicReadbackScope} from './public-readback-request-contract.mjs';
 import {projectCoreSourcePublicSummary} from './core-source-context.mjs';
 import {validateIsolatedVerifyRequest} from './cline-development-isolated-verify.mjs';
 import {projectTechnicalEvidence,publicTechnicalCode} from './core-source-context.mjs';
@@ -243,6 +244,8 @@ export function validateRequest(request,policy){
  const extra=['preimageManifestPath','preimageManifestSha256'];
  const devExtra=['developmentManifestPath','developmentManifestSha256'];
  const corePublicationExtra=['coreCycleId','expectedNativeSourceSha'];
+ const readbackScoped=request.operation===PUBLIC_READBACK_OPERATION;
+ need(!readbackScoped||(validPublicReadbackScope(request)&&request.sourceBranch==='main'),'PUBLIC_READBACK_SCOPE_INVALID');
  const devScoped=request.operation==='cline-development-proposal';
  const isolatedVerifyExtra=['allowedFiles','testFiles','proposal'];
  const isolatedVerifyScoped=request.operation==='cline-development-isolated-verify';
@@ -263,14 +266,14 @@ export function validateRequest(request,policy){
  need(!(pit04&&pit0605)&&!(pit0605&&pit0408Private)
   &&(!pit0408Private||(pit04&&request.pit04Offset===0))
   &&Object.keys(request).length===keys.length+(scoped?extra.length:0)+(devScoped?devExtra.length:0)
-    +(isolatedVerifyScoped?isolatedVerifyExtra.length:0)
+    +(readbackScoped?PUBLIC_READBACK_EXTRA.length:0)+(isolatedVerifyScoped?isolatedVerifyExtra.length:0)
     +(corePublicationScoped?corePublicationExtra.length:0)
     +(pit04?1:0)+(pit0605?1:0)+(pit0408Private?1:0)
   &&keys.every(k=>Object.hasOwn(request,k))
   &&(!devScoped||devExtra.every(k=>Object.hasOwn(request,k)))
   &&(!isolatedVerifyScoped||isolatedVerifyExtra.every(k=>Object.hasOwn(request,k)))
   &&(!corePublicationScoped||corePublicationExtra.every(k=>Object.hasOwn(request,k)))
-  &&Object.keys(request).every(k=>keys.includes(k)||(scoped&&extra.includes(k))||(devScoped&&devExtra.includes(k))
+  &&Object.keys(request).every(k=>keys.includes(k)||(readbackScoped&&PUBLIC_READBACK_EXTRA.includes(k))||(scoped&&extra.includes(k))||(devScoped&&devExtra.includes(k))
     ||(isolatedVerifyScoped&&isolatedVerifyExtra.includes(k))
     ||(corePublicationScoped&&corePublicationExtra.includes(k))
     ||(pit04&&k==='pit04Offset')||(pit0605&&k==='pit0605Raw')
