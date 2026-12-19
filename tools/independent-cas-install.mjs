@@ -1,6 +1,7 @@
 // Owner-invoked Windows operator transaction. No Actions, generic commands,
 // task/ACL changes, Controller replacement, or request replay.
 import fs from 'node:fs';
+import {sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from './shared-ops-install-approval.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
@@ -27,9 +28,27 @@ const git=(args)=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4
 const source=(sha,rel)=>git(['show',sha+':'+rel]);
 const alive=pid=>{try{process.kill(pid,0);return true;}catch(e){return e.code==='ESRCH'?false:null;}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-function direct(p,directory=false){
+export function direct(p,directory=false){
  const s=fs.lstatSync(p);need(!s.isSymbolicLink()&&(directory?s.isDirectory():s.isFile()&&s.nlink===1),'INSTALL_PATH_ALIAS');
  for(let q=path.dirname(p);;q=path.dirname(q)){const s=fs.lstatSync(q);need(s.isDirectory()&&!s.isSymbolicLink(),'INSTALL_PARENT_ALIAS');if(path.dirname(q)===q)break;}
+}
+export function readProtectedAuthDigest(root,rel){
+  const file=path.join(root,rel);direct(path.dirname(file),true);
+  try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+  direct(file);const first=fs.lstatSync(file),bytes=fs.readFileSync(file),last=fs.lstatSync(file);
+  need(first.size===last.size&&first.mtimeMs===last.mtimeMs&&first.ctimeMs===last.ctimeMs&&first.ino===last.ino&&first.dev===last.dev&&bytes.length===last.size,'INSTALL_SHARED_AUTH_READ_DRIFT');
+  return hash(bytes);
+}
+export function collectSharedOpsAuthPreimage(root,installed,readDigest=rel=>readProtectedAuthDigest(root,rel)){
+ const pins=Object.fromEntries(sharedOpsAuthFiles.map(rel=>[rel,readDigest(rel)]));
+ const prior=installed?.sharedOpsAuthManifest;
+ if(prior!==undefined||installed?.sharedOpsAuthManifestSha256!==undefined){
+  need(prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'&&Object.keys(prior).length===2&&Array.isArray(prior.files)&&prior.files.length===sharedOpsAuthFiles.length&&hash(JSON.stringify(prior))===installed.sharedOpsAuthManifestSha256,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+  need(prior.files.every((e,i)=>e&&Object.keys(e).length===2&&e.path===sharedOpsAuthFiles[i]&&e.sha256===pins[e.path]&&/^[a-f0-9]{64}$/.test(e.sha256)),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+ }
+ need(sharedOpsAuthFiles.every(rel=>(pins[rel]===null||/^[a-f0-9]{64}$/.test(pins[rel]??''))&&(!rel.startsWith('controller/')||pins[rel]!==null)),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+ need(sharedOpsAuthFiles.every(rel=>readDigest(rel)===pins[rel]),'INSTALL_SHARED_AUTH_READ_DRIFT');
+ return pins;
 }
 function witness(mode,pid){
  const out=execFileSync('C:/Windows/System32/cscript.exe',['//Nologo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),mode,String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
@@ -518,7 +537,10 @@ export function validateInstallApproval(a){
   const t=a.approvedTaskPreimages['ZGMINI-PC-Local-Core'];
   need(t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>/^[a-f0-9]{64}$/.test(t[k]??'')),'INSTALL_TASK_PREIMAGE_INVALID');
  }
- const expected=installSourceFiles;
+ const authRequested=sharedOpsAuthFiles.some(p=>Object.hasOwn(a.files??{},p));
+ const expected=authRequested?[...installSourceFiles,...sharedOpsAuthFiles]:installSourceFiles;
+ const pins=a.sharedOpsAuthPreimageFiles;
+ need(authRequested? a.mode==='REFRESH_19_TO_19_CAS'&&pins&&typeof pins==='object'&&!Array.isArray(pins)&&Object.keys(pins).length===sharedOpsAuthFiles.length&&sharedOpsAuthFiles.every(p=>Object.hasOwn(pins,p)&&(pins[p]===null||/^[a-f0-9]{64}$/.test(pins[p]??''))):pins===undefined,'INSTALL_SHARED_AUTH_APPROVAL_INVALID');
  need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
  if(Object.hasOwn(a,'independentControllerPolicy')){
   need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
@@ -664,7 +686,22 @@ export function validateReconciledInstallReceipt(r,original,approval){
   original.status==='STATE_UNKNOWN'&&original.stage==='NEW_ORIGIN_VERIFIED'&&original.code==='INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED'&&r.originalStatus===original.status&&r.installReexecuted===false&&r.rotationReexecuted===false&&
   r.originalJournalPreserved===true&&r.leaseArchived===true&&Number.isFinite(Date.parse(r.at));
 }
-async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,manifestSha256=null}={}){
+export function verifyLateSharedAuthEvidence({approval,installed,prior,snapshot,readDigest,readBackupDigest,hash}){
+ try{
+  const requested=sharedOpsAuthFiles.some(p=>Object.hasOwn(approval.files??{},p));
+  if(!requested)return installed.sharedOpsAuthManifest===undefined&&installed.sharedOpsAuthManifestSha256===undefined&&prior.sharedOpsAuthManifest===undefined&&prior.sharedOpsAuthManifestSha256===undefined&&snapshot.sharedOpsAuthPlan===undefined;
+  const plan=planSharedOpsAuthInstall({approval,installed:prior,readDigest:readBackupDigest,hash});
+  return JSON.stringify(snapshot.sharedOpsAuthPlan)===JSON.stringify(plan)&&
+   JSON.stringify(snapshot.sharedOpsAuthPreimage)===JSON.stringify(prior.sharedOpsAuthManifest??null)&&
+   JSON.stringify(installed.sharedOpsAuthManifest)===JSON.stringify(plan.manifest)&&installed.sharedOpsAuthManifestSha256===plan.manifestSha256&&
+   verifySharedOpsAuthRecovery({plan,readDigest,readBackupDigest,phase:'POSTIMAGE'});
+ }catch{return false;}
+}
+async function reconcileLateInstall(id,writerSuccessor=null,options={}){
+ return executeLateInstallRecovery(id,writerSuccessor,options,{repo,home,maint,control,install,script,fs,direct,load,alive,activationReady,validateInstallApproval,assertRecoveryNotStopped,assertCurrentRefreshExternalPins,protection,automaticWriterSuccessor,writerConfigSuccessorEvidence,readTrustedReceiptAclDigest,witness,wait,pid:process.pid,now:()=>new Date().toISOString()});
+}
+export async function executeLateInstallRecovery(id,writerSuccessor,{automatic=false,manifestSha256=null}={},environment){
+ const {repo,home,maint,control,install,script,fs,direct,load,alive,activationReady,validateInstallApproval,assertRecoveryNotStopped,assertCurrentRefreshExternalPins,protection,automaticWriterSuccessor,writerConfigSuccessorEvidence,readTrustedReceiptAclDigest,witness,wait,pid,now}=environment;
  const approvalFile=path.join(repo,'approvals/independent-cas-activations',id+'.json');direct(approvalFile);
  const raw=fs.readFileSync(approvalFile);
  if(automatic){need(/^[a-f0-9]{64}$/.test(manifestSha256??'')&&hash(raw)===manifestSha256,'INSTALL_RECOVERY_MANIFEST_PIN_UNVERIFIED');}
@@ -672,22 +709,12 @@ async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,man
  need(a.requestId===id&&a.mode==='REFRESH_19_TO_19_CAS','INSTALL_RECOVERY_REQUEST_INVALID');
  const journal=home+'/independent-cas-install-'+id+'.json',backup=home+'/backups/independent-cas-'+id;
  const resultFile=journal.replace(/\.json$/,'.reconciled.json'),archive=backup+'/completed-install-lease';
- if(fs.existsSync(resultFile)){direct(resultFile);direct(journal);const r=load(resultFile);need(validateReconciledInstallReceipt(r,load(journal),a),'INSTALL_RECOVERY_OUTCOME_UNVERIFIED');return r;}
+ const existing=fs.existsSync(resultFile);
  assertRecoveryNotStopped();
  for(const p of [journal,backup+'/SNAPSHOT.json',install,script])direct(p);
- const snapshot=load(backup+'/SNAPSHOT.json'),journalBytes=fs.readFileSync(journal),original=JSON.parse(journalBytes),owner=load(home+'/receiver/owner.json');
- const leaseDir=maint+'/leases/controller-install',archived=fs.existsSync(archive);
- need(!archived||!fs.existsSync(leaseDir),'INSTALL_RECOVERY_NEW_LEASE_PRESENT');
- const evidenceDir=archived?archive:leaseDir;direct(evidenceDir,true);
- const ownerFile=evidenceDir+'/owner.json',markerFile=evidenceDir+'/RECOVERY_REQUIRED.json';direct(ownerFile);direct(markerFile);
- const ownerBytes=fs.readFileSync(ownerFile),markerBytes=fs.readFileSync(markerFile),lease=JSON.parse(ownerBytes),marker=JSON.parse(markerBytes);
- need(validateLateInstallRecovery({approval:a,journal:original,snapshot,lease,marker,leaseOwnerAlive:alive(lease.pid),owner,status:load(home+'/STATUS.json'),underLease:!archived}),'INSTALL_LATE_RECOVERY_UNVERIFIED');
- // Bind this dead lease to the exact install journal, not a later transaction.
- need(Math.abs(Date.parse(lease.at)-fs.statSync(journal).birthtimeMs)<5000,'INSTALL_RECOVERY_LEASE_BINDING_UNVERIFIED');
+ const snapshot=load(backup+'/SNAPSHOT.json'),journalBytes=fs.readFileSync(journal),original=JSON.parse(journalBytes);
  const manifestBytes=fs.readFileSync(install),m=JSON.parse(manifestBytes);
- let successorEvidence=null;
- const verify=()=>{
-  assertRecoveryNotStopped();
+ const verifyBytes=()=>{
   need(fs.readFileSync(journal).equals(journalBytes),'INSTALL_RECOVERY_JOURNAL_CHANGED');
   need(fs.readFileSync(install).equals(manifestBytes)&&m.approvedTargetSourceSha===a.sourceSha&&m.sha256===a.files['tools/runner-watchdog.mjs'],'INSTALL_RECOVERY_MANIFEST_MISMATCH');
   const expected={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
@@ -695,6 +722,41 @@ async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,man
   need(JSON.stringify(m.independentControllerPolicy)===JSON.stringify(a.independentControllerPolicy)&&JSON.stringify(m.externalRuntimeManifestPins)===JSON.stringify(a.externalRuntimeManifestPins),'INSTALL_RECOVERY_POLICY_MISMATCH');
   for(const p of independentCasFiles){direct(path.join(control,p));need(hash(fs.readFileSync(path.join(control,p)))===a.files[p],'INSTALL_RECOVERY_BYTES_MISMATCH');}
   need(hash(fs.readFileSync(script))===a.files['tools/runner-watchdog.mjs'],'INSTALL_RECOVERY_BYTES_MISMATCH');
+  const priorFile=path.join(backup,'INSTALL.json');direct(priorFile);
+  const priorBytes=fs.readFileSync(priorFile);
+  need(hash(priorBytes)===a.preimageManifestSha256,'INSTALL_RECOVERY_AUTH_PREIMAGE_MISMATCH');
+  const digestAt=(root,rel)=>{
+   const file=path.join(root,rel);
+   try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+   direct(file);return hash(fs.readFileSync(file));
+  };
+  need(verifyLateSharedAuthEvidence({approval:a,installed:m,prior:JSON.parse(priorBytes),snapshot,readDigest:rel=>digestAt(control,rel),readBackupDigest:rel=>digestAt(path.join(backup,'shared-auth'),rel),hash}),'INSTALL_RECOVERY_SHARED_AUTH_UNVERIFIED');
+
+ };
+ if(existing){
+  direct(resultFile);const receiptBytes=fs.readFileSync(resultFile),r=JSON.parse(receiptBytes);
+  need(validateReconciledInstallReceipt(r,original,a)&&JSON.stringify(snapshot.approval)===JSON.stringify(a),'INSTALL_RECOVERY_OUTCOME_UNVERIFIED');
+  need(!fs.existsSync(maint+'/leases/controller-install'),'INSTALL_RECOVERY_NEW_LEASE_PRESENT');
+  direct(archive,true);direct(archive+'/owner.json');direct(archive+'/RECOVERY_REQUIRED.json');
+  const lease=load(archive+'/owner.json'),marker=load(archive+'/RECOVERY_REQUIRED.json');
+  need(Number.isSafeInteger(lease.pid)&&lease.pid>0&&typeof lease.nonce==='string'&&lease.nonce.length>0&&lease.nonce===marker.nonce&&marker.requestOwnerPid===lease.pid&&Math.abs(Date.parse(lease.at)-fs.statSync(journal).birthtimeMs)<5000,'INSTALL_RECOVERY_LEASE_BINDING_UNVERIFIED');
+  verifyBytes();assertCurrentRefreshExternalPins(a);
+  need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_RECOVERY_PROTECTION_DRIFT');
+  need(fs.readFileSync(resultFile).equals(receiptBytes)&&!fs.existsSync(maint+'/leases/controller-install'),'INSTALL_RECOVERY_OUTCOME_UNVERIFIED');return r;
+ }
+ const owner=load(home+'/receiver/owner.json');
+ const leaseDir=maint+'/leases/controller-install',archived=fs.existsSync(archive);
+ need(!archived||!fs.existsSync(leaseDir),'INSTALL_RECOVERY_NEW_LEASE_PRESENT');
+ const evidenceDir=archived?archive:leaseDir;direct(evidenceDir,true);
+ const ownerFile=evidenceDir+'/owner.json',markerFile=evidenceDir+'/RECOVERY_REQUIRED.json';direct(ownerFile);direct(markerFile);
+ const ownerBytes=fs.readFileSync(ownerFile),markerBytes=fs.readFileSync(markerFile),lease=JSON.parse(ownerBytes),marker=JSON.parse(markerBytes);
+ need(validateLateInstallRecovery({approval:a,journal:original,snapshot,lease,marker,leaseOwnerAlive:alive(lease.pid),owner,status:load(home+'/STATUS.json'),underLease:!archived,isAlive:alive}),'INSTALL_LATE_RECOVERY_UNVERIFIED');
+ // Bind this dead lease to the exact install journal, not a later transaction.
+ need(Math.abs(Date.parse(lease.at)-fs.statSync(journal).birthtimeMs)<5000,'INSTALL_RECOVERY_LEASE_BINDING_UNVERIFIED');
+ let successorEvidence=null;
+ const verify=()=>{
+  assertRecoveryNotStopped();
+  verifyBytes();
   assertCurrentRefreshExternalPins(a);
   const expectedProtection={...snapshot.protectedState};
   if(automatic&&!writerSuccessor){
@@ -714,11 +776,11 @@ async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,man
  for(let i=0;i<35;i++){
   if(activationReady(load(home+'/STATUS.json'),owner.pid,false)){
    need(!fs.existsSync(leaseDir),'INSTALL_RECOVERY_NEW_LEASE_PRESENT');
-   verify();need(!fs.existsSync(leaseDir)&&activationReady(load(home+'/STATUS.json'),owner.pid,false),'INSTALL_RECOVERY_POSTRELEASE_HEALTH_UNVERIFIED');const result={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1',requestId:id,status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',sourceSha:a.sourceSha,originalStatus:original.status,stage:'HEALTHY_AFTER_RELEASE',installReexecuted:false,rotationReexecuted:false,originalJournalPreserved:true,leaseArchived:true,at:new Date().toISOString()};
+   verify();need(!fs.existsSync(leaseDir)&&activationReady(load(home+'/STATUS.json'),owner.pid,false),'INSTALL_RECOVERY_POSTRELEASE_HEALTH_UNVERIFIED');const result={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1',requestId:id,status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',sourceSha:a.sourceSha,originalStatus:original.status,stage:'HEALTHY_AFTER_RELEASE',installReexecuted:false,rotationReexecuted:false,originalJournalPreserved:true,leaseArchived:true,at:now()};
    if(successorEvidence)result.writerConfigSuccessor=successorEvidence;
    // Immutable, atomic terminal publication; a competing reconciler may have
    // already published the same bound result. Never overwrite it.
-   const tmp=resultFile+'.'+process.pid+'.tmp';
+   const tmp=resultFile+'.'+pid+'.tmp';
    const fd=fs.openSync(tmp,'wx');try{fs.writeFileSync(fd,JSON.stringify(result,null,2)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
    try{fs.linkSync(tmp,resultFile);}
    catch(e){if(e.code!=='EEXIST')throw e;}
@@ -1020,6 +1082,23 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
  const checkpoint=checkpointBytes?JSON.parse(checkpointBytes):null;
  let checkpointVerified=false;
  const journal=journalBytes?JSON.parse(journalBytes):null,reconciled=reconciledBytes?JSON.parse(reconciledBytes):null;
+ const digestAt=(root,rel)=>{
+  const file=path.join(root,rel);
+  try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+  direct(file);return hash(fs.readFileSync(file));
+ };
+ const authRequested=sharedOpsAuthFiles.some(p=>Object.hasOwn(a.files,p));
+ const authPreimage=m=>{
+  if(!authRequested)return m.sharedOpsAuthManifest===undefined&&m.sharedOpsAuthManifestSha256===undefined;
+  try{
+   const plan=planSharedOpsAuthInstall({approval:a,installed:m,readDigest:rel=>digestAt(control,rel),hash});
+   if(journal?.status==='ROLLED_BACK'){
+    const snapshot=load(path.join(backup,'SNAPSHOT.json'));
+    return JSON.stringify(snapshot.sharedOpsAuthPlan)===JSON.stringify(plan)&&verifySharedOpsAuthRecovery({plan,readDigest:rel=>digestAt(control,rel),readBackupDigest:rel=>digestAt(path.join(backup,'shared-auth'),rel),phase:'PREIMAGE'});
+   }
+   return true;
+  }catch{return false;}
+ };
  const maintenanceLease=maint+'/leases/controller-install',maintenanceOwner=maintenanceLease+'/owner.json';
  const leaseAbsent=()=>absent(maintenanceLease)&&absent(maint+'/leases/controller-recovery');
  // A new-format exact lease may be archived only before any effect journal
@@ -1040,7 +1119,7 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
    requireCurrentProtection({historical:load(home+'/PROTECTION_BEFORE.json'),current:protection(),approvedTaskPreimages:a.approvedTaskPreimages});
    assertCurrentRefreshExternalPins(a);
    const fresh=load(home+'/receiver/owner.json');
-   const preimageVerified=state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
+   const preimageVerified=authPreimage(state.m)&&state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
     bundle.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(bundle.files,a.preimageBundleFiles,independentCasFiles)&&
     readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&fresh.pid===current.pid&&fresh.nonce===current.nonce&&
     readRefreshPreimage().manifestSha256===state.manifestSha256;
@@ -1064,7 +1143,7 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
  const preimage=()=>{
   const state=ready(a.approvedTaskPreimages);
   const bundle=readInstalledBundlePreimage(state.m,independentCasFiles);
-  return state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
+  return authPreimage(state.m)&&state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
    bundle.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(bundle.files,a.preimageBundleFiles,independentCasFiles)&&
    readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256;
  };
@@ -1072,6 +1151,10 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
   assertRecoveryNotStopped();
   const snapshotFile=path.join(backup,'SNAPSHOT.json');direct(snapshotFile);
   const snapshot=load(snapshotFile),state=readRefreshPreimage(),m=state.m;
+  if(authRequested){
+   const priorFile=path.join(backup,'INSTALL.json');direct(priorFile);const bytes=fs.readFileSync(priorFile);
+   if(hash(bytes)!==a.preimageManifestSha256||!verifyLateSharedAuthEvidence({approval:a,installed:m,prior:JSON.parse(bytes),snapshot,readDigest:rel=>digestAt(control,rel),readBackupDigest:rel=>digestAt(path.join(backup,'shared-auth'),rel),hash}))return false;
+  }else if(!authPreimage(m))return false;
   if(JSON.stringify(snapshot.approval)!==JSON.stringify(a)||m.approvedTargetSourceSha!==a.sourceSha||
    state.sourceSha256!==a.files['tools/runner-watchdog.mjs'])return false;
   const bundle=readInstalledBundlePreimage(m,independentCasFiles);
@@ -1124,6 +1207,54 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
   requestId:id,sourceSha:a.sourceSha,mode,ownerSha256:hash(raw),originalJournalPreserved:true,
   installReexecuted:false,rotationReexecuted:false,at:new Date().toISOString()};
 }
+// Shared file effects; the production entry retains all host and lease checks.
+export function backupProtectedAuthFiles({authPlan,readAuthDigest,authBackupDigest,verifyAuth,control,backup,io=fs,checkPath=direct}){
+  if(authPlan){
+   for(const e of authPlan.entries){
+    need(readAuthDigest(e.path)===e.before,'INSTALL_SHARED_AUTH_BACKUP_DRIFT');
+    if(e.before===null)continue;
+    const bytes=io.readFileSync(path.join(control,e.path)),target=path.join(backup,'shared-auth',e.path);
+    need(hash(bytes)===e.before,'INSTALL_SHARED_AUTH_BACKUP_DRIFT');
+    io.mkdirSync(path.dirname(target),{recursive:true});checkPath(path.dirname(target),true);
+    io.writeFileSync(target,bytes,{flag:'wx'});
+    need(authBackupDigest(e.path)===e.before,'INSTALL_SHARED_AUTH_BACKUP_MISMATCH');
+   }
+   need(verifyAuth('PREIMAGE'),'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');
+  }
+
+}
+export function stageCasDestination({d,tmp,previousBytes,transition,written,io=fs}){
+ let createdTemp=false;
+   try{
+    if(previousBytes!==null){
+     io.copyFileSync(d.file,tmp,io.constants.COPYFILE_EXCL);createdTemp=true;
+     need(io.readFileSync(tmp).equals(previousBytes),'INSTALL_TEMP_PREIMAGE_COPY_MISMATCH');
+    }else{io.writeFileSync(tmp,'',{flag:'wx'});createdTemp=true;}
+    io.writeFileSync(tmp,d.bytes);
+    need(hash(io.readFileSync(tmp))===hash(d.bytes),'INSTALL_STAGED_BYTES_MISMATCH');
+    transition.assertOwned();
+    io.renameSync(tmp,d.file);createdTemp=false;
+    written.push({...d,previousBytes});
+   }catch(e){
+    if(createdTemp){try{const ts=io.lstatSync(tmp);if(ts.isFile()&&!ts.isSymbolicLink()&&ts.nlink===1)io.unlinkSync(tmp);}catch(cleanup){if(cleanup?.code!=='ENOENT')throw cleanup;}}
+    throw e;
+   }
+}
+export function rollbackCasDestinations({written,transition,requestId,io=fs}){
+   for(const d of written.reverse()){
+    transition.assertOwned();
+    need(io.readFileSync(d.file).equals(d.bytes),'INSTALL_ROLLBACK_CAS_MISMATCH');
+    if(d.previousBytes){
+     const rollbackTmp=d.file+'.'+requestId+'.rollback.tmp';
+     io.writeFileSync(rollbackTmp,d.previousBytes,{flag:'wx'});
+     need(io.readFileSync(rollbackTmp).equals(d.previousBytes),'INSTALL_ROLLBACK_STAGE_MISMATCH');
+     io.renameSync(rollbackTmp,d.file);
+     need(io.readFileSync(d.file).equals(d.previousBytes),'INSTALL_ROLLBACK_VERIFY_MISMATCH');
+    }else io.unlinkSync(d.file);
+   }
+
+}
+
 export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const operatorSession=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME;
  let preflightContext=null;
@@ -1166,12 +1297,14 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   }
   const externalRuntimeManifestPins=readExternalRuntimeManifestPins();
   const maintenancePreimage=current?collectMaintenancePreimage({pins:externalRuntimeManifestPins}):undefined;
+  const sharedOpsAuthPreimageFiles=current?collectSharedOpsAuthPreimage(control,state.m):undefined;
+  if(current){const finalState=readRefreshPreimage();need(finalState.manifestSha256===state.manifestSha256&&finalState.sourceSha256===state.sourceSha256,'INSTALL_PREIMAGE_DRIFT');}
   return {status:'UPGRADE_PREPARED',mode:current?'REFRESH_19_TO_19_CAS':refresh?'UPGRADE_16_TO_19_CAS_WITH_WRITER_A':writer?'UPGRADE_11_TO_16_WRITER_A':'UPGRADE_10_TO_11',
    receiptPathAclSha256:acl.sha256,
    preimageManifestSha256:state.manifestSha256,preimageSourceSha256:state.sourceSha256,
    preimageBundleManifestSha256:preimage.manifestSha256,preimageBundleFiles:preimage.files,
    externalRuntimeManifestPins,
-   ...(current?{maintenancePreimage}:{}),
+   ...(current?{maintenancePreimage,sharedOpsAuthPreimageFiles}:{}),
    installedModuleCount:files.length,
    expectedRunnerName:preflightContext?.runnerName??null,
    preflightRequestId:preflightContext?.requestId??null,
@@ -1207,7 +1340,11 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
  const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:hash(JSON.stringify(bundleManifest)),receiptPathAclSha256:a.receiptPathAclSha256};
  if(Object.hasOwn(a,'independentControllerPolicy'))need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
- const next={...before.m,...(a.independentControllerPolicy?{independentControllerPolicy,externalRuntimeManifestPins:a.externalRuntimeManifestPins}:{}),sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
+ const authRequested=sharedOpsAuthFiles.some(p=>Object.hasOwn(a.files,p));
+ need(authRequested||before.m.sharedOpsAuthManifest===undefined&&before.m.sharedOpsAuthManifestSha256===undefined,'INSTALL_SHARED_AUTH_DOWNGRADE_DENIED');
+ const readAuthDigest=rel=>readProtectedAuthDigest(control,rel);
+ const authPlan=authRequested?planSharedOpsAuthInstall({approval:a,installed:before.m,readDigest:readAuthDigest,hash}):null;
+ const next={...before.m,...(authPlan?{sharedOpsAuthManifest:authPlan.manifest,sharedOpsAuthManifestSha256:authPlan.manifestSha256}:{}),...(a.independentControllerPolicy?{independentControllerPolicy,externalRuntimeManifestPins:a.externalRuntimeManifestPins}:{}),sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
  const destinations=independentCasFiles.map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
  destinations.push({rel:'watchdog/runner-watchdog.mjs',file:script,bytes:source(a.sourceSha,'tools/runner-watchdog.mjs')},{rel:'watchdog/INSTALL.json',file:install,bytes:Buffer.from(JSON.stringify(next,null,2)+'\n')});
  // Existing ten-module files may be replaced only after exact preimage CAS.
@@ -1216,6 +1353,15 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   if(prior.includes(d.rel))need(fs.existsSync(d.file)&&hash(fs.readFileSync(d.file))===upgradePreimage.files[d.rel],'INSTALL_UPGRADE_FILE_DRIFT');
   else need(!fs.existsSync(d.file),'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS');
  }
+ const authBackupDigest=rel=>{
+  const file=path.join(backup,'shared-auth',rel);
+  try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+  direct(file);return hash(fs.readFileSync(file));
+ };
+ const verifyAuth=phase=>!authPlan||verifySharedOpsAuthRecovery({plan:authPlan,readDigest:readAuthDigest,readBackupDigest:authBackupDigest,phase});
+ const authEntries=new Map(authPlan?.entries.map(e=>[e.path,e])??[]);
+ // Activation remains blocked until late recovery integration is complete.
+ need(!authPlan,'INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED');
  const journal=home+'/independent-cas-install-'+a.requestId+'.json',backup=home+'/backups/independent-cas-'+a.requestId;
  need(!fs.existsSync(journal)&&!fs.existsSync(backup)&&!fs.existsSync(home+'/recovery-lane-install/cas-preclaim-'+a.requestId+'.json')&&
   !fs.existsSync(home+'/recovery-lane-install/cas-no-effect-'+a.requestId+'.json'),'INSTALL_REQUEST_CONSUMED');
@@ -1255,48 +1401,45 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    const saved=fs.readFileSync(target);
    need(saved.equals(b)&&hash(saved)===a.preimageBundleFiles[rel],'INSTALL_BUNDLE_BACKUP_MISMATCH');
   }
-  fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner},null,2)+'\n',{flag:'wx'});
+  backupProtectedAuthFiles({authPlan,readAuthDigest,authBackupDigest,verifyAuth,control,backup});
+  fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner,...(authPlan?{sharedOpsAuthPlan:authPlan,sharedOpsAuthPreimage:before.m.sharedOpsAuthManifest??null}:{})},null,2)+'\n',{flag:'wx'});
   stage='BACKUP_VERIFIED';
   assertCurrentRefreshExternalPins(a);
   need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256&&readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_PREWRITE_CAS_MISMATCH');
   if(upgrading){const latest=readInstalledBundlePreimage(load(install),prior);need(latest.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(latest.files,a.preimageBundleFiles,prior),'INSTALL_PREWRITE_BUNDLE_CAS_MISMATCH');}
+  need(verifyAuth('PREIMAGE'),'INSTALL_SHARED_AUTH_PREWRITE_DRIFT');
+  if(authPlan)destinations.splice(destinations.length-2,0,...authPlan.entries.map(e=>({rel:e.path,file:path.join(control,e.path),bytes:source(a.sourceSha,e.path)})));
   for(const d of destinations){
    transition.assertOwned();
+   const authEntry=authEntries.get(d.rel);
+   if(authEntry){
+    need(readAuthDigest(d.rel)===authEntry.before&&hash(d.bytes)===authEntry.after,'INSTALL_SHARED_AUTH_DESTINATION_DRIFT');
+    if(authEntry.action==='KEEP')continue;
+   }
    // The only added directory is the fixed, hash-pinned read-only snapshot.
    if(d.rel.startsWith('tools/independent-writer/')){
     const dir=path.join(control,'tools/independent-writer');
     if(!fs.existsSync(dir))fs.mkdirSync(dir);direct(dir,true);
    }
    const tmp=d.file+'.'+a.requestId+'.tmp';
-   let previousBytes=null,createdTemp=false,st=null;
+   let previousBytes=null,st=null;
    try{st=fs.lstatSync(d.file);}catch(e){if(e?.code!=='ENOENT')throw e;}
    if(st){
     need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1,'INSTALL_DESTINATION_UNTRUSTED');
     previousBytes=fs.readFileSync(d.file);
     if(d.file===script)need(hash(previousBytes)===a.preimageSourceSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
     else if(d.file===install)need(hash(previousBytes)===a.preimageManifestSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
+    else if(authEntry)need(hash(previousBytes)===authEntry.before,'INSTALL_SHARED_AUTH_DESTINATION_DRIFT');
     else if(upgrading&&prior.includes(d.rel))
      need(hash(previousBytes)===a.preimageBundleFiles[d.rel],'INSTALL_DESTINATION_CAS_MISMATCH');
     else fail(upgrading?'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS':'INSTALL_BUNDLE_ALREADY_EXISTS');
-   }else need(!upgrading||!prior.includes(d.rel),'INSTALL_UPGRADE_PREIMAGE_MISSING');
+   }else need(authEntry?authEntry.before===null:!upgrading||!prior.includes(d.rel),'INSTALL_UPGRADE_PREIMAGE_MISSING');
    // Same verified bytes need no replacement in a 19-to-19 refresh.
    // Postcheck still covers the complete 19-file manifest and Watchdog.
    if(currentRefresh&&previousBytes!==null&&previousBytes.equals(d.bytes))continue;
-   try{
-    if(previousBytes!==null){
-     fs.copyFileSync(d.file,tmp,fs.constants.COPYFILE_EXCL);createdTemp=true;
-     need(fs.readFileSync(tmp).equals(previousBytes),'INSTALL_TEMP_PREIMAGE_COPY_MISMATCH');
-    }else{fs.writeFileSync(tmp,'',{flag:'wx'});createdTemp=true;}
-    fs.writeFileSync(tmp,d.bytes);
-    need(hash(fs.readFileSync(tmp))===hash(d.bytes),'INSTALL_STAGED_BYTES_MISMATCH');
-    transition.assertOwned();
-    fs.renameSync(tmp,d.file);createdTemp=false;
-    written.push({...d,previousBytes});
-   }catch(e){
-    if(createdTemp){try{const ts=fs.lstatSync(tmp);if(ts.isFile()&&!ts.isSymbolicLink()&&ts.nlink===1)fs.unlinkSync(tmp);}catch(cleanup){if(cleanup?.code!=='ENOENT')throw cleanup;}}
-    throw e;
-   }
+   stageCasDestination({d,tmp,previousBytes,transition,written});
   }
+  need(verifyAuth('POSTIMAGE'),'INSTALL_SHARED_AUTH_POSTIMAGE_DRIFT');
   stage='STAGED';
   need(JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_PROTECTION_DRIFT');
   transition.assertOwned();witness('PROBE',before.owner.pid);
@@ -1348,17 +1491,8 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  }catch(e){
   if(!rotated){
    transition.assertOwned();
-   for(const d of written.reverse()){
-    transition.assertOwned();
-    need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_ROLLBACK_CAS_MISMATCH');
-    if(d.previousBytes){
-     const rollbackTmp=d.file+'.'+a.requestId+'.rollback.tmp';
-     fs.writeFileSync(rollbackTmp,d.previousBytes,{flag:'wx'});
-     need(fs.readFileSync(rollbackTmp).equals(d.previousBytes),'INSTALL_ROLLBACK_STAGE_MISMATCH');
-     fs.renameSync(rollbackTmp,d.file);
-     need(fs.readFileSync(d.file).equals(d.previousBytes),'INSTALL_ROLLBACK_VERIFY_MISMATCH');
-    }else fs.unlinkSync(d.file);
-   }
+   rollbackCasDestinations({written,transition,requestId:a.requestId});
+   if(authPlan&&stage!=='CLAIMED')need(verifyAuth('PREIMAGE'),'INSTALL_SHARED_AUTH_ROLLBACK_UNVERIFIED');
    lock.release();const result=record('ROLLED_BACK',e.code??'INSTALL_PREACTIVATION_FAILED');return finishWatchdogCasTransition(result,transition);
   }
   if(!lockReleased)lock.holdForRecovery();
