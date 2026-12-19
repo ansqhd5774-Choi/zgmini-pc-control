@@ -51,7 +51,7 @@ jobs:
           import {buildSnapshot} from './tools/shared-ops-snapshot.mjs';
           import {createOfficialInstallationEvidenceReader} from './tools/shared-ops-integrated-collector.mjs';
           const repo='ansqhd5774-Choi/zgmini-pc-control';
-          const base=createRepositoryReader({token:process.env.GITHUB_TOKEN,repositories:[{name:repo,private:false,id:1442936296}]});
+          const base=createRepositoryReader({token:process.env.GITHUB_TOKEN,repositories:[{name:repo,private:false,id:1442936296}],fetchImpl:(url,options)=>fetch(url==='https://api.github.com/repos/'+repo+'/'?url.slice(0,-1):url,options)});
           const counts=new Map();
           const reader={...base,async get(r,p,q){const x=await base.get(r,p,q);if(p==='issues'){const k=JSON.stringify({labels:q?.labels,since:q?.since});const a=counts.get(k)??{pages:0,ids:new Set(),duplicate:0,next:false};a.pages++;for(const i of x.data){if(a.ids.has(i.id))a.duplicate++;a.ids.add(i.id);}a.next=/rel="next"/.test(x.link??'');counts.set(k,a);}return x;}};
           const snapshot=await reader.repositorySnapshot(),now=new Date().toISOString(),maxAgeMs=300000;
