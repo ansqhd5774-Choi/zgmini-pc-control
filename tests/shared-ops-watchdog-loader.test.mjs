@@ -35,3 +35,16 @@ test('production resolver loads real protected authentication manifest exports',
  ['tools/shared-ops-maintenance-delivery.mjs',['createMaintenanceDeliveryReader','loadVerifiedControllerNormalizer']]
  ]){const m=await import(r(p));for(const n of names)assert.equal(typeof m[n],'function',p+':'+n);}
 });
+
+test('all 39 manifest modules have closed literal import dependencies',()=>{
+ const paths=[...sharedOpsAuthFiles,...independentCasBundleFiles];
+ assert.equal(sharedOpsAuthFiles.length,20);
+ assert.equal(independentCasBundleFiles.length,19);
+ assert.equal(new Set(paths).size,39);
+ const sources=new Map(paths.map(p=>[p,readFileSync(new URL('../'+p,import.meta.url),'utf8')]));
+ const r=createSharedOpsPinnedModuleResolver(sources);
+ for(const p of paths){
+  assert.doesNotThrow(()=>r(p),p);
+  assert.match(r(p),/^data:text\/javascript;base64,/,p);
+ }
+});
