@@ -131,3 +131,30 @@ for(const kind of ['normal','bad-arguments','request-drift','source-drift','dige
  }else{assert.equal(run.status,1);assert.equal(out.status,'BLOCKED');assert.equal(out.candidateBase64,undefined);}
  assert.deepEqual(fs.readdirSync(dir).sort(),['approval.json','receipt.json']);
 });
+
+import {authenticateApprovalReceipt} from '../tools/independent-cas-refresh-preflight-report.mjs';
+for(const kind of ['normal','author','body','run-id','runner','source','time','retry','issue-owner','workflow','delivery','edited'])test('official approval receipt authentication '+kind,()=>{
+ const requestId='80720000-8072-4e7c-9a51-202612190504',issueNumber=8122,commentId=123,runId=456;
+ const owner={id:327938088,login:'ansqhd5774-Choi'},repo={id:1442936296},sourceSha='a'.repeat(40);
+ const time=n=>new Date(Date.UTC(2026,11,19,13,0,n)).toISOString();
+ const receipt={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',requestId,issueNumber,sourceSha,runnerName:'zgmini-pc-04',status:'PASS',executionAuthorized:false,installationAuthorized:false};
+ const issue={number:issueNumber,user:{...owner},title:'pc-independent-cas-refresh-preimage',labels:[{name:'pc-maintenance'}],body:JSON.stringify({schema:receipt.schema,operation:'current-bundle-refresh-preimage-readonly',requestId}),created_at:time(0),updated_at:time(20)};
+ const comment={id:commentId,user:{id:41898282,login:'github-actions[bot]'},issue_url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/'+issueNumber,created_at:time(20),updated_at:time(20),body:['<!-- independent-cas-refresh-preflight:'+requestId+' -->','Read-only receipt','```json',JSON.stringify(receipt),'```'].join('\n')};
+ const run={id:runId,repository:repo,head_repository:repo,actor:{...owner},event:'issues',run_attempt:1,head_branch:'main',path:'.github/workflows/pc-independent-cas-refresh-preflight.yml',status:'completed',conclusion:'success',head_sha:sourceSha,created_at:time(1),updated_at:time(30)};
+ const jobs=[{name:'refresh-preimage-readonly',runner_name:'zgmini-pc-04',run_id:runId,conclusion:'success'},{name:'deliver-readonly-receipt',run_id:runId,conclusion:'success',started_at:time(15),completed_at:time(25)}];
+ const receiptSha256=hash(Buffer.from(comment.body));
+ if(kind==='author')comment.user.id++;
+ if(kind==='body')comment.body+='tamper';
+ if(kind==='run-id')run.id++;
+ if(kind==='runner')jobs[0].runner_name='zgmini-pc-06';
+ if(kind==='source')run.head_sha='b'.repeat(40);
+ if(kind==='time')jobs[1].started_at=time(21);
+ if(kind==='retry')run.run_attempt=2;
+ if(kind==='issue-owner')issue.user.id++;
+ if(kind==='workflow')run.path='other.yml';
+ if(kind==='delivery')jobs[1].conclusion='failure';
+ if(kind==='edited')comment.updated_at=time(21);
+ const args={issue,comment,run,jobs,requestId,issueNumber,commentId,runId,receiptSha256};
+ if(kind==='normal')assert.deepEqual(authenticateApprovalReceipt(args),receipt);
+ else assert.throws(()=>authenticateApprovalReceipt(args),/REFRESH_APPROVAL_RECEIPT_UNVERIFIED/);
+});
