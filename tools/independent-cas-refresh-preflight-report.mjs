@@ -378,7 +378,41 @@ export function prepareApprovalCandidateCommand(args,{readJson,readSource,valida
  const receipt=readJson(receiptPath),approval=readJson(approvalPath);
  return bindProtectedAuthApprovalEvidence({receipt,approval,expectedPreflightRequestId,expectedPreflightIssueNumber:Number(issue),readSource,validateApproval});
 }
+// Authenticate the existing hosted receipt, not a caller-supplied JSON file.
+export function authenticateApprovalReceipt({issue,comment,run,jobs,requestId,issueNumber,commentId,runId,receiptSha256}){
+ const deny=()=>fail('REFRESH_APPROVAL_RECEIPT_UNVERIFIED');
+ const owner=u=>u?.id===OWNER_ID&&u.login===OWNER;
+ const marker='<!-- independent-cas-refresh-preflight:'+requestId+' -->';
+ if(issue?.number!==issueNumber||!owner(issue.user)||issue.title!=='pc-independent-cas-refresh-preimage'||issue.pull_request!=null||!issue.labels?.some(x=>x.name==='pc-maintenance'))deny();
+ let request;try{request=JSON.parse(issue.body);}catch{deny();}
+ if(!exact(request,['schema','operation','requestId'])||issue.body!==JSON.stringify(request)||request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||request.operation!=='current-bundle-refresh-preimage-readonly'||request.requestId!==requestId)deny();
+ if(comment?.id!==commentId||comment.user?.id!==41898282||comment.user?.login!=='github-actions[bot]'||comment.issue_url!=='https://api.github.com/repos/'+REPO+'/issues/'+issueNumber||comment.created_at!==comment.updated_at||typeof comment.body!=='string'||!comment.body.startsWith(marker+'\n')||hash(Buffer.from(comment.body))!==receiptSha256)deny();
+ if(run?.id!==runId||run.repository?.id!==1442936296||run.head_repository?.id!==1442936296||!owner(run.actor)||run.event!=='issues'||run.run_attempt!==1||run.head_branch!=='main'||run.path!=='.github/workflows/pc-independent-cas-refresh-preflight.yml'||run.status!=='completed'||run.conclusion!=='success')deny();
+ const started=Date.parse(run.created_at),posted=Date.parse(comment.created_at),ended=Date.parse(run.updated_at),opened=Date.parse(issue.created_at);
+ if(![started,posted,ended,opened].every(Number.isFinite)||started<opened||started-opened>300000||posted<started||posted>ended||issue.updated_at!==comment.created_at)deny();
+ const readJobs=jobs?.filter(j=>j.name==='refresh-preimage-readonly')??[],deliveryJobs=jobs?.filter(j=>j.name==='deliver-readonly-receipt')??[];
+ if(readJobs.length!==1||deliveryJobs.length!==1||readJobs[0].runner_name!=='zgmini-pc-04'||![...readJobs,...deliveryJobs].every(j=>j.run_id===runId&&j.conclusion==='success'))deny();
+ const delivery=deliveryJobs[0],ds=Date.parse(delivery.started_at),de=Date.parse(delivery.completed_at);
+ if(!Number.isFinite(ds)||!Number.isFinite(de)||posted<ds||posted>de)deny();
+ const blocks=comment.body.match(/\x60\x60\x60json\n([\s\S]*?)\n\x60\x60\x60/g);
+ if(blocks?.length!==1)deny();
+ let receipt;try{receipt=JSON.parse(blocks[0].slice(8,-4));}catch{deny();}
+ if(receipt.sourceSha!==run.head_sha||receipt.requestId!==requestId||receipt.issueNumber!==issueNumber||receipt.runnerName!==readJobs[0].runner_name)deny();
+ return receipt;
+}
 async function runEntry(){
+ if(process.argv[2]==='--prepare-authenticated-approval-candidate'){
+  const [, , ,approvalPath,requestId,issueRaw,commentRaw,runRaw,receiptSha256]=process.argv;
+  if(process.argv.length!==9||!approvalPath||! /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId)||![issueRaw,commentRaw,runRaw].every(v=>/^[1-9][0-9]*$/.test(v)&&Number.isSafeInteger(Number(v)))||! /^[a-f0-9]{64}$/.test(receiptSha256))fail('REFRESH_APPROVAL_COMMAND_INVALID');
+  const api=rel=>JSON.parse(ghRun(['api','repos/'+REPO+'/'+rel]));
+  const issueNumber=Number(issueRaw),commentId=Number(commentRaw),runId=Number(runRaw);
+  const issue=api('issues/'+issueNumber),comment=api('issues/comments/'+commentId),run=api('actions/runs/'+runId),page=api('actions/runs/'+runId+'/jobs?per_page=100');
+  if(page.total_count!==page.jobs?.length)fail('REFRESH_APPROVAL_RECEIPT_UNVERIFIED');
+  const receipt=authenticateApprovalReceipt({issue,comment,run,jobs:page.jobs,requestId,issueNumber,commentId,runId,receiptSha256});
+  const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+  const out=bindProtectedAuthApprovalEvidence({receipt,approval:read(approvalPath),expectedPreflightRequestId:requestId,expectedPreflightIssueNumber:issueNumber,validateApproval:validateInstallApproval,readSource:(sha,rel)=>execFileSync('git',['show',sha+':'+rel],{cwd:root,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024})});
+  console.log(JSON.stringify({status:'CANDIDATE_PREPARED',receiptAuthenticated:true,commentId,runId,receiptSha256,requestId:out.candidate.requestId,sourceSha:out.candidate.sourceSha,manifestSha256:out.manifestSha256,candidateBase64:out.bytes.toString('base64'),executionAuthorized:false,installationAuthorized:false}));return;
+ }
  if(process.argv[2]!=='--prepare-approval-candidate')return main();
  const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
  const out=prepareApprovalCandidateCommand(process.argv.slice(2),{readJson:read,readSource:(sha,rel)=>{
@@ -387,7 +421,7 @@ async function runEntry(){
  }});
  // stdout is an envelope, not an install approval file. Exact candidate bytes
  // are carried separately so the owner can review and register them explicitly.
- console.log(JSON.stringify({status:'CANDIDATE_PREPARED',requestId:out.candidate.requestId,sourceSha:out.candidate.sourceSha,manifestSha256:out.manifestSha256,candidateBase64:out.bytes.toString('base64'),executionAuthorized:false,installationAuthorized:false}));
+ console.log(JSON.stringify({status:'CANDIDATE_PREPARED',receiptAuthenticated:false,requestId:out.candidate.requestId,sourceSha:out.candidate.sourceSha,manifestSha256:out.manifestSha256,candidateBase64:out.bytes.toString('base64'),executionAuthorized:false,installationAuthorized:false}));
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))
  runEntry().catch(e=>{console.log(JSON.stringify({status:'BLOCKED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'REFRESH_PREFLIGHT_REPORT_FAILED'}));process.exitCode=1;});
