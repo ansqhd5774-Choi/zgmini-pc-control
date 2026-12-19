@@ -483,9 +483,15 @@ export async function verifyWatchdogRefreshCheckout(prepared,checkout,{
  const pinned=gitRun(['show',main+':'+a.manifestPath]);
  if(!Buffer.isBuffer(pinned)||!pinned.equals(bytes))deny();
  const approval=JSON.parse(bytes.toString('utf8')),files=approval?.files;
- if(!files||typeof files!=='object'||Array.isArray(files)||Object.keys(files).length!==32)deny();
+ // Receiver-local allowlists: authenticate the entire set before importing target code.
+ const basePaths=["tools/independent-cas-bundle-verifier.mjs","tools/independent-cas-contract.mjs","tools/independent-cas-installed-bytes.mjs","tools/independent-cas-projection.mjs","tools/independent-cas-operation-router.mjs","tools/independent-cas-operation-executor.mjs","tools/independent-cas-operation-handlers.mjs","tools/independent-cas-watchdog-runtime.mjs","tools/independent-cas-intake.mjs","tools/independent-cas-watchdog-adapter.mjs","tools/independent-cas-receipt-store.mjs","tools/independent-cas-local-observation.mjs","tools/independent-cas-readonly-dispatch.mjs","tools/independent-controller-b-observation.mjs","tools/independent-cas-writer-observation.mjs","tools/independent-writer/writer-install-preimage-readonly.mjs","tools/independent-writer/pc-source-readonly.mjs","tools/independent-writer/fixed-readonly-bytes.mjs","tools/independent-writer/preimage-manifest-contract.mjs","tools/runner-watchdog.mjs","tools/independent-cas-install.mjs","tools/independent-cas-remote-refresh-contract.mjs","watchdog-b/guardian-rotate.vbs","tools/maintenance-lock.mjs","tools/install-runner-watchdog.mjs","watchdog-b/upgrade.mjs","watchdog-b/contract.mjs","watchdog-b/standby-r4-contract.mjs","watchdog-b/standby-r5-contract.mjs","watchdog-b/standby-r6-contract.mjs","tools/independent-cas-refresh-preflight-report.mjs",".github/workflows/pc-independent-cas-refresh-preflight.yml"];
+ const v1Paths=["tools/shared-ops-watchdog-health.mjs","tools/shared-ops-install-approval.mjs","tools/shared-ops-approved-source.mjs","tools/shared-ops-approved-source-readers.mjs","tools/shared-ops-ledger-backed-installation-collector.mjs","tools/shared-ops-official-result-reader.mjs","tools/shared-ops-writer-a-bundle-verifier.mjs","tools/shared-ops-installation-ledger-selector.mjs","tools/shared-ops-installation-result-provider.mjs","tools/shared-ops-retained-result-reader.mjs","tools/shared-ops-independent-receipt-reader.mjs","tools/shared-ops-operation-evidence-reader.mjs","tools/shared-ops-maintenance-result-reader.mjs","tools/shared-ops-general-paged-result-reader.mjs","tools/shared-ops-maintenance-comment-reader.mjs","tools/shared-ops-installation-collector.mjs","tools/monitor-repository-reader.mjs","tools/shared-ops-maintenance-origin.mjs","tools/shared-ops-maintenance-delivery.mjs","controller/report-upload-verified.mjs"];
+ const v2ExtraPaths=["tools/shared-ops-watchdog-publisher.mjs","tools/shared-ops-integrated-collector.mjs","tools/shared-ops-publisher.mjs","tools/shared-ops-official-result-locator.mjs","tools/shared-ops-official-results.mjs","tools/shared-ops-comparison-collector.mjs","tools/shared-ops-resource-collector.mjs","tools/shared-ops-controller-inventory-reader.mjs","tools/shared-ops-controller-inventory-locator.mjs","tools/shared-ops-snapshot.mjs","tools/shared-ops-comparison.mjs"];
+ if(!files||typeof files!=='object'||Array.isArray(files))deny();
+ const expected=v2ExtraPaths.some(p=>Object.hasOwn(files,p))?[...basePaths,...v1Paths,...v2ExtraPaths]:v1Paths.some(p=>Object.hasOwn(files,p))?[...basePaths,...v1Paths]:basePaths;
+ if(Object.keys(files).length!==expected.length||!expected.every(p=>Object.hasOwn(files,p)))deny();
  for(const [rel,digest] of Object.entries(files)){
-  if(!/^(?:tools|watchdog-b|\.github\/workflows)\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.[a-zA-Z0-9]+$/.test(rel)||
+  if(!expected.includes(rel)||
     !/^[a-f0-9]{64}$/.test(digest))deny();
   if(sha256(directBytes(rel))!==digest||sha256(gitRun(['show',source+':'+rel]))!==digest)deny();
  }
@@ -493,7 +499,7 @@ export async function verifyWatchdogRefreshCheckout(prepared,checkout,{
  if(!Object.hasOwn(files,scriptRel))deny();
  const script=path.join(checkout,scriptRel),installer=await loadInstaller(script);
  if(!Array.isArray(installer.installSourceFiles)||installer.installSourceFiles.length!==32||
-   !installer.installSourceFiles.every(rel=>Object.hasOwn(files,rel))||
+   !basePaths.every(rel=>installer.installSourceFiles.includes(rel))||
    typeof installer.validateRemoteRefreshApproval!=='function')deny();
  const binding=installer.validateRemoteRefreshApproval({request:a.installerRequest,
   approval,runnerName:a.runnerName,sourceSha:source});
