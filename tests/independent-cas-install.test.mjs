@@ -1,4 +1,4 @@
-import {sharedOpsAuthFiles} from '../tools/shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2} from '../tools/shared-ops-install-approval.mjs';
 import './process-inventory-timeout.test.mjs';
 // The existing independent CAS regression entry includes fixed collection boundary fixtures.
 import './independent-company-identity-effect.test.mjs';
@@ -840,6 +840,18 @@ test('authenticated current 19-module preflight binds exact mode, files and prov
   externalRuntimeManifestPins:pins,maintenancePreimage:{status:'UNVERIFIED'},
   sharedOpsAuthPreimageFiles:Object.fromEntries(sharedOpsAuthFiles.map((p,i)=>[p,i===0?null:'a'.repeat(64)]))};
  assert.equal(validateResult(result,request,x.event),result);
+ const v2={...request,schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2'};
+ const eventV2=structuredClone(x);eventV2.event.issue.body=JSON.stringify(v2);
+ assert.equal(validateRefreshPreflightEvent(eventV2)?.expand,true);
+ assert.equal(validateRefreshPreflightEvent(x)?.expand,undefined);
+ const expanded={...result,sharedOpsAuthPreimageFiles:Object.fromEntries(sharedOpsAuthFilesV2.map(p=>[p,'a'.repeat(64)]))};
+ assert.equal(Object.keys(validateResult(expanded,v2,eventV2.event).sharedOpsAuthPreimageFiles).length,31);
+ assert.equal(Object.keys(validateResult(result,request,x.event).sharedOpsAuthPreimageFiles).length,20);
+ assert.throws(()=>validateResult(expanded,request,x.event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
+ assert.throws(()=>validateResult(result,v2,eventV2.event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
+ const missing={...expanded.sharedOpsAuthPreimageFiles};delete missing[sharedOpsAuthFilesV2.at(-1)];
+ for(const bad of [missing,{...expanded.sharedOpsAuthPreimageFiles,[sharedOpsAuthFilesV2.at(-1)]:'tampered'}])
+  assert.throws(()=>validateResult({...expanded,sharedOpsAuthPreimageFiles:bad},v2,eventV2.event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
  const {sharedOpsAuthPreimageFiles:authPins,...missingAuth}=result;
  for(const bad of [missingAuth,
   {...result,sharedOpsAuthPreimageFiles:Object.fromEntries(Object.entries(authPins).slice(1))},

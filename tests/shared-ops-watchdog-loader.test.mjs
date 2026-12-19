@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createSharedOpsPinnedModuleResolver,createSharedAuthGenerationGuard,independentCasBundleFiles} from '../tools/runner-watchdog.mjs';
-import {sharedOpsAuthFiles} from '../tools/shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2} from '../tools/shared-ops-install-approval.mjs';
 const resolve=entries=>createSharedOpsPinnedModuleResolver(new Map(entries));
 test('production resolver loads static and dynamic pinned dependencies',async()=>{
  const r=resolve([['tools/a.mjs',"import {x} from './b.mjs'; export const value=x; export const dynamic=()=>import('../c.mjs');"],['tools/b.mjs','export const x=42;'],['c.mjs','export const y=7;']]);
@@ -108,4 +108,14 @@ test('production generation guard completes healthy imports and poisons rejected
  assert.equal(await g.complete(Promise.reject(Error('import failure'))),null);
  assert.equal(g.poisoned,true);
  assert.equal(await g.complete(Promise.resolve(value)),null);
+});
+
+test('V2 protected closure contains 50 distinct modules and loads publisher export',async()=>{
+ const paths=[...sharedOpsAuthFilesV2,...independentCasBundleFiles];
+ assert.equal(sharedOpsAuthFilesV2.length,31);
+ assert.equal(new Set(paths).size,50);
+ const r=resolve(paths.map(p=>[p,readFileSync(new URL('../'+p,import.meta.url),'utf8')]));
+ for(const p of paths)assert.doesNotThrow(()=>r(p),p);
+ const m=await import(r('tools/shared-ops-watchdog-publisher.mjs'));
+ assert.equal(typeof m.createWatchdogSharedOpsPublisher,'function');
 });

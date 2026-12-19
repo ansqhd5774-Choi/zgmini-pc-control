@@ -1,7 +1,11 @@
 // Owner-invoked Windows operator transaction. No Actions, generic commands,
 // task/ACL changes, Controller replacement, or request replay.
 import fs from 'node:fs';
-import {sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from './shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2,sharedOpsPublisherAuthFiles,planSharedOpsAuthInstall as planV1,verifySharedOpsAuthRecovery as recoverV1,planSharedOpsAuthExpansion,verifySharedOpsAuthExpansionRecovery} from './shared-ops-install-approval.mjs';
+const expansionRequested=a=>sharedOpsPublisherAuthFiles.some(p=>Object.hasOwn(a?.files??{},p));
+const planSharedOpsAuthInstall=args=>expansionRequested(args.approval)?planSharedOpsAuthExpansion(args):planV1(args);
+const verifySharedOpsAuthRecovery=args=>args.plan?.manifest?.schema==='ZGMINI_SHARED_OPS_AUTH_V2'?verifySharedOpsAuthExpansionRecovery(args):recoverV1(args);
+
 import path from 'node:path';
 import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
@@ -39,15 +43,17 @@ export function readProtectedAuthDigest(root,rel){
   need(first.size===last.size&&first.mtimeMs===last.mtimeMs&&first.ctimeMs===last.ctimeMs&&first.ino===last.ino&&first.dev===last.dev&&bytes.length===last.size,'INSTALL_SHARED_AUTH_READ_DRIFT');
   return hash(bytes);
 }
-export function collectSharedOpsAuthPreimage(root,installed,readDigest=rel=>readProtectedAuthDigest(root,rel)){
- const pins=Object.fromEntries(sharedOpsAuthFiles.map(rel=>[rel,readDigest(rel)]));
+export function collectSharedOpsAuthPreimage(root,installed,readDigest=rel=>readProtectedAuthDigest(root,rel),{expand=false}={}){
+ const authFiles=expand?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
  const prior=installed?.sharedOpsAuthManifest;
+ const priorPaths=prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V2'&&expand?sharedOpsAuthFilesV2:prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'?sharedOpsAuthFiles:null;
+ const pins=Object.fromEntries(authFiles.map(rel=>[rel,readDigest(rel)]));
  if(prior!==undefined||installed?.sharedOpsAuthManifestSha256!==undefined){
-  need(prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'&&Object.keys(prior).length===2&&Array.isArray(prior.files)&&prior.files.length===sharedOpsAuthFiles.length&&hash(JSON.stringify(prior))===installed.sharedOpsAuthManifestSha256,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
-  need(prior.files.every((e,i)=>e&&Object.keys(e).length===2&&e.path===sharedOpsAuthFiles[i]&&e.sha256===pins[e.path]&&/^[a-f0-9]{64}$/.test(e.sha256)),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+  need(priorPaths&&Object.keys(prior).length===2&&Array.isArray(prior.files)&&prior.files.length===priorPaths.length&&hash(JSON.stringify(prior))===installed.sharedOpsAuthManifestSha256,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+  need(prior.files.every((e,i)=>e&&Object.keys(e).length===2&&e.path===priorPaths[i]&&e.sha256===pins[e.path]&&/^[a-f0-9]{64}$/.test(e.sha256)),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
  }
- need(sharedOpsAuthFiles.every(rel=>(pins[rel]===null||/^[a-f0-9]{64}$/.test(pins[rel]??''))&&(!rel.startsWith('controller/')||pins[rel]!==null)),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
- need(sharedOpsAuthFiles.every(rel=>readDigest(rel)===pins[rel]),'INSTALL_SHARED_AUTH_READ_DRIFT');
+ need(authFiles.every(rel=>(pins[rel]===null||/^[a-f0-9]{64}$/.test(pins[rel]??''))&&(!rel.startsWith('controller/')||pins[rel]!==null)),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+ need(authFiles.every(rel=>readDigest(rel)===pins[rel]),'INSTALL_SHARED_AUTH_READ_DRIFT');
  return pins;
 }
 function witness(mode,pid){
@@ -538,14 +544,15 @@ export function validateRefreshPreflightEvent({event,env}={}){
   if(typeof raw!=='string'||raw.length>1024)return null;
   const request=JSON.parse(raw);
   const hasTarget=Object.prototype.hasOwnProperty.call(request??{},'targetRequestId');
+  const expand=request?.schema==='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2';
   const expectedKeys=hasTarget?'operation,requestId,schema,targetRequestId':'operation,requestId,schema';
   const validRequestId=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
   if(raw!==JSON.stringify(request)||Object.keys(request??{}).sort().join(',')!==expectedKeys||
-   request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
+   (!expand&&request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1')||(expand&&(hasTarget||request.operation!=='current-bundle-refresh-preimage-readonly'))||
    !['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
    !validRequestId(request.requestId)||
    (hasTarget&&(request.operation!=='independent-cas-read-only-observation'||!validRequestId(request.targetRequestId))))return null;
-  return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME,...(hasTarget?{targetRequestId:request.targetRequestId}:{})});
+  return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME,...(expand?{expand:true}:{}),...(hasTarget?{targetRequestId:request.targetRequestId}:{})});
  }catch{return null;}
 }
 export function validateInstallApproval(a){
@@ -569,9 +576,10 @@ export function validateInstallApproval(a){
   need(t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>/^[a-f0-9]{64}$/.test(t[k]??'')),'INSTALL_TASK_PREIMAGE_INVALID');
  }
  const authRequested=sharedOpsAuthFiles.some(p=>Object.hasOwn(a.files??{},p));
- const expected=authRequested?[...installSourceFiles,...sharedOpsAuthFiles]:installSourceFiles;
+ const authFiles=expansionRequested(a)?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
+ const expected=authRequested?[...installSourceFiles,...authFiles]:installSourceFiles;
  const pins=a.sharedOpsAuthPreimageFiles;
- need(authRequested? a.mode==='REFRESH_19_TO_19_CAS'&&pins&&typeof pins==='object'&&!Array.isArray(pins)&&Object.keys(pins).length===sharedOpsAuthFiles.length&&sharedOpsAuthFiles.every(p=>Object.hasOwn(pins,p)&&(pins[p]===null||/^[a-f0-9]{64}$/.test(pins[p]??''))):pins===undefined,'INSTALL_SHARED_AUTH_APPROVAL_INVALID');
+ need(authRequested? a.mode==='REFRESH_19_TO_19_CAS'&&pins&&typeof pins==='object'&&!Array.isArray(pins)&&Object.keys(pins).length===authFiles.length&&authFiles.every(p=>Object.hasOwn(pins,p)&&(pins[p]===null||/^[a-f0-9]{64}$/.test(pins[p]??''))):pins===undefined,'INSTALL_SHARED_AUTH_APPROVAL_INVALID');
  need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
  if(Object.hasOwn(a,'independentControllerPolicy')){
   need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
@@ -1328,7 +1336,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   }
   const externalRuntimeManifestPins=readExternalRuntimeManifestPins();
   const maintenancePreimage=current?collectMaintenancePreimage({pins:externalRuntimeManifestPins}):undefined;
-  const sharedOpsAuthPreimageFiles=current?collectSharedOpsAuthPreimage(control,state.m):undefined;
+  const sharedOpsAuthPreimageFiles=current?collectSharedOpsAuthPreimage(control,state.m,undefined,{expand:preflightContext?.expand===true}):undefined;
   if(current){const finalState=readRefreshPreimage();need(finalState.manifestSha256===state.manifestSha256&&finalState.sourceSha256===state.sourceSha256,'INSTALL_PREIMAGE_DRIFT');}
   return {status:'UPGRADE_PREPARED',mode:current?'REFRESH_19_TO_19_CAS':refresh?'UPGRADE_16_TO_19_CAS_WITH_WRITER_A':writer?'UPGRADE_11_TO_16_WRITER_A':'UPGRADE_10_TO_11',
    receiptPathAclSha256:acl.sha256,

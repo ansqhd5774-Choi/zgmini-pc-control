@@ -115,15 +115,20 @@ export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
 }
 // #8072 Separate authentication dependency manifest; never changes CAS admission.
 const sharedOpsAuthFiles=Object.freeze(['tools/shared-ops-watchdog-health.mjs','tools/shared-ops-install-approval.mjs','tools/shared-ops-approved-source.mjs','tools/shared-ops-approved-source-readers.mjs','tools/shared-ops-ledger-backed-installation-collector.mjs','tools/shared-ops-official-result-reader.mjs','tools/shared-ops-writer-a-bundle-verifier.mjs','tools/shared-ops-installation-ledger-selector.mjs','tools/shared-ops-installation-result-provider.mjs','tools/shared-ops-retained-result-reader.mjs','tools/shared-ops-independent-receipt-reader.mjs','tools/shared-ops-operation-evidence-reader.mjs','tools/shared-ops-maintenance-result-reader.mjs','tools/shared-ops-general-paged-result-reader.mjs','tools/shared-ops-maintenance-comment-reader.mjs','tools/shared-ops-installation-collector.mjs','tools/monitor-repository-reader.mjs','tools/shared-ops-maintenance-origin.mjs','tools/shared-ops-maintenance-delivery.mjs','controller/report-upload-verified.mjs']);
+const sharedOpsAuthFilesV2=Object.freeze([...sharedOpsAuthFiles,...["tools/shared-ops-watchdog-publisher.mjs","tools/shared-ops-integrated-collector.mjs","tools/shared-ops-publisher.mjs","tools/shared-ops-official-result-locator.mjs","tools/shared-ops-official-results.mjs","tools/shared-ops-comparison-collector.mjs","tools/shared-ops-resource-collector.mjs","tools/shared-ops-controller-inventory-reader.mjs","tools/shared-ops-controller-inventory-locator.mjs","tools/shared-ops-snapshot.mjs","tools/shared-ops-comparison.mjs"]]);
+function sharedOpsFilesForManifest(manifest){
+ return manifest?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'?sharedOpsAuthFiles:manifest?.schema==='ZGMINI_SHARED_OPS_AUTH_V2'?sharedOpsAuthFilesV2:null;
+}
 export function verifySharedOpsAuthBeforeImport(installed,io=fs){
  try{
   const manifest=installed?.sharedOpsAuthManifest,digest=installed?.sharedOpsAuthManifestSha256;
-  if(!manifest||typeof manifest!=='object'||Array.isArray(manifest)||Object.keys(manifest).length!==2||
-     manifest.schema!=='ZGMINI_SHARED_OPS_AUTH_V1'||!Array.isArray(manifest.files)||
-     manifest.files.length!==sharedOpsAuthFiles.length||!sha64.test(digest??'')||
+  const authFiles=sharedOpsFilesForManifest(manifest);
+  if(!authFiles||!manifest||typeof manifest!=='object'||Array.isArray(manifest)||Object.keys(manifest).length!==2||
+     !Array.isArray(manifest.files)||
+     manifest.files.length!==authFiles.length||!sha64.test(digest??'')||
      sha(Buffer.from(JSON.stringify(manifest)))!==digest)return false;
-  for(let i=0;i<sharedOpsAuthFiles.length;i++){
-   const entry=manifest.files[i],relative=sharedOpsAuthFiles[i];
+  for(let i=0;i<authFiles.length;i++){
+   const entry=manifest.files[i],relative=authFiles[i];
    if(!entry||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).length!==2||
       !Object.hasOwn(entry,'path')||!Object.hasOwn(entry,'sha256')||entry.path!==relative||
       !sha64.test(entry.sha256??''))return false;
@@ -141,9 +146,10 @@ export function verifySharedOpsAuthBeforeImport(installed,io=fs){
 }
 // Load only from the installed owner process and a stable pinned generation.
 // Conservative read-only DACL inspection. No ACL mutation or access grants.
-export function readSharedOpsAuthAcl({run=execFileSync,additionalPaths=[]}={}){
+export function readSharedOpsAuthAcl({run=execFileSync,additionalPaths=[],manifest}={}){
  try{
-  const paths=['E:/','E:/ZGmini','E:/ZGmini/automation',control,control+'/tools',home,home+'/receiver',home+'/receiver/owner.json',home+'/INSTALL.json',home+'/runner-watchdog.mjs',...sharedOpsAuthFiles.map(p=>control+'/'+p),control+'/watchdog-b',control+'/watchdog-b/guardian-rotate.vbs',home+'/STATUS.json'];
+  const authFiles=manifest===undefined?sharedOpsAuthFiles:sharedOpsFilesForManifest(manifest);if(!authFiles)return null;
+  const paths=['E:/','E:/ZGmini','E:/ZGmini/automation',control,control+'/tools',home,home+'/receiver',home+'/receiver/owner.json',home+'/INSTALL.json',home+'/runner-watchdog.mjs',...authFiles.map(p=>control+'/'+p),control+'/watchdog-b',control+'/watchdog-b/guardian-rotate.vbs',home+'/STATUS.json'];
   if(!Array.isArray(additionalPaths)||additionalPaths.length>110)return null;
   for(const file of additionalPaths){
    const normalized=file.replaceAll('\\','/');
@@ -228,9 +234,10 @@ export async function loadProtectedSharedOpsAuth(){
   };
   const reject=()=>sharedAuthGuard.reject();
   if(sharedAuthGuard.poisoned)return null;
-  const acl=readSharedOpsAuthAcl();if(!acl)return reject();
   const bytes=stable(manifest,131072),installed=JSON.parse(bytes);
-  const verified=()=>readSharedOpsAuthAcl()===acl&&stable(manifest,131072).equals(bytes)&&sha(stable(entry,4194304))===installed.sha256&&verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)&&verifySharedOpsAuthBeforeImport(installed);
+  const authFiles=sharedOpsFilesForManifest(installed.sharedOpsAuthManifest);if(!authFiles)return reject();
+  const acl=readSharedOpsAuthAcl({manifest:installed.sharedOpsAuthManifest});if(!acl)return reject();
+  const verified=()=>readSharedOpsAuthAcl({manifest:installed.sharedOpsAuthManifest})===acl&&stable(manifest,131072).equals(bytes)&&sha(stable(entry,4194304))===installed.sha256&&verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)&&verifySharedOpsAuthBeforeImport(installed);
   if(!verified())return reject();
   const owner=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
   if(owner.pid!==process.pid||typeof owner.nonce!=='string'||!owner.nonce)return reject();
@@ -254,15 +261,15 @@ export async function loadProtectedSharedOpsAuth(){
    }
    const pinnedUrl=createSharedOpsPinnedModuleResolver(sources);
    const reader=pinnedUrl(sharedOpsAuthFiles[3]),approval=pinnedUrl(sharedOpsAuthFiles[1]),collector=pinnedUrl(sharedOpsAuthFiles[4]),official=pinnedUrl(sharedOpsAuthFiles[5]);
-   for(const rel of sharedOpsAuthFiles)pinnedUrl(rel);
+   for(const rel of authFiles)pinnedUrl(rel);
    const writerRuntime=pinnedUrl('tools/independent-cas-watchdog-runtime.mjs');
    if(!verified())throw Error('SHARED_AUTH_GENERATION_DRIFT');
-   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs')),import(writerRuntime)]).then(([reader,approval,collector,official,provider,origin,delivery,runtime])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createInstallationPublicationPolicy:provider.createInstallationPublicationPolicy,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader,loadVerifiedControllerNormalizer:delivery.loadVerifiedControllerNormalizer,readWriterBundleLedgerCandidate:runtime.readWriterBundleLedgerCandidate,readAuthenticatedWriterBundleReceiptReadonly:runtime.readAuthenticatedWriterBundleReceiptReadonly}));
+   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs')),import(writerRuntime),authFiles===sharedOpsAuthFilesV2?import(pinnedUrl('tools/shared-ops-watchdog-publisher.mjs')):Promise.resolve(null)]).then(([reader,approval,collector,official,provider,origin,delivery,runtime,publisher])=>Object.freeze({readGenerationAcl:additionalPaths=>readSharedOpsAuthAcl({manifest:installed.sharedOpsAuthManifest,additionalPaths}),createWatchdogSharedOpsPublisher:publisher?.createWatchdogSharedOpsPublisher??null,createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createInstallationPublicationPolicy:provider.createInstallationPublicationPolicy,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader,loadVerifiedControllerNormalizer:delivery.loadVerifiedControllerNormalizer,readWriterBundleLedgerCandidate:runtime.readWriterBundleLedgerCandidate,readAuthenticatedWriterBundleReceiptReadonly:runtime.readAuthenticatedWriterBundleReceiptReadonly}));
 
   }
   const module=await sharedAuthGuard.complete(sharedAuthModules);
   if(!module)return null;
-  if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function'||typeof module.createInstallApprovalContract!=='function'){return sharedAuthGuard.poison();}
+  if(!verified()||(authFiles===sharedOpsAuthFilesV2&&typeof module.createWatchdogSharedOpsPublisher!=='function')||typeof module.createProtectedApprovedSourceVerifier!=='function'||typeof module.createInstallApprovalContract!=='function'){return sharedAuthGuard.poison();}
   const current=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
   if(current.pid!==owner.pid||current.nonce!==owner.nonce){return sharedAuthGuard.poison();}
   return sharedAuthGuard.poisoned?null:module;
@@ -441,7 +448,7 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
   return {component:'WriterA',complete:true,observedAt:new Date().toISOString(),evidenceSha256:raw.evidenceSha256,entries:[{current:true,scope:'WATCHDOG_CAS_BUNDLE',recordSha256:q.receiptSha256,request:q}]};
  };
  const guard=async fn=>{if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');const result=await fn();if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');return result;};
- const controllerReadback=createControllerProtectedReadback({verifyProtectedPaths:paths=>readSharedOpsAuthAcl({additionalPaths:paths}),verifyApprovedControllerSource:verifyControllerGitHubSource});
+ const controllerReadback=createControllerProtectedReadback({verifyProtectedPaths:paths=>auth.readGenerationAcl(paths),verifyApprovedControllerSource:verifyControllerGitHubSource});
  const policy=auth.createInstallationPublicationPolicy({publicRepositories:publicRepositories?.filter(name=>repositories?.some(p=>p.name===name&&p.private===false&&p.id===REPO_ID))});
  const authorizePublication=e=>guard(async()=>policy(e));
  const controllerVerifier=auth.createControllerInstallationVerifier({...controllerReadback,authorizePublication});
@@ -533,7 +540,7 @@ export function createProtectedCurrentWriterBundleAuthority(){
    const approvalModule=authModule;
    if(await loadProtectedSharedOpsAuth()!==authModule)return null;
    const {validateInstallApproval}=approvalModule.createInstallApprovalContract({need:(ok,code)=>{if(!ok)throw Error(code);},independentControllerEnabled:runtime.independentControllerEnabled,independentCasFiles:independentCasBundleFiles,validIndependentRuntimeManifestPins:runtime.validIndependentRuntimeManifestPins});
-   const {verifyApprovedSource,verifyCurrentHost}=authModule.createProtectedApprovedSourceVerifier({validateInstallApproval,independentCasFiles:independentCasBundleFiles,readProtectedAcl:()=>readSharedOpsAuthAcl()});
+   const {verifyApprovedSource,verifyCurrentHost}=authModule.createProtectedApprovedSourceVerifier({validateInstallApproval,independentCasFiles:independentCasBundleFiles,readProtectedAcl:()=>authModule.readGenerationAcl([])});
    if(await verifyApprovedSource(binding)!==true||await verifyCurrentHost(binding)!==true)return null;
    if(await loadProtectedSharedOpsAuth()!==authModule)return null;
    const last=await receipts.readAuthenticatedWriterBundleReceipt(receiptInput),z=observe();
