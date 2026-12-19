@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from '../tools/shared-ops-install-approval.mjs';
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const fixture=()=>{
+ const before=Object.fromEntries(sharedOpsAuthFiles.map((p,i)=>[p,i===0?null:hash('old:'+p)]));
+ const after=Object.fromEntries(sharedOpsAuthFiles.map((p,i)=>[p,i===1||p.startsWith('controller/')?before[p]:hash('new:'+p)]));
+ const approval={files:after,sharedOpsAuthPreimageFiles:before};
+ const plan=(installed={},readDigest=p=>before[p])=>planSharedOpsAuthInstall({approval,installed,readDigest,hash});
+ return {before,after,approval,plan};
+};
+test('explicit preimages classify create keep replace',()=>{const f=fixture(),p=f.plan();assert.equal(p.entries.length,20);assert.deepEqual(p.entries.slice(0,3).map(e=>e.action),['CREATE','KEEP','REPLACE']);assert.equal(p.manifestSha256,hash(JSON.stringify(p.manifest)));});
+test('missing approved pin rejected',()=>{const f=fixture();delete f.before[sharedOpsAuthFiles[0]];assert.throws(()=>f.plan());});
+test('unknown is not absence',()=>{const f=fixture();assert.throws(()=>f.plan({},()=>undefined));});
+test('live preimage drift rejected',()=>{const f=fixture();assert.throws(()=>f.plan({},p=>p===sharedOpsAuthFiles[1]?hash('tamper'):f.before[p]));});
+test('controller replacement rejected',()=>{const f=fixture();f.after[sharedOpsAuthFiles.at(-1)]=hash('different');assert.throws(()=>f.plan());});
+test('controller absence rejected',()=>{const f=fixture();f.before[sharedOpsAuthFiles.at(-1)]=null;assert.throws(()=>f.plan());});
+test('orphan manifest digest rejected',()=>{assert.throws(()=>fixture().plan({sharedOpsAuthManifestSha256:hash('orphan')}));});
+test('existing manifest order and digest verified',()=>{const f=fixture();f.before[sharedOpsAuthFiles[0]]=hash('old');const m={schema:'ZGMINI_SHARED_OPS_AUTH_V1',files:sharedOpsAuthFiles.map(path=>({path,sha256:f.before[path]}))};assert.equal(f.plan({sharedOpsAuthManifest:m,sharedOpsAuthManifestSha256:hash(JSON.stringify(m))}).entries.length,20);m.files.reverse();assert.throws(()=>f.plan({sharedOpsAuthManifest:m,sharedOpsAuthManifestSha256:hash(JSON.stringify(m))}));});
+test('postimage and rollback verify exact backups',()=>{const f=fixture(),plan=f.plan();for(const [phase,live] of [['PREIMAGE',f.before],['POSTIMAGE',f.after]])assert.equal(verifySharedOpsAuthRecovery({plan,phase,readDigest:p=>live[p],readBackupDigest:p=>f.before[p]}),true);});
+test('missing backup blocks recovery',()=>{const f=fixture();assert.equal(verifySharedOpsAuthRecovery({plan:f.plan(),phase:'POSTIMAGE',readDigest:p=>f.after[p],readBackupDigest:()=>null}),false);});
+test('tampered postimage blocks recovery',()=>{const f=fixture();assert.equal(verifySharedOpsAuthRecovery({plan:f.plan(),phase:'POSTIMAGE',readDigest:p=>f.before[p],readBackupDigest:p=>f.before[p]}),false);});
+test('read errors fail closed',()=>{const f=fixture();assert.equal(verifySharedOpsAuthRecovery({plan:f.plan(),phase:'PREIMAGE',readDigest:()=>{throw Error('read')},readBackupDigest:p=>f.before[p]}),false);});
