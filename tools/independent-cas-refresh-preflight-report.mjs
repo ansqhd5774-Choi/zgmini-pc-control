@@ -321,6 +321,7 @@ async function main(){
    activeMarkers:checked.activeMarkers,controllerInstallLease:checked.controllerInstallLease,
    files:checked.files,checks:checked.checks,controllerRecovery:checked.controllerRecovery,
    ...(request.targetRequestId?{targetInstallEvidence:checked.targetInstallEvidence}:{}),
+   ...(checked.watchdogRuntime?{watchdogRuntime:checked.watchdogRuntime}:{}),
    executionAuthorized:false,installationAuthorized:false
   };
   body=[marker,'Independent operational Runner read-only observation — '+checked.status,
