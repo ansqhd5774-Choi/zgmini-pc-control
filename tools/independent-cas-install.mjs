@@ -700,7 +700,7 @@ export async function executeLateInstallRecovery(id,writerSuccessor,{automatic=f
  const evidenceDir=archived?archive:leaseDir;direct(evidenceDir,true);
  const ownerFile=evidenceDir+'/owner.json',markerFile=evidenceDir+'/RECOVERY_REQUIRED.json';direct(ownerFile);direct(markerFile);
  const ownerBytes=fs.readFileSync(ownerFile),markerBytes=fs.readFileSync(markerFile),lease=JSON.parse(ownerBytes),marker=JSON.parse(markerBytes);
- need(validateLateInstallRecovery({approval:a,journal:original,snapshot,lease,marker,leaseOwnerAlive:alive(lease.pid),owner,status:load(home+'/STATUS.json'),underLease:!archived}),'INSTALL_LATE_RECOVERY_UNVERIFIED');
+ need(validateLateInstallRecovery({approval:a,journal:original,snapshot,lease,marker,leaseOwnerAlive:alive(lease.pid),owner,status:load(home+'/STATUS.json'),underLease:!archived,isAlive:alive}),'INSTALL_LATE_RECOVERY_UNVERIFIED');
  // Bind this dead lease to the exact install journal, not a later transaction.
  need(Math.abs(Date.parse(lease.at)-fs.statSync(journal).birthtimeMs)<5000,'INSTALL_RECOVERY_LEASE_BINDING_UNVERIFIED');
  const manifestBytes=fs.readFileSync(install),m=JSON.parse(manifestBytes);
