@@ -1094,7 +1094,7 @@ export function selectWatchdogCasTransitionRecovery({owner,approval,approvalSha2
 // Explicit, approved operator reconciliation for current 19-to-19 refreshes.
 // All other unknown/legacy states remain retained for their original recovery
 // route. No runtime replacement, rotation, Controller lease removal or replay.
-async function reconcileWatchdogCasTransition(id,approvalDigest){
+async function reconcileWatchdogCasTransition(id,approvalDigest,{automaticReady2=false}={}){
  const approvalFile=path.join(repo,'approvals/independent-cas-activations',id+'.json');
  direct(approvalFile);const rawApproval=fs.readFileSync(approvalFile),a=validateInstallApproval(JSON.parse(rawApproval));
  need(hash(rawApproval)===approvalDigest&&a.requestId===id&&a.mode==='REFRESH_19_TO_19_CAS','INSTALL_WATCHDOG_TRANSITION_APPROVAL_UNVERIFIED');
@@ -1134,6 +1134,7 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
  const leaseAbsent=()=>absent(maintenanceLease)&&absent(maint+'/leases/controller-recovery');
  // A new-format exact lease may be archived only before any effect journal
  // or backup exists, with the same full preimage and process binding.
+ if(automaticReady2)need(journal?.status==='STATE_UNKNOWN'&&journal.stage==='READY2_AND_POSTCHECK_VERIFIED'&&journal.code==='INSTALL_POSTRELEASE_HEALTH_UNVERIFIED'&&leaseAbsent(),'INSTALL_READY2_AUTO_SCOPE_INVALID');
  if(!absent(maintenanceLease)&&journal===null){
   const leaseRaw=optionalBytes(maintenanceOwner);need(leaseRaw,'INSTALL_CAS_PRECLAIM_LEASE_UNVERIFIED');
   const lease=JSON.parse(leaseRaw),marker=maintenanceLease+'/RECOVERY_REQUIRED.json';
@@ -1224,6 +1225,7 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
    leaseAbsent:leaseAbsent(),journal,backupAbsent:absent(backup),preimageVerified,postimageVerified,reconciled,checkpointVerified});
  };
  const mode=verify();need(mode&&verify()===mode,'INSTALL_WATCHDOG_TRANSITION_RECOVERY_UNVERIFIED');
+ if(automaticReady2)need(mode==='POSTRELEASE_READBACK','INSTALL_READY2_AUTO_SCOPE_INVALID');
  if(mode==='PRECLAIM_NO_EFFECT'){
   // Mark the original request consumed before freeing the shared resource.
   // An existing bound lease receipt is preserved; this second proof is
@@ -1232,6 +1234,17 @@ async function reconcileWatchdogCasTransition(id,approvalDigest){
    schema:'ZGMINI_CAS_NO_EFFECT_V1',requestId:id,sourceSha:a.sourceSha,approvalSha256:approvalDigest,transitionOwnerSha256:hash(raw)})+'\n');
   if(!fs.existsSync(consumed)){const fd=fs.openSync(consumed,'wx');try{fs.writeFileSync(fd,proof);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
   direct(consumed);need(fs.readFileSync(consumed).equals(proof)&&verify()===mode,'INSTALL_CAS_PRECLAIM_RECEIPT_DRIFT');
+ }
+ if(automaticReady2){
+  const proofFile=path.join(backup,'READY2-RECOVERY.json');
+  const proof={schema:'ZGMINI_READY2_RECOVERY_PROOF_V1',requestId:id,sourceSha:a.sourceSha,approvalSha256:approvalDigest,ownerSha256:hash(raw),ownerNonce:owner.nonce,journalSha256:hash(journalBytes),checkpointSha256:hash(checkpointBytes),mode,at:checkpoint.at};
+  const bytes=Buffer.from(JSON.stringify(proof)+'\n');
+  if(absent(proofFile)){
+   const temp=proofFile+'.'+randomUUID()+'.tmp',fd=fs.openSync(temp,'wx');
+   try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+   try{fs.linkSync(temp,proofFile);}catch(e){if(e.code!=='EEXIST')throw e;}finally{fs.unlinkSync(temp);}
+  }
+  direct(proofFile);need(fs.readFileSync(proofFile).equals(bytes)&&verify()===mode,'INSTALL_READY2_PROOF_DRIFT');
  }
  archiveWatchdogCasTransition(home,raw);
  return {schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_RECOVERY_V1',status:'PASS',code:'INSTALL_WATCHDOG_TRANSITION_ARCHIVED',
@@ -1296,6 +1309,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
  if(operatorSession&&args.length===2&&args[0]==='--reconcile-prior-admission'&&/^[a-f0-9-]{36}$/.test(args[1]))
   return archiveCompletedPriorAdmission(args[1]);
+ if(operatorSession&&args.length===3&&args[0]==='--reconcile-ready2-auto'&&/^[a-f0-9-]{36}$/.test(args[1])&&/^[a-f0-9]{64}$/.test(args[2]))return reconcileWatchdogCasTransition(args[1],args[2],{automaticReady2:true});
  if(operatorSession&&args.length===3&&args[0]==='--reconcile-transition'&&/^[a-f0-9-]{36}$/.test(args[1])&&/^[a-f0-9]{64}$/.test(args[2]))return reconcileWatchdogCasTransition(args[1],args[2]);
  if(operatorSession&&args.length===3&&args[0]==='--reconcile-auto'&&/^[a-f0-9-]{36}$/.test(args[1])&&/^[a-f0-9]{64}$/.test(args[2]))return reconcileLateInstall(args[1],null,{automatic:true,manifestSha256:args[2]});
  if(operatorSession&&args.length===2&&args[0]==='--reconcile'&&/^[a-f0-9-]{36}$/.test(args[1]))return reconcileLateInstall(args[1]);
