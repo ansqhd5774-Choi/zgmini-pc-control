@@ -57,3 +57,9 @@ test('official artifact adapter rejects unverified locator or wrong pin',async()
 });
 test('official artifact adapter rejects corrupt blob',async()=>{assert.deepEqual(await evidenceFixture({},true).provider.collect(args),{});});
 test('official artifact adapter keeps installation when postcheck not verified',async()=>{const result=await evidenceFixture({postcheckLatestVerified:false}).provider.collect(args);assert.ok(result[15]);assert.equal(result.postcheck,undefined);});
+
+test('absent optional collectors fail closed without losing repository pin',async()=>{
+ const s=await fixture({installation:undefined,comparison:undefined,operating:undefined,resources:undefined,installationEvidence:undefined}).collect(args);
+ assert.equal(s.fields[4].value[repo],main);
+ for(const id of [5,10,15,16,17,26])assert.equal(s.fields[id].status,'UNKNOWN');
+});
