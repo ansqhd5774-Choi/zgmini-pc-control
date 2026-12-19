@@ -28,7 +28,7 @@ const git=(args)=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4
 const source=(sha,rel)=>git(['show',sha+':'+rel]);
 const alive=pid=>{try{process.kill(pid,0);return true;}catch(e){return e.code==='ESRCH'?false:null;}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-function direct(p,directory=false){
+export function direct(p,directory=false){
  const s=fs.lstatSync(p);need(!s.isSymbolicLink()&&(directory?s.isDirectory():s.isFile()&&s.nlink===1),'INSTALL_PATH_ALIAS');
  for(let q=path.dirname(p);;q=path.dirname(q)){const s=fs.lstatSync(q);need(s.isDirectory()&&!s.isSymbolicLink(),'INSTALL_PARENT_ALIAS');if(path.dirname(q)===q)break;}
 }
