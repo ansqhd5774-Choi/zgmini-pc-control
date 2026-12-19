@@ -94,3 +94,62 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
   }catch(e){return reject(typeof e?.message==='string'&&/^[A-Z_0-9]+$/.test(e.message)?e.message:'UNEXPECTED_ERROR');}
  };
 }
+
+
+ // Independent Core results only. The caller must independently authenticate
+ // the protected origin; public owner comments and self-reported hashes alone
+ // cannot grant publication authority.
+export function createOfficialCoreResultLocator({reader,verifyOrigin}={}){
+ if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function'||typeof verifyOrigin!=='function')throw Error('CORE_LOCATOR_POLICY');
+ const core='ansqhd5774-Choi/zgmini';
+ const iso=x=>time(x)&&new Date(x).toISOString()===x;
+ return async ({snapshot,now,maxAgeMs}={})=>{
+  if(!sha(snapshot?.[repo])||!iso(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
+  const end=Date.parse(now),cut=end-maxAgeMs;
+  const get=(path,params)=>reader.get(repo,path,params);
+  try{
+   const issues=await readOfficialPages(get,'issues',{state:'all',labels:'pc-independent',since:new Date(cut-1000).toISOString(),sort:'updated',direction:'desc'});
+   const candidates=[];
+   for(const i of issues){
+    if(i.pull_request||i.title!=='pc-independent-job')continue;
+    let q;try{q=JSON.parse(i.body);}catch{return null;}
+    if(q.operation!=='core-status')continue;
+    if(i.user?.id!==owner||q.schema!=='ZGMINI_PC_JOB_V1'||q.sourceRepository!==core||q.sourceBranch!=='main'||!sha(q.sourceSha)||!/^pc-[a-z0-9-]{5,77}$/.test(q.requestId)||!Number.isSafeInteger(i.number)||i.number<1||!time(i.created_at)||!time(i.updated_at))return null;
+    const comments=await readOfficialPages(get,'issues/'+i.number+'/comments');
+    const receipt=comments.filter(c=>c.body?.startsWith('<!-- zgmini-independent-job:'+i.number+' -->\n'));
+    const diag=comments.filter(c=>c.body?.startsWith('<!-- zgmini-independent-diagnostic-v1:'+i.number+' -->\n'));
+    if(receipt.length!==1||diag.length!==1)return null;
+    const [r]=receipt,[d]=diag;
+    if(r.user?.id!==owner||d.user?.id!==owner||!time(r.created_at)||!time(d.created_at)||r.updated_at!==r.created_at||d.updated_at!==d.created_at)return null;
+    const lines=r.body.split('\n'),dl=d.body.split('\n');
+    const ev=lines.filter(x=>x.startsWith('OPERATION_EVIDENCE: ')),delivery=lines.filter(x=>x.startsWith('OPERATION_EVIDENCE_DELIVERY: '));
+    if(ev.length!==1||delivery.length!==1)return null;
+    const raw=ev[0].slice('OPERATION_EVIDENCE: '.length),envelope=JSON.parse(raw),transfer=JSON.parse(delivery[0].slice('OPERATION_EVIDENCE_DELIVERY: '.length));
+    const digest=hash('sha256',Buffer.from(raw));
+    if(transfer.status!=='DELIVERED'||transfer.kind!=='INLINE'||transfer.sha256!==digest||envelope.returnContract?.schema!=='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'||envelope.returnContract.status!=='COMPLETE')return null;
+    const historical=JSON.parse(dl[3]).historical,at=Date.parse(historical?.finishedAt);
+    if(historical?.operation!=='core-status'||!iso(historical.finishedAt)||at<Date.parse(i.created_at)||at>Date.parse(r.created_at)+999||at>Date.parse(d.created_at)+999||at>end)return null;
+    if(at<cut)continue;
+    const seat=historical.seat,jobId='run-90'+i.number+'-1-seat-'+seat;
+    if(!Number.isInteger(seat)||seat<1||seat>6||historical.jobId!==jobId||historical.status!=='PASS'||envelope.value?.status!=='PASS')return null;
+    const execution=lines.find(x=>x.startsWith('executionRoute=INDEPENDENT_WATCHDOG; issue='+i.number+';'));
+    const actual=execution?.match(/; actualExecutionSha=([a-f0-9]{40})$/)?.[1];
+    if(!actual||!lines.includes('Independent Controller A — PASS'))return null;
+    const path='results/90'+i.number+'-1-seat-'+seat+'.json';
+    if(!dl.includes('https://github.com/'+repo+'/blob/main/'+path))return null;
+    const f=await reader.snapshotFile(snapshot,repo,path);
+    if(f.revision!==snapshot[repo]||!Buffer.isBuffer(f.bytes)||hash('sha1',Buffer.concat([Buffer.from('blob '+f.bytes.length+'\0'),f.bytes]))!==f.blobSha)return null;
+    const record=JSON.parse(f.bytes.toString('utf8')),native=record.nativeCore,original=envelope.value?.core?.nativeCore;
+    if(record.schema!=='ZGMINI_PC_RESULT_V1'||record.executionRoute!=='INDEPENDENT_WATCHDOG'||record.operation!=='core-status'||record.status!=='PASS'||record.requestId!==q.requestId||record.jobId!==jobId||record.seat!==seat||record.sourceRepository!==core||record.sourceBranch!==q.sourceBranch||record.requestedSourceSha!==q.sourceSha||record.actualExecutionSha!==actual||record.reportTransfer?.status!=='NATIVE_SUMMARY'||record.reportTransfer.code!=='FIXED_NATIVE_PROJECTION'||!native||JSON.stringify(native)!==JSON.stringify(historical.nativeCore))return null;
+    if(!original||original.status!=='PASS'||original.mode!=='NATIVE'||original.code!=='NATIVE_CORE_OBSERVED'||original.operationalWrites!==0||original.providerCalls!==0||original.d1Writes!==0||original.sqliteOpened!==false||original.selected?.status!=='VERIFIED'||original.selected.sourceSha!==native.selected?.sourceSha||original.selected.manifestSha256!==native.selected?.manifestSha256)return null;
+    const evidenceSha256=hash('sha256',f.bytes);
+    candidates.push({at,issueNumber:i.number,requestId:q.requestId,jobId,actualExecutionSha:actual,requestBodySha256:hash('sha256',i.body),technicalEvidenceSha256:digest,evidenceSha256,record:{...record,result:{core:{nativeCore:original}}},observedAt:historical.finishedAt});
+   }
+   candidates.sort((a,b)=>b.at-a.at);
+   if(!candidates.length||candidates[0].at===candidates[1]?.at)return null;
+   const x=candidates[0];
+   if(await verifyOrigin({issueNumber:x.issueNumber,requestId:x.requestId,jobId:x.jobId,actualExecutionSha:x.actualExecutionSha,requestBodySha256:x.requestBodySha256,technicalEvidenceSha256:x.technicalEvidenceSha256,evidenceSha256:x.evidenceSha256,observedAt:x.observedAt,revision:snapshot[repo]})!==true)return null;
+   return {repository:core,record:x.record,evidenceSha256:x.evidenceSha256,observedAt:x.observedAt,authenticated:true,publicationAllowed:true};
+  }catch{return null;}
+ };
+}
