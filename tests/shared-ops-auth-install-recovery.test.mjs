@@ -133,7 +133,7 @@ for(const kind of ['normal','bad-arguments','request-drift','source-drift','dige
 });
 
 import {authenticateApprovalReceipt} from '../tools/independent-cas-refresh-preflight-report.mjs';
-for(const kind of ['normal','author','body','run-id','runner','source','time','retry','issue-owner','workflow','delivery','edited','owner-followup','closed','issue-time-before','issue-time-invalid'])test('official approval receipt authentication '+kind,()=>{
+for(const kind of ['normal','v2-normal','v1-request-v2-receipt','v2-request-v1-receipt','author','body','run-id','runner','source','time','retry','issue-owner','workflow','delivery','edited','owner-followup','closed','issue-time-before','issue-time-invalid'])test('official approval receipt authentication '+kind,()=>{
  const requestId='80720000-8072-4e7c-9a51-202612190504',issueNumber=8122,commentId=123,runId=456;
  const owner={id:327938088,login:'ansqhd5774-Choi'},repo={id:1442936296},sourceSha='a'.repeat(40);
  const time=n=>new Date(Date.UTC(2026,11,19,13,0,n)).toISOString();
@@ -142,6 +142,8 @@ for(const kind of ['normal','author','body','run-id','runner','source','time','r
  const comment={id:commentId,user:{id:41898282,login:'github-actions[bot]'},issue_url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/'+issueNumber,created_at:time(20),updated_at:time(20),body:['<!-- independent-cas-refresh-preflight:'+requestId+' -->','Read-only receipt','```json',JSON.stringify(receipt),'```'].join('\n')};
  const run={id:runId,repository:repo,head_repository:repo,actor:{...owner},event:'issues',run_attempt:1,head_branch:'main',path:'.github/workflows/pc-independent-cas-refresh-preflight.yml',status:'completed',conclusion:'success',head_sha:sourceSha,created_at:time(1),updated_at:time(30)};
  const jobs=[{name:'refresh-preimage-readonly',runner_name:'zgmini-pc-04',run_id:runId,conclusion:'success'},{name:'deliver-readonly-receipt',run_id:runId,conclusion:'success',started_at:time(15),completed_at:time(25)}];
+ if(['v2-normal','v2-request-v1-receipt'].includes(kind)){const q=JSON.parse(issue.body);q.schema='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2';issue.body=JSON.stringify(q);}
+ if(['v2-normal','v1-request-v2-receipt'].includes(kind)){receipt.schema='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2';comment.body=['<!-- independent-cas-refresh-preflight:'+requestId+' -->','Read-only receipt','```json',JSON.stringify(receipt),'```'].join('\n');}
  const receiptSha256=hash(Buffer.from(comment.body));
  if(kind==='author')comment.user.id++;
  if(kind==='body')comment.body+='tamper';
@@ -159,7 +161,7 @@ for(const kind of ['normal','author','body','run-id','runner','source','time','r
  if(kind==='issue-time-before')issue.updated_at=time(19);
  if(kind==='issue-time-invalid')issue.updated_at='invalid';
  const args={issue,comment,run,jobs,requestId,issueNumber,commentId,runId,receiptSha256};
- if(['normal','owner-followup','closed'].includes(kind))assert.deepEqual(authenticateApprovalReceipt(args),receipt);
+ if(['normal','v2-normal','owner-followup','closed'].includes(kind))assert.deepEqual(authenticateApprovalReceipt(args),receipt);
  else assert.throws(()=>authenticateApprovalReceipt(args),/REFRESH_APPROVAL_RECEIPT_UNVERIFIED/);
 });
 
@@ -168,4 +170,22 @@ for(const current of [false,true])test('preflight exact unique source reads '+(c
  const result=collectPreflightSourceHashes(checked,(sha,p)=>{assert.equal(sha,checked.sourceSha);seen.push(p);return Buffer.from(p);});
  const expected=current?contract.installSourceFiles:contract.legacyInstallSourceFiles;
  assert.deepEqual(seen,expected);assert.equal(new Set(seen).size,current?52:32);assert.deepEqual(Object.keys(result),expected);
+});
+
+import {sharedOpsAuthFilesV2 as expandedAuthPaths} from '../tools/shared-ops-install-approval.mjs';
+
+for(const kind of ['normal','preimage-drift','target-drift','source-drift'])test('V2 approval evidence '+kind,()=>{
+ const approval=approvalFixture(true);
+ approval.expectedRunnerName='zgmini-pc-04';
+ approval.externalRuntimeManifestPins={fixture:true};
+ approval.files=Object.fromEntries([...new Set([...contract.legacyInstallSourceFiles,...expandedAuthPaths])].map(p=>[p,hash(p)]));
+ approval.sharedOpsAuthPreimageFiles=Object.fromEntries(expandedAuthPaths.map(p=>[p,hash(p)]));
+ const receipt={...structuredClone(approval),schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2',status:'PASS',requestId:'preflight-fixture',issueNumber:8122,runnerName:approval.expectedRunnerName,sourceFileHashes:{...approval.files},executionAuthorized:false,installationAuthorized:false};
+ const p=expandedAuthPaths.at(-1);
+ const args={receipt,approval,expectedPreflightRequestId:receipt.requestId,expectedPreflightIssueNumber:8122,readSource:(sha,rel)=>Buffer.from(rel),validateApproval:a=>{const copy={...a};delete copy.externalRuntimeManifestPins;return operationalValidate(copy);}};
+ if(kind==='preimage-drift')receipt.sharedOpsAuthPreimageFiles[p]=hash('changed');
+ if(kind==='target-drift')receipt.sourceFileHashes[p]=hash('changed');
+ if(kind==='source-drift')args.readSource=(sha,rel)=>Buffer.from(rel===p?'changed':rel);
+ if(kind==='normal'){const out=bindProtectedAuthApprovalEvidence(args);assert.equal(Object.keys(out.candidate.sharedOpsAuthPreimageFiles).length,31);assert.equal(out.installationAuthorized,false);}
+ else assert.throws(()=>bindProtectedAuthApprovalEvidence(args),/REFRESH_APPROVAL_EVIDENCE_INVALID/);
 });
