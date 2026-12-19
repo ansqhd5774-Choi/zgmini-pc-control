@@ -10,7 +10,7 @@ export function createLedgerBackedInstallationCollector({officialReader,controll
  const selector=createInstallationLedgerSelector({readLedger:c=>ledgerAuthority.readLedger(c),authenticateLedger:(c,raw)=>ledgerAuthority.authenticateLedger(c,raw),now,maxAgeMs});
  return createOfficialInstallationCollector({officialReader,controllerOfficialReader,selectRequest:c=>selector.selectRequest(c),verifyCurrentInstallation:async(c,raw)=>{
   const e=await (c==='WriterA'?(writerA?writerA(raw):null):ledgerAuthority.verifyCurrentInstallation(c,raw));
-  if(c==='Controller'&&e?.authenticated===true)return {...e,publicationAllowed:await permit(e)};
+  if(c==='Controller'&&e?.authenticated===true)return {...e,publicationAllowed:e.publicationAllowed===true&&await permit(e)};
   return e;
  },publicRepositories});
 }
