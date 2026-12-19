@@ -1,7 +1,7 @@
 // Owner-invoked Windows operator transaction. No Actions, generic commands,
 // task/ACL changes, Controller replacement, or request replay.
 import fs from 'node:fs';
-import {sharedOpsAuthFiles,planSharedOpsAuthInstall} from './shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from './shared-ops-install-approval.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
@@ -1230,7 +1230,14 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   if(prior.includes(d.rel))need(fs.existsSync(d.file)&&hash(fs.readFileSync(d.file))===upgradePreimage.files[d.rel],'INSTALL_UPGRADE_FILE_DRIFT');
   else need(!fs.existsSync(d.file),'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS');
  }
- // Protected authentication activation remains blocked until backup/recovery integration is complete.
+ const authBackupDigest=rel=>{
+  const file=path.join(backup,'shared-auth',rel);
+  try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+  direct(file);return hash(fs.readFileSync(file));
+ };
+ const verifyAuth=phase=>!authPlan||verifySharedOpsAuthRecovery({plan:authPlan,readDigest:readAuthDigest,readBackupDigest:authBackupDigest,phase});
+ const authEntries=new Map(authPlan?.entries.map(e=>[e.path,e])??[]);
+ // Activation remains blocked until late recovery integration is complete.
  need(!authPlan,'INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED');
  const journal=home+'/independent-cas-install-'+a.requestId+'.json',backup=home+'/backups/independent-cas-'+a.requestId;
  need(!fs.existsSync(journal)&&!fs.existsSync(backup)&&!fs.existsSync(home+'/recovery-lane-install/cas-preclaim-'+a.requestId+'.json')&&
@@ -1271,13 +1278,32 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    const saved=fs.readFileSync(target);
    need(saved.equals(b)&&hash(saved)===a.preimageBundleFiles[rel],'INSTALL_BUNDLE_BACKUP_MISMATCH');
   }
-  fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner},null,2)+'\n',{flag:'wx'});
+  if(authPlan){
+   for(const e of authPlan.entries){
+    need(readAuthDigest(e.path)===e.before,'INSTALL_SHARED_AUTH_BACKUP_DRIFT');
+    if(e.before===null)continue;
+    const bytes=fs.readFileSync(path.join(control,e.path)),target=path.join(backup,'shared-auth',e.path);
+    need(hash(bytes)===e.before,'INSTALL_SHARED_AUTH_BACKUP_DRIFT');
+    fs.mkdirSync(path.dirname(target),{recursive:true});direct(path.dirname(target),true);
+    fs.writeFileSync(target,bytes,{flag:'wx'});
+    need(authBackupDigest(e.path)===e.before,'INSTALL_SHARED_AUTH_BACKUP_MISMATCH');
+   }
+   need(verifyAuth('PREIMAGE'),'INSTALL_SHARED_AUTH_PREIMAGE_DRIFT');
+  }
+  fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner,...(authPlan?{sharedOpsAuthPlan:authPlan,sharedOpsAuthPreimage:before.m.sharedOpsAuthManifest??null}:{})},null,2)+'\n',{flag:'wx'});
   stage='BACKUP_VERIFIED';
   assertCurrentRefreshExternalPins(a);
   need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256&&readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_PREWRITE_CAS_MISMATCH');
   if(upgrading){const latest=readInstalledBundlePreimage(load(install),prior);need(latest.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(latest.files,a.preimageBundleFiles,prior),'INSTALL_PREWRITE_BUNDLE_CAS_MISMATCH');}
+  need(verifyAuth('PREIMAGE'),'INSTALL_SHARED_AUTH_PREWRITE_DRIFT');
+  if(authPlan)destinations.splice(destinations.length-2,0,...authPlan.entries.map(e=>({rel:e.path,file:path.join(control,e.path),bytes:source(a.sourceSha,e.path)})));
   for(const d of destinations){
    transition.assertOwned();
+   const authEntry=authEntries.get(d.rel);
+   if(authEntry){
+    need(readAuthDigest(d.rel)===authEntry.before&&hash(d.bytes)===authEntry.after,'INSTALL_SHARED_AUTH_DESTINATION_DRIFT');
+    if(authEntry.action==='KEEP')continue;
+   }
    // The only added directory is the fixed, hash-pinned read-only snapshot.
    if(d.rel.startsWith('tools/independent-writer/')){
     const dir=path.join(control,'tools/independent-writer');
@@ -1291,10 +1317,11 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
     previousBytes=fs.readFileSync(d.file);
     if(d.file===script)need(hash(previousBytes)===a.preimageSourceSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
     else if(d.file===install)need(hash(previousBytes)===a.preimageManifestSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
+    else if(authEntry)need(hash(previousBytes)===authEntry.before,'INSTALL_SHARED_AUTH_DESTINATION_DRIFT');
     else if(upgrading&&prior.includes(d.rel))
      need(hash(previousBytes)===a.preimageBundleFiles[d.rel],'INSTALL_DESTINATION_CAS_MISMATCH');
     else fail(upgrading?'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS':'INSTALL_BUNDLE_ALREADY_EXISTS');
-   }else need(!upgrading||!prior.includes(d.rel),'INSTALL_UPGRADE_PREIMAGE_MISSING');
+   }else need(authEntry?authEntry.before===null:!upgrading||!prior.includes(d.rel),'INSTALL_UPGRADE_PREIMAGE_MISSING');
    // Same verified bytes need no replacement in a 19-to-19 refresh.
    // Postcheck still covers the complete 19-file manifest and Watchdog.
    if(currentRefresh&&previousBytes!==null&&previousBytes.equals(d.bytes))continue;
@@ -1313,6 +1340,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
     throw e;
    }
   }
+  need(verifyAuth('POSTIMAGE'),'INSTALL_SHARED_AUTH_POSTIMAGE_DRIFT');
   stage='STAGED';
   need(JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_PROTECTION_DRIFT');
   transition.assertOwned();witness('PROBE',before.owner.pid);
@@ -1375,6 +1403,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
      need(fs.readFileSync(d.file).equals(d.previousBytes),'INSTALL_ROLLBACK_VERIFY_MISMATCH');
     }else fs.unlinkSync(d.file);
    }
+   if(authPlan&&stage!=='CLAIMED')need(verifyAuth('PREIMAGE'),'INSTALL_SHARED_AUTH_ROLLBACK_UNVERIFIED');
    lock.release();const result=record('ROLLED_BACK',e.code??'INSTALL_PREACTIVATION_FAILED');return finishWatchdogCasTransition(result,transition);
   }
   if(!lockReleased)lock.holdForRecovery();
