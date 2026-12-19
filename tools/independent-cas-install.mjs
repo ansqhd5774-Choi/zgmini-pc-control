@@ -691,22 +691,12 @@ export async function executeLateInstallRecovery(id,writerSuccessor,{automatic=f
  need(a.requestId===id&&a.mode==='REFRESH_19_TO_19_CAS','INSTALL_RECOVERY_REQUEST_INVALID');
  const journal=home+'/independent-cas-install-'+id+'.json',backup=home+'/backups/independent-cas-'+id;
  const resultFile=journal.replace(/\.json$/,'.reconciled.json'),archive=backup+'/completed-install-lease';
- if(fs.existsSync(resultFile)){direct(resultFile);direct(journal);const r=load(resultFile);need(validateReconciledInstallReceipt(r,load(journal),a),'INSTALL_RECOVERY_OUTCOME_UNVERIFIED');return r;}
+ const existing=fs.existsSync(resultFile);
  assertRecoveryNotStopped();
  for(const p of [journal,backup+'/SNAPSHOT.json',install,script])direct(p);
- const snapshot=load(backup+'/SNAPSHOT.json'),journalBytes=fs.readFileSync(journal),original=JSON.parse(journalBytes),owner=load(home+'/receiver/owner.json');
- const leaseDir=maint+'/leases/controller-install',archived=fs.existsSync(archive);
- need(!archived||!fs.existsSync(leaseDir),'INSTALL_RECOVERY_NEW_LEASE_PRESENT');
- const evidenceDir=archived?archive:leaseDir;direct(evidenceDir,true);
- const ownerFile=evidenceDir+'/owner.json',markerFile=evidenceDir+'/RECOVERY_REQUIRED.json';direct(ownerFile);direct(markerFile);
- const ownerBytes=fs.readFileSync(ownerFile),markerBytes=fs.readFileSync(markerFile),lease=JSON.parse(ownerBytes),marker=JSON.parse(markerBytes);
- need(validateLateInstallRecovery({approval:a,journal:original,snapshot,lease,marker,leaseOwnerAlive:alive(lease.pid),owner,status:load(home+'/STATUS.json'),underLease:!archived,isAlive:alive}),'INSTALL_LATE_RECOVERY_UNVERIFIED');
- // Bind this dead lease to the exact install journal, not a later transaction.
- need(Math.abs(Date.parse(lease.at)-fs.statSync(journal).birthtimeMs)<5000,'INSTALL_RECOVERY_LEASE_BINDING_UNVERIFIED');
+ const snapshot=load(backup+'/SNAPSHOT.json'),journalBytes=fs.readFileSync(journal),original=JSON.parse(journalBytes);
  const manifestBytes=fs.readFileSync(install),m=JSON.parse(manifestBytes);
- let successorEvidence=null;
- const verify=()=>{
-  assertRecoveryNotStopped();
+ const verifyBytes=()=>{
   need(fs.readFileSync(journal).equals(journalBytes),'INSTALL_RECOVERY_JOURNAL_CHANGED');
   need(fs.readFileSync(install).equals(manifestBytes)&&m.approvedTargetSourceSha===a.sourceSha&&m.sha256===a.files['tools/runner-watchdog.mjs'],'INSTALL_RECOVERY_MANIFEST_MISMATCH');
   const expected={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
@@ -724,6 +714,31 @@ export async function executeLateInstallRecovery(id,writerSuccessor,{automatic=f
   };
   need(verifyLateSharedAuthEvidence({approval:a,installed:m,prior:JSON.parse(priorBytes),snapshot,readDigest:rel=>digestAt(control,rel),readBackupDigest:rel=>digestAt(path.join(backup,'shared-auth'),rel),hash}),'INSTALL_RECOVERY_SHARED_AUTH_UNVERIFIED');
 
+ };
+ if(existing){
+  direct(resultFile);const receiptBytes=fs.readFileSync(resultFile),r=JSON.parse(receiptBytes);
+  need(validateReconciledInstallReceipt(r,original,a)&&JSON.stringify(snapshot.approval)===JSON.stringify(a),'INSTALL_RECOVERY_OUTCOME_UNVERIFIED');
+  need(!fs.existsSync(maint+'/leases/controller-install'),'INSTALL_RECOVERY_NEW_LEASE_PRESENT');
+  direct(archive,true);direct(archive+'/owner.json');direct(archive+'/RECOVERY_REQUIRED.json');
+  const lease=load(archive+'/owner.json'),marker=load(archive+'/RECOVERY_REQUIRED.json');
+  need(Number.isSafeInteger(lease.pid)&&lease.pid>0&&typeof lease.nonce==='string'&&lease.nonce.length>0&&lease.nonce===marker.nonce&&marker.requestOwnerPid===lease.pid&&Math.abs(Date.parse(lease.at)-fs.statSync(journal).birthtimeMs)<5000,'INSTALL_RECOVERY_LEASE_BINDING_UNVERIFIED');
+  verifyBytes();assertCurrentRefreshExternalPins(a);
+  need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_RECOVERY_PROTECTION_DRIFT');
+  need(fs.readFileSync(resultFile).equals(receiptBytes)&&!fs.existsSync(maint+'/leases/controller-install'),'INSTALL_RECOVERY_OUTCOME_UNVERIFIED');return r;
+ }
+ const owner=load(home+'/receiver/owner.json');
+ const leaseDir=maint+'/leases/controller-install',archived=fs.existsSync(archive);
+ need(!archived||!fs.existsSync(leaseDir),'INSTALL_RECOVERY_NEW_LEASE_PRESENT');
+ const evidenceDir=archived?archive:leaseDir;direct(evidenceDir,true);
+ const ownerFile=evidenceDir+'/owner.json',markerFile=evidenceDir+'/RECOVERY_REQUIRED.json';direct(ownerFile);direct(markerFile);
+ const ownerBytes=fs.readFileSync(ownerFile),markerBytes=fs.readFileSync(markerFile),lease=JSON.parse(ownerBytes),marker=JSON.parse(markerBytes);
+ need(validateLateInstallRecovery({approval:a,journal:original,snapshot,lease,marker,leaseOwnerAlive:alive(lease.pid),owner,status:load(home+'/STATUS.json'),underLease:!archived,isAlive:alive}),'INSTALL_LATE_RECOVERY_UNVERIFIED');
+ // Bind this dead lease to the exact install journal, not a later transaction.
+ need(Math.abs(Date.parse(lease.at)-fs.statSync(journal).birthtimeMs)<5000,'INSTALL_RECOVERY_LEASE_BINDING_UNVERIFIED');
+ let successorEvidence=null;
+ const verify=()=>{
+  assertRecoveryNotStopped();
+  verifyBytes();
   assertCurrentRefreshExternalPins(a);
   const expectedProtection={...snapshot.protectedState};
   if(automatic&&!writerSuccessor){
