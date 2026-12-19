@@ -68,3 +68,35 @@ for(const kind of ['normal','missing-pin','invalid-pin','controller-drift','miss
  if(kind==='normal'){assert.equal(validSharedOpsAuthPreimage(pins),true);const hashes=collectPreflightSourceHashes(checked,read);assert.equal(Object.keys(hashes).length,contract.installSourceFiles.length);assert.equal(hashes[p],hash(p));}
  else assert.throws(()=>collectPreflightSourceHashes(checked,read));
 });
+
+import {bindProtectedAuthApprovalEvidence} from '../tools/independent-cas-refresh-preflight-report.mjs';
+import {validateRemoteRefreshBinding} from '../tools/independent-cas-remote-refresh-contract.mjs';
+for(const kind of ['normal','request-drift','issue-drift','original-drift','target-drift','source-bytes-drift','execution-authority','installation-authority','remote-missing-pin','remote-controller-drift','remote-extra-pin','legacy'])test('protected auth approval binding '+kind,()=>{
+ const approval=approvalFixture(true);
+ approval.expectedRunnerName='zgmini-pc-04';
+ approval.externalRuntimeManifestPins={fixture:true};
+ const readSource=(sha,p)=>Buffer.from(p);
+ approval.files=Object.fromEntries(contract.installSourceFiles.map(p=>[p,hash(p)]));
+ approval.sharedOpsAuthPreimageFiles[sharedOpsAuthFiles.at(-1)]=hash(sharedOpsAuthFiles.at(-1));
+ const receipt={...structuredClone(approval),schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',status:'PASS',requestId:'preflight-fixture',issueNumber:8122,runnerName:approval.expectedRunnerName,sourceFileHashes:{...approval.files},executionAuthorized:false,installationAuthorized:false};
+ const args={receipt,approval,expectedPreflightRequestId:receipt.requestId,expectedPreflightIssueNumber:8122,readSource,validateApproval:a=>{const copy={...a};delete copy.externalRuntimeManifestPins;return operationalValidate(copy);}};
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',requestId:approval.requestId,sourceSha:approval.sourceSha,runnerName:approval.expectedRunnerName};
+ const remote=a=>validateRemoteRefreshBinding({request,approval:{...a,scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION'},runnerName:request.runnerName,sourceSha:request.sourceSha});
+ const p=sharedOpsAuthFiles[0];
+ if(kind==='request-drift')receipt.requestId='other';
+ if(kind==='issue-drift')receipt.issueNumber++;
+ if(kind==='original-drift')receipt.sharedOpsAuthPreimageFiles[p]=hash('changed');
+ if(kind==='target-drift')receipt.sourceFileHashes[p]=hash('changed');
+ if(kind==='source-bytes-drift')args.readSource=(sha,rel)=>Buffer.from(rel===p?'changed':rel);
+ if(kind==='execution-authority')receipt.executionAuthorized=true;
+ if(kind==='installation-authority')receipt.installationAuthorized=true;
+ if(kind==='legacy'){const a=approvalFixture(false);a.expectedRunnerName=request.runnerName;assert.ok(remote(a));return;}
+ if(kind.startsWith('remote-')){
+  if(kind==='remote-missing-pin')delete approval.sharedOpsAuthPreimageFiles[p];
+  if(kind==='remote-extra-pin')approval.sharedOpsAuthPreimageFiles.extra=null;
+  if(kind==='remote-controller-drift')approval.sharedOpsAuthPreimageFiles[sharedOpsAuthFiles.at(-1)]=hash('changed');
+  assert.equal(remote(approval),null);return;
+ }
+ if(kind==='normal'){const out=bindProtectedAuthApprovalEvidence(args);assert.deepEqual(JSON.parse(out.bytes.toString()),out.candidate);assert.equal(out.manifestSha256,hash(out.bytes));assert.equal(out.executionAuthorized,false);assert.equal(out.installationAuthorized,false);assert.ok(remote(out.candidate));}
+ else assert.throws(()=>bindProtectedAuthApprovalEvidence(args),/REFRESH_APPROVAL_EVIDENCE_INVALID/);
+});
