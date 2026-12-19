@@ -6,13 +6,8 @@ const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const time=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
 const request=x=>/^pc-update-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(x??'');
 const hash=(alg,b)=>createHash(alg).update(b).digest('hex');
-export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
- if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function')throw Error('OFFICIAL_LOCATOR_POLICY');
- return async ({repository,snapshot,now,maxAgeMs}={})=>{
-  if(repository!==repo||!sha(snapshot?.[repo])||!time(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
-  const get=(path,params)=>reader.get(repo,path,params);
   // Bounded complete pagination; any truncation or duplicate fails closed.
-  async function pages(path,params={}){
+export async function readOfficialPages(get,path,params={}){
    const all=[],seen=new Set();
    for(let page=1;page<=10;page++){
     const {data,link}=await get(path,{...params,per_page:100,page});
@@ -22,6 +17,13 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
    }
    throw Error('PAGE_LIMIT');
   }
+
+export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
+ if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function')throw Error('OFFICIAL_LOCATOR_POLICY');
+ return async ({repository,snapshot,now,maxAgeMs}={})=>{
+  if(repository!==repo||!sha(snapshot?.[repo])||!time(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
+  const get=(path,params)=>reader.get(repo,path,params);
+  const pages=(path,params)=>readOfficialPages(get,path,params);
   async function read(path){
    const f=await reader.snapshotFile(snapshot,repo,path);
    if(f.revision!==snapshot[repo]||!Buffer.isBuffer(f.bytes)||hash('sha1',Buffer.concat([Buffer.from('blob '+f.bytes.length+'\0'),f.bytes]))!==f.blobSha)throw Error('BLOB');
