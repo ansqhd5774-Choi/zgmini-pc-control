@@ -679,7 +679,11 @@ export function verifyLateSharedAuthEvidence({approval,installed,prior,snapshot,
    verifySharedOpsAuthRecovery({plan,readDigest,readBackupDigest,phase:'POSTIMAGE'});
  }catch{return false;}
 }
-async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,manifestSha256=null}={}){
+async function reconcileLateInstall(id,writerSuccessor=null,options={}){
+ return executeLateInstallRecovery(id,writerSuccessor,options,{repo,home,maint,control,install,script,fs,direct,load,alive,activationReady,validateInstallApproval,assertRecoveryNotStopped,assertCurrentRefreshExternalPins,protection,automaticWriterSuccessor,writerConfigSuccessorEvidence,readTrustedReceiptAclDigest,witness,wait,pid:process.pid,now:()=>new Date().toISOString()});
+}
+export async function executeLateInstallRecovery(id,writerSuccessor,{automatic=false,manifestSha256=null}={},environment){
+ const {repo,home,maint,control,install,script,fs,direct,load,alive,activationReady,validateInstallApproval,assertRecoveryNotStopped,assertCurrentRefreshExternalPins,protection,automaticWriterSuccessor,writerConfigSuccessorEvidence,readTrustedReceiptAclDigest,witness,wait,pid,now}=environment;
  const approvalFile=path.join(repo,'approvals/independent-cas-activations',id+'.json');direct(approvalFile);
  const raw=fs.readFileSync(approvalFile);
  if(automatic){need(/^[a-f0-9]{64}$/.test(manifestSha256??'')&&hash(raw)===manifestSha256,'INSTALL_RECOVERY_MANIFEST_PIN_UNVERIFIED');}
@@ -739,11 +743,11 @@ async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,man
  for(let i=0;i<35;i++){
   if(activationReady(load(home+'/STATUS.json'),owner.pid,false)){
    need(!fs.existsSync(leaseDir),'INSTALL_RECOVERY_NEW_LEASE_PRESENT');
-   verify();need(!fs.existsSync(leaseDir)&&activationReady(load(home+'/STATUS.json'),owner.pid,false),'INSTALL_RECOVERY_POSTRELEASE_HEALTH_UNVERIFIED');const result={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1',requestId:id,status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',sourceSha:a.sourceSha,originalStatus:original.status,stage:'HEALTHY_AFTER_RELEASE',installReexecuted:false,rotationReexecuted:false,originalJournalPreserved:true,leaseArchived:true,at:new Date().toISOString()};
+   verify();need(!fs.existsSync(leaseDir)&&activationReady(load(home+'/STATUS.json'),owner.pid,false),'INSTALL_RECOVERY_POSTRELEASE_HEALTH_UNVERIFIED');const result={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1',requestId:id,status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',sourceSha:a.sourceSha,originalStatus:original.status,stage:'HEALTHY_AFTER_RELEASE',installReexecuted:false,rotationReexecuted:false,originalJournalPreserved:true,leaseArchived:true,at:now()};
    if(successorEvidence)result.writerConfigSuccessor=successorEvidence;
    // Immutable, atomic terminal publication; a competing reconciler may have
    // already published the same bound result. Never overwrite it.
-   const tmp=resultFile+'.'+process.pid+'.tmp';
+   const tmp=resultFile+'.'+pid+'.tmp';
    const fd=fs.openSync(tmp,'wx');try{fs.writeFileSync(fd,JSON.stringify(result,null,2)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
    try{fs.linkSync(tmp,resultFile);}
    catch(e){if(e.code!=='EEXIST')throw e;}
