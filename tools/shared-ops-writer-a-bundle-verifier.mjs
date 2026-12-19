@@ -2,7 +2,7 @@ import {validWriterBundleRefreshObservation} from './independent-cas-writer-obse
 export const writerABundleOperation='writer-bundle-refresh-preimage-readonly';
 // The protected authority must authenticate the original receipt, current
 // host observation and approved source binding. No request is executed here.
-export function createWriterABundleVerifier({readAuthenticatedCurrentBundle}={}){
+export function createWriterABundleVerifier({readAuthenticatedCurrentBundle,authorizePublication=async()=>false}={}){
  if(typeof readAuthenticatedCurrentBundle!=='function')throw Error('WRITER_A_BUNDLE_AUTHORITY_REQUIRED');
  return async function verifyWriterA(raw){
   if(raw?.request?.operation!==writerABundleOperation||raw.request.route!=='INDEPENDENT_CAS_WRITER_A')return null;
@@ -15,8 +15,9 @@ export function createWriterABundleVerifier({readAuthenticatedCurrentBundle}={})
    proof.currentHostVerified!==true||proof.protectedOriginVerified!==true||
    proof.operationalWrites!==0||proof.repository!=='ansqhd5774-Choi/zgmini-pc-control'||
    !/^[a-f0-9]{64}$/.test(proof.evidenceSha256??''))return null;
-  return {component:'WriterA',repository:proof.repository,installedSha:o.approvedTargetSourceSha,
+  const evidence={authenticated:true,component:'WriterA',repository:proof.repository,installedSha:o.approvedTargetSourceSha,
    observedAt:proof.observedAt,evidenceSha256:proof.evidenceSha256,installationVerified:true,
    scope:'LANE_INSTALLATION',lane:'WriterA',installationUnit:'WATCHDOG_CAS_BUNDLE',comparable:false};
+  return {...evidence,publicationAllowed:await authorizePublication(Object.freeze({...evidence}))===true};
  };
 }
