@@ -2700,9 +2700,11 @@ test('dedicated Watchdog refresh preparation binds REST identity and immutable M
  assert.deepEqual(calls,[]);
 });
 
-test('Watchdog refresh verifies exact isolated checkout and full installer contract',async t=>{
+for(const generation of [0,1,2])test(`Watchdog refresh verifies exact isolated checkout and full installer contract V${generation}`,async t=>{
  const {verifyWatchdogRefreshCheckout:verify}=await import('../tools/maintenance-agent.mjs');
  const {installSourceFiles,validateRemoteRefreshApproval}=await import('../tools/independent-cas-install.mjs');
+ const {sharedOpsAuthFiles,sharedOpsAuthFilesV2}=await import('../tools/shared-ops-install-approval.mjs');
+ const authPaths=generation===2?sharedOpsAuthFilesV2:generation===1?sharedOpsAuthFiles:[];
  const {independentCasFiles}=await import('../tools/independent-cas-bundle-verifier.mjs');
  const {independentControllerPolicy,independentRuntimeManifestPinSchema}=await import('../tools/independent-cas-watchdog-runtime.mjs');
  const checkout=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-refresh-source-'));
@@ -2711,7 +2713,7 @@ test('Watchdog refresh verifies exact isolated checkout and full installer contr
   runnerName='zgmini-pc-04',h='c'.repeat(64);
  const request={schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',requestId,sourceSha,runnerName};
  const files={},sourceFiles={};
- for(const rel of installSourceFiles){
+ for(const rel of [...installSourceFiles,...authPaths]){
   const file=path.join(checkout,rel),bytes=Buffer.from('fixture '+rel);
   fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);
   sourceFiles[rel]=bytes;files[rel]=digest(bytes);
@@ -2722,9 +2724,10 @@ test('Watchdog refresh verifies exact isolated checkout and full installer contr
   preimageBundleFiles:Object.fromEntries(independentCasFiles.map(rel=>[rel,h])),
   independentControllerPolicy,externalRuntimeManifestPins:{schema:independentRuntimeManifestPinSchema,
    controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha,sha256:h},
-   maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha,sha256:h}},files};
+   maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha,sha256:h}},files,
+  ...(generation?{sharedOpsAuthPreimageFiles:Object.fromEntries(authPaths.map(p=>[p,p==='controller/report-upload-verified.mjs'?files[p]:null]))}:{})};
  const manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
- const bytes=Buffer.from(JSON.stringify(approval)),prepared={mainSha,manifestBytes:bytes,
+ let bytes=Buffer.from(JSON.stringify(approval));const prepared={mainSha,manifestBytes:bytes,
   admitted:{requestId,sourceSha,runnerName,manifestPath,manifestSha256:digest(bytes),installerRequest:request}};
  let dirty=false,head=sourceSha,origin='https://github.com/'+REPO,imports=0,validation=0;
  const gitRun=args=>{
@@ -2748,6 +2751,11 @@ test('Watchdog refresh verifies exact isolated checkout and full installer contr
   dirty=false;head=sourceSha;origin='https://github.com/'+REPO;
  }
  fs.writeFileSync(path.join(checkout,installSourceFiles[0]),'drift');
+ await assert.rejects(()=>verify(prepared,checkout,{gitRun,loadInstaller}),/ISOLATED_SOURCE_INVALID/);
+ assert.equal(imports,1);
+ // Same-count substitution must fail before importing target code.
+ const original=installSourceFiles[0];delete files[original];files['controller/unapproved.mjs']=h;
+ bytes=Buffer.from(JSON.stringify(approval));prepared.admitted.manifestBytes=bytes;prepared.admitted.manifestSha256=digest(bytes);
  await assert.rejects(()=>verify(prepared,checkout,{gitRun,loadInstaller}),/ISOLATED_SOURCE_INVALID/);
  assert.equal(imports,1);
 });
