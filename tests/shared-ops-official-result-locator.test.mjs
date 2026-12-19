@@ -1,3 +1,4 @@
+import {renderBoundedReport} from '../controller/report-upload-verified.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -50,7 +51,7 @@ function coreFixture({fault='',two=false}={}){
   const resultPath='results/90'+n+'-1-seat-1.json';
   const record={schema:'ZGMINI_PC_RESULT_V1',executionRoute:'INDEPENDENT_WATCHDOG',operation:'core-status',status:'PASS',requestId,jobId,seat:1,sourceRepository:coreRepo,sourceBranch:'main',requestedSourceSha:sha,actualExecutionSha:sha,nativeCore,reportTransfer:{status:'NATIVE_SUMMARY',code:'FIXED_NATIVE_PROJECTION'}};
   const receipt={id:n*10+1,user,created_at:now,updated_at:now,body:['<!-- zgmini-independent-job:'+n+' -->','Independent Controller A — PASS','','executionRoute=INDEPENDENT_WATCHDOG; issue='+n+'; code=CORE_READONLY_DIAGNOSIS; actualExecutionSha='+sha,'','OPERATION_EVIDENCE: '+raw,'','OPERATION_EVIDENCE_DELIVERY: '+JSON.stringify({status:'DELIVERED',kind:'INLINE',sha256:fault==='hash'?'0'.repeat(64):digest('sha256',raw)})].join('\n')};
-  const diagnostic={id:n*10+2,user,created_at:now,updated_at:now,body:['<!-- zgmini-independent-diagnostic-v1:'+n+' -->','Independent A fixed diagnostic (saved result; no replay)','',''+JSON.stringify({historical:{operation:'core-status',status:'PASS',finishedAt,jobId,seat:1,nativeCore}}),'','https://github.com/'+repo+'/blob/main/'+resultPath].join('\n')};
+  const diagnostic={id:n*10+2,user,created_at:now,updated_at:now,body:['<!-- zgmini-independent-diagnostic-v1:'+n+' -->','Independent A fixed diagnostic (saved result; no replay)','',''+JSON.stringify({historical:{operation:'core-status',status:'PASS',finishedAt,jobId,seat:1,nativeCore}}),'','https://github.com/'+repo+'/blob/main/'+resultPath,...(fault==='missingTxtLink'?[]:['https://github.com/'+repo+'/blob/main/'+resultPath.replace(/\.json$/,'.txt')])].join('\n')};
   if(fault==='author')receipt.user={id:1};
   if(fault==='edited')diagnostic.updated_at='2026-12-19T00:02:00Z';
   return {issue,comments:[receipt,diagnostic],record,resultPath};
@@ -71,8 +72,10 @@ function coreFixture({fault='',two=false}={}){
   }
   return {data:rows.find(x=>p==='issues/'+x.issue.number+'/comments').comments,link:null};
  },async snapshotFile(s,r,p){
-  const row=rows.find(x=>x.resultPath===p),bytes=Buffer.from(JSON.stringify(row.record));
-  return {bytes,revision:sha,blobSha:fault==='blob'?'0'.repeat(40):digest('sha1',Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes]))};
+  const row=rows.find(x=>x.resultPath===p.replace(/\.txt$/,'.json')),isTxt=p.endsWith('.txt');
+  if(isTxt&&fault==='missingTxt')throw Error('NOT_FOUND');
+  const rendered=renderBoundedReport(row.record,32768),bytes=Buffer.from(isTxt?rendered.txt+(fault==='txtMismatch'?'changed':''):rendered.json);
+  return {bytes,revision:isTxt&&fault==='txtRevision'?'0'.repeat(40):sha,blobSha:fault==='blob'||(isTxt&&fault==='txtBlob')?'0'.repeat(40):digest('sha1',Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes]))};
  }};
  const locate=createOfficialCoreResultLocator({reader,verifyOrigin:async x=>{verified=x;return fault!=='origin';}});
  return {run:()=>locate({snapshot:{[repo]:sha},now,maxAgeMs:300000}),verified:()=>verified};
@@ -80,7 +83,7 @@ function coreFixture({fault='',two=false}={}){
 test('Core locator returns verified official inline evidence',async()=>{
  const f=coreFixture(),r=await f.run();assert.ok(r);assert.equal(r.repository,coreRepo);assert.equal(r.observedAt,at);assert.equal(r.authenticated,true);assert.equal(r.record.result.core.nativeCore.selected.sourceSha,sha);assert.equal(f.verified().issueNumber,8004);
 });
-for(const fault of ['hash','blob','author','edited','missingPage','duplicatePage','limit','stale','origin']){
+for(const fault of ['hash','blob','author','edited','missingPage','duplicatePage','limit','stale','origin','missingTxtLink','missingTxt','txtMismatch','txtRevision','txtBlob']){
  test('Core locator rejects '+fault,async()=>assert.equal(await coreFixture({fault}).run(),null));
 }
 test('Core locator selects actual latest completion across pages',async()=>{
