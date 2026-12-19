@@ -9,6 +9,7 @@ on:
       - '.github/workflows/shared-ops-8072-source-tests.yml'
 permissions:
   contents: read
+  issues: read
 concurrency:
   group: shared-ops-8072-source-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -39,3 +40,28 @@ jobs:
           git fsck --no-reflogs --connectivity-only
           node --version
           node --test --test-reporter=tap tests/shared-ops-*.test.mjs
+      - name: Verify actual official ledger using existing read-only repository reader
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import {createRepositoryReader} from './tools/monitor-repository-reader.mjs';
+          import {createOfficialResultLocator} from './tools/shared-ops-official-result-locator.mjs';
+          import {buildSnapshot} from './tools/shared-ops-snapshot.mjs';
+          import {createOfficialInstallationEvidenceReader} from './tools/shared-ops-integrated-collector.mjs';
+          const repo='ansqhd5774-Choi/zgmini-pc-control';
+          const base=createRepositoryReader({token:process.env.GITHUB_TOKEN,repositories:[{name:repo,private:false,id:1442936296}]});
+          const counts=new Map();
+          const reader={...base,async get(r,p,q){const x=await base.get(r,p,q);if(p==='issues'){const k=JSON.stringify({labels:q?.labels,since:q?.since});const a=counts.get(k)??{pages:0,ids:new Set(),duplicate:0,next:false};a.pages++;for(const i of x.data){if(a.ids.has(i.id))a.duplicate++;a.ids.add(i.id);}a.next=/rel="next"/.test(x.link??'');counts.set(k,a);}return x;}};
+          const snapshot=await reader.repositorySnapshot(),now=new Date().toISOString(),maxAgeMs=300000;
+          const locate=createOfficialResultLocator({reader});
+          const ref=await locate({repository:repo,snapshot,now,maxAgeMs});
+          console.log('LEDGER_COUNTS='+JSON.stringify([...counts].map(([query,a])=>({query,pages:a.pages,count:a.ids.size,duplicate:a.duplicate,next:a.next}))));
+          console.log('LOCATOR='+JSON.stringify(ref));
+          if(!ref?.postcheckLatestVerified)throw Error('LIVE_RECEIPT_SELECTION_INCOMPLETE');
+          const evidence=await createOfficialInstallationEvidenceReader({reader,repository:repo,locate:async()=>ref}).collect({snapshot,now,maxAgeMs});
+          const result=buildSnapshot({observations:evidence,now,maxAgeMs});
+          console.log('FIELDS='+JSON.stringify({15:result.fields[15],16:result.fields[16]}));
+          if(![15,16].every(i=>['VALID','STALE'].includes(result.fields[i].status)))throw Error('LIVE_FIELDS_INCOMPLETE');
+          NODE
