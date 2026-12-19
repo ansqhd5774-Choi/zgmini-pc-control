@@ -24,16 +24,16 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
   const complete=snapshot&&Object.keys(snapshot).length===allowed.size;
   if(complete){add(1,Object.keys(snapshot).map(repository=>({repository,url:'https://github.com/'+repository})));add(4,snapshot);}
   const [installed,states,resource,evidence]=await Promise.all([
-   safe(()=>installation.collect({now,maxAgeMs,snapshot:complete?snapshot:null})),
-   safe(()=>operating.collect({now,maxAgeMs})),
-   complete?safe(()=>resources.collect({snapshot,now,maxAgeMs})):null,
+   installation?safe(()=>installation.collect({now,maxAgeMs,snapshot:complete?snapshot:null})):null,
+   operating?safe(()=>operating.collect({now,maxAgeMs})):null,
+   complete&&resources?safe(()=>resources.collect({snapshot,now,maxAgeMs})):null,
    complete?safe(()=>installationEvidence?.collect({snapshot,now,maxAgeMs})):null
   ]);
   merge(installed?.observations,5,9);merge(evidence,15,15);
   if(evidence?.postcheck?.latestVerified===true)merge(projectOfficialPostcheckResult(evidence.postcheck),16,16);merge(states,17,25);merge(resource,26,31);
   if(complete&&Array.isArray(installed?.installations)){
    const pins=installed.installations.filter(i=>components.includes(i.component)&&allowed.has(i.repository)&&i.authenticated===true&&sha(i.installed));
-   const c=await safe(()=>comparison.collect({installations:pins,snapshot}));
+   const c=comparison?await safe(()=>comparison.collect({installations:pins,snapshot})):null;
    if(c?.main&&Object.keys(snapshot).every(r=>c.main[r]===snapshot[r])){
     const values={10:{},11:{},12:{},13:{},14:{}};
     for(const component of components){
