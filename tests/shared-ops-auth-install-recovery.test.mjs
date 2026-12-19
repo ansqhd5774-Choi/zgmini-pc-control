@@ -189,3 +189,39 @@ for(const kind of ['normal','preimage-drift','target-drift','source-drift'])test
  if(kind==='normal'){const out=bindProtectedAuthApprovalEvidence(args);assert.equal(Object.keys(out.candidate.sharedOpsAuthPreimageFiles).length,31);assert.equal(out.installationAuthorized,false);}
  else assert.throws(()=>bindProtectedAuthApprovalEvidence(args),/REFRESH_APPROVAL_EVIDENCE_INVALID/);
 });
+
+import {planSharedOpsAuthExpansion} from '../tools/shared-ops-install-approval.mjs';
+function installedV2Fixture(){
+ const before=Object.fromEntries(expandedAuthPaths.map(p=>[p,hash('old:'+p)]));
+ const after=Object.fromEntries(expandedAuthPaths.map(p=>[p,p.startsWith('controller/')?before[p]:hash('new:'+p)]));
+ const manifest={schema:'ZGMINI_SHARED_OPS_AUTH_V2',files:expandedAuthPaths.map(path=>({path,sha256:before[path]}))};
+ const installed={sharedOpsAuthManifest:manifest,sharedOpsAuthManifestSha256:hash(JSON.stringify(manifest))};
+ return {before,after,installed,approval:{mode:'REFRESH_19_TO_19_CAS',files:after,sharedOpsAuthPreimageFiles:before}};
+}
+test('V2 same-generation refresh verifies all 31 prior pins',()=>{
+ const f=installedV2Fixture(),plan=planSharedOpsAuthExpansion({...f,readDigest:p=>f.before[p],hash});
+ assert.equal(plan.entries.length,31);assert.equal(plan.manifest.schema,'ZGMINI_SHARED_OPS_AUTH_V2');
+ assert.equal(plan.entries.filter(e=>e.action==='CREATE').length,0);
+ assert.equal(plan.manifestSha256,hash(JSON.stringify(plan.manifest)));
+});
+test('V2 installed manifest rejects V1 downgrade',()=>{
+ const f=installedV2Fixture();
+ const approval={files:Object.fromEntries(sharedOpsAuthFiles.map(p=>[p,f.after[p]])),sharedOpsAuthPreimageFiles:Object.fromEntries(sharedOpsAuthFiles.map(p=>[p,f.before[p]]))};
+ assert.throws(()=>planSharedOpsAuthInstall({approval,installed:f.installed,readDigest:p=>f.before[p],hash}),/INSTALL_SHARED_AUTH_PREIMAGE_INVALID/);
+});
+test('V2 same-generation refresh rejects missing or changed prior pin',()=>{
+ const f=installedV2Fixture(),p=expandedAuthPaths.at(-1);
+ for(const value of [null,hash('changed')]){
+  const pins={...f.before,[p]:value};
+  assert.throws(()=>planSharedOpsAuthExpansion({approval:{...f.approval,sharedOpsAuthPreimageFiles:pins},installed:f.installed,readDigest:rel=>pins[rel],hash}),/INSTALL_SHARED_AUTH_EXPANSION_INVALID/);
+ }
+});
+test('V2 installed preflight reads exact 31 real files and denies V1',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'auth-v2-preflight-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const f=installedV2Fixture();
+ for(const p of expandedAuthPaths){const file=path.join(root,p);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'old:'+p);}
+ assert.deepEqual(collectSharedOpsAuthPreimage(root,f.installed,undefined,{expand:true}),f.before);
+ assert.throws(()=>collectSharedOpsAuthPreimage(root,f.installed),/INSTALL_SHARED_AUTH_PREIMAGE_INVALID/);
+ fs.writeFileSync(path.join(root,expandedAuthPaths.at(-1)),'tampered');
+ assert.throws(()=>collectSharedOpsAuthPreimage(root,f.installed,undefined,{expand:true}),/INSTALL_SHARED_AUTH_PREIMAGE_INVALID/);
+});
