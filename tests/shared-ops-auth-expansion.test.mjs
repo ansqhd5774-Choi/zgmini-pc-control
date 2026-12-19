@@ -12,3 +12,29 @@ function fixture(){
 test('expansion preserves V1 and creates ordered 31-file V2',()=>{const f=fixture(),p=planSharedOpsAuthExpansion(f);assert.equal(p.manifest.files.length,31);assert.equal(f.installed.sharedOpsAuthManifest.files.length,20);assert.deepEqual(p.manifest.files.map(x=>x.path),sharedOpsAuthFilesV2);assert.equal(p.entries.filter(x=>x.action==='CREATE').length,11);});
 test('expansion rejects missing pin, changed bytes and reordered prior',()=>{for(const change of [f=>delete f.approval.sharedOpsAuthPreimageFiles[sharedOpsAuthFilesV2.at(-1)],f=>f.before[sharedOpsAuthFiles[0]]=hash('drift'),f=>{f.installed.sharedOpsAuthManifest.files.reverse();f.installed.sharedOpsAuthManifestSha256=hash(JSON.stringify(f.installed.sharedOpsAuthManifest));}]){const f=fixture();change(f);assert.throws(()=>planSharedOpsAuthExpansion(f),/EXPANSION_INVALID/);}});
 test('expansion recovery requires exact preimage and backup',()=>{const f=fixture(),plan=planSharedOpsAuthExpansion(f);const args={plan,readDigest:f.readDigest,readBackupDigest:f.readDigest,phase:'PREIMAGE'};assert.equal(verifySharedOpsAuthExpansionRecovery(args),true);assert.equal(verifySharedOpsAuthExpansionRecovery({...args,readBackupDigest:()=>null}),false);assert.equal(verifySharedOpsAuthExpansionRecovery({...args,phase:'POSTIMAGE'}),false);});
+
+function firstFixture(){
+ const f=fixture();f.installed={};
+ for(const p of sharedOpsAuthFilesV2)if(!p.startsWith('controller/')){f.before[p]=null;f.approval.sharedOpsAuthPreimageFiles[p]=null;}
+ return f;
+}
+test('first V2 admits exactly 30 CREATE, 1 KEEP and zero REPLACE',()=>{
+ const f=firstFixture(),p=planSharedOpsAuthExpansion(f);
+ assert.equal(p.manifest.schema,'ZGMINI_SHARED_OPS_AUTH_V2');
+ assert.deepEqual(p.entries.map(e=>e.path),sharedOpsAuthFilesV2);
+ for(const [action,count] of [['CREATE',30],['KEEP',1],['REPLACE',0]])assert.equal(p.entries.filter(e=>e.action===action).length,count);
+ assert.ok(p.entries.filter(e=>e.action==='KEEP').every(e=>e.path.startsWith('controller/')));
+});
+test('first V2 rejects orphan manifest, orphan digest, null fields and existing non-controller bytes',()=>{
+ for(const change of [f=>f.installed.sharedOpsAuthManifest=fixture().installed.sharedOpsAuthManifest,f=>f.installed.sharedOpsAuthManifestSha256=hash('orphan'),f=>f.installed.sharedOpsAuthManifest=null,f=>f.installed.sharedOpsAuthManifestSha256=null,f=>{const p=sharedOpsAuthFilesV2.find(p=>!p.startsWith('controller/'));f.before[p]=f.approval.sharedOpsAuthPreimageFiles[p]=hash('existing');},f=>{const p=sharedOpsAuthFilesV2.find(p=>p.startsWith('controller/'));f.before[p]=f.approval.sharedOpsAuthPreimageFiles[p]=null;},f=>{const p=sharedOpsAuthFilesV2.find(p=>p.startsWith('controller/'));f.approval.files[p]=hash('replacement');}]){
+  const f=firstFixture();change(f);assert.throws(()=>planSharedOpsAuthExpansion(f),/EXPANSION_INVALID/);
+ }
+});
+test('existing V2 remains compatible and rejects truncated V2 approval',()=>{
+ const f=fixture(),p=planSharedOpsAuthExpansion(f);
+ f.installed={sharedOpsAuthManifest:p.manifest,sharedOpsAuthManifestSha256:p.manifestSha256};
+ for(const e of p.entries)f.before[e.path]=f.approval.sharedOpsAuthPreimageFiles[e.path]=e.after;
+ assert.ok(planSharedOpsAuthExpansion(f).entries.every(e=>e.action==='KEEP'));
+ for(const path of sharedOpsAuthFilesV2.filter(p=>!sharedOpsAuthFiles.includes(p)))delete f.approval.sharedOpsAuthPreimageFiles[path];
+ assert.throws(()=>planSharedOpsAuthExpansion(f),/EXPANSION_INVALID/);
+});
