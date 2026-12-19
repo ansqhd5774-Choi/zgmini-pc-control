@@ -4,6 +4,7 @@ import {createRepositoryReader} from './monitor-repository-reader.mjs';
 import {createSharedResourceCollector} from './shared-ops-resource-collector.mjs';
 import {createInstallationCollector,projectControllerInventory} from './shared-ops-installation-collector.mjs';
 import {createOfficialControllerInventoryReader} from './shared-ops-controller-inventory-reader.mjs';
+import {createControllerInventoryLocator} from './shared-ops-controller-inventory-locator.mjs';
 import {buildSnapshot} from './shared-ops-snapshot.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const iso=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;
@@ -57,7 +58,7 @@ export function createRepositorySnapshotCollector({token,repositories,fetchImpl=
  const identityUrls=new Set(publicPolicy.map(p=>'https://api.github.com/repos/'+p.name+'/'));
  const reader=createRepositoryReader({token,repositories:publicPolicy,fetchImpl:(url,options)=>fetchImpl(identityUrls.has(url)?url.slice(0,-1):url,options)});
  if(controllerInventoryReader!==undefined&&controllerInventoryLocator!==undefined)throw Error('CONTROLLER_SOURCE_CONFLICT');
- const inventoryReader=typeof controllerInventoryReader==='function'?controllerInventoryReader:typeof controllerInventoryLocator==='function'?createOfficialControllerInventoryReader({reader,locate:controllerInventoryLocator}):undefined;
+ const inventoryReader=typeof controllerInventoryReader==='function'?controllerInventoryReader:(typeof controllerInventoryLocator==='function'||controllerInventoryLocator===true)?createOfficialControllerInventoryReader({reader,locate:controllerInventoryLocator===true?createControllerInventoryLocator({reader}):controllerInventoryLocator}):undefined;
  return createIntegratedSnapshotCollector({reader,publicRepositories:publicPolicy.map(p=>p.name),resources:createSharedResourceCollector({reader}),installation:typeof inventoryReader==='function'?createInstallationCollector({publicRepositories:publicPolicy.map(p=>p.name),providers:{Controller:async(context)=>projectControllerInventory(await inventoryReader(context))}}):undefined,installationEvidence:typeof officialResultLocator==='function'&&publicPolicy.some(p=>p.name==='ansqhd5774-Choi/zgmini-pc-control')?createOfficialInstallationEvidenceReader({reader,repository:'ansqhd5774-Choi/zgmini-pc-control',locate:officialResultLocator}):undefined});
 }
 
