@@ -70,7 +70,7 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
    for(const c of await pages('issues/'+p.number+'/comments')){
     const m=/^<!-- zgmini-pc-result:([1-9][0-9]*):([1-9][0-9]*):([1-9][0-9]*) -->/.exec(c.body??'');
     if(!m)continue;
-    if(c.user?.id!==owner)return ref;
+    if(c.user?.id!==41898282)return ref;
     const path='results/'+m.slice(1).join('-').replace(/-([0-9]+)$/,'-seat-$1')+'.json';
     const post=await read(path);
     if(post.record.requestId!==pq.requestId||post.record.jobId!=='run-'+m[1]+'-'+m[2]+'-seat-'+m[3])return ref;
