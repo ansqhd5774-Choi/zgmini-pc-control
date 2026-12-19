@@ -63,3 +63,24 @@ test('absent optional collectors fail closed without losing repository pin',asyn
  assert.equal(s.fields[4].value[repo],main);
  for(const id of [5,10,15,16,17,26])assert.equal(s.fields[id].status,'UNKNOWN');
 });
+
+
+test('repository factory wires comparison without promoting noncomparable Controller evidence',async()=>{
+ const repository='ansqhd5774-Choi/zgmini-pc-control',calls=[];
+ const fetchImpl=async(url,options)=>{
+  calls.push(url);assert.equal(options.method,'GET');
+  const p=new URL(url).pathname;
+  const data=p.endsWith('/git/ref/heads/main')?{ref:'refs/heads/main',object:{type:'commit',sha:main}}:p==='/repos/'+repository?{id:1442936296,full_name:repository,private:false}:null;
+  return {ok:data!==null,status:data?200:404,json:async()=>data,headers:{get:()=>null}};
+ };
+ const controllerInventoryReader=async()=>({repository,authenticated:true,publicationAllowed:true,evidenceSha256:'c'.repeat(64),record:{
+  schema:'ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1',status:'PASS',code:'PROCESS_INVENTORY_COLLECTED',role:'operating',operationalWrites:0,providerCalls:0,d1Writes:0,
+  maintenance:{status:'PASS',code:'MAINTENANCE_SOURCE_READONLY',localRuntimeObservation:'OBSERVED',integrityState:'VERIFIED',runtimeSignals:{controllerFilesVerified:true},actualControllerSha:'b'.repeat(40),observedAtUtc:now,installLockReadbackVerified:true,installLockHeld:false,installLockRecoveryRequired:false}
+ }});
+ const s=await createRepositorySnapshotCollector({token:'fixture',repositories:[{name:repository,private:false,id:1442936296,publishComparison:true}],fetchImpl,controllerInventoryReader}).collect(args);
+ assert.equal(s.fields[5].status,'VALID');
+ assert.equal(s.fields[14].value.Controller.installed,'b'.repeat(40));
+ assert.equal(s.fields[14].value.Controller.comparable,false);
+ for(const id of [10,11,12,13])assert.equal(s.fields[id].status,'UNKNOWN');
+ assert.ok(!calls.some(url=>url.includes('/compare/')));
+});
