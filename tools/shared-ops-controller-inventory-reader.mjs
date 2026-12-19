@@ -10,15 +10,15 @@ const digest=(algorithm,bytes)=>createHash(algorithm).update(bytes).digest('hex'
 // completed inventory. A GitHub artifact or a PASS result alone is not authority.
 export function createOfficialControllerInventoryReader({reader,locate}={}){
  if(typeof reader?.repositorySnapshot!=='function'||typeof reader?.snapshotFile!=='function'||typeof locate!=='function')throw Error('CONTROLLER_INVENTORY_POLICY');
- return async function readControllerInventory({now,maxAgeMs}={}){
+ return async function readControllerInventory({now,maxAgeMs,snapshot}={}){
   if(!iso(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
   try{
-   const snapshot=await reader.repositorySnapshot(),pin=snapshot?.[repository];
+   const pinned=snapshot??await reader.repositorySnapshot(),pin=pinned?.[repository];
    if(!sha(pin))return null;
-   const ref=await locate({repository,snapshot,now,maxAgeMs});
+   const ref=await locate({repository,snapshot:pinned,now,maxAgeMs});
    if(ref?.authenticated!==true||ref.publicationAllowed!==true||ref.latestVerified!==true||ref.role!=='operating'||ref.revision!==pin||!iso(ref.observedAt)||Date.parse(ref.observedAt)>Date.parse(now)||Date.parse(now)-Date.parse(ref.observedAt)>maxAgeMs)return null;
    if(!/^results\/pc-process-inventory-[A-Za-z0-9_-]+-1-operating\.json$/.test(ref.path??''))return null;
-   const file=await reader.snapshotFile(snapshot,repository,ref.path);
+   const file=await reader.snapshotFile(pinned,repository,ref.path);
    if(file.revision!==pin||!Buffer.isBuffer(file.bytes)||file.bytes.length>1048576)return null;
    const blob=digest('sha1',Buffer.concat([Buffer.from('blob '+file.bytes.length+'\0'),file.bytes]));
    if(blob!==file.blobSha)return null;
