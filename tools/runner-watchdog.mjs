@@ -112,7 +112,441 @@ export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
   return true;
  }catch{return false;}
 }
+// #8072 Separate authentication dependency manifest; never changes CAS admission.
+const sharedOpsAuthFiles=Object.freeze(['tools/shared-ops-watchdog-health.mjs','tools/shared-ops-install-approval.mjs','tools/shared-ops-approved-source.mjs','tools/shared-ops-approved-source-readers.mjs','tools/shared-ops-ledger-backed-installation-collector.mjs','tools/shared-ops-official-result-reader.mjs','tools/shared-ops-writer-a-bundle-verifier.mjs','tools/shared-ops-installation-ledger-selector.mjs','tools/shared-ops-installation-result-provider.mjs','tools/shared-ops-retained-result-reader.mjs','tools/shared-ops-independent-receipt-reader.mjs','tools/shared-ops-operation-evidence-reader.mjs','tools/shared-ops-maintenance-result-reader.mjs','tools/shared-ops-general-paged-result-reader.mjs','tools/shared-ops-maintenance-comment-reader.mjs','tools/shared-ops-installation-collector.mjs','tools/monitor-repository-reader.mjs','tools/shared-ops-maintenance-origin.mjs','tools/shared-ops-maintenance-delivery.mjs','controller/report-upload-verified.mjs']);
+export function verifySharedOpsAuthBeforeImport(installed,io=fs){
+ try{
+  const manifest=installed?.sharedOpsAuthManifest,digest=installed?.sharedOpsAuthManifestSha256;
+  if(!manifest||typeof manifest!=='object'||Array.isArray(manifest)||Object.keys(manifest).length!==2||
+     manifest.schema!=='ZGMINI_SHARED_OPS_AUTH_V1'||!Array.isArray(manifest.files)||
+     manifest.files.length!==sharedOpsAuthFiles.length||!sha64.test(digest??'')||
+     sha(Buffer.from(JSON.stringify(manifest)))!==digest)return false;
+  for(let i=0;i<sharedOpsAuthFiles.length;i++){
+   const entry=manifest.files[i],relative=sharedOpsAuthFiles[i];
+   if(!entry||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).length!==2||
+      !Object.hasOwn(entry,'path')||!Object.hasOwn(entry,'sha256')||entry.path!==relative||
+      !sha64.test(entry.sha256??''))return false;
+   const target=path.join(control,relative);
+   if(!directWindowsDirectoryChain(path.dirname(target),io))return false;
+   const a=io.lstatSync(target);
+   if(!a.isFile()||a.isSymbolicLink()||a.nlink!==1||!Number.isSafeInteger(a.size)||a.size<1||a.size>4194304)return false;
+   const bytes=io.readFileSync(target),z=io.lstatSync(target);
+   if(!directWindowsDirectoryChain(path.dirname(target),io)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||
+      ['size','mtimeMs','ctimeMs','ino','dev'].some(k=>a[k]!==z[k])||
+      bytes.length!==a.size||sha(bytes)!==entry.sha256)return false;
+  }
+  return true;
+ }catch{return false;}
+}
+// Load only from the installed owner process and a stable pinned generation.
+// Conservative read-only DACL inspection. No ACL mutation or access grants.
+export function readSharedOpsAuthAcl({run=execFileSync,additionalPaths=[]}={}){
+ try{
+  const paths=['E:/','E:/ZGmini','E:/ZGmini/automation',control,control+'/tools',home,home+'/receiver',home+'/receiver/owner.json',home+'/INSTALL.json',home+'/runner-watchdog.mjs',...sharedOpsAuthFiles.map(p=>control+'/'+p),control+'/watchdog-b',control+'/watchdog-b/guardian-rotate.vbs',home+'/STATUS.json'];
+  if(!Array.isArray(additionalPaths)||additionalPaths.length>110)return null;
+  for(const file of additionalPaths){
+   const normalized=file.replaceAll('\\','/');
+   if(!/^[a-zA-Z0-9_./:-]+$/.test(normalized)||!([control,maintenance].some(root=>normalized.startsWith(root+'/')))||normalized.split('/').some(x=>x==='..'||x==='.'))return null;
+   for(let q=normalized;q!=='E:/';q=path.win32.dirname(q).replaceAll('\\','/')){
+    if(!paths.includes(q))paths.push(q);
+   }
+  }
+  const script=String.raw`$ErrorActionPreference='Stop'
+$trusted=@('S-1-5-18','S-1-5-32-544',[Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
+$paths=@(`+paths.map(p=>"'"+p+"'").join(',')+String.raw`)
+$rows=@(foreach($p in $paths){
+ $item=Get-Item -LiteralPath $p -Force
+ if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'REPARSE'}
+ $acl=Get-Acl -LiteralPath $p
+ $raw=[Security.AccessControl.RawSecurityDescriptor]::new($acl.GetSecurityDescriptorBinaryForm(),0)
+ if($null -eq $raw.DiscretionaryAcl -or $trusted -notcontains $raw.Owner.Value){throw 'UNTRUSTED_OWNER_OR_DACL'}
+ foreach($ace in $raw.DiscretionaryAcl){
+  if($ace -isnot [Security.AccessControl.CommonAce] -or $ace.IsCallback){throw 'UNSUPPORTED_ACE'}
+  if($ace.AceQualifier -eq [Security.AccessControl.AceQualifier]::AccessAllowed -and $trusted -notcontains $ace.SecurityIdentifier.Value){
+   if(($ace.AccessMask -band 0x500D0156) -ne 0 -or ($ace.AccessMask -band [int]::MinValue) -ne 0){throw 'UNTRUSTED_WRITE_ACE'}
+  }elseif($ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessAllowed -and $ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessDenied){throw 'UNSUPPORTED_ACE'}
+ }
+ [pscustomobject]@{path=$p;sddl=$raw.GetSddlForm([Security.AccessControl.AccessControlSections]::All)}
+})
+ConvertTo-Json -InputObject $rows -Compress`;
+  const raw=run('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:262144,stdio:['ignore','pipe','ignore']});
+  const rows=JSON.parse(raw);
+  if(!Array.isArray(rows)||rows.length!==paths.length||rows.some((row,i)=>row?.path!==paths[i]||typeof row.sddl!=='string'||!row.sddl.length))return null;
+  return sha(Buffer.from(JSON.stringify(rows)));
+ }catch{return null;}
+}
+let sharedAuthGeneration=null,sharedAuthModules=null,sharedAuthPoisoned=false;
+export async function loadProtectedSharedOpsAuth(){
+ try{
+  if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)return null;
+  const entry=path.join(home,'runner-watchdog.mjs'),manifest=path.join(home,'INSTALL.json');
+  if(import.meta.url!==pathToFileURL(entry).href)return null;
+  const stable=(file,max)=>{
+   if(!directWindowsDirectoryChain(path.dirname(file),fs))throw Error('SHARED_AUTH_PATH');
+   const a=fs.lstatSync(file);
+   if(!a.isFile()||a.isSymbolicLink()||a.nlink!==1||a.size<1||a.size>max)throw Error('SHARED_AUTH_FILE');
+   const bytes=fs.readFileSync(file),z=fs.lstatSync(file);
+   if(!directWindowsDirectoryChain(path.dirname(file),fs)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||bytes.length!==a.size||['size','mtimeMs','ctimeMs','ino','dev'].some(k=>a[k]!==z[k]))throw Error('SHARED_AUTH_DRIFT');
+   return bytes;
+  };
+  const acl=readSharedOpsAuthAcl();if(!acl)return null;
+  const bytes=stable(manifest,131072),installed=JSON.parse(bytes);
+  const verified=()=>readSharedOpsAuthAcl()===acl&&stable(manifest,131072).equals(bytes)&&sha(stable(entry,4194304))===installed.sha256&&verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)&&verifySharedOpsAuthBeforeImport(installed);
+  if(!verified())return null;
+  const owner=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
+  if(owner.pid!==process.pid||typeof owner.nonce!=='string'||!owner.nonce)return null;
+  if(sharedAuthPoisoned)return null;
+  const generation=sha(bytes)+':'+owner.nonce+':'+acl;
+  if(sharedAuthGeneration!==null&&sharedAuthGeneration!==generation){sharedAuthPoisoned=true;return null;}
+  sharedAuthGeneration=generation;
+  // Import the verified bytes, not a mutable filesystem URL. Only the two
+  // fixed relative imports in the reader are rewritten to pinned data URLs.
+  if(!sharedAuthModules){
+   const sources=new Map();
+   for(const pin of installed.sharedOpsAuthManifest.files){
+    const raw=stable(path.join(control,pin.path),4194304);
+    if(sha(raw)!==pin.sha256){sharedAuthPoisoned=true;return null;}
+    sources.set(pin.path,raw.toString('utf8'));
+   }
+   // Include the existing CAS closure when a collector imports its verifier.
+   for(const pin of installed.independentCasPolicy.bundleManifest.files){
+    const raw=stable(path.join(control,pin.path),4194304);
+    if(sha(raw)!==pin.sha256)throw Error('SHARED_AUTH_CAS_DRIFT');
+    sources.set(pin.path,raw.toString('utf8'));
+   }
+   const urls=new Map(),visiting=new Set();
+   const pinnedUrl=rel=>{
+    if(urls.has(rel))return urls.get(rel);
+    if(!sources.has(rel)||visiting.has(rel))throw Error('SHARED_AUTH_IMPORT_CLOSURE');
+    visiting.add(rel);
+    const source=sources.get(rel).replace(/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"]+)\2/g,(all,prefix,quote,spec)=>{
+     if(spec.startsWith('node:'))return all;
+     if(!spec.startsWith('./')&&!spec.startsWith('../'))throw Error('SHARED_AUTH_IMPORT_UNSUPPORTED');
+     const target=path.posix.normalize(path.posix.join(path.posix.dirname(rel),spec));
+     return prefix+quote+pinnedUrl(target)+quote;
+    });
+    visiting.delete(rel);
+    const url='data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+    urls.set(rel,url);return url;
+   };
+   const reader=pinnedUrl(sharedOpsAuthFiles[3]),approval=pinnedUrl(sharedOpsAuthFiles[1]),collector=pinnedUrl(sharedOpsAuthFiles[4]),official=pinnedUrl(sharedOpsAuthFiles[5]);
+   for(const rel of sharedOpsAuthFiles)pinnedUrl(rel);
+   if(!verified())throw Error('SHARED_AUTH_GENERATION_DRIFT');
+   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs'))]).then(([reader,approval,collector,official,provider,origin,delivery])=>Object.freeze({createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createInstallationPublicationPolicy:provider.createInstallationPublicationPolicy,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader,loadVerifiedControllerNormalizer:delivery.loadVerifiedControllerNormalizer}));
+
+  }
+  const module=await sharedAuthModules;
+  if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function'||typeof module.createInstallApprovalContract!=='function'){sharedAuthPoisoned=true;return null;}
+  const current=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
+  if(current.pid!==owner.pid||current.nonce!==owner.nonce){sharedAuthPoisoned=true;return null;}
+  return module;
+ }catch{sharedAuthPoisoned=true;return null;}
+}
+// Fixed-path Controller readback. ACL and source provenance must both be
+// established by the existing protected owner; local self-reported hashes alone
+// are not an authentication authority.
+// GitHub source bytes are independently verified; installation approval remains
+// bound to the authenticated Maintenance result and its protected ledger.
+export function verifyControllerGitHubSource(sourceSha,files,{run=execFileSync}={}){
+ try{
+  if(!/^[a-f0-9]{40}$/.test(sourceSha)||!files||Object.keys(files).length<5)return false;
+  const api=route=>JSON.parse(run(gh,['api','--method','GET','repos/'+repo+route],{encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:8388608}));
+  const identity=api('');if(identity.id!==1442936296||identity.owner?.id!==327938088||identity.full_name!==repo||identity.default_branch!=='main')return false;
+  const main=api('/git/ref/heads/main').object?.sha;
+  if(!/^[a-f0-9]{40}$/.test(main??''))return false;
+  if(main!==sourceSha){const c=api('/compare/'+sourceSha+'...'+main);if(c.status!=='ahead'||c.merge_base_commit?.sha!==sourceSha)return false;}
+  for(const [rel,expected] of Object.entries(files)){
+   if(!/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(rel)||!/^[a-f0-9]{64}$/.test(expected))return false;
+   const x=api('/contents/'+rel+'?ref='+sourceSha);
+   if(x.type!=='file'||x.path!==rel||x.encoding!=='base64'||typeof x.content!=='string'||!Number.isSafeInteger(x.size)||x.size<1||x.size>4194304)return false;
+   const raw=Buffer.from(x.content,'base64');
+   if(raw.length!==x.size||sha(raw)!==expected||createHash('sha1').update('blob '+raw.length).update(Buffer.from([0])).update(raw).digest('hex')!==x.sha)return false;
+  }
+  return api('/git/ref/heads/main').object?.sha===main;
+ }catch{return false;}
+}
+const maintenanceRuntimeFiles=Object.freeze(['tools/maintenance-contract.mjs','tools/maintenance-apply.mjs','tools/maintenance-agent.mjs','tools/maintenance-lock.mjs','tools/update.mjs','tools/maintenance-ancestry.vbs','tools/source-bundle-register.mjs']);
+export function verifyMaintenanceHandoffSource(installed,record,{run=execFileSync}={}){
+ try{
+  const target=installed?.sourceSha,prior=record?.installedShaBefore;
+  if(!/^[a-f0-9]{40}$/.test(target??'')||!/^[a-f0-9]{40}$/.test(prior??'')||target===prior||record.schema!=='ZGMINI_MAINTENANCE_HANDOFF_RESULT_V1'||record.targetSha!==target||record.status!=='PASS'||record.code!=='STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED')return false;
+  const api=route=>JSON.parse(run(gh,['api','--method','GET','repos/'+repo+route],{encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:8388608}));
+  const identity=api('');if(identity.id!==1442936296||identity.owner?.id!==327938088||identity.full_name!==repo||identity.default_branch!=='main')return false;
+  const main=api('/git/ref/heads/main').object?.sha;
+  if(!/^[a-f0-9]{40}$/.test(main??''))return false;
+  if(main!==target){const c=api('/compare/'+target+'...'+main);if(c.status!=='ahead'||c.merge_base_commit?.sha!==target)return false;}
+  const read=(rel,ref)=>{
+   const x=api('/contents/'+rel+'?ref='+ref);
+   if(x.type!=='file'||x.path!==rel||x.encoding!=='base64'||typeof x.content!=='string'||!Number.isSafeInteger(x.size)||x.size<1||x.size>4194304)throw Error('MAINTENANCE_SOURCE');
+   const raw=Buffer.from(x.content,'base64');
+   if(raw.length!==x.size||createHash('sha1').update('blob '+raw.length).update(Buffer.from([0])).update(raw).digest('hex')!==x.sha)throw Error('MAINTENANCE_BLOB');
+   return raw;
+  };
+  const rel='approvals/maintenance-handoffs/'+target+'.json',raw=read(rel,main),a=JSON.parse(raw);
+  if(a.targetSha!==target||a.installedSha!==prior||!['STOPPED_RECEIVER_IN_PLACE_ONLY','COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE'].includes(a.scope)||!((a.schema==='ZGMINI_MAINTENANCE_HANDOFF_V1'&&a.transition===undefined)||(a.schema==='ZGMINI_MAINTENANCE_HANDOFF_V2'&&a.transition==='SEVEN_TO_SEVEN')))return false;
+  const paths=[...maintenanceRuntimeFiles,'tools/bootstrap-maintenance.mjs','tools/handoff-maintenance.mjs'];
+  if(Object.keys(a.files??{}).length!==paths.length||Object.keys(installed.files??{}).length!==maintenanceRuntimeFiles.length)return false;
+  for(const p of paths){if(!/^[a-f0-9]{64}$/.test(a.files[p]??'')||sha(read(p,target))!==a.files[p]||(maintenanceRuntimeFiles.includes(p)&&installed.files[p]!==a.files[p]))return false;}
+  return read(rel,main).equals(raw)&&api('/git/ref/heads/main').object?.sha===main;
+ }catch{return false;}
+}
+export function createControllerProtectedReadback({verifyProtectedPaths,verifyApprovedControllerSource}={}){
+ if(typeof verifyProtectedPaths!=='function'||typeof verifyApprovedControllerSource!=='function')throw Error('CONTROLLER_PROVENANCE_REQUIRED');
+ const fixed=(file)=>{
+  if(!directWindowsDirectoryChain(path.dirname(file),fs))throw Error('CONTROLLER_PATH');
+  const a=fs.lstatSync(file);
+  if(!a.isFile()||a.isSymbolicLink()||a.nlink!==1||a.size<1||a.size>4194304)throw Error('CONTROLLER_FILE');
+  const raw=fs.readFileSync(file),z=fs.lstatSync(file);
+  if(!directWindowsDirectoryChain(path.dirname(file),fs)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||raw.length!==a.size||['dev','ino','size','mtimeMs','ctimeMs'].some(k=>a[k]!==z[k]))throw Error('CONTROLLER_DRIFT');
+  return raw;
+ };
+ const guard=async(paths,fn)=>{
+  if(!await loadProtectedSharedOpsAuth())return null;
+  const acl=await verifyProtectedPaths(paths);
+  if(!/^[a-f0-9]{64}$/.test(acl??''))return null;
+  const value=await fn();
+  return await verifyProtectedPaths(paths)===acl&&await loadProtectedSharedOpsAuth()?value:null;
+ };
+ return Object.freeze({
+  async readProtectedGeneration(candidate){
+   try{
+    const id=candidate?.requestId;
+    if(typeof id!=='string'||!/^[a-z0-9][a-z0-9-]{7,79}$/.test(id))return null;
+    const manifest=path.join(maintenance,'MAINTENANCE_INSTALL.json'),ledger=path.join(maintenance,'requests',sha(Buffer.from(id))+'.json');
+    const initial=fixed(manifest),m=JSON.parse(initial);
+    if(m.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||!/^[a-f0-9]{40}$/.test(m.sourceSha??''))return null;
+    const record=path.join(maintenance,'handoff-'+m.sourceSha+'.json');
+    const paths=[manifest,ledger,record,...maintenanceRuntimeFiles.map(p=>path.join(maintenance,p))];
+    return await guard(paths,async()=>{
+     const acl=await verifyProtectedPaths(paths),bytes=paths.map(fixed);
+     if(!/^[a-f0-9]{64}$/.test(acl??'')||!bytes[0].equals(initial)||sha(bytes[1])!==candidate.requestLedgerSha256)return null;
+     const files=Object.fromEntries(maintenanceRuntimeFiles.map((p,i)=>[p,bytes[i+3]]));
+     if(!maintenanceRuntimeFiles.every(p=>sha(files[p])===m.files?.[p])||!verifyMaintenanceHandoffSource(m,JSON.parse(bytes[2])))return null;
+     if(!paths.every((p,i)=>fixed(p).equals(bytes[i]))||await verifyProtectedPaths(paths)!==acl)return null;
+     return {authenticated:true,approvalVerified:true,aclSha256:acl,manifestBytes:bytes[0],ledgerBytes:bytes[1],files};
+    });
+   }catch{return null;}
+  },
+  async readControllerReceipt(candidate){
+   try{
+    if(!Number.isSafeInteger(candidate?.issueNumber)||candidate.issueNumber<1)return null;
+    const file=path.join(home,'independent-cas-receipts','independent-job-'+candidate.issueNumber+'.json');
+    const installed=JSON.parse(fixed(path.join(home,'INSTALL.json')));
+    const expected=installed.independentCasPolicy?.receiptPathAclSha256;
+    if(!/^[a-f0-9]{64}$/.test(expected??''))return null;
+    if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return null;
+    const runtime=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+    if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)||runtime.readTrustedReceiptAclDigest()!==expected)return null;
+    const raw=fixed(file),v=JSON.parse(raw);
+    if(raw.length>16384||v.schema!=='ZGMINI_INDEPENDENT_JOB_RECEIPT_V1'||v.grade!=='B'||v.status!=='SUCCEEDED'||v.issueNumber!==candidate.issueNumber||v.maintenanceRequestId!==candidate.requestId||v.bodyDigest!==candidate.bodyDigest||v.resumeAllowed===true)return null;
+    if(!fixed(file).equals(raw)||runtime.readTrustedReceiptAclDigest()!==expected||!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return null;
+    return {receiptSha256:sha(raw),bytes:raw};
+   }catch{return null;}
+  },
+  async selectControllerRequestCandidate(){
+   try{
+    const dir=path.join(maintenance,'ledger'),requestDir=path.join(maintenance,'requests'),hostFile=path.join(control,'host.json');
+    return await guard([dir,requestDir,hostFile],async()=>{
+     const initial=fixed(hostFile),host=JSON.parse(initial),names=fs.readdirSync(dir).sort();
+     if(names.length>10000||!/^([a-f0-9]{40})$/.test(host.controllerSourceSha??''))return null;
+     const matches=[];
+     for(const name of names){
+      if(!/^(?:pc-update-)?[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.json$/.test(name))continue;
+      const file=path.join(dir,name),id=name.slice(0,-5);
+      const candidate=await guard([file],()=>{const raw=fixed(file),v=JSON.parse(raw);return v.requestId===id&&v.schema==='ZGMINI_PC_UPDATE_RESULT_V1'&&v.status==='PASS'&&v.phase==='PASS'&&v.actualInstalledSha===host.controllerSourceSha&&v.targetSha===host.controllerSourceSha&&v.postcheck?.status==='PASS'&&v.postcheck.actualExecutionSha===host.controllerSourceSha?{id,hash:sha(raw)}:null;});
+      if(candidate)matches.push(candidate);
+     }
+     if(matches.length!==1)return null;
+     const {id,hash}=matches[0],file=path.join(requestDir,sha(Buffer.from(id))+'.json');
+     const q=await guard([file],()=>{const raw=fixed(file),v=JSON.parse(raw);if(v.requestId!==id||!Number.isSafeInteger(v.issueNumber)||v.issueNumber<1||v.reportUploadStatus!=='VERIFIED'||!/^[a-f0-9]{64}$/.test(v.bodyDigest??'')||typeof v.fingerprint!=='string')return null;return {requestId:id,issueNumber:v.issueNumber,bodyDigest:v.bodyDigest,requestLedgerSha256:sha(raw),installationLedgerSha256:hash,installedSha:host.controllerSourceSha};});
+     if(!q||!fixed(hostFile).equals(initial)||JSON.stringify(fs.readdirSync(dir).sort())!==JSON.stringify(names))return null;
+     return q;
+    });
+   }catch{return null;}
+  },
+  async readAuthenticatedMaintenanceLedger(id){
+   try{
+    if(!/^(?:pc-update-)?[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id))return null;
+    const file=path.join(maintenance,'ledger',id+'.json');
+    return await guard([file],()=>{const raw=fixed(file),v=JSON.parse(raw);return v.requestId===id&&fixed(file).equals(raw)?{...v,evidenceSha256:sha(raw)}:null;});
+   }catch{return null;}
+  },
+  async readAuthenticatedControllerHost(){
+   try{
+    const files=['host.json','SUPERVISOR_STATUS.json','leases/supervisor/owner.json'].map(p=>path.join(control,p));
+    const initial=fixed(files[0]),h=JSON.parse(initial),entries=Object.entries(h.controllerFiles??{});
+    if(!/^[a-f0-9]{40}$/.test(h.controllerSourceSha??'')||entries.length<5||entries.length>100||entries.some(([p,v])=>!/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(p)||!/^[a-f0-9]{64}$/.test(v)))return null;
+    const paths=[...files,...entries.map(([p])=>path.join(control,p))];
+    return await guard(paths,async()=>{
+     const raw=files.map(fixed),status=JSON.parse(raw[1]),owner=JSON.parse(raw[2]);
+     if(!raw[0].equals(initial)||!owner.nonce||owner.pid!==status.pid||alive(owner.pid)!==true||status.sourceSha!==h.controllerSourceSha||status.mode!=='LISTENING'||status.children?.length!==6||new Set(status.children.map(c=>c.pid)).size!==6||!Array.from({length:6},(_,i)=>i+1).every(seat=>status.children.filter(c=>c.seat===seat&&c.alive===true&&alive(c.pid)===true).length===1))return null;
+     if(!entries.every(([p,v])=>sha(fixed(path.join(control,p)))===v)||await verifyApprovedControllerSource(h.controllerSourceSha,Object.fromEntries(entries))!==true)return null;
+     const age=Date.now()-Date.parse(status.at);if(!Number.isFinite(age)||age<0||age>=45000||!files.every((p,i)=>fixed(p).equals(raw[i]))||!entries.every(([p,v])=>sha(fixed(path.join(control,p)))===v))return null;
+     return {repository:repo,actualControllerSha:h.controllerSourceSha,supervisorIdentityVerified:true,supervisorFresh:true,supervisorChildrenVerified:true,controllerFilesVerified:true,observedAt:new Date().toISOString(),evidenceSha256:sha(Buffer.concat(raw))};
+    });
+   }catch{return null;}
+  }
+ });
+}
+// Owner-local entry; no polling or publication is enabled by this factory.
+export async function createProtectedWatchdogInstallationCollector(options={}){
+ const auth=await loadProtectedSharedOpsAuth();
+ if(!auth)throw Error('PROTECTED_SHARED_AUTH_UNVERIFIED');
+ const {token,repositories,fetchImpl,authorities={},ledgerAuthority,publicRepositories,now,maxAgeMs}=options;
+ if(ledgerAuthority)for(const key of ['readLedger','authenticateLedger','verifyCurrentInstallation'])if(typeof ledgerAuthority[key]!=='function')throw Error('OPERATING_LEDGER_AUTHORITY_REQUIRED');
+ const receipts=createProtectedWriterBundleReceiptAuthority(),current=createProtectedCurrentWriterBundleAuthority();
+ // A missing external authority never becomes an authenticated projection.
+ const writerCandidate=async()=>{
+  const installed=read(path.join(home,'INSTALL.json'));
+  if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return null;
+  const runtime=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+  const q=runtime.readWriterBundleLedgerCandidate({installed});
+  if(!q)return null;
+  const proof=await receipts.readAuthenticatedWriterBundleReceipt({issueNumber:q.issueNumber,requestId:q.requestId,expectedReceiptSha256:q.receiptSha256,expectedRequestBodySha256:q.requestBodySha256});
+  return proof?.status==='EXISTING'&&proof.receiptSha256===q.receiptSha256?q:null;
+ };
+ const readWriterLedger=async()=>{
+  const q=await writerCandidate();if(!q)return null;
+  return {component:'WriterA',complete:true,observedAt:new Date().toISOString(),evidenceSha256:sha(Buffer.from(JSON.stringify(q))),entries:[{current:true,scope:'WATCHDOG_CAS_BUNDLE',recordSha256:q.receiptSha256,request:q}]};
+ };
+ const authenticateWriterLedger=async raw=>{
+  if(!raw||raw.component!=='WriterA'||raw.entries?.length!==1)return null;
+  const q=await writerCandidate();
+  if(!q||JSON.stringify(q)!==JSON.stringify(raw.entries[0].request)||raw.evidenceSha256!==sha(Buffer.from(JSON.stringify(q))))return null;
+  return {component:'WriterA',complete:true,observedAt:new Date().toISOString(),evidenceSha256:raw.evidenceSha256,entries:[{current:true,scope:'WATCHDOG_CAS_BUNDLE',recordSha256:q.receiptSha256,request:q}]};
+ };
+ const guard=async fn=>{if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');const result=await fn();if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');return result;};
+ const controllerReadback=createControllerProtectedReadback({verifyProtectedPaths:paths=>readSharedOpsAuthAcl({additionalPaths:paths}),verifyApprovedControllerSource:verifyControllerGitHubSource});
+ const policy=auth.createInstallationPublicationPolicy({publicRepositories:publicRepositories?.filter(name=>repositories?.some(p=>p.name===name&&p.private===false&&p.id===REPO_ID))});
+ const authorizePublication=e=>guard(async()=>policy(e));
+ const controllerVerifier=auth.createControllerInstallationVerifier({...controllerReadback,authorizePublication});
+ const delivery=auth.createMaintenanceDeliveryReader({readProtectedGeneration:q=>guard(()=>controllerReadback.readProtectedGeneration(q)),loadVerifiedNormalizer:auth.loadVerifiedControllerNormalizer});
+ const origin=auth.createMaintenanceOriginReader({token,repositories,fetchImpl,readAuthenticatedDelivery:delivery});
+ const verifyControllerMaintenanceOrigin=async binding=>{
+  const candidate=await controllerReadback.selectControllerRequestCandidate();
+  if(!candidate||candidate.issueNumber!==binding.issueNumber||candidate.requestId!==binding.requestId)return false;
+  const receipt=await controllerReadback.readControllerReceipt(candidate);
+  if(!receipt||receipt.receiptSha256!==binding.receiptSha256)return false;
+  const result=await origin.read(candidate);
+  return !!result&&result.repository===binding.repository&&result.revision===binding.revision&&result.resultSha256===binding.resultSha256&&result.continuation===binding.continuation&&result.ledgerSha256===candidate.requestLedgerSha256&&JSON.stringify(await controllerReadback.selectControllerRequestCandidate())===JSON.stringify(candidate);
+ };
+ const controllerLedger=async()=>{
+  const candidate=await controllerReadback.selectControllerRequestCandidate();
+  if(!candidate)return null;
+  const receipt=await controllerReadback.readControllerReceipt(candidate);
+  if(!receipt)return null;
+  const result=await origin.read(candidate);
+  if(!result||result.ledgerSha256!==candidate.requestLedgerSha256)return null;
+  const again=await controllerReadback.selectControllerRequestCandidate();
+  const receiptAgain=await controllerReadback.readControllerReceipt(candidate);
+  if(JSON.stringify(again)!==JSON.stringify(candidate)||receiptAgain?.receiptSha256!==receipt.receiptSha256)return null;
+  const request={route:'INDEPENDENT_B',issueNumber:candidate.issueNumber,receiptSha256:receipt.receiptSha256,revision:result.revision,resultSha256:result.resultSha256,continuation:result.continuation};
+  const evidenceSha256=sha(Buffer.from(JSON.stringify({candidate,request})));
+  return {component:'Controller',complete:true,observedAt:new Date().toISOString(),evidenceSha256,entries:[{current:true,scope:'CONTROLLER_INSTALLATION',recordSha256:candidate.requestLedgerSha256,request}]};
+ };
+ const authenticateControllerLedger=async raw=>{
+  const current=await controllerLedger();
+  if(!current||!raw||raw.component!=='Controller'||raw.complete!==true||raw.evidenceSha256!==current.evidenceSha256||JSON.stringify(raw.entries)!==JSON.stringify(current.entries))return null;
+  return current;
+ };
+ const controllerReceipt=async binding=>{
+  const candidate=await controllerReadback.selectControllerRequestCandidate();
+  if(!candidate||binding.repository!==repo||binding.issueNumber!==candidate.issueNumber)return null;
+  const receipt=await controllerReadback.readControllerReceipt(candidate);
+  if(!receipt||JSON.stringify(await controllerReadback.selectControllerRequestCandidate())!==JSON.stringify(candidate))return null;
+  return {candidate,receipt};
+ };
+ const controllerEvidence=async binding=>{
+  if(!await verifyControllerMaintenanceOrigin(binding))return null;
+  const candidate=await controllerReadback.selectControllerRequestCandidate();
+  if(!candidate||candidate.requestId!==binding.requestId||candidate.issueNumber!==binding.issueNumber)return null;
+  const ledger=await controllerReadback.readAuthenticatedMaintenanceLedger(candidate.requestId);
+  if(ledger?.schema!=='ZGMINI_PC_UPDATE_RESULT_V1'||ledger.evidenceSha256!==candidate.installationLedgerSha256||ledger.status!=='PASS'||ledger.phase!=='PASS'||ledger.code!=='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'||ledger.targetSha!==candidate.installedSha||ledger.actualInstalledSha!==candidate.installedSha||ledger.postcheck?.status!=='PASS'||ledger.postcheck.actualExecutionSha!==candidate.installedSha)return null;
+  const host=await controllerReadback.readAuthenticatedControllerHost();
+  if(host?.actualControllerSha!==candidate.installedSha||host.supervisorIdentityVerified!==true||host.supervisorFresh!==true||host.supervisorChildrenVerified!==true||host.controllerFilesVerified!==true)return null;
+  if(!await verifyControllerMaintenanceOrigin(binding)||JSON.stringify(await controllerReadback.selectControllerRequestCandidate())!==JSON.stringify(candidate))return null;
+  const last=await controllerReadback.readAuthenticatedMaintenanceLedger(candidate.requestId);
+  if(JSON.stringify(last)!==JSON.stringify(ledger))return null;
+  return {authenticated:true,requestId:candidate.requestId,resultSha256:binding.resultSha256,evidenceSha256:ledger.evidenceSha256};
+ };
+ const denyOrigin=async()=>false;
+ const missingReceipt=async()=>null;
+ const legacyAuthorities={verifyRetainedOrigin:denyOrigin,verifyEvidenceOrigin:denyOrigin,readProtectedReceipt:missingReceipt,verifyReceiptOrigin:denyOrigin,verifyMaintenanceOrigin:denyOrigin,verifyMaintenanceEvidenceCompleteness:missingReceipt,readPostcheck:missingReceipt,...authorities};
+ const controllerOfficialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...legacyAuthorities,
+  readProtectedReceipt:binding=>guard(async()=>{const x=await controllerReceipt(binding);return x&&binding.filename==='independent-job-'+binding.issueNumber+'.json'?x.receipt.bytes:null;}),
+  verifyReceiptOrigin:binding=>guard(async()=>{const x=await controllerReceipt(binding);return !!x&&binding.grade==='B'&&binding.bodyDigest===x.candidate.bodyDigest&&binding.expectedSha256===x.receipt.receiptSha256;}),
+  verifyMaintenanceOrigin:binding=>guard(()=>verifyControllerMaintenanceOrigin(binding)),
+  verifyMaintenanceEvidenceCompleteness:(binding,result)=>guard(async()=>{const x=await controllerEvidence(binding);return x&&result?.requestId===x.requestId&&result.status==='SUCCEEDED'?{...x,status:'COMPLETE'}:null;}),
+  readPostcheck:binding=>guard(async()=>{const x=await controllerEvidence(binding);return x?{...x,status:'PASS'}:null;}),
+  readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
+ const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...legacyAuthorities,readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
+ return auth.createLedgerBackedInstallationCollector({officialReader,controllerOfficialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():c==='Controller'?controllerLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):c==='Controller'?authenticateControllerLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs,authorizePublication});
+}
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+// Current installation bytes are not proof of a live process or an approved
+// Git source. The protected owner must supply independent provenance.
+export function createProtectedCurrentWriterBundleAuthority(){
+ const receipts=createProtectedWriterBundleReceiptAuthority();
+ return Object.freeze({async readAuthenticatedCurrentBundle(raw){
+  try{
+   const q=raw?.request;
+   if(q?.route!=='INDEPENDENT_CAS_WRITER_A'||q.operation!=='writer-bundle-refresh-preimage-readonly')return null;
+   const receiptInput={issueNumber:q.issueNumber,requestId:q.requestId,expectedReceiptSha256:q.receiptSha256,expectedRequestBodySha256:q.requestBodySha256};
+   const first=await receipts.readAuthenticatedWriterBundleReceipt(receiptInput);
+   if(first?.status!=='EXISTING'||first.receiptSha256!==q.receiptSha256)return null;
+   const authModule=await loadProtectedSharedOpsAuth();
+   if(!authModule)return null;
+   const installed=read(path.join(home,'INSTALL.json'));
+   if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)||!verifySharedOpsAuthBeforeImport(installed))return null;
+   const runtime=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+   const writer=await import(pathToFileURL(path.join(control,'tools/independent-cas-writer-observation.mjs')).href);
+   const policy=installed.independentCasPolicy;
+   const observe=()=>writer.observeIndependentWriterBundleRefresh({policy,readAcl:()=>{runtime.trustedReceiptDirectory(policy);return runtime.readTrustedReceiptAclDigest();}});
+   const a=observe();
+   if(a.status!=='PASS'||!writer.validWriterBundleRefreshObservation(a.observation)||JSON.stringify(a.observation)!==JSON.stringify(first.receipt.observation))return null;
+   const binding=Object.freeze({repository:repo,sourceSha:a.observation.approvedTargetSourceSha,installManifestSha256:a.observation.installManifestSha256,bundleManifestSha256:a.observation.bundleManifestSha256,watchdogSourceSha256:a.observation.watchdogSourceSha256});
+   const approvalModule=authModule;
+   if(await loadProtectedSharedOpsAuth()!==authModule)return null;
+   const {validateInstallApproval}=approvalModule.createInstallApprovalContract({need:(ok,code)=>{if(!ok)throw Error(code);},independentControllerEnabled:runtime.independentControllerEnabled,independentCasFiles:independentCasBundleFiles,validIndependentRuntimeManifestPins:runtime.validIndependentRuntimeManifestPins});
+   const {verifyApprovedSource,verifyCurrentHost}=authModule.createProtectedApprovedSourceVerifier({validateInstallApproval,independentCasFiles:independentCasBundleFiles,readProtectedAcl:()=>readSharedOpsAuthAcl()});
+   if(await verifyApprovedSource(binding)!==true||await verifyCurrentHost(binding)!==true)return null;
+   if(await loadProtectedSharedOpsAuth()!==authModule)return null;
+   const last=await receipts.readAuthenticatedWriterBundleReceipt(receiptInput),z=observe();
+   if(last?.status!=='EXISTING'||last.receiptSha256!==first.receiptSha256||z.status!=='PASS'||JSON.stringify(z.observation)!==JSON.stringify(a.observation))return null;
+   const evidence={repository:repo,issueNumber:q.issueNumber,requestId:q.requestId,requestBodySha256:q.requestBodySha256,receiptSha256:q.receiptSha256,observation:z.observation,observedAt:new Date().toISOString(),sourceBindingVerified:true,currentHostVerified:true,protectedOriginVerified:true,operationalWrites:0};
+   return {...evidence,evidenceSha256:sha(Buffer.from(JSON.stringify(evidence)))};
+  }catch{return null;}
+ }});
+}
+
+// Owner-local receipt authority. No polling, claim, publication or install.
+// Only the installed Watchdog module may construct this production port.
+export function createProtectedWriterBundleReceiptAuthority(){
+ const denied=()=>({status:'BLOCKED',code:'WRITER_RECEIPT_RUNTIME_UNVERIFIED',executionAuthorized:false});
+ const stable=(file,max)=>{
+  if(!directWindowsDirectoryChain(home,fs))throw Error('WATCHDOG_PATH_UNVERIFIED');
+  const a=fs.lstatSync(file);
+  if(!a.isFile()||a.isSymbolicLink()||a.nlink!==1||a.size<1||a.size>max)throw Error('WATCHDOG_FILE_UNVERIFIED');
+  const bytes=fs.readFileSync(file),z=fs.lstatSync(file);
+  if(!directWindowsDirectoryChain(home,fs)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||bytes.length!==a.size||['size','mtimeMs','ctimeMs','ino','dev'].some(k=>a[k]!==z[k]))throw Error('WATCHDOG_FILE_CHANGED');
+  return bytes;
+ };
+ return Object.freeze({async readAuthenticatedWriterBundleReceipt(q){
+  try{
+   if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)return denied();
+   const entry=path.join(home,'runner-watchdog.mjs');
+   if(import.meta.url!==pathToFileURL(entry).href)return denied();
+   const manifest=path.join(home,'INSTALL.json'),bytes=stable(manifest,131072),installed=JSON.parse(bytes.toString('utf8'));
+   if(sha(stable(entry,4194304))!==installed.sha256||!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return denied();
+   const runtime=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+   if(typeof runtime.readAuthenticatedWriterBundleReceiptReadonly!=='function')return denied();
+   const result=runtime.readAuthenticatedWriterBundleReceiptReadonly({installed,issueNumber:q?.issueNumber,requestId:q?.requestId,expectedReceiptSha256:q?.expectedReceiptSha256,expectedRequestBodySha256:q?.expectedRequestBodySha256});
+   if(!stable(manifest,131072).equals(bytes)||sha(stable(entry,4194304))!==installed.sha256||!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return denied();
+   return result;
+  }catch{return denied();}
+ }});
+}
+
 const write=(p,x)=>{const tmp=p+'.'+randomUUID()+'.tmp';fs.writeFileSync(tmp,JSON.stringify(x,null,2)+'\n',{flag:'wx'});fs.renameSync(tmp,p);};
 // Deterministic single choice: an unresolved promotion blocks BOTH candidates.
 // The second candidate is a passive fallback, never an additional elector.
