@@ -100,7 +100,7 @@ const reader=createRepositoryReader({token,repositories:[{name:repo,private:fals
  if(options.method!=='GET')throw Error('READ_ONLY');
  if(!cache.has(url)){
   if(mode==='optimized')throw Error('REPLAY_MISS');
-  const res=await fetch(url,options);
+  const res=await fetch(url.endsWith('/'+repo+'/')?url.slice(0,-1):url,options);
   cache.set(url,{body:await res.text(),status:res.status,headers:[...res.headers]});
  }
  const x=cache.get(url);return new Response(x.body,{status:x.status,headers:x.headers});
