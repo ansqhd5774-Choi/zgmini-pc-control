@@ -1566,3 +1566,47 @@ test('#6705 legacy and new completion receipts with conflicting activation PID r
  fs.writeFileSync(f.file,JSON.stringify({...f.resume,newPid:103}));
  assert.throws(()=>readRecoveryCompletion(f.file,f.original),/COMPLETION_DRIFT/);
 });
+
+
+import {spawnSync as ready2Spawn} from 'node:child_process';
+import {readReady2RecoveryReceipt as ready2Read,processWatchdogLateRecoveryIssue as ready2Process} from '../tools/independent-recovery-lane.mjs';
+function ready2CrashFixture(t){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ready2-crash-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const r={requestId:'11111111-2222-4333-8444-555555555555',sourceSha:'a'.repeat(40),manifestSha256:'b'.repeat(64)};
+ const at='2026-12-19T00:00:00Z',original={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:r.requestId,sourceSha:r.sourceSha,status:'STATE_UNKNOWN',stage:'READY2_AND_POSTCHECK_VERIFIED',code:'INSTALL_POSTRELEASE_HEALTH_UNVERIFIED',at};
+ const owner={schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_V1',requestId:r.requestId,targetSourceSha:r.sourceSha,approvalSha256:r.manifestSha256,nonce:r.requestId};
+ const backup=path.join(root,'backups','independent-cas-'+r.requestId),active=path.join(root,'recovery-lane-install','active'),journal=path.join(root,'independent-cas-install-'+r.requestId+'.json');
+ fs.mkdirSync(backup,{recursive:true});fs.mkdirSync(active,{recursive:true});
+ const raw=Buffer.from(JSON.stringify(owner)),jr=Buffer.from(JSON.stringify(original)),cp=Buffer.from(JSON.stringify({at}));
+ fs.writeFileSync(path.join(active,'owner.json'),raw);fs.writeFileSync(journal,jr);fs.writeFileSync(path.join(backup,'POSTCHECK.json'),cp);
+ const proof={schema:'ZGMINI_READY2_RECOVERY_PROOF_V1',requestId:r.requestId,sourceSha:r.sourceSha,approvalSha256:r.manifestSha256,ownerSha256:hash(raw),ownerNonce:owner.nonce,journalSha256:hash(jr),checkpointSha256:hash(cp),mode:'POSTRELEASE_READBACK',at};
+ const run=phase=>{
+  const url=new URL('../tools/independent-cas-install.mjs',import.meta.url).href;
+  const code='import {publishReady2RecoveryProof as publish,archiveWatchdogCasTransition as archive} from '+JSON.stringify(url)+';const [root,backup,proof,raw,phase]=JSON.parse(process.argv[1]);if(phase==="before")process.kill(process.pid,"SIGKILL");publish(backup,proof);if(phase==="proof")process.kill(process.pid,"SIGKILL");archive(root,Buffer.from(raw,"base64"));if(phase==="archive")process.kill(process.pid,"SIGKILL");';
+  const result=ready2Spawn(process.execPath,['--input-type=module','-e',code,JSON.stringify([root,backup,proof,raw.toString('base64'),phase])],{encoding:'utf8',timeout:30000});
+  assert.ifError(result.error);if(phase==='finish')assert.equal(result.status,0,result.stderr);else assert.equal(result.signal,'SIGKILL',result.stderr);
+  assert.deepEqual(fs.readFileSync(journal),jr);
+ };
+ return {root,r,original,active,backup,run,read:()=>ready2Read(r,root,original)};
+}
+for(const phase of ['before','proof','archive'])test('#7144 process interruption '+phase,t=>{
+ const f=ready2CrashFixture(t);f.run(phase);
+ assert.equal(fs.existsSync(f.active),phase!=='archive');
+ assert.equal(fs.existsSync(path.join(f.backup,'READY2-RECOVERY','proof.json')),phase!=='before');
+ if(phase!=='archive'){assert.equal(f.read(),null);f.run('finish');}
+ assert.equal(f.read().status,'PASS');assert.equal(fs.existsSync(f.active),false);
+ f.run('finish');assert.equal(f.read().status,'PASS');
+});
+test('#7144 delivery failure reuses archived receipt without execution',async t=>{
+ const f=ready2CrashFixture(t);f.run('archive');
+ const issue={number:7144,state:'open',title:'pc-watchdog-current-refresh',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-maintenance'},{name:'pc-independent'}],body:JSON.stringify({...f.r,schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',runnerName:'zgmini-pc-04'})};
+ let posts=0;const ports={observe:()=>({receipt:f.read()}),publish:()=>{if(++posts===1)throw Error('delivery failed');},execute:()=>assert.fail('unexpected execution'),stage:()=>assert.fail('unexpected staging')};
+ await assert.rejects(ready2Process(issue,ports),/delivery failed/);
+ assert.equal((await ready2Process(issue,ports)).reused,true);assert.equal(posts,2);
+});
+test('#7144 archived receipt and replay preserve successor owner',t=>{
+ const f=ready2CrashFixture(t);f.run('archive');fs.mkdirSync(f.active);
+ const successor=Buffer.from('successor owner bytes');fs.writeFileSync(path.join(f.active,'owner.json'),successor);
+ assert.equal(f.read().status,'PASS');f.run('finish');
+ assert.deepEqual(fs.readFileSync(path.join(f.active,'owner.json')),successor);
+});
