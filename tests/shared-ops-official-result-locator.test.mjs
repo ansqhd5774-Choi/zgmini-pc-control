@@ -1,7 +1,8 @@
+import {renderBoundedReport} from '../controller/report-upload-verified.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createOfficialResultLocator} from '../tools/shared-ops-official-result-locator.mjs';
+import {createOfficialResultLocator,createOfficialCoreResultLocator} from '../tools/shared-ops-official-result-locator.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner=327938088,sha='a'.repeat(40),h='b'.repeat(64),id='pc-update-7033d019-110e-46ad-8ce1-8bee425ca4c3',at='2026-12-19T00:00:00.000Z',now='2026-12-19T00:01:00.000Z';
 const path='results/maintenance-'+id+'.json',postpath='results/123-1-seat-1.json';
 function fixture({pending=false,duplicate=false,reused=false,badBlob=false,truncated=false,old=false,deferred=false,uploadFault=null,blocked=false,historicalBlocked=false,unresolvedAt=false,blobReadFailure=false,postAuthor=41898282,expectPruned=false,issueUpdatedAt=now}={}){
@@ -37,3 +38,59 @@ test('postcheck accepts official Actions author only',async()=>{assert.equal((aw
 
 test('strictly older issue upper bound prunes historical detail request',async()=>{const r=await fixture({unresolvedAt:'2026-12-18T23:59:00Z',expectPruned:true});assert.equal(r.requestId,id);assert.equal(r.postcheckLatestVerified,true);});
 test('receipt later than issue update upper bound fails closed',async()=>{assert.equal(await fixture({issueUpdatedAt:'2026-12-18T23:59:00Z'}),null);});
+
+
+const coreRepo='ansqhd5774-Choi/zgmini';
+function coreFixture({fault='',two=false}={}){
+ const digest=(algorithm,value)=>createHash(algorithm).update(value).digest('hex');
+ const make=(n,finishedAt)=>{
+  const requestId='pc-core-status-'+n,jobId='run-90'+n+'-1-seat-1',user={id:owner};
+  const issue={id:n,number:n,title:'pc-independent-job',user,state:'closed',created_at:'2026-12-18T23:50:00Z',updated_at:now,body:JSON.stringify({schema:'ZGMINI_PC_JOB_V1',operation:'core-status',requestId,sourceRepository:coreRepo,sourceBranch:'main',sourceSha:sha})};
+  const nativeCore={status:'PASS',mode:'NATIVE',code:'NATIVE_CORE_OBSERVED',operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,selected:{status:'VERIFIED',sourceSha:sha,manifestSha256:h},active:{status:'IDLE',verified:false}};
+  const raw=JSON.stringify({value:{status:'PASS',core:{nativeCore:fault==='activeMismatch'?{...nativeCore,active:{status:'VERIFIED',verified:true,sourceSha:sha,manifestSha256:h,taskOriginVerified:true}}:nativeCore}},returnContract:{schema:'ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1',status:'COMPLETE'}});
+  const resultPath='results/90'+n+'-1-seat-1.json';
+  const record={schema:'ZGMINI_PC_RESULT_V1',executionRoute:'INDEPENDENT_WATCHDOG',operation:'core-status',status:'PASS',requestId,jobId,seat:1,sourceRepository:coreRepo,sourceBranch:'main',requestedSourceSha:sha,actualExecutionSha:sha,nativeCore,reportTransfer:{status:'NATIVE_SUMMARY',code:'FIXED_NATIVE_PROJECTION'}};
+  const receipt={id:n*10+1,user,created_at:now,updated_at:now,body:['<!-- zgmini-independent-job:'+n+' -->','Independent Controller A — PASS','','executionRoute=INDEPENDENT_WATCHDOG; issue='+n+'; code=CORE_READONLY_DIAGNOSIS; actualExecutionSha='+sha,'','OPERATION_EVIDENCE: '+raw,'','OPERATION_EVIDENCE_DELIVERY: '+JSON.stringify({status:'DELIVERED',kind:'INLINE',sha256:fault==='hash'?'0'.repeat(64):digest('sha256',raw)})].join('\n')};
+  const diagnostic={id:n*10+2,user,created_at:now,updated_at:now,body:['<!-- zgmini-independent-diagnostic-v1:'+n+' -->','Independent A fixed diagnostic (saved result; no replay)','',''+JSON.stringify({historical:{operation:'core-status',status:'PASS',finishedAt,jobId,seat:1,nativeCore}}),'','https://github.com/'+repo+'/blob/main/'+resultPath,...(fault==='missingTxtLink'?[]:['https://github.com/'+repo+'/blob/main/'+resultPath.replace(/\.json$/,'.txt')])].join('\n')};
+  if(fault==='publicOnly'||fault==='partialInline')receipt.body=receipt.body.split('\n').filter(x=>!x.startsWith('OPERATION_EVIDENCE: ')&&(fault==='partialInline'||!x.startsWith('OPERATION_EVIDENCE_DELIVERY: '))).join('\n');
+  if(fault==='author')receipt.user={id:1};
+  if(fault==='edited')diagnostic.updated_at='2026-12-19T00:02:00Z';
+  return {issue,comments:[receipt,diagnostic],record,resultPath};
+ };
+ const first=make(8004,fault==='stale'?'2026-12-18T23:51:00.000Z':at);
+ const second=make(8003,fault==='tie'?at:'2026-12-19T00:00:30.000Z');
+ const rows=two?[first,second]:[first];
+ if(fault==='unresolved')second.comments=[];
+ let verified;
+ const reader={async get(r,p,params){
+  assert.equal(r,repo);
+  if(p==='issues'){
+   if(fault==='missingPage')return {data:Array.from({length:100},(_,i)=>({...first.issue,id:i+1})),link:null};
+   if(fault==='duplicatePage')return {data:[first.issue],link:'rel="next"'};
+   if(fault==='limit')return {data:[{...first.issue,id:params.page}],link:'rel="next"'};
+   if(two)return {data:[rows[params.page-1].issue],link:params.page===1?'rel="next"':null};
+   return {data:[first.issue],link:null};
+  }
+  return {data:rows.find(x=>p==='issues/'+x.issue.number+'/comments').comments,link:null};
+ },async snapshotFile(s,r,p){
+  const row=rows.find(x=>x.resultPath===p.replace(/\.txt$/,'.json')),isTxt=p.endsWith('.txt');
+  if(isTxt&&fault==='missingTxt')throw Error('NOT_FOUND');
+  const rendered=renderBoundedReport(row.record,32768),bytes=Buffer.from(isTxt?rendered.txt+(fault==='txtMismatch'?'changed':''):rendered.json);
+  return {bytes,revision:isTxt&&fault==='txtRevision'?'0'.repeat(40):sha,blobSha:fault==='blob'||(isTxt&&fault==='txtBlob')?'0'.repeat(40):digest('sha1',Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes]))};
+ }};
+ const locate=createOfficialCoreResultLocator({reader,...(fault==='publicOnly'?{}:{verifyOrigin:async x=>{verified=x;return fault!=='origin';}})});
+ return {run:()=>locate({snapshot:{[repo]:sha},now,maxAgeMs:300000}),verified:()=>verified};
+}
+test('Core locator returns verified official inline evidence',async()=>{
+ const f=coreFixture(),r=await f.run();assert.ok(r);assert.equal(r.repository,coreRepo);assert.equal(r.observedAt,at);assert.equal(r.authenticated,true);assert.equal(r.record.result.core.nativeCore.selected.sourceSha,sha);assert.equal(f.verified().issueNumber,8004);
+});
+for(const fault of ['hash','blob','author','edited','missingPage','duplicatePage','limit','stale','origin','missingTxtLink','missingTxt','txtMismatch','txtRevision','txtBlob']){
+ test('Core locator rejects '+fault,async()=>assert.equal(await coreFixture({fault}).run(),null));
+}
+test('Core locator selects actual latest completion across pages',async()=>{
+ const f=coreFixture({two:true});assert.equal((await f.run()).observedAt,'2026-12-19T00:00:30.000Z');assert.equal(f.verified().issueNumber,8003);
+});
+for(const fault of ['unresolved','tie'])test('Core locator rejects '+fault+' latest candidate',async()=>assert.equal(await coreFixture({two:true,fault}).run(),null));
+test('Core locator rejects invalid supplied origin authority',()=>assert.throws(()=>createOfficialCoreResultLocator({reader:{get(){},snapshotFile(){}},verifyOrigin:true}),/CORE_LOCATOR_POLICY/));
+test('Core locator accepts fixed public pair without inline or external authority',async()=>assert.ok(await coreFixture({fault:'publicOnly'}).run()));
+for(const fault of ['partialInline','activeMismatch'])test('Core locator rejects '+fault,async()=>assert.equal(await coreFixture({fault}).run(),null));

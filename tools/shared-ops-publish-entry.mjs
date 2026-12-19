@@ -21,7 +21,7 @@ const transport={
   await api('PATCH',{body});
  }
 };
-const collector=createRepositorySnapshotCollector({token,repositories:[{name:repo,private:false,id:1442936296}],controllerInventoryLocator:true,officialResultLocator:true});
+const collector=createRepositorySnapshotCollector({token,repositories:[{name:repo,private:false,id:1442936296,publishComparison:true},{name:'ansqhd5774-Choi/zgmini',private:false,id:1398455648,publishComparison:true}],controllerInventoryLocator:true,officialResultLocator:true,coreInventoryLocator:true});
 // Cross-run exclusion is provided by the fixed workflow concurrency group.
 const publisher=createCollectedSharedOpsPublisher({transport,collector,maxAgeMs:300000,serialize:async(key,fn)=>{if(key!=='shared-ops-8074')throw Error('SERIALIZE_KEY');return fn();}});
 console.log(JSON.stringify(await publisher.publish()));
