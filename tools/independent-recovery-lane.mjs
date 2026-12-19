@@ -221,12 +221,14 @@ export function matchesReady2RecoveryObservation(r,{original,owner,ownerSha256,c
 function observeReady2Recovery(r,watch,original){
  try{
   const backup=path.join(watch,'backups','independent-cas-'+r.requestId);
-  const proofFile=path.join(backup,'READY2-RECOVERY.json');
-  if(fs.existsSync(proofFile)){
+  const proofDir=path.join(backup,'READY2-RECOVERY'),proofFile=path.join(proofDir,'proof.json');
+  const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
+  if(!absent(proofDir)){
+   direct(proofDir,true);need(fs.readdirSync(proofDir).length===1,'WATCHDOG_READY2_PROOF_INVALID');
    const proof=json(proofFile);
    need(proof.schema==='ZGMINI_READY2_RECOVERY_PROOF_V1'&&proof.requestId===r.requestId&&proof.sourceSha===r.sourceSha&&proof.approvalSha256===r.manifestSha256&&proof.mode==='POSTRELEASE_READBACK'&&/^[a-f0-9-]{36}$/.test(proof.ownerNonce??'')&&original.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&original.status==='STATE_UNKNOWN'&&original.code==='INSTALL_POSTRELEASE_HEALTH_UNVERIFIED'&&original.requestId===r.requestId&&original.sourceSha===r.sourceSha&&proof.journalSha256===sha(direct(path.join(watch,'independent-cas-install-'+r.requestId+'.json')))&&proof.checkpointSha256===sha(direct(path.join(backup,'POSTCHECK.json'))),'WATCHDOG_READY2_PROOF_INVALID');
    const archived=path.join(watch,'recovery-lane-install','cas-released-'+proof.ownerNonce);
-   if(fs.existsSync(archived)){
+   if(!absent(archived)){
     const raw=direct(path.join(archived,'owner.json')),owner=JSON.parse(raw);
     need(fs.readdirSync(archived).length===1&&sha(raw)===proof.ownerSha256&&owner.requestId===r.requestId&&owner.targetSourceSha===r.sourceSha&&owner.approvalSha256===r.manifestSha256&&owner.nonce===proof.ownerNonce,'WATCHDOG_READY2_ARCHIVE_INVALID');
     return {receipt:{schema:'ZGMINI_READY2_RECOVERY_RECEIPT_V1',requestId:r.requestId,sourceSha:r.sourceSha,approvalSha256:r.manifestSha256,status:'PASS',code:'INSTALL_WATCHDOG_TRANSITION_ARCHIVED',mode:proof.mode,originalStatus:'STATE_UNKNOWN',originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false,transitionArchived:true,at:proof.at}};
@@ -236,7 +238,6 @@ function observeReady2Recovery(r,watch,original){
   const checkpoint=json(path.join(backup,'POSTCHECK.json'));
   const installedRaw=direct(path.join(watch,'INSTALL.json')),installed=JSON.parse(installedRaw);
   const current=json(path.join(watch,'receiver','owner.json')),status=json(path.join(watch,'STATUS.json'));
-  const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
   const eligible=matchesReady2RecoveryObservation(r,{original,owner,ownerSha256:sha(ownerRaw),checkpoint,
    snapshotSha256:sha(direct(path.join(backup,'SNAPSHOT.json'))),installedManifestSha256:sha(installedRaw),installed,status,current,
    ownerAlive:alive(owner.pid),leasesAbsent:['controller-install','controller-recovery'].every(n=>absent(path.join(maintenance,'leases',n))),
