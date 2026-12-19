@@ -1,5 +1,6 @@
 // Delivers only the sanitized read-only 16-module preimage. No host writes.
 import fs from 'node:fs';
+import {sharedOpsAuthFiles} from './shared-ops-install-approval.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
@@ -200,7 +201,7 @@ export function validateResult(result,request,event){
   'preimageBundleManifestSha256','preimageBundleFiles','installedModuleCount','expectedRunnerName',
   'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites','externalRuntimeManifestPins'];
  const current=request?.operation==='current-bundle-refresh-preimage-readonly';
- if(current)keys.push('maintenancePreimage');
+ if(current)keys.push('maintenancePreimage','sharedOpsAuthPreimageFiles');
  const prior=current?independentCasFiles:currentWriterCasFiles;
  const expectedMode=current?'REFRESH_19_TO_19_CAS':'UPGRADE_16_TO_19_CAS_WITH_WRITER_A';
  if(!['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly'].includes(request?.operation)||
@@ -218,9 +219,20 @@ export function validateResult(result,request,event){
   Array.isArray(result.preimageBundleFiles)||Object.keys(result.preimageBundleFiles).length!==prior.length||
   !prior.every(p=>/^[a-f0-9]{64}$/.test(result.preimageBundleFiles[p]??''))||
   !validIndependentRuntimeManifestPins(result.externalRuntimeManifestPins)||
-  (current&&!validMaintenancePreimage(result.maintenancePreimage,result.externalRuntimeManifestPins)))
+  (current&&(!validMaintenancePreimage(result.maintenancePreimage,result.externalRuntimeManifestPins)||!validSharedOpsAuthPreimage(result.sharedOpsAuthPreimageFiles))))
   fail('REFRESH_PREFLIGHT_RESULT_INVALID');
  return result;
+}
+export function validSharedOpsAuthPreimage(pins){
+ return !!exact(pins,sharedOpsAuthFiles)&&sharedOpsAuthFiles.every(p=>typeof pins[p]==='string'&&/^[a-f0-9]{64}$/.test(pins[p])||pins[p]===null&&!p.startsWith('controller/'));
+}
+export function collectPreflightSourceHashes(checked,readSource){
+ const current=checked.mode==='REFRESH_19_TO_19_CAS';
+ if(current&&!validSharedOpsAuthPreimage(checked.sharedOpsAuthPreimageFiles))fail('REFRESH_PREFLIGHT_RESULT_INVALID');
+ const files=current?[...installSourceFiles,...sharedOpsAuthFiles]:installSourceFiles;
+ const hashes=Object.fromEntries(files.map(rel=>{const bytes=readSource(checked.sourceSha,rel);if(!Buffer.isBuffer(bytes))fail('REFRESH_PREFLIGHT_SOURCE_BYTES_INVALID');return [rel,hash(bytes)];}));
+ if(current&&sharedOpsAuthFiles.some(p=>p.startsWith('controller/')&&hashes[p]!==checked.sharedOpsAuthPreimageFiles[p]))fail('REFRESH_PREFLIGHT_CONTROLLER_SOURCE_DRIFT');
+ return hashes;
 }
 export function classifyPreflightOutcome({jobResult,checkoutOutcome,preflightOutcome,payload}={}){
  const safeCode=/^[A-Z0-9_]{1,80}$/;
@@ -297,12 +309,7 @@ async function main(){
   const head=execFileSync('git',['rev-parse','HEAD'],{cwd:repoRoot,encoding:'utf8',
    windowsHide:true,timeout:15000}).trim();
   if(head!==checked.sourceSha)fail('REFRESH_PREFLIGHT_SOURCE_HEAD_CHANGED');
-  const sourceFileHashes={};
-  for(const rel of installSourceFiles){
-   const bytes=execFileSync('git',['show',checked.sourceSha+':'+rel],{cwd:repoRoot,
-    windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
-   sourceFileHashes[rel]=hash(bytes);
-  }
+  const sourceFileHashes=collectPreflightSourceHashes(checked,(sha,rel)=>execFileSync('git',['show',sha+':'+rel],{cwd:repoRoot,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024}));
   safe={
    schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
    requestId:request.requestId,issueNumber:event.issue.number,status:'PASS',
@@ -314,7 +321,7 @@ async function main(){
    preimageBundleFiles:checked.preimageBundleFiles,sourceFileHashes,
    installedModuleCount:checked.installedModuleCount,expectedNewModules:checked.expectedNewModules,newModulePresent:false,aclWrites:0,
    externalRuntimeManifestPins:checked.externalRuntimeManifestPins,
-   ...(request.operation==='current-bundle-refresh-preimage-readonly'?{maintenancePreimage:checked.maintenancePreimage}:{}),
+   ...(request.operation==='current-bundle-refresh-preimage-readonly'?{maintenancePreimage:checked.maintenancePreimage,sharedOpsAuthPreimageFiles:checked.sharedOpsAuthPreimageFiles}:{}),
    executionAuthorized:false,installationAuthorized:false
   };
   body=[marker,'Independent operational Runner '+checked.mode+' CAS preflight — READ ONLY',
