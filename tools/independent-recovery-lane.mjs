@@ -162,6 +162,7 @@ export function parseWatchdogLateRecoveryIssue(issue){
  return Object.freeze({...r,issueNumber:issue.number,bodyDigest:sha(issue.body)});
 }
 export function verifiedWatchdogLateReceipt(r,v){
+ if(v?.schema==='ZGMINI_READY2_RECOVERY_RECEIPT_V1')return v.requestId===r.requestId&&v.sourceSha===r.sourceSha&&v.approvalSha256===r.manifestSha256&&v.status==='PASS'&&v.code==='INSTALL_WATCHDOG_TRANSITION_ARCHIVED'&&v.mode==='POSTRELEASE_READBACK'&&v.originalJournalPreserved===true&&v.installReexecuted===false&&v.rotationReexecuted===false&&v.transitionArchived===true&&Number.isFinite(Date.parse(v.at));
  return v?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1'&&v.requestId===r.requestId&&v.sourceSha===r.sourceSha&&
   v.status==='PASS'&&v.code==='INDEPENDENT_CAS_LATE_HEALTH_VERIFIED'&&v.stage==='HEALTHY_AFTER_RELEASE'&&v.originalStatus==='STATE_UNKNOWN'&&
   v.installReexecuted===false&&v.rotationReexecuted===false&&v.originalJournalPreserved===true&&v.leaseArchived===true&&Number.isFinite(Date.parse(v.at));
@@ -186,7 +187,8 @@ export async function processWatchdogLateRecoveryIssue(issue,p){
   await p.publish(r,latest.receipt);return {issueNumber:r.issueNumber,status:'PASS',code:latest.receipt.code,reused:true};
  }
  if(latest?.ready!==true)return {issueNumber:r.issueNumber,status:'QUEUED',code:'WATCHDOG_LATE_RECOVERY_WAIT'};
- const result=await p.execute(directory,r);
+ need((latest.mode??null)===(observation.mode??null),'WATCHDOG_LATE_RECOVERY_MODE_CHANGED');
+ const result=await p.execute(directory,r,latest.mode);
  // The child stdout is not completion evidence; recover the immutable receipt.
  const saved=(await p.observe(r))?.receipt;
  if(saved){
@@ -218,8 +220,19 @@ export function matchesReady2RecoveryObservation(r,{original,owner,ownerSha256,c
 }
 function observeReady2Recovery(r,watch,original){
  try{
-  const ownerRaw=direct(path.join(watch,'recovery-lane-install','active','owner.json')),owner=JSON.parse(ownerRaw);
   const backup=path.join(watch,'backups','independent-cas-'+r.requestId);
+  const proofFile=path.join(backup,'READY2-RECOVERY.json');
+  if(fs.existsSync(proofFile)){
+   const proof=json(proofFile);
+   need(proof.schema==='ZGMINI_READY2_RECOVERY_PROOF_V1'&&proof.requestId===r.requestId&&proof.sourceSha===r.sourceSha&&proof.approvalSha256===r.manifestSha256&&proof.mode==='POSTRELEASE_READBACK'&&/^[a-f0-9-]{36}$/.test(proof.ownerNonce??'')&&original.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&original.status==='STATE_UNKNOWN'&&original.code==='INSTALL_POSTRELEASE_HEALTH_UNVERIFIED'&&original.requestId===r.requestId&&original.sourceSha===r.sourceSha&&proof.journalSha256===sha(direct(path.join(watch,'independent-cas-install-'+r.requestId+'.json')))&&proof.checkpointSha256===sha(direct(path.join(backup,'POSTCHECK.json'))),'WATCHDOG_READY2_PROOF_INVALID');
+   const archived=path.join(watch,'recovery-lane-install','cas-released-'+proof.ownerNonce);
+   if(fs.existsSync(archived)){
+    const raw=direct(path.join(archived,'owner.json')),owner=JSON.parse(raw);
+    need(fs.readdirSync(archived).length===1&&sha(raw)===proof.ownerSha256&&owner.requestId===r.requestId&&owner.targetSourceSha===r.sourceSha&&owner.approvalSha256===r.manifestSha256&&owner.nonce===proof.ownerNonce,'WATCHDOG_READY2_ARCHIVE_INVALID');
+    return {receipt:{schema:'ZGMINI_READY2_RECOVERY_RECEIPT_V1',requestId:r.requestId,sourceSha:r.sourceSha,approvalSha256:r.manifestSha256,status:'PASS',code:'INSTALL_WATCHDOG_TRANSITION_ARCHIVED',mode:proof.mode,originalStatus:'STATE_UNKNOWN',originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false,transitionArchived:true,at:proof.at}};
+   }
+  }
+  const ownerRaw=direct(path.join(watch,'recovery-lane-install','active','owner.json')),owner=JSON.parse(ownerRaw);
   const checkpoint=json(path.join(backup,'POSTCHECK.json'));
   const installedRaw=direct(path.join(watch,'INSTALL.json')),installed=JSON.parse(installedRaw);
   const current=json(path.join(watch,'receiver','owner.json')),status=json(path.join(watch,'STATUS.json'));
@@ -276,8 +289,9 @@ async function stageWatchdogLateRecovery(r){
  direct(path.join(directory,'tools/independent-cas-install.mjs'));
  return directory;
 }
-async function executeWatchdogLateRecovery(directory,r){
- let output;try{output=await run(node,[path.join(directory,'tools/independent-cas-install.mjs'),'--reconcile-auto',r.requestId,r.manifestSha256],directory,120000);}
+async function executeWatchdogLateRecovery(directory,r,mode){
+ need(mode===undefined||mode==='POSTRELEASE_READBACK','WATCHDOG_LATE_RECOVERY_MODE_INVALID');
+ let output;try{output=await run(node,[path.join(directory,'tools/independent-cas-install.mjs'),mode==='POSTRELEASE_READBACK'?'--reconcile-ready2-auto':'--reconcile-auto',r.requestId,r.manifestSha256],directory,120000);}
  catch(e){output=e.output;if(!output)throw e;}
  try{return JSON.parse(output.trim());}catch{throw Object.assign(Error(),{code:'WATCHDOG_LATE_RECOVERY_OUTPUT_UNKNOWN'});}
 }
@@ -285,6 +299,7 @@ async function publishWatchdogLateRecovery(r,receipt){
  need(verifiedWatchdogLateReceipt(r,receipt),'WATCHDOG_LATE_RECOVERY_RECEIPT_UNVERIFIED');
  const marker='<!-- independent-watchdog-cas-reconcile:'+r.requestId+' -->';
  await deliverRecoveryReport(r.issueNumber,marker,()=>{
+ if(receipt.schema==='ZGMINI_READY2_RECOVERY_RECEIPT_V1')return marker+'\nWATCHDOG_RECONCILIATION: '+JSON.stringify(receipt);
  const result={requestId:r.requestId,sourceSha:r.sourceSha,status:receipt.status,code:receipt.code,stage:receipt.stage,originalStatus:receipt.originalStatus,leaseArchived:true,originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false};
   return marker+'\nWATCHDOG_RECONCILIATION: '+JSON.stringify(result);
  });
