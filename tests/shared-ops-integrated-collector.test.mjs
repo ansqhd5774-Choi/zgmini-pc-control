@@ -113,3 +113,38 @@ test('repository factory consumes authenticated Core inventory and isolates reje
  }
  assert.equal((await collect(async()=>{throw Error('unavailable');})).fields[8].status,'UNKNOWN');
 });
+
+import {renderBoundedReport} from '../controller/report-upload-verified.mjs';
+import {createCollectedSharedOpsPublisher} from '../tools/shared-ops-publisher.mjs';
+test('public Core locator through repository factory and publisher',async()=>{
+ const control='ansqhd5774-Choi/zgmini-pc-control',core='ansqhd5774-Choi/zgmini',owner={id:327938088},selected='b'.repeat(40);
+ const requestId='pc-core-status-8004',jobId='run-908004-1-seat-1',base='results/908004-1-seat-1';
+ const nativeCore={status:'PASS',mode:'NATIVE',code:'NATIVE_CORE_OBSERVED',operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,selected:{status:'VERIFIED',sourceSha:selected,manifestSha256:'c'.repeat(64)},active:{status:'IDLE',verified:false}};
+ const record={schema:'ZGMINI_PC_RESULT_V1',executionRoute:'INDEPENDENT_WATCHDOG',jobId,requestId,operation:'core-status',seat:1,sourceRepository:core,sourceBranch:'main',requestedSourceSha:main,status:'PASS',actualExecutionSha:main,nativeCore,reportTransfer:{status:'NATIVE_SUMMARY',code:'FIXED_NATIVE_PROJECTION'}};
+ const rendered=renderBoundedReport(record,32768);
+ const issue={id:8004,number:8004,title:'pc-independent-job',user:owner,created_at:'2026-12-18T23:59:30Z',updated_at:now,body:JSON.stringify({schema:'ZGMINI_PC_JOB_V1',requestId,operation:'core-status',sourceRepository:core,sourceBranch:'main',sourceSha:main})};
+ const comments=[{id:1,user:owner,created_at:now,updated_at:now,body:['<!-- zgmini-independent-job:8004 -->','Independent Controller A — PASS','','executionRoute=INDEPENDENT_WATCHDOG; issue=8004; code=RESULT_REDACTED; actualExecutionSha='+main].join('\n')},{id:2,user:owner,created_at:now,updated_at:now,body:['<!-- zgmini-independent-diagnostic-v1:8004 -->','Independent A fixed diagnostic (saved result; no replay)','',''+JSON.stringify({historical:{operation:'core-status',status:'PASS',finishedAt:now,jobId,seat:1,nativeCore}}),'','https://github.com/'+control+'/blob/main/'+base+'.json','https://github.com/'+control+'/blob/main/'+base+'.txt'].join('\n')}];
+ for(const corrupt of [false,true]){
+ const fetchImpl=async(url,options)=>{
+  assert.equal(options.method,'GET');const u=new URL(url),p=u.pathname;let data=null;
+  for(const [name,id] of [[control,1442936296],[core,1398455648]]){
+   if(p==='/repos/'+name)data={id,full_name:name,private:false};
+   if(p==='/repos/'+name+'/git/ref/heads/main')data={ref:'refs/heads/main',object:{type:'commit',sha:main}};
+  }
+  if(p==='/repos/'+control+'/issues')data=u.searchParams.get('labels')==='pc-independent'?[issue]:[];
+  if(p==='/repos/'+control+'/issues/8004/comments')data=comments;
+  for(const ext of ['json','txt'])if(p==='/repos/'+control+'/contents/'+base+'.'+ext){
+   assert.equal(u.searchParams.get('ref'),main);const bytes=Buffer.from(rendered[ext]+(corrupt&&ext==='txt'?'changed':''));
+   data={type:'file',path:base+'.'+ext,encoding:'base64',content:bytes.toString('base64'),size:bytes.length,sha:createHash('sha1').update(Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes])).digest('hex')};
+  }
+  return {ok:data!==null,status:data===null?404:200,json:async()=>data,headers:{get:()=>null}};
+ };
+ const collector=createRepositorySnapshotCollector({token:'fixture',repositories:[{name:control,private:false,id:1442936296,publishComparison:true},{name:core,private:false,id:1398455648,publishComparison:true}],fetchImpl,coreInventoryLocator:true});
+ let body='<!-- shared-ops-snapshot:start -->\n31. 공통 운영 원장 및 검증 증거 경로 — UNKNOWN\n<!-- shared-ops-snapshot:end -->';
+ const publisher=createCollectedSharedOpsPublisher({collector,clock:()=>now,maxAgeMs:60000,serialize:async(k,fn)=>fn(),transport:{read:async()=>({repository:control,issue:8074,state:'open',body}),updateBody:async x=>{body=x.body;}}});
+ assert.equal((await publisher.publish()).status,'PUBLISHED');
+ assert.ok(body.includes('8. 최종 운영 Core SHA — '+(corrupt?'UNKNOWN':'VALID')));
+ if(!corrupt){assert.ok(body.includes(selected));assert.ok(body.includes('14. 운영 구성요소별 버전 차이 — VALID'));}
+ for(const [id,label] of [[10,'Main과 운영 설치 SHA 일치 여부'],[11,'Main과 운영 설치 SHA의 커밋 계보'],[12,'운영 미반영 커밋 수'],[13,'운영 미반영 변경 파일 목록']])assert.ok(body.includes(id+'. '+label+' — UNKNOWN'));
+ }
+});
