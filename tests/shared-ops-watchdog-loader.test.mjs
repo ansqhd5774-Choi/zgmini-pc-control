@@ -92,3 +92,20 @@ test('production generation latch permanently rejects import failure',()=>{
  const g=createSharedAuthGenerationGuard();g.admit('manifest:nonce:acl');
  assert.equal(g.poison(),null);assert.equal(g.admit('manifest:nonce:acl'),false);
 });
+
+test('production generation guard denies all in-flight imports after concurrent poison',async()=>{
+ const g=createSharedAuthGenerationGuard();assert.equal(g.admit('a'),true);
+ let release;const pending=new Promise(r=>{release=r});
+ const a=g.complete(pending),b=g.complete(pending);
+ assert.equal(g.admit('b'),false);release(Object.freeze({authenticated:true}));
+ assert.deepEqual(await Promise.all([a,b]),[null,null]);
+ assert.equal(await g.complete(Promise.resolve({authenticated:true})),null);
+});
+test('production generation guard completes healthy imports and poisons rejected imports',async()=>{
+ const g=createSharedAuthGenerationGuard();g.admit('a');
+ const value=Object.freeze({authenticated:true});
+ assert.equal(await g.complete(Promise.resolve(value)),value);
+ assert.equal(await g.complete(Promise.reject(Error('import failure'))),null);
+ assert.equal(g.poisoned,true);
+ assert.equal(await g.complete(Promise.resolve(value)),null);
+});
