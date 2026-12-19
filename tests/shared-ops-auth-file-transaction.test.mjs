@@ -4,23 +4,23 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from '../tools/shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2,planSharedOpsAuthExpansion,verifySharedOpsAuthExpansionRecovery,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from '../tools/shared-ops-install-approval.mjs';
 import {backupProtectedAuthFiles,stageCasDestination,rollbackCasDestinations,verifyLateSharedAuthEvidence,selectWatchdogCasTransitionRecovery,executeLateInstallRecovery,activationReady,direct,selectVerifiedWriterSuccessor,validateWriterConfigSuccessor} from '../tools/independent-cas-install.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
-function fixture(t){
+function fixture(t,firstV2=false){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'cas-auth-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const control=path.join(root,'control'),backup=path.join(root,'backup');
  const before={},after={},bytes={};
  const digest=(root,p)=>{try{return hash(fs.readFileSync(path.join(root,p)));}catch(e){if(e.code==='ENOENT')return null;throw e;}};
- for(const [i,p] of sharedOpsAuthFiles.entries()){
+ for(const [i,p] of (firstV2?sharedOpsAuthFilesV2:sharedOpsAuthFiles).entries()){
   const file=path.join(control,p);fs.mkdirSync(path.dirname(file),{recursive:true});
-  const old=Buffer.from('old:'+p);if(i!==0)fs.writeFileSync(file,old);
-  before[p]=i===0?null:hash(old);bytes[p]=i===1||p.startsWith('controller/')?old:Buffer.from('new:'+p);after[p]=hash(bytes[p]);
+  const old=Buffer.from('old:'+p),present=firstV2?p.startsWith('controller/'):i!==0;if(present)fs.writeFileSync(file,old);
+  before[p]=present?hash(old):null;bytes[p]=(!firstV2&&i===1)||p.startsWith('controller/')?old:Buffer.from('new:'+p);after[p]=hash(bytes[p]);
  }
- const approval={files:after,sharedOpsAuthPreimageFiles:before},prior={};
+ const approval={files:after,sharedOpsAuthPreimageFiles:before,...(firstV2?{mode:'REFRESH_19_TO_19_CAS'}:{})},prior={};
  const readAuthDigest=p=>digest(control,p),authBackupDigest=p=>digest(path.join(backup,'shared-auth'),p);
- const authPlan=planSharedOpsAuthInstall({approval,installed:prior,readDigest:readAuthDigest,hash});
- const verifyAuth=phase=>verifySharedOpsAuthRecovery({plan:authPlan,phase,readDigest:readAuthDigest,readBackupDigest:authBackupDigest});
+ const authPlan=(firstV2?planSharedOpsAuthExpansion:planSharedOpsAuthInstall)({approval,installed:prior,readDigest:readAuthDigest,hash});
+ const verifyAuth=phase=>(firstV2?verifySharedOpsAuthExpansionRecovery:verifySharedOpsAuthRecovery)({plan:authPlan,phase,readDigest:readAuthDigest,readBackupDigest:authBackupDigest});
  const written=[],transition={assertOwned(){}};
  backupProtectedAuthFiles({authPlan,readAuthDigest,authBackupDigest,verifyAuth,control,backup});
  const apply=(io=fs)=>{for(const e of authPlan.entries){if(e.action==='KEEP')continue;const file=path.join(control,e.path);stageCasDestination({d:{file,rel:e.path,bytes:bytes[e.path]},tmp:file+'.test.tmp',previousBytes:e.before===null?null:fs.readFileSync(file),transition,written,io});}};
@@ -190,4 +190,15 @@ for(const kind of ['valid','no-match','ambiguous','non-source','non-writer'])tes
   assert.equal(fs.existsSync(x.leaseDir),true);assert.equal(fs.existsSync(x.archive),false);assert.equal(fs.existsSync(x.resultFile),false);assert.equal(x.attest.length,0);
  }
  assert.deepEqual(fs.readFileSync(x.journal),x.original);
+});
+
+test('first V2 real files create 30 and preserve controller',t=>{
+ const f=fixture(t,true);f.apply();assert.equal(f.written.length,30);assert.equal(f.verifyAuth('POSTIMAGE'),true);
+});
+for(const fault of [4,15,30])test('first V2 rename fault '+fault+' restores exact absent preimage',t=>{
+ const f=fixture(t,true);let n=0;
+ const io={...fs,renameSync(...args){if(++n===fault)throw Error('injected V2 rename fault');return fs.renameSync(...args);}};
+ assert.throws(()=>f.apply(io),/injected V2 rename fault/);
+ assert.equal(f.written.length,fault-1);f.rollback();assert.equal(f.verifyAuth('PREIMAGE'),true);
+ for(const e of f.authPlan.entries)assert.equal(fs.existsSync(path.join(f.control,e.path)),e.action==='KEEP');
 });
