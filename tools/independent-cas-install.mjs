@@ -668,6 +668,17 @@ export function validateReconciledInstallReceipt(r,original,approval){
   original.status==='STATE_UNKNOWN'&&original.stage==='NEW_ORIGIN_VERIFIED'&&original.code==='INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED'&&r.originalStatus===original.status&&r.installReexecuted===false&&r.rotationReexecuted===false&&
   r.originalJournalPreserved===true&&r.leaseArchived===true&&Number.isFinite(Date.parse(r.at));
 }
+export function verifyLateSharedAuthEvidence({approval,installed,prior,snapshot,readDigest,readBackupDigest,hash}){
+ try{
+  const requested=sharedOpsAuthFiles.some(p=>Object.hasOwn(approval.files??{},p));
+  if(!requested)return installed.sharedOpsAuthManifest===undefined&&installed.sharedOpsAuthManifestSha256===undefined&&prior.sharedOpsAuthManifest===undefined&&prior.sharedOpsAuthManifestSha256===undefined&&snapshot.sharedOpsAuthPlan===undefined;
+  const plan=planSharedOpsAuthInstall({approval,installed:prior,readDigest:readBackupDigest,hash});
+  return JSON.stringify(snapshot.sharedOpsAuthPlan)===JSON.stringify(plan)&&
+   JSON.stringify(snapshot.sharedOpsAuthPreimage)===JSON.stringify(prior.sharedOpsAuthManifest??null)&&
+   JSON.stringify(installed.sharedOpsAuthManifest)===JSON.stringify(plan.manifest)&&installed.sharedOpsAuthManifestSha256===plan.manifestSha256&&
+   verifySharedOpsAuthRecovery({plan,readDigest,readBackupDigest,phase:'POSTIMAGE'});
+ }catch{return false;}
+}
 async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,manifestSha256=null}={}){
  const approvalFile=path.join(repo,'approvals/independent-cas-activations',id+'.json');direct(approvalFile);
  const raw=fs.readFileSync(approvalFile);
@@ -699,6 +710,16 @@ async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,man
   need(JSON.stringify(m.independentControllerPolicy)===JSON.stringify(a.independentControllerPolicy)&&JSON.stringify(m.externalRuntimeManifestPins)===JSON.stringify(a.externalRuntimeManifestPins),'INSTALL_RECOVERY_POLICY_MISMATCH');
   for(const p of independentCasFiles){direct(path.join(control,p));need(hash(fs.readFileSync(path.join(control,p)))===a.files[p],'INSTALL_RECOVERY_BYTES_MISMATCH');}
   need(hash(fs.readFileSync(script))===a.files['tools/runner-watchdog.mjs'],'INSTALL_RECOVERY_BYTES_MISMATCH');
+  const priorFile=path.join(backup,'INSTALL.json');direct(priorFile);
+  const priorBytes=fs.readFileSync(priorFile);
+  need(hash(priorBytes)===a.preimageManifestSha256,'INSTALL_RECOVERY_AUTH_PREIMAGE_MISMATCH');
+  const digestAt=(root,rel)=>{
+   const file=path.join(root,rel);
+   try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+   direct(file);return hash(fs.readFileSync(file));
+  };
+  need(verifyLateSharedAuthEvidence({approval:a,installed:m,prior:JSON.parse(priorBytes),snapshot,readDigest:rel=>digestAt(control,rel),readBackupDigest:rel=>digestAt(path.join(backup,'shared-auth'),rel),hash}),'INSTALL_RECOVERY_SHARED_AUTH_UNVERIFIED');
+
   assertCurrentRefreshExternalPins(a);
   const expectedProtection={...snapshot.protectedState};
   if(automatic&&!writerSuccessor){
