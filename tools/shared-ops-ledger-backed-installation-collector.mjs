@@ -1,12 +1,18 @@
 import {createWriterABundleVerifier} from './shared-ops-writer-a-bundle-verifier.mjs';
 import {createInstallationLedgerSelector} from './shared-ops-installation-ledger-selector.mjs';
-import {createOfficialInstallationCollector} from './shared-ops-installation-result-provider.mjs';
+import {createOfficialInstallationCollector,createInstallationPublicationPolicy} from './shared-ops-installation-result-provider.mjs';
 // Authority functions must be supplied by the existing protected ledger owner.
 export function createLedgerBackedInstallationCollector({officialReader,controllerOfficialReader,ledgerAuthority,publicRepositories,now,maxAgeMs,authorizePublication}={}){
  for(const name of ['readLedger','authenticateLedger','verifyCurrentInstallation'])if(typeof ledgerAuthority?.[name]!=='function')throw Error('OPERATING_LEDGER_AUTHORITY_REQUIRED');
- const writerA=typeof ledgerAuthority.readAuthenticatedCurrentBundle==='function'?createWriterABundleVerifier({readAuthenticatedCurrentBundle:raw=>ledgerAuthority.readAuthenticatedCurrentBundle(raw),authorizePublication}):null;
+ const policy=createInstallationPublicationPolicy({publicRepositories});
+ const permit=async evidence=>policy(evidence)&&(authorizePublication===undefined||await authorizePublication(evidence)===true);
+ const writerA=typeof ledgerAuthority.readAuthenticatedCurrentBundle==='function'?createWriterABundleVerifier({readAuthenticatedCurrentBundle:raw=>ledgerAuthority.readAuthenticatedCurrentBundle(raw),authorizePublication:permit}):null;
  const selector=createInstallationLedgerSelector({readLedger:c=>ledgerAuthority.readLedger(c),authenticateLedger:(c,raw)=>ledgerAuthority.authenticateLedger(c,raw),now,maxAgeMs});
- return createOfficialInstallationCollector({officialReader,controllerOfficialReader,selectRequest:c=>selector.selectRequest(c),verifyCurrentInstallation:(c,raw)=>c==='WriterA'?(writerA?writerA(raw):null):ledgerAuthority.verifyCurrentInstallation(c,raw),publicRepositories});
+ return createOfficialInstallationCollector({officialReader,controllerOfficialReader,selectRequest:c=>selector.selectRequest(c),verifyCurrentInstallation:async(c,raw)=>{
+  const e=await (c==='WriterA'?(writerA?writerA(raw):null):ledgerAuthority.verifyCurrentInstallation(c,raw));
+  if(c==='Controller'&&e?.authenticated===true)return {...e,publicationAllowed:await permit(e)};
+  return e;
+ },publicRepositories});
 }
 
 // Owner-local composition: both Writer A ports originate from the same installed Watchdog.
