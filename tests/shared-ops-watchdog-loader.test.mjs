@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createSharedOpsPinnedModuleResolver,independentCasBundleFiles} from '../tools/runner-watchdog.mjs';
+import {createSharedOpsPinnedModuleResolver,createSharedAuthGenerationGuard,independentCasBundleFiles} from '../tools/runner-watchdog.mjs';
 import {sharedOpsAuthFiles} from '../tools/shared-ops-install-approval.mjs';
 const resolve=entries=>createSharedOpsPinnedModuleResolver(new Map(entries));
 test('production resolver loads static and dynamic pinned dependencies',async()=>{
@@ -66,9 +66,29 @@ test('pinned Writer A runtime exposes both restored readonly functions',async()=
 });
 test('established generation early failures invoke permanent rejection',()=>{
  const source=readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
- assert.match(source,/const reject=\(\)=>\{if\(sharedAuthGeneration!==null\)sharedAuthPoisoned=true;return null;\}/);
+ assert.match(source,/const reject=\(\)=>sharedAuthGuard\.reject\(\)/);
  assert.match(source,/if\(!acl\)return reject\(\)/);
  assert.match(source,/if\(!verified\(\)\)return reject\(\)/);
  assert.match(source,/!owner\.nonce\)return reject\(\)/);
  assert.match(source,/const q=auth\.readWriterBundleLedgerCandidate\(\{installed\}\)/);
+});
+
+test('production generation latch permits initial unavailable then permanently denies observed drift',()=>{
+ const g=createSharedAuthGenerationGuard();
+ assert.equal(g.reject(),null);assert.equal(g.poisoned,false);
+ assert.equal(g.admit('manifest:nonce:acl'),true);
+ assert.equal(g.admit('manifest:nonce:acl'),true);
+ assert.equal(g.reject(),null);assert.equal(g.poisoned,true);
+ assert.equal(g.admit('manifest:nonce:acl'),false);
+});
+test('production generation latch rejects each generation component change and ABA restoration',()=>{
+ for(const next of ['changed:nonce:acl','manifest:changed:acl','manifest:nonce:changed']){
+  const g=createSharedAuthGenerationGuard();assert.equal(g.admit('manifest:nonce:acl'),true);
+  assert.equal(g.admit(next),false);assert.equal(g.poisoned,true);
+  assert.equal(g.admit('manifest:nonce:acl'),false);
+ }
+});
+test('production generation latch permanently rejects import failure',()=>{
+ const g=createSharedAuthGenerationGuard();g.admit('manifest:nonce:acl');
+ assert.equal(g.poison(),null);assert.equal(g.admit('manifest:nonce:acl'),false);
 });
