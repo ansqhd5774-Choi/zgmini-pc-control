@@ -84,3 +84,32 @@ test('repository factory wires comparison without promoting noncomparable Contro
  for(const id of [10,11,12,13])assert.equal(s.fields[id].status,'UNKNOWN');
  assert.ok(!calls.some(url=>url.includes('/compare/')));
 });
+
+
+test('repository factory consumes authenticated Core inventory and isolates rejected evidence',async()=>{
+ const repository='ansqhd5774-Choi/zgmini',selected='b'.repeat(40),active='c'.repeat(40),digest='d'.repeat(64);
+ const fetchImpl=async(url,options)=>{
+  assert.equal(options.method,'GET');
+  const p=new URL(url).pathname;
+  const data=p.endsWith('/git/ref/heads/main')?{ref:'refs/heads/main',object:{type:'commit',sha:main}}:p==='/repos/'+repository?{id:1,full_name:repository,private:false}:null;
+  return {ok:data!==null,status:data?200:404,json:async()=>data,headers:{get:()=>null}};
+ };
+ const evidence={repository,authenticated:true,publicationAllowed:true,evidenceSha256:digest,observedAt:now,record:{
+  schema:'ZGMINI_PC_RESULT_V1',operation:'core-status',status:'PASS',result:{core:{nativeCore:{
+   status:'PASS',code:'NATIVE_CORE_OBSERVED',mode:'NATIVE',operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,
+   selected:{status:'VERIFIED',sourceSha:selected,manifestSha256:digest},
+   active:{status:'VERIFIED',verified:true,taskOriginVerified:true,sourceSha:active,manifestSha256:digest}
+  }}}
+ }};
+ const collect=coreInventoryReader=>createRepositorySnapshotCollector({token:'fixture',repositories:[{name:repository,private:false,id:1,publishComparison:true}],fetchImpl,coreInventoryReader}).collect(args);
+ const s=await collect(async context=>{assert.equal(context.snapshot[repository],main);return evidence;});
+ assert.equal(s.fields[8].status,'VALID');
+ assert.equal(s.fields[8].value.installedSha,selected);
+ assert.equal(s.fields[8].value.activeSha,active);
+ assert.equal(s.fields[8].value.scope,'VERIFIED_SELECTED_RELEASE');
+ for(const invalid of [{...evidence,authenticated:false},{...evidence,publicationAllowed:false},{...evidence,observedAt:'2026-12-18T00:00:00.000Z'}]){
+  const rejected=await collect(async()=>invalid);
+  assert.equal(rejected.fields[8].status,'UNKNOWN');assert.equal(rejected.fields[4].status,'VALID');
+ }
+ assert.equal((await collect(async()=>{throw Error('unavailable');})).fields[8].status,'UNKNOWN');
+});
