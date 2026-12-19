@@ -44,7 +44,7 @@ test('workflow fixed triggers and identity',()=>{
 });
 test('workflow least privilege and serialization',()=>{
  assert.match(workflow,/permissions: \{\}/);
- assert.match(workflow,/    permissions:\n      contents: read\n      issues: write\n    concurrency:\n      group: shared-ops-8074\n      cancel-in-progress: false/);
+ assert.match(workflow,/    permissions:\n      contents: read\n      issues: write\n      actions: read\n    concurrency:\n      group: shared-ops-8074\n      cancel-in-progress: false/);
  assert.match(workflow,/persist-credentials: false/);
  assert.match(workflow,/GITHUB_TOKEN: \$\{\{ github.token \}\}/);
  assert.equal((workflow.match(/issues: write/g)||[]).length,1);
