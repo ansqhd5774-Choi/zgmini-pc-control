@@ -218,8 +218,7 @@ export function matchesReady2RecoveryObservation(r,{original,owner,ownerSha256,c
   new Set(pids).size===3&&pids.every(pid=>Number.isSafeInteger(pid)&&pid>0)&&pidsAlive===true&&
   Number.isFinite(now)&&Number.isFinite(time(status.at))&&time(status.at)<=now&&now-time(status.at)<30000;
 }
-function observeReady2Recovery(r,watch,original){
- try{
+export function readReady2RecoveryReceipt(r,watch,original){
   const backup=path.join(watch,'backups','independent-cas-'+r.requestId);
   const proofDir=path.join(backup,'READY2-RECOVERY'),proofFile=path.join(proofDir,'proof.json');
   const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
@@ -231,9 +230,16 @@ function observeReady2Recovery(r,watch,original){
    if(!absent(archived)){
     const raw=direct(path.join(archived,'owner.json')),owner=JSON.parse(raw);
     need(fs.readdirSync(archived).length===1&&sha(raw)===proof.ownerSha256&&owner.requestId===r.requestId&&owner.targetSourceSha===r.sourceSha&&owner.approvalSha256===r.manifestSha256&&owner.nonce===proof.ownerNonce,'WATCHDOG_READY2_ARCHIVE_INVALID');
-    return {receipt:{schema:'ZGMINI_READY2_RECOVERY_RECEIPT_V1',requestId:r.requestId,sourceSha:r.sourceSha,approvalSha256:r.manifestSha256,status:'PASS',code:'INSTALL_WATCHDOG_TRANSITION_ARCHIVED',mode:proof.mode,originalStatus:'STATE_UNKNOWN',originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false,transitionArchived:true,at:proof.at}};
+    return {schema:'ZGMINI_READY2_RECOVERY_RECEIPT_V1',requestId:r.requestId,sourceSha:r.sourceSha,approvalSha256:r.manifestSha256,status:'PASS',code:'INSTALL_WATCHDOG_TRANSITION_ARCHIVED',mode:proof.mode,originalStatus:'STATE_UNKNOWN',originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false,transitionArchived:true,at:proof.at};
    }
   }
+ return null;
+}
+function observeReady2Recovery(r,watch,original){
+ try{
+  const receipt=readReady2RecoveryReceipt(r,watch,original);if(receipt)return {receipt};
+  const backup=path.join(watch,'backups','independent-cas-'+r.requestId);
+  const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
   const ownerRaw=direct(path.join(watch,'recovery-lane-install','active','owner.json')),owner=JSON.parse(ownerRaw);
   const checkpoint=json(path.join(backup,'POSTCHECK.json'));
   const installedRaw=direct(path.join(watch,'INSTALL.json')),installed=JSON.parse(installedRaw);
