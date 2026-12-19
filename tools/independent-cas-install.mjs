@@ -45,11 +45,12 @@ export function readProtectedAuthDigest(root,rel){
 }
 export function collectSharedOpsAuthPreimage(root,installed,readDigest=rel=>readProtectedAuthDigest(root,rel),{expand=false}={}){
  const authFiles=expand?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
- const pins=Object.fromEntries(authFiles.map(rel=>[rel,readDigest(rel)]));
  const prior=installed?.sharedOpsAuthManifest;
+ const priorPaths=prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V2'&&expand?sharedOpsAuthFilesV2:prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'?sharedOpsAuthFiles:null;
+ const pins=Object.fromEntries(authFiles.map(rel=>[rel,readDigest(rel)]));
  if(prior!==undefined||installed?.sharedOpsAuthManifestSha256!==undefined){
-  need(prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'&&Object.keys(prior).length===2&&Array.isArray(prior.files)&&prior.files.length===sharedOpsAuthFiles.length&&hash(JSON.stringify(prior))===installed.sharedOpsAuthManifestSha256,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
-  need(prior.files.every((e,i)=>e&&Object.keys(e).length===2&&e.path===sharedOpsAuthFiles[i]&&e.sha256===pins[e.path]&&/^[a-f0-9]{64}$/.test(e.sha256)),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+  need(priorPaths&&Object.keys(prior).length===2&&Array.isArray(prior.files)&&prior.files.length===priorPaths.length&&hash(JSON.stringify(prior))===installed.sharedOpsAuthManifestSha256,'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
+  need(prior.files.every((e,i)=>e&&Object.keys(e).length===2&&e.path===priorPaths[i]&&e.sha256===pins[e.path]&&/^[a-f0-9]{64}$/.test(e.sha256)),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
  }
  need(authFiles.every(rel=>(pins[rel]===null||/^[a-f0-9]{64}$/.test(pins[rel]??''))&&(!rel.startsWith('controller/')||pins[rel]!==null)),'INSTALL_SHARED_AUTH_PREIMAGE_INVALID');
  need(authFiles.every(rel=>readDigest(rel)===pins[rel]),'INSTALL_SHARED_AUTH_READ_DRIFT');
