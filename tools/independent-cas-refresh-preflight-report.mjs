@@ -4,7 +4,7 @@ import {sharedOpsAuthFiles} from './shared-ops-install-approval.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
-import {installSourceFiles,independentCasTransitionMarkers,currentWriterCasFiles} from './independent-cas-install.mjs';
+import {validateInstallApproval,installSourceFiles,independentCasTransitionMarkers,currentWriterCasFiles} from './independent-cas-install.mjs';
 import {validIndependentRuntimeManifestPins} from './independent-cas-watchdog-runtime.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -370,5 +370,24 @@ async function main(){
  console.log(JSON.stringify({status:outcome.status==='PASS'?'RECEIPT_POSTED':outcome.status,requestId:request.requestId}));
 }
 
+// Owner-side candidate preparation only. No approval publication or host writes.
+export function prepareApprovalCandidateCommand(args,{readJson,readSource,validateApproval=validateInstallApproval}={}){
+ if(!Array.isArray(args)||args.length!==5||args[0]!=='--prepare-approval-candidate'||typeof readJson!=='function'||typeof readSource!=='function')fail('REFRESH_APPROVAL_COMMAND_INVALID');
+ const [,receiptPath,approvalPath,expectedPreflightRequestId,issue]=args;
+ if(!receiptPath||!approvalPath||! /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(expectedPreflightRequestId)||! /^[1-9][0-9]*$/.test(issue))fail('REFRESH_APPROVAL_COMMAND_INVALID');
+ const receipt=readJson(receiptPath),approval=readJson(approvalPath);
+ return bindProtectedAuthApprovalEvidence({receipt,approval,expectedPreflightRequestId,expectedPreflightIssueNumber:Number(issue),readSource,validateApproval});
+}
+async function runEntry(){
+ if(process.argv[2]!=='--prepare-approval-candidate')return main();
+ const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+ const out=prepareApprovalCandidateCommand(process.argv.slice(2),{readJson:read,readSource:(sha,rel)=>{
+  if(!/^[a-f0-9]{40}$/.test(sha??''))fail('REFRESH_APPROVAL_SOURCE_INVALID');
+  return execFileSync('git',['show',sha+':'+rel],{cwd:repoRoot,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
+ }});
+ // stdout is an envelope, not an install approval file. Exact candidate bytes
+ // are carried separately so the owner can review and register them explicitly.
+ console.log(JSON.stringify({status:'CANDIDATE_PREPARED',requestId:out.candidate.requestId,sourceSha:out.candidate.sourceSha,manifestSha256:out.manifestSha256,candidateBase64:out.bytes.toString('base64'),executionAuthorized:false,installationAuthorized:false}));
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))
- main().catch(e=>{console.log(JSON.stringify({status:'BLOCKED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'REFRESH_PREFLIGHT_REPORT_FAILED'}));process.exitCode=1;});
+ runEntry().catch(e=>{console.log(JSON.stringify({status:'BLOCKED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'REFRESH_PREFLIGHT_REPORT_FAILED'}));process.exitCode=1;});
