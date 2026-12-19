@@ -1,6 +1,6 @@
 // Delivers only the sanitized read-only 16-module preimage. No host writes.
 import fs from 'node:fs';
-import {sharedOpsAuthFiles} from './shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2} from './shared-ops-install-approval.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
@@ -9,6 +9,8 @@ import {validIndependentRuntimeManifestPins} from './independent-cas-watchdog-ru
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+const v1='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',v2='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2';
+const authPaths=schema=>schema===v2?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const OWNER='ansqhd5774-Choi';
 const OWNER_ID=327938088;
@@ -38,7 +40,7 @@ export function validateEvent(event){
  let request;try{request=JSON.parse(raw);}catch{fail('REFRESH_PREFLIGHT_REQUEST_INVALID');}
  const hasTarget=Object.hasOwn(request??{},'targetRequestId');
  if(raw!==JSON.stringify(request)||!exact(request,hasTarget?['schema','operation','requestId','targetRequestId']:['schema','operation','requestId'])||
-  request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
+  (![v1,v2].includes(request.schema)||(request.schema===v2&&(hasTarget||request.operation!=='current-bundle-refresh-preimage-readonly')))||
   !['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')||
   (hasTarget&&(request.operation!=='independent-cas-read-only-observation'||
@@ -227,31 +229,33 @@ export function validateResult(result,request,event){
   Array.isArray(result.preimageBundleFiles)||Object.keys(result.preimageBundleFiles).length!==prior.length||
   !prior.every(p=>/^[a-f0-9]{64}$/.test(result.preimageBundleFiles[p]??''))||
   !validIndependentRuntimeManifestPins(result.externalRuntimeManifestPins)||
-  (current&&(!validMaintenancePreimage(result.maintenancePreimage,result.externalRuntimeManifestPins)||!validSharedOpsAuthPreimage(result.sharedOpsAuthPreimageFiles))))
+  (current&&(!validMaintenancePreimage(result.maintenancePreimage,result.externalRuntimeManifestPins)||!validSharedOpsAuthPreimage(result.sharedOpsAuthPreimageFiles,request.schema))))
   fail('REFRESH_PREFLIGHT_RESULT_INVALID');
  return result;
 }
-export function validSharedOpsAuthPreimage(pins){
- return !!exact(pins,sharedOpsAuthFiles)&&sharedOpsAuthFiles.every(p=>typeof pins[p]==='string'&&/^[a-f0-9]{64}$/.test(pins[p])||pins[p]===null&&!p.startsWith('controller/'));
+export function validSharedOpsAuthPreimage(pins,schema=v1){
+ const paths=authPaths(schema);
+ return [v1,v2].includes(schema)&&!!exact(pins,paths)&&paths.every(p=>typeof pins[p]==='string'&&/^[a-f0-9]{64}$/.test(pins[p])||pins[p]===null&&!p.startsWith('controller/'));
 }
 export function collectPreflightSourceHashes(checked,readSource){
  const current=checked.mode==='REFRESH_19_TO_19_CAS';
- if(current&&!validSharedOpsAuthPreimage(checked.sharedOpsAuthPreimageFiles))fail('REFRESH_PREFLIGHT_RESULT_INVALID');
- const files=current?[...new Set([...installSourceFiles,...sharedOpsAuthFiles])]:installSourceFiles.filter(p=>!sharedOpsAuthFiles.includes(p));
+ const paths=authPaths(checked.schema);
+ if(current&&!validSharedOpsAuthPreimage(checked.sharedOpsAuthPreimageFiles,checked.schema))fail('REFRESH_PREFLIGHT_RESULT_INVALID');
+ const files=current?[...new Set([...installSourceFiles,...paths])]:installSourceFiles.filter(p=>!sharedOpsAuthFiles.includes(p));
  const hashes=Object.fromEntries(files.map(rel=>{const bytes=readSource(checked.sourceSha,rel);if(!Buffer.isBuffer(bytes))fail('REFRESH_PREFLIGHT_SOURCE_BYTES_INVALID');return [rel,hash(bytes)];}));
- if(current&&sharedOpsAuthFiles.some(p=>p.startsWith('controller/')&&hashes[p]!==checked.sharedOpsAuthPreimageFiles[p]))fail('REFRESH_PREFLIGHT_CONTROLLER_SOURCE_DRIFT');
+ if(current&&paths.some(p=>p.startsWith('controller/')&&hashes[p]!==checked.sharedOpsAuthPreimageFiles[p]))fail('REFRESH_PREFLIGHT_CONTROLLER_SOURCE_DRIFT');
  return hashes;
 }
 // Pure evidence binding for the existing owner approval file; never grants approval.
 export function bindProtectedAuthApprovalEvidence({receipt,approval,expectedPreflightRequestId,expectedPreflightIssueNumber,readSource,validateApproval}={}){
  const deny=()=>fail('REFRESH_APPROVAL_EVIDENCE_INVALID');
- if(receipt?.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||receipt.status!=='PASS'||receipt.mode!=='REFRESH_19_TO_19_CAS'||receipt.executionAuthorized!==false||receipt.installationAuthorized!==false||!expectedPreflightRequestId||receipt.requestId!==expectedPreflightRequestId||!Number.isSafeInteger(expectedPreflightIssueNumber)||expectedPreflightIssueNumber<1||receipt.issueNumber!==expectedPreflightIssueNumber||approval?.mode!==receipt.mode||approval.sourceSha!==receipt.sourceSha||approval.expectedRunnerName!==receipt.runnerName||typeof validateApproval!=='function'||typeof readSource!=='function')deny();
+ if(![v1,v2].includes(receipt?.schema)||receipt.status!=='PASS'||receipt.mode!=='REFRESH_19_TO_19_CAS'||receipt.executionAuthorized!==false||receipt.installationAuthorized!==false||!expectedPreflightRequestId||receipt.requestId!==expectedPreflightRequestId||!Number.isSafeInteger(expectedPreflightIssueNumber)||expectedPreflightIssueNumber<1||receipt.issueNumber!==expectedPreflightIssueNumber||approval?.mode!==receipt.mode||approval.sourceSha!==receipt.sourceSha||approval.expectedRunnerName!==receipt.runnerName||typeof validateApproval!=='function'||typeof readSource!=='function')deny();
  for(const k of ['preimageManifestSha256','preimageSourceSha256','preimageBundleManifestSha256','receiptPathAclSha256','preimageBundleFiles','externalRuntimeManifestPins'])
   if(receipt[k]===undefined||JSON.stringify(approval[k])!==JSON.stringify(receipt[k]))deny();
  const files=collectPreflightSourceHashes(receipt,readSource);
  if(!exact(receipt.sourceFileHashes,Object.keys(files))||!Object.keys(files).every(p=>receipt.sourceFileHashes[p]===files[p]))deny();
  if(approval.files!==undefined&&(!exact(approval.files,Object.keys(files))||!Object.keys(files).every(p=>approval.files[p]===files[p])))deny();
- if(approval.sharedOpsAuthPreimageFiles!==undefined&&(!validSharedOpsAuthPreimage(approval.sharedOpsAuthPreimageFiles)||!sharedOpsAuthFiles.every(p=>approval.sharedOpsAuthPreimageFiles[p]===receipt.sharedOpsAuthPreimageFiles[p])))deny();
+ if(approval.sharedOpsAuthPreimageFiles!==undefined&&(!validSharedOpsAuthPreimage(approval.sharedOpsAuthPreimageFiles,receipt.schema)||!authPaths(receipt.schema).every(p=>approval.sharedOpsAuthPreimageFiles[p]===receipt.sharedOpsAuthPreimageFiles[p])))deny();
  const candidate={...approval,files,sharedOpsAuthPreimageFiles:{...receipt.sharedOpsAuthPreimageFiles}};
  validateApproval(candidate);
  const bytes=Buffer.from(JSON.stringify(candidate,null,2)+'\n','utf8');
@@ -333,9 +337,9 @@ async function main(){
   const head=execFileSync('git',['rev-parse','HEAD'],{cwd:repoRoot,encoding:'utf8',
    windowsHide:true,timeout:15000}).trim();
   if(head!==checked.sourceSha)fail('REFRESH_PREFLIGHT_SOURCE_HEAD_CHANGED');
-  const sourceFileHashes=collectPreflightSourceHashes(checked,(sha,rel)=>execFileSync('git',['show',sha+':'+rel],{cwd:repoRoot,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024}));
+  const sourceFileHashes=collectPreflightSourceHashes({...checked,schema:request.schema},(sha,rel)=>execFileSync('git',['show',sha+':'+rel],{cwd:repoRoot,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024}));
   safe={
-   schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+   schema:request.schema,
    requestId:request.requestId,issueNumber:event.issue.number,status:'PASS',
    mode:checked.mode,runnerName:checked.expectedRunnerName,sourceSha:checked.sourceSha,
    preimageManifestSha256:checked.preimageManifestSha256,
@@ -351,7 +355,7 @@ async function main(){
   body=[marker,'Independent operational Runner '+checked.mode+' CAS preflight — READ ONLY',
    'This receipt grants no install or Writer authorization.','```json',JSON.stringify(safe,null,2),'```'].join(String.fromCharCode(10));
  }else{
-  safe={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+  safe={schema:request.schema,
    requestId:request.requestId,issueNumber:event.issue.number,status:outcome.status,
    code:outcome.code,...(outcome.activeMarkers?{activeMarkers:outcome.activeMarkers}:{}),...(outcome.controllerInstallLease?{controllerInstallLease:outcome.controllerInstallLease}:{}),preflightJobResult:process.env.PREFLIGHT_JOB_RESULT??'unknown',
    checkoutOutcome:process.env.PREFLIGHT_CHECKOUT_OUTCOME??'unknown',
@@ -406,7 +410,7 @@ export function authenticateApprovalReceipt({issue,comment,run,jobs,requestId,is
  const blocks=comment.body.match(/\x60\x60\x60json\n([\s\S]*?)\n\x60\x60\x60/g);
  if(blocks?.length!==1)deny();
  let receipt;try{receipt=JSON.parse(blocks[0].slice(8,-4));}catch{deny();}
- if(receipt.sourceSha!==run.head_sha||receipt.requestId!==requestId||receipt.issueNumber!==issueNumber||receipt.runnerName!==readJobs[0].runner_name)deny();
+ if(receipt.schema!==request.schema||receipt.sourceSha!==run.head_sha||receipt.requestId!==requestId||receipt.issueNumber!==issueNumber||receipt.runnerName!==readJobs[0].runner_name)deny();
  return receipt;
 }
 async function runEntry(){
