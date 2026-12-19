@@ -43,3 +43,14 @@ export function createControllerInstallationVerifier({readAuthenticatedMaintenan
   }catch{return null;}
  };
 }
+
+// Match the fixed #8074 publisher's public repository scope. No raw ledger data.
+export function createInstallationPublicationPolicy({publicRepositories}={}){
+ const allowed=new Set(Array.isArray(publicRepositories)?publicRepositories:[]);
+ return evidence=>evidence?.authenticated===true&&evidence.installationVerified===true&&
+  ['Controller','WriterA'].includes(evidence.component)&&
+  evidence.repository==='ansqhd5774-Choi/zgmini-pc-control'&&allowed.has(evidence.repository)&&
+  /^[a-f0-9]{40}$/.test(evidence.installedSha??'')&&/^[a-f0-9]{64}$/.test(evidence.evidenceSha256??'')&&
+  typeof evidence.observedAt==='string'&&Number.isFinite(Date.parse(evidence.observedAt))&&new Date(evidence.observedAt).toISOString()===evidence.observedAt&&
+  (evidence.component!=='WriterA'||(evidence.scope==='LANE_INSTALLATION'&&evidence.lane==='WriterA'&&evidence.installationUnit==='WATCHDOG_CAS_BUNDLE'));
+}
