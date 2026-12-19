@@ -32,16 +32,17 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
   try{
    // Enumerate the official maintenance queue, independent of live-state TTL.
    const issues=await pages('issues',{state:'all',labels:'pc-maintenance',sort:'updated',direction:'desc'});
-   const installs=[];
+   const installs=[],unresolved=[];
+   const classify=(i,code)=>{onDiagnostic({stage,issueNumber:i.number,code});unresolved.push({number:i.number,upper:Date.parse(i.updated_at??'')});};
    for(const i of issues.filter(i=>!i.pull_request&&i.title==='pc-controller-update')){
     issueNumber=i.number;stage='maintenance-request';
-    const q=JSON.parse(i.body);
-    if(i.user?.id!==owner||i.state!=='closed'||q.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||q.operation!=='controller-update'||q.controlRepository!==repo||!request(q.requestId)||!sha(q.targetControllerSha))return reject('REQUEST_CONTRACT');
+    let q;try{q=JSON.parse(i.body);}catch{classify(i,'REQUEST_JSON');continue;}
+    if(i.user?.id!==owner||i.state!=='closed'||q.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||q.operation!=='controller-update'||q.controlRepository!==repo||!request(q.requestId)||!sha(q.targetControllerSha)){classify(i,'REQUEST_CONTRACT');continue;}
     stage='maintenance-comments';
     const comments=await pages('issues/'+i.number+'/comments');
     const marker='<!-- zgmini-pc-maintenance-result:'+q.requestId+' -->';
     const receipts=comments.filter(c=>c.body?.startsWith(marker+'\n'));
-    if(receipts.length!==1||receipts[0].user?.id!==owner||!time(receipts[0].created_at))return reject('RECEIPT_CONTRACT');
+    if(receipts.length!==1||receipts[0].user?.id!==owner||!time(receipts[0].created_at)){classify(i,'RECEIPT_CONTRACT');continue;}
     const c=receipts[0],at=Date.parse(c.created_at);
     if(at>Date.parse(now))return reject('FUTURE_RECEIPT');
     const path='results/maintenance-'+q.requestId+'.json';
@@ -50,12 +51,13 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
     const lines=c.body.split(/\r?\n/);
     const uploads=comments.filter(u=>u.body?.startsWith('<!-- zgmini-pc-maintenance-upload:'+q.requestId+' -->\n'));
     const uploadVerified=lines.includes('REPORT_UPLOAD: VERIFIED')||(lines.includes('REPORT_UPLOAD: REPORT_UPLOAD_PENDING')&&uploads.length===1&&uploads[0].user?.id===owner&&time(uploads[0].created_at)&&Date.parse(uploads[0].created_at)>=at&&Date.parse(uploads[0].created_at)<=Date.parse(now)&&['REPORT_UPLOAD_VERIFIED','RESULT_JSON: '+path,'RESULT_TXT: '+path.replace(/\.json$/,'.txt')].every(line=>uploads[0].body.split(/\r?\n/).includes(line)));
-    if(!uploadVerified)return reject('UPLOAD_NOT_VERIFIED');
-    if(v.requestId!==q.requestId||v.targetControllerSha!==q.targetControllerSha||!['STATUS: '+v.status,'CODE: '+v.code,'ACTUAL_CONTROLLER_SHA: '+(v.actualControllerSha===null?'UNVERIFIED':v.actualControllerSha),'RESULT_JSON: '+path].every(line=>c.body.split(/\r?\n/).includes(line)))return reject('RECEIPT_BLOB_MISMATCH');
+    if(!uploadVerified){classify(i,'UPLOAD_NOT_VERIFIED');continue;}
+    if(v.requestId!==q.requestId||v.targetControllerSha!==q.targetControllerSha||!['STATUS: '+v.status,'CODE: '+v.code,'ACTUAL_CONTROLLER_SHA: '+(v.actualControllerSha===null?'UNVERIFIED':v.actualControllerSha),'RESULT_JSON: '+path].every(line=>c.body.split(/\r?\n/).includes(line))){classify(i,'RECEIPT_BLOB_MISMATCH');continue;}
     installs.push({q,evidence,at,observedAt:new Date(at).toISOString()});
    }
    installs.sort((a,b)=>b.at-a.at);
    if(!installs.length||installs[0].at===installs[1]?.at)return null;
+   if(unresolved.some(u=>!Number.isFinite(u.upper)||u.upper>=installs[0].at))return reject('UNRESOLVED_LATEST_BOUND');
    const {q,evidence,observedAt}=installs[0];
    if(!projectOfficialInstallationResult({...evidence,observedAt,authenticated:true,publicationAllowed:true})[15])return null;
    const ref={requestId:q.requestId,observedAt,revision:snapshot[repo],authenticated:true,publicationAllowed:true,latestVerified:true};
