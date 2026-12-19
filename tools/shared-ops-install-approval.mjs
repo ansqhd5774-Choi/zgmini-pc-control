@@ -98,3 +98,6 @@ export function verifySharedOpsAuthRecovery({plan,readDigest,readBackupDigest,ph
  if(!['PREIMAGE','POSTIMAGE'].includes(phase)||!Array.isArray(plan?.entries)||plan.entries.length!==sharedOpsAuthFiles.length)return false;
  try{return plan.entries.every((e,i)=>e.path===sharedOpsAuthFiles[i]&&readDigest(e.path)===(phase==='PREIMAGE'?e.before:e.after)&&readBackupDigest(e.path)===e.before);}catch{return false;}
 }
+
+// Candidate publication closure; not admitted by the existing V1 installation contract.
+export const sharedOpsPublisherAuthFiles=Object.freeze(["tools/shared-ops-watchdog-publisher.mjs","tools/shared-ops-integrated-collector.mjs","tools/shared-ops-publisher.mjs","tools/shared-ops-official-result-locator.mjs","tools/shared-ops-official-results.mjs","tools/shared-ops-comparison-collector.mjs","tools/shared-ops-resource-collector.mjs","tools/shared-ops-controller-inventory-reader.mjs","tools/shared-ops-controller-inventory-locator.mjs","tools/shared-ops-snapshot.mjs","tools/shared-ops-comparison.mjs"]);
