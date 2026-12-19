@@ -389,7 +389,7 @@ export function authenticateApprovalReceipt({issue,comment,run,jobs,requestId,is
  if(comment?.id!==commentId||comment.user?.id!==41898282||comment.user?.login!=='github-actions[bot]'||comment.issue_url!=='https://api.github.com/repos/'+REPO+'/issues/'+issueNumber||comment.created_at!==comment.updated_at||typeof comment.body!=='string'||!comment.body.startsWith(marker+'\n')||hash(Buffer.from(comment.body))!==receiptSha256)deny();
  if(run?.id!==runId||run.repository?.id!==1442936296||run.head_repository?.id!==1442936296||!owner(run.actor)||run.event!=='issues'||run.run_attempt!==1||run.head_branch!=='main'||run.path!=='.github/workflows/pc-independent-cas-refresh-preflight.yml'||run.status!=='completed'||run.conclusion!=='success')deny();
  const started=Date.parse(run.created_at),posted=Date.parse(comment.created_at),ended=Date.parse(run.updated_at),opened=Date.parse(issue.created_at);
- if(![started,posted,ended,opened].every(Number.isFinite)||started<opened||started-opened>300000||posted<started||posted>ended||issue.updated_at!==comment.created_at)deny();
+ if(![started,posted,ended,opened].every(Number.isFinite)||started<opened||started-opened>300000||posted<started||posted>ended||!Number.isFinite(Date.parse(issue.updated_at))||Date.parse(issue.updated_at)<posted)deny();
  const readJobs=jobs?.filter(j=>j.name==='refresh-preimage-readonly')??[],deliveryJobs=jobs?.filter(j=>j.name==='deliver-readonly-receipt')??[];
  if(readJobs.length!==1||deliveryJobs.length!==1||readJobs[0].runner_name!=='zgmini-pc-04'||![...readJobs,...deliveryJobs].every(j=>j.run_id===runId&&j.conclusion==='success'))deny();
  const delivery=deliveryJobs[0],ds=Date.parse(delivery.started_at),de=Date.parse(delivery.completed_at);
