@@ -23,5 +23,5 @@ export async function createProtectedWatchdogInstallationCollector({token,reposi
  const entry=pathToFileURL('E:/ZGmini/automation/pc-watchdog/runner-watchdog.mjs').href;
  if(!process.argv[1]||pathToFileURL(process.argv[1]).href!==entry)throw Error('PROTECTED_WATCHDOG_ENTRY_REQUIRED');
  const watchdog=await import(entry);
- return watchdog.createProtectedWatchdogInstallationCollector({token,repositories,fetchImpl,authorities,ledgerAuthority,publicRepositories,now,maxAgeMs,authorizePublication});
+ return watchdog.createProtectedWatchdogInstallationCollector({token,repositories,fetchImpl,authorities,ledgerAuthority,publicRepositories,now,maxAgeMs});
 }
