@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+test('8072 live authenticated candidate only',()=>{
+ const source='5047acba9683e9412a7d84240a22cc682d9d87d0',repo='ansqhd5774-Choi/zgmini-pc-control';
+ const receiptId='80720000-8072-4e7c-9a51-202612190505',digest='e3ff53c59ff6945ff19abfbc9aaa0b54b7da1f62e9ad05ea5a4fa3fcbcb6d389';
+ assert.ok(process.env.GITHUB_TOKEN);
+ assert.equal(process.env.GITHUB_ACTIONS,'true');
+ const env={...process.env,GH_TOKEN:process.env.GITHUB_TOKEN};
+ const run=(cmd,args,opts={})=>execFileSync(cmd,args,{encoding:'utf8',env,timeout:60000,maxBuffer:8*1024*1024,...opts});
+ const hash=b=>createHash('sha256').update(b).digest('hex');
+ const api=p=>JSON.parse(run('gh',['api','repos/'+repo+'/'+p]));
+ const c=api('issues/comments/7868295090');
+ assert.equal(hash(c.body),digest);
+ const v=JSON.parse(c.body.match(/\x60\x60\x60json\n([\s\S]*?)\n\x60\x60\x60/)[1]);
+ assert.equal(v.sourceSha,source);assert.equal(v.requestId,receiptId);
+ assert.equal(v.executionAuthorized,false);assert.equal(v.installationAuthorized,false);
+ run('git',['fetch','--no-tags','--depth=1','origin',source]);
+ const dir=mkdtempSync(join(process.env.RUNNER_TEMP||tmpdir(),'8072-candidate-'));
+ const tree=join(dir,'source');
+ try{
+ run('git',['worktree','add','--detach',tree,source]);
+ assert.equal(run('git',['rev-parse','HEAD'],{cwd:tree}).trim(),source);
+ const a={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',mode:v.mode,requestId:'80720000-8072-4e7c-9a51-202612190506',sourceSha:source,expectedRunnerName:v.runnerName,independentControllerPolicy:{schema:'ZGMINI_INDEPENDENT_CONTROLLER_POLICY_V1',enabled:true,grades:['A','B','C'],label:'pc-independent',read:true,write:true,system:true,arbitraryCommands:false},approvalBasis:'CANDIDATE ONLY - NOT APPROVED',approvalRef:'CANDIDATE ONLY - NOT APPROVED'};
+ for(const k of ['preimageManifestSha256','preimageSourceSha256','preimageBundleManifestSha256','receiptPathAclSha256','preimageBundleFiles','externalRuntimeManifestPins'])a[k]=v[k];
+ const input=join(dir,'input.json');writeFileSync(input,JSON.stringify(a));
+ const out=JSON.parse(run(process.execPath,['tools/independent-cas-refresh-preflight-report.mjs','--prepare-authenticated-approval-candidate',input,receiptId,'8125','7868295090','50495334203',digest],{cwd:tree}));
+ assert.equal(out.status,'CANDIDATE_PREPARED');assert.equal(out.receiptAuthenticated,true);assert.equal(out.executionAuthorized,false);assert.equal(out.installationAuthorized,false);
+ const bytes=Buffer.from(out.candidateBase64,'base64'),file=join(dir,'candidate.json');writeFileSync(file,bytes);
+ assert.equal(hash(readFileSync(file)),out.manifestSha256);
+ const candidate=JSON.parse(bytes);assert.equal(candidate.approvalBasis,a.approvalBasis);assert.equal(candidate.approvalRef,a.approvalRef);assert.equal(candidate.requestId,a.requestId);assert.equal(candidate.sourceSha,source);
+ assert.equal(Object.keys(candidate.files).length,52);assert.deepEqual(candidate.files,v.sourceFileHashes);
+ assert.equal(Object.keys(candidate.sharedOpsAuthPreimageFiles).length,20);assert.deepEqual(candidate.sharedOpsAuthPreimageFiles,v.sharedOpsAuthPreimageFiles);
+ for(const [p,h] of Object.entries(candidate.files))assert.equal(hash(run('git',['show',source+':'+p],{cwd:tree,encoding:null})),h);
+ console.log(JSON.stringify({status:out.status,receiptAuthenticated:true,sourceSha:source,manifestSha256:out.manifestSha256,sourceFiles:52,preimagePins:20,executionAuthorized:false,installationAuthorized:false}));
+ }finally{try{run('git',['worktree','remove','--force',tree]);}finally{rmSync(dir,{recursive:true,force:true});}}
+});
