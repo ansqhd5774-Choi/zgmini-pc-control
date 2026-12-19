@@ -90,7 +90,6 @@ export function planSharedOpsAuthInstall({approval,installed,readDigest,hash}){
   if(readDigest(path)!==before)deny();
   // Shared Controller-owned file may be adopted but not replaced by CAS.
   if(path.startsWith('controller/')&&(before===null||before!==after))deny();
-  if(first&&!path.startsWith('controller/')&&before!==null)deny();
   return Object.freeze({path,before,after,action:before===after?'KEEP':before===null?'CREATE':'REPLACE'});
  });
  const manifest={schema:'ZGMINI_SHARED_OPS_AUTH_V1',files:entries.map(({path,after})=>({path,sha256:after}))};
@@ -117,6 +116,7 @@ export function planSharedOpsAuthExpansion({approval,installed,readDigest,hash}=
   if(!Object.hasOwn(pins,path)||!(before===null||/^[a-f0-9]{64}$/.test(before??''))||!/^[a-f0-9]{64}$/.test(after??'')||readDigest(path)!==before)deny();
   if(!first&&i<priorPaths.length){const p=prior.files[i];if(!p||Object.keys(p).length!==2||p.path!==path||p.sha256!==before||before===null)deny();}
   if(path.startsWith('controller/')&&(before===null||before!==after))deny();
+  if(first&&!path.startsWith('controller/')&&before!==null)deny();
   return Object.freeze({path,before,after,action:before===after?'KEEP':before===null?'CREATE':'REPLACE'});
  });
  const manifest={schema:'ZGMINI_SHARED_OPS_AUTH_V2',files:entries.map(({path,after})=>({path,sha256:after}))};
