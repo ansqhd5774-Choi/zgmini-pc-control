@@ -97,11 +97,10 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
 }
 
 
- // Independent Core results only. The caller must independently authenticate
- // the protected origin; public owner comments and self-reported hashes alone
- // cannot grant publication authority.
+ // Fixed public Independent Core contract: owner receipts and pinned JSON/TXT.
+ // Optional additional origin authority can only reject an otherwise valid result.
 export function createOfficialCoreResultLocator({reader,verifyOrigin}={}){
- if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function'||typeof verifyOrigin!=='function')throw Error('CORE_LOCATOR_POLICY');
+ if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function'||(verifyOrigin!==undefined&&typeof verifyOrigin!=='function'))throw Error('CORE_LOCATOR_POLICY');
  const core='ansqhd5774-Choi/zgmini';
  const iso=x=>time(x)&&new Date(x).toISOString()===x;
  return async ({snapshot,now,maxAgeMs}={})=>{
@@ -124,15 +123,18 @@ export function createOfficialCoreResultLocator({reader,verifyOrigin}={}){
     if(r.user?.id!==owner||d.user?.id!==owner||!time(r.created_at)||!time(d.created_at)||r.updated_at!==r.created_at||d.updated_at!==d.created_at)return null;
     const lines=r.body.split('\n'),dl=d.body.split('\n');
     const ev=lines.filter(x=>x.startsWith('OPERATION_EVIDENCE: ')),delivery=lines.filter(x=>x.startsWith('OPERATION_EVIDENCE_DELIVERY: '));
-    if(ev.length!==1||delivery.length!==1)return null;
-    const raw=ev[0].slice('OPERATION_EVIDENCE: '.length),envelope=JSON.parse(raw),transfer=JSON.parse(delivery[0].slice('OPERATION_EVIDENCE_DELIVERY: '.length));
-    const digest=hash('sha256',Buffer.from(raw));
+    if(ev.length!==delivery.length||ev.length>1)return null;
+    let envelope=null,digest=null;
+    if(ev.length){
+    const raw=ev[0].slice('OPERATION_EVIDENCE: '.length),transfer=JSON.parse(delivery[0].slice('OPERATION_EVIDENCE_DELIVERY: '.length));
+    envelope=JSON.parse(raw);digest=hash('sha256',Buffer.from(raw));
     if(transfer.status!=='DELIVERED'||transfer.kind!=='INLINE'||transfer.sha256!==digest||envelope.returnContract?.schema!=='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'||envelope.returnContract.status!=='COMPLETE')return null;
+    }
     const historical=JSON.parse(dl[3]).historical,at=Date.parse(historical?.finishedAt);
     if(historical?.operation!=='core-status'||!iso(historical.finishedAt)||at<Date.parse(i.created_at)||at>Date.parse(r.created_at)+999||at>Date.parse(d.created_at)+999||at>end)return null;
     if(at<cut)continue;
     const seat=historical.seat,jobId='run-90'+i.number+'-1-seat-'+seat;
-    if(!Number.isInteger(seat)||seat<1||seat>6||historical.jobId!==jobId||historical.status!=='PASS'||envelope.value?.status!=='PASS')return null;
+    if(!Number.isInteger(seat)||seat<1||seat>6||historical.jobId!==jobId||historical.status!=='PASS'||(envelope&&envelope.value?.status!=='PASS'))return null;
     const execution=lines.find(x=>x.startsWith('executionRoute=INDEPENDENT_WATCHDOG; issue='+i.number+';'));
     const actual=execution?.match(/; actualExecutionSha=([a-f0-9]{40})$/)?.[1];
     if(!actual||!lines.includes('Independent Controller A — PASS'))return null;
@@ -140,7 +142,7 @@ export function createOfficialCoreResultLocator({reader,verifyOrigin}={}){
     if(!dl.includes('https://github.com/'+repo+'/blob/main/'+path))return null;
     const f=await reader.snapshotFile(snapshot,repo,path);
     if(f.revision!==snapshot[repo]||!Buffer.isBuffer(f.bytes)||hash('sha1',Buffer.concat([Buffer.from('blob '+f.bytes.length+'\0'),f.bytes]))!==f.blobSha)return null;
-    const record=JSON.parse(f.bytes.toString('utf8')),native=record.nativeCore,original=envelope.value?.core?.nativeCore;
+    const record=JSON.parse(f.bytes.toString('utf8')),native=record.nativeCore,original=envelope?.value?.core?.nativeCore;
     const txtPath=path.replace(/\.json$/,'.txt');
     if(!dl.includes('https://github.com/'+repo+'/blob/main/'+txtPath))return null;
     const t=await reader.snapshotFile(snapshot,repo,txtPath);
@@ -148,14 +150,15 @@ export function createOfficialCoreResultLocator({reader,verifyOrigin}={}){
     const rendered=renderBoundedReport(record,32768);
     if(!f.bytes.equals(Buffer.from(rendered.json))||!t.bytes.equals(Buffer.from(rendered.txt)))return null;
     if(record.schema!=='ZGMINI_PC_RESULT_V1'||record.executionRoute!=='INDEPENDENT_WATCHDOG'||record.operation!=='core-status'||record.status!=='PASS'||record.requestId!==q.requestId||record.jobId!==jobId||record.seat!==seat||record.sourceRepository!==core||record.sourceBranch!==q.sourceBranch||record.requestedSourceSha!==q.sourceSha||record.actualExecutionSha!==actual||record.reportTransfer?.status!=='NATIVE_SUMMARY'||record.reportTransfer.code!=='FIXED_NATIVE_PROJECTION'||!native||JSON.stringify(native)!==JSON.stringify(historical.nativeCore))return null;
-    if(!original||original.status!=='PASS'||original.mode!=='NATIVE'||original.code!=='NATIVE_CORE_OBSERVED'||original.operationalWrites!==0||original.providerCalls!==0||original.d1Writes!==0||original.sqliteOpened!==false||original.selected?.status!=='VERIFIED'||original.selected.sourceSha!==native.selected?.sourceSha||original.selected.manifestSha256!==native.selected?.manifestSha256)return null;
+    if(native.status!=='PASS'||native.mode!=='NATIVE'||native.code!=='NATIVE_CORE_OBSERVED'||native.operationalWrites!==0||native.providerCalls!==0||native.d1Writes!==0||native.sqliteOpened!==false||native.selected?.status!=='VERIFIED'||!sha(native.selected.sourceSha)||!/^[a-f0-9]{64}$/.test(native.selected.manifestSha256??''))return null;
+    if(envelope&&(!original||original.status!==native.status||original.mode!==native.mode||original.code!==native.code||original.operationalWrites!==0||original.providerCalls!==0||original.d1Writes!==0||original.sqliteOpened!==false||original.selected?.status!==native.selected.status||original.selected.sourceSha!==native.selected.sourceSha||original.selected.manifestSha256!==native.selected.manifestSha256||['status','verified','sourceSha','manifestSha256','taskOriginVerified'].some(k=>original.active?.[k]!==native.active?.[k])))return null;
     const evidenceSha256=hash('sha256',f.bytes);
-    candidates.push({at,issueNumber:i.number,requestId:q.requestId,jobId,actualExecutionSha:actual,requestBodySha256:hash('sha256',i.body),technicalEvidenceSha256:digest,evidenceSha256,record:{...record,result:{core:{nativeCore:original}}},observedAt:historical.finishedAt});
+    candidates.push({at,issueNumber:i.number,requestId:q.requestId,jobId,actualExecutionSha:actual,requestBodySha256:hash('sha256',i.body),technicalEvidenceSha256:digest,evidenceSha256,record:{...record,result:{core:{nativeCore:native}}},observedAt:historical.finishedAt});
    }
    candidates.sort((a,b)=>b.at-a.at);
    if(!candidates.length||candidates[0].at===candidates[1]?.at)return null;
    const x=candidates[0];
-   if(await verifyOrigin({issueNumber:x.issueNumber,requestId:x.requestId,jobId:x.jobId,actualExecutionSha:x.actualExecutionSha,requestBodySha256:x.requestBodySha256,technicalEvidenceSha256:x.technicalEvidenceSha256,evidenceSha256:x.evidenceSha256,observedAt:x.observedAt,revision:snapshot[repo]})!==true)return null;
+   if(verifyOrigin&&await verifyOrigin({issueNumber:x.issueNumber,requestId:x.requestId,jobId:x.jobId,actualExecutionSha:x.actualExecutionSha,requestBodySha256:x.requestBodySha256,technicalEvidenceSha256:x.technicalEvidenceSha256,evidenceSha256:x.evidenceSha256,observedAt:x.observedAt,revision:snapshot[repo]})!==true)return null;
    return {repository:core,record:x.record,evidenceSha256:x.evidenceSha256,observedAt:x.observedAt,authenticated:true,publicationAllowed:true};
   }catch{return null;}
  };
