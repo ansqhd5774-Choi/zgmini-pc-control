@@ -53,3 +53,18 @@ export function projectControllerInventory({record,repository,evidenceSha256,aut
  m.installLockReadbackVerified!==true||m.installLockHeld!==false||m.installLockRecoveryRequired!==false)return null;
  return {component:'Controller',repository,authenticated:true,publicationAllowed:true,evidenceSha256,observedAt:m.observedAtUtc,installedSha:m.actualControllerSha,installationVerified:true,comparable:false};
 }
+
+ // Project the authenticated original core-status report, not a request SHA
+ // or a public summary. The caller supplies the authenticated observation time.
+export function projectCoreInventory({record,repository,evidenceSha256,authenticated,publicationAllowed,observedAt}={}){
+ const n=record?.result?.core?.nativeCore,s=n?.selected,a=n?.active;
+ if(repository!=='ansqhd5774-Choi/zgmini'||authenticated!==true||publicationAllowed!==true||!hash(evidenceSha256)||!iso(observedAt)||
+ record?.schema!=='ZGMINI_PC_RESULT_V1'||record.operation!=='core-status'||record.status!=='PASS'||
+ n?.status!=='PASS'||n.code!=='NATIVE_CORE_OBSERVED'||n.mode!=='NATIVE'||
+ n.operationalWrites!==0||n.providerCalls!==0||n.d1Writes!==0||n.sqliteOpened!==false||
+ s?.status!=='VERIFIED'||!sha(s.sourceSha)||!hash(s.manifestSha256))return null;
+ const activeVerified=a?.status==='VERIFIED'&&a.verified===true&&a.taskOriginVerified===true&&sha(a.sourceSha)&&hash(a.manifestSha256);
+ return {component:'Core',repository,authenticated:true,publicationAllowed:true,evidenceSha256,observedAt,
+ installedSha:s.sourceSha,installationVerified:true,mode:'NATIVE',selectedVerified:true,selectedSha:s.sourceSha,
+ selectedManifestSha256:s.manifestSha256,activeVerified,activeSha:activeVerified?a.sourceSha:null,comparable:false};
+}
