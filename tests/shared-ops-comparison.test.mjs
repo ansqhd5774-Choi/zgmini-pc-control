@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeComparison as n} from '../tools/shared-ops-comparison.mjs';
+const installed='a'.repeat(40),main='b'.repeat(40),repository='owner/repo';
+const response={base_commit:{sha:installed},merge_base_commit:{sha:installed},status:'ahead',ahead_by:2,behind_by:0,files:[{filename:'b'},{filename:'a'}]};
+const input={installed,main,repository,comparable:true,response};
+test('identical',()=>assert.equal(n({...input,main:installed}).pendingCommits,0));
+test('ahead complete',()=>assert.deepEqual(n({...input,filesComplete:true}),{identity:'DIFFERENT',lineage:'MAIN_AHEAD',pendingCommits:2,changedFiles:['a','b']}));
+test('incomplete files not published',()=>assert.equal(n(input).changedFiles,null));
+test('overlay not comparable',()=>assert.equal(n({...input,comparable:false}).identity,'UNKNOWN'));
+test('wrong base rejected',()=>assert.equal(n({...input,response:{...response,base_commit:{sha:main}}}).lineage,'UNKNOWN'));
+test('file cap rejected',()=>assert.equal(n({...input,filesComplete:true,response:{...response,files:Array.from({length:300},(_,i)=>({filename:String(i)}))}}).changedFiles,null));
+test('diverged no pending count',()=>assert.equal(n({...input,response:{...response,status:'diverged',behind_by:1,merge_base_commit:{sha:'c'.repeat(40)}}}).pendingCommits,null));

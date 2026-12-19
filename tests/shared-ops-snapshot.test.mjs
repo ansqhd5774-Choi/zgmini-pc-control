@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildSnapshot} from '../tools/shared-ops-snapshot.mjs';
+const now='2026-12-19T00:00:00.000Z',later='2026-12-19T00:00:01.000Z';
+const o={verified:true,source:'fixture',observedAt:now,value:'example'};
+test('31 fields and unknown defaults',()=>{const s=buildSnapshot({now,maxAgeMs:5000});assert.equal(Object.keys(s.fields).length,31);assert.equal(s.fields[5].status,'UNKNOWN');assert.equal(s.status,'PARTIAL');});
+test('unchanged polling does not request publication',()=>{const p=buildSnapshot({now,maxAgeMs:5000,observations:{5:o}});const s=buildSnapshot({now:later,maxAgeMs:5000,previous:p,observations:{5:{...o,observedAt:later}}});assert.equal(s.changed,false);assert.equal(s.publishedAt,now);});
+test('failure preserves prior value as stale',()=>{const p=buildSnapshot({now,maxAgeMs:5000,observations:{5:o}});const s=buildSnapshot({now:later,maxAgeMs:5000,previous:p});assert.equal(s.fields[5].value,'example');assert.equal(s.fields[5].status,'STALE');assert.equal(s.changed,true);});
+test('unverified and future values rejected',()=>{const s=buildSnapshot({now,maxAgeMs:5000,observations:{5:{...o,verified:false},6:{...o,observedAt:later}}});assert.equal(s.fields[5].status,'UNKNOWN');assert.equal(s.fields[6].status,'UNKNOWN');});
+test('clock regression rejected',()=>{const p=buildSnapshot({now:later,maxAgeMs:5000});assert.throws(()=>buildSnapshot({now,maxAgeMs:5000,previous:p}),/CLOCK_REGRESSION/);});
