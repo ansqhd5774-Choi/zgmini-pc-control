@@ -1,0 +1,78 @@
+// Select existing official receipts; never use request order as execution order.
+import {createHash} from 'node:crypto';
+import {projectOfficialInstallationResult,projectOfficialPostcheckResult} from './shared-ops-official-results.mjs';
+const repo='ansqhd5774-Choi/zgmini-pc-control',owner=327938088;
+const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+const time=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
+const request=x=>/^pc-update-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(x??'');
+const hash=(alg,b)=>createHash(alg).update(b).digest('hex');
+export function createOfficialResultLocator({reader}={}){
+ if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function')throw Error('OFFICIAL_LOCATOR_POLICY');
+ return async ({repository,snapshot,now,maxAgeMs}={})=>{
+  if(repository!==repo||!sha(snapshot?.[repo])||!time(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
+  const cutoff=Date.parse(now)-maxAgeMs;
+  const get=(path,params)=>reader.get(repo,path,params);
+  // Bounded complete pagination; any truncation or duplicate fails closed.
+  async function pages(path,params={}){
+   const all=[],seen=new Set();
+   for(let page=1;page<=10;page++){
+    const {data,link}=await get(path,{...params,per_page:100,page});
+    if(!Array.isArray(data)||data.length>100)throw Error('PAGE_SHAPE');
+    for(const item of data){if(!Number.isSafeInteger(item.id)||seen.has(item.id))throw Error('PAGE_ID');seen.add(item.id);all.push(item);}
+    if(!/rel="next"/.test(link??'')){if(data.length===100&&!link)throw Error('PAGE_AMBIGUOUS');return all;}
+   }
+   throw Error('PAGE_LIMIT');
+  }
+  async function read(path){
+   const f=await reader.snapshotFile(snapshot,repo,path);
+   if(f.revision!==snapshot[repo]||!Buffer.isBuffer(f.bytes)||hash('sha1',Buffer.concat([Buffer.from('blob '+f.bytes.length+'\0'),f.bytes]))!==f.blobSha)throw Error('BLOB');
+   return {record:JSON.parse(f.bytes.toString('utf8')),evidenceSha256:hash('sha256',f.bytes)};
+  }
+  try{
+   // Include open requests and older requests updated during the observation window.
+   const issues=await pages('issues',{state:'all',since:new Date(cutoff).toISOString(),sort:'updated',direction:'desc'});
+   const installs=[];
+   for(const i of issues.filter(i=>!i.pull_request&&i.title==='pc-controller-update')){
+    const q=JSON.parse(i.body);
+    if(i.user?.id!==owner||i.state!=='closed'||q.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||q.operation!=='controller-update'||q.controlRepository!==repo||!request(q.requestId)||!sha(q.targetControllerSha))return null;
+    const comments=await pages('issues/'+i.number+'/comments');
+    const marker='<!-- zgmini-pc-maintenance-result:'+q.requestId+' -->';
+    const receipts=comments.filter(c=>c.body?.startsWith(marker+'\n'));
+    if(receipts.length!==1||receipts[0].user?.id!==owner||!time(receipts[0].created_at))return null;
+    const c=receipts[0],at=Date.parse(c.created_at);
+    if(at>Date.parse(now))return null;
+    if(at<cutoff)continue;
+    const path='results/maintenance-'+q.requestId+'.json';
+    const evidence=await read(path),v=evidence.record;
+    if(v.requestId!==q.requestId||v.targetControllerSha!==q.targetControllerSha||!['STATUS: '+v.status,'CODE: '+v.code,'ACTUAL_CONTROLLER_SHA: '+v.actualControllerSha,'REPORT_UPLOAD: VERIFIED','RESULT_JSON: '+path].every(line=>c.body.split(/\r?\n/).includes(line)))return null;
+    installs.push({q,evidence,at,observedAt:new Date(at).toISOString()});
+   }
+   installs.sort((a,b)=>b.at-a.at);
+   if(!installs.length||installs[0].at===installs[1]?.at)return null;
+   const {q,evidence,observedAt}=installs[0];
+   if(!projectOfficialInstallationResult({...evidence,observedAt,authenticated:true,publicationAllowed:true})[15])return null;
+   const ref={requestId:q.requestId,observedAt,revision:snapshot[repo],authenticated:true,publicationAllowed:true,latestVerified:true};
+   const posts=issues.filter(i=>!i.pull_request&&i.title==='PC Update '+q.requestId+' postcheck');
+   if(posts.length!==1)return ref;
+   const p=posts[0],pq=JSON.parse(p.body);
+   if(p.user?.id!==owner||p.state!=='closed'||pq.schema!=='ZGMINI_PC_JOB_V1'||pq.requestId!==q.requestId+'-postcheck'||pq.operation!=='core-status')return ref;
+   const candidates=[];
+   for(const c of await pages('issues/'+p.number+'/comments')){
+    const m=/^<!-- zgmini-pc-result:([1-9][0-9]*):([1-9][0-9]*):([1-9][0-9]*) -->/.exec(c.body??'');
+    if(!m)continue;
+    if(c.user?.id!==owner)return ref;
+    const path='results/'+m.slice(1).join('-').replace(/-([0-9]+)$/,'-seat-$1')+'.json';
+    const post=await read(path);
+    if(post.record.requestId!==pq.requestId||post.record.jobId!=='run-'+m[1]+'-'+m[2]+'-seat-'+m[3])return ref;
+    if(post.record.reused===true)continue;
+    candidates.push({path,post});
+   }
+   if(candidates.length!==1)return ref;
+   const {path,post}=candidates[0];
+   if(projectOfficialPostcheckResult({...post,installation:evidence.record,authenticated:true,publicationAllowed:true})[16]&&Date.parse(post.record.finishedAt)<=Date.parse(now)&&Date.parse(post.record.finishedAt)>=cutoff){
+    ref.postcheckPath=path;ref.postcheckLatestVerified=true;
+   }
+   return ref;
+  }catch{return null;}
+ };
+}
