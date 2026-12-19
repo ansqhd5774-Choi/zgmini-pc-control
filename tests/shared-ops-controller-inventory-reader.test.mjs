@@ -5,7 +5,7 @@ import {createOfficialControllerInventoryReader} from '../tools/shared-ops-contr
 const repository='ansqhd5774-Choi/zgmini-pc-control',pin='a'.repeat(40),installed='b'.repeat(40),now='2026-12-19T00:00:00.000Z';
 const record={schema:'ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1',requestId:'inventory-1',role:'operating',status:'PASS',code:'PROCESS_INVENTORY_COLLECTED',operationalWrites:0,providerCalls:0,d1Writes:0,maintenance:{status:'PASS',code:'MAINTENANCE_SOURCE_READONLY',localRuntimeObservation:'OBSERVED',integrityState:'VERIFIED',runtimeSignals:{controllerFilesVerified:true},actualControllerSha:installed,observedAtUtc:now,installLockReadbackVerified:true,installLockHeld:false,installLockRecoveryRequired:false}};
 const bytes=Buffer.from(JSON.stringify(record));
-const blobSha=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+bytes.length+'\\0'),bytes])).digest('hex');
+const blobSha=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes])).digest('hex');
 const base={authenticated:true,publicationAllowed:true,latestVerified:true,role:'operating',revision:pin,observedAt:now,requestId:'inventory-1',path:'results/pc-process-inventory-123-1-operating.json'};
 function setup(ref=base,file={bytes,blobSha,revision:pin}){
  const reader={repositorySnapshot:async()=>({[repository]:pin}),snapshotFile:async()=>file};
@@ -21,6 +21,6 @@ test('rejects unverified, stale, wrong pin, wrong role, and wrong artifact',asyn
 test('rejects corrupt blob and invalid runtime evidence',async()=>{
  assert.equal(await setup(base,{bytes,blobSha:'c'.repeat(40),revision:pin}),null);
  const broken=Buffer.from(JSON.stringify({...record,maintenance:{...record.maintenance,installLockHeld:true}}));
- const hash=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+broken.length+'\\0'),broken])).digest('hex');
+ const hash=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+broken.length+'\0'),broken])).digest('hex');
  assert.equal(await setup(base,{bytes:broken,blobSha:hash,revision:pin}),null);
 });
