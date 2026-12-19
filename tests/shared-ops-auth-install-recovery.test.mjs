@@ -100,3 +100,34 @@ for(const kind of ['normal','request-drift','issue-drift','original-drift','targ
  if(kind==='normal'){const out=bindProtectedAuthApprovalEvidence(args);assert.deepEqual(JSON.parse(out.bytes.toString()),out.candidate);assert.equal(out.manifestSha256,hash(out.bytes));assert.equal(out.executionAuthorized,false);assert.equal(out.installationAuthorized,false);assert.ok(remote(out.candidate));}
  else assert.throws(()=>bindProtectedAuthApprovalEvidence(args),/REFRESH_APPROVAL_EVIDENCE_INVALID/);
 });
+
+import {execFileSync,spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+const cliRoot=fileURLToPath(new URL('../',import.meta.url));
+for(const kind of ['normal','bad-arguments','request-drift','source-drift','digest','authority'])test('approval candidate CLI '+kind,t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'approval-cli-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const approval=JSON.parse(fs.readFileSync(path.join(cliRoot,'approvals/independent-cas-activations/70700000-1213-4000-8000-202612130001.json'),'utf8'));
+ approval.sourceSha=execFileSync('git',['rev-parse','HEAD'],{cwd:cliRoot,encoding:'utf8'}).trim();
+ approval.requestId='80720000-8072-4e7c-9a51-202612190503';
+ approval.approvalBasis='TEST FIXTURE ONLY';approval.approvalRef='TEST FIXTURE ONLY';
+ approval.files=Object.fromEntries(contract.installSourceFiles.map(p=>[p,hash(execFileSync('git',['show',approval.sourceSha+':'+p],{cwd:cliRoot,maxBuffer:8*1024*1024}))]));
+ approval.sharedOpsAuthPreimageFiles=Object.fromEntries(sharedOpsAuthFiles.map(p=>[p,p.startsWith('controller/')?approval.files[p]:null]));
+ const id='80720000-8072-4e7c-9a51-202612190504';
+ const receipt={...structuredClone(approval),schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',status:'PASS',requestId:id,issueNumber:8122,runnerName:approval.expectedRunnerName,sourceFileHashes:{...approval.files},executionAuthorized:false,installationAuthorized:false};
+ if(kind==='request-drift')receipt.requestId=approval.requestId;
+ if(kind==='source-drift'){receipt.sourceFileHashes[sharedOpsAuthFiles[0]]=hash('tampered');}
+ if(kind==='authority')receipt.installationAuthorized=true;
+ const rp=path.join(dir,'receipt.json'),ap=path.join(dir,'approval.json');
+ fs.writeFileSync(rp,JSON.stringify(receipt));fs.writeFileSync(ap,JSON.stringify(approval));
+ const args=['--prepare-approval-candidate',rp,ap,id,'8122'];if(kind==='bad-arguments')args.pop();
+ const run=spawnSync(process.execPath,[path.join(cliRoot,'tools/independent-cas-refresh-preflight-report.mjs'),...args],{cwd:cliRoot,encoding:'utf8',timeout:60000,maxBuffer:1024*1024});
+ assert.ifError(run.error);
+ const out=JSON.parse(run.stdout);
+ if(['normal','digest'].includes(kind)){
+  assert.equal(run.status,0,run.stdout+run.stderr);assert.equal(out.status,'CANDIDATE_PREPARED');
+  const bytes=Buffer.from(out.candidateBase64,'base64');assert.equal(hash(bytes),out.manifestSha256);
+  const candidate=JSON.parse(bytes);assert.deepEqual(candidate,approval);assert.deepEqual(operationalValidate(candidate),candidate);
+  assert.equal(out.executionAuthorized,false);assert.equal(out.installationAuthorized,false);
+ }else{assert.equal(run.status,1);assert.equal(out.status,'BLOCKED');assert.equal(out.candidateBase64,undefined);}
+ assert.deepEqual(fs.readdirSync(dir).sort(),['approval.json','receipt.json']);
+});
