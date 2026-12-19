@@ -9,6 +9,7 @@ on:
       - '.github/workflows/shared-ops-8072-source-tests.yml'
 permissions:
   contents: read
+  issues: read
 concurrency:
   group: shared-ops-8072-source-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -19,7 +20,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -39,3 +40,8 @@ jobs:
           git fsck --no-reflogs --connectivity-only
           node --version
           node --test --test-reporter=tap tests/shared-ops-*.test.mjs
+
+      - name: Compare fixed ledger reader calls
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/shared-ops-api-benchmark.mjs
