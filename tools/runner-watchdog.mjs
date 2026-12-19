@@ -176,7 +176,17 @@ ConvertTo-Json -InputObject $rows -Compress`;
   return sha(Buffer.from(JSON.stringify(rows)));
  }catch{return null;}
 }
-let sharedAuthGeneration=null,sharedAuthModules=null,sharedAuthPoisoned=false;
+export function createSharedAuthGenerationGuard(){
+ let generation=null,poisoned=false;
+ return Object.freeze({
+  admit(next){if(poisoned)return false;if(typeof next!=='string'||!next||(generation!==null&&generation!==next)){poisoned=true;return false;}generation=next;return true;},
+  reject(){if(generation!==null)poisoned=true;return null;},
+  poison(){poisoned=true;return null;},
+  get poisoned(){return poisoned;}
+ });
+}
+const sharedAuthGuard=createSharedAuthGenerationGuard();
+let sharedAuthModules=null;
 export function createSharedOpsPinnedModuleResolver(sources){
  if(typeof nodeModule.registerHooks!=='function')throw Error('SHARED_AUTH_IMPORT_HOOK_UNAVAILABLE');
  const urls=new Map(),visiting=new Set(),allowed=new Set();
@@ -215,25 +225,24 @@ export async function loadProtectedSharedOpsAuth(){
    if(!directWindowsDirectoryChain(path.dirname(file),fs)||!z.isFile()||z.isSymbolicLink()||z.nlink!==1||bytes.length!==a.size||['size','mtimeMs','ctimeMs','ino','dev'].some(k=>a[k]!==z[k]))throw Error('SHARED_AUTH_DRIFT');
    return bytes;
   };
-  const reject=()=>{if(sharedAuthGeneration!==null)sharedAuthPoisoned=true;return null;};
-  if(sharedAuthPoisoned)return null;
+  const reject=()=>sharedAuthGuard.reject();
+  if(sharedAuthGuard.poisoned)return null;
   const acl=readSharedOpsAuthAcl();if(!acl)return reject();
   const bytes=stable(manifest,131072),installed=JSON.parse(bytes);
   const verified=()=>readSharedOpsAuthAcl()===acl&&stable(manifest,131072).equals(bytes)&&sha(stable(entry,4194304))===installed.sha256&&verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)&&verifySharedOpsAuthBeforeImport(installed);
   if(!verified())return reject();
   const owner=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
   if(owner.pid!==process.pid||typeof owner.nonce!=='string'||!owner.nonce)return reject();
-  if(sharedAuthPoisoned)return null;
+  if(sharedAuthGuard.poisoned)return null;
   const generation=sha(bytes)+':'+owner.nonce+':'+acl;
-  if(sharedAuthGeneration!==null&&sharedAuthGeneration!==generation){sharedAuthPoisoned=true;return null;}
-  sharedAuthGeneration=generation;
+  if(!sharedAuthGuard.admit(generation))return null;
   // Import the verified bytes, not a mutable filesystem URL. Only the two
   // fixed relative imports in the reader are rewritten to pinned data URLs.
   if(!sharedAuthModules){
    const sources=new Map();
    for(const pin of installed.sharedOpsAuthManifest.files){
     const raw=stable(path.join(control,pin.path),4194304);
-    if(sha(raw)!==pin.sha256){sharedAuthPoisoned=true;return null;}
+    if(sha(raw)!==pin.sha256){return sharedAuthGuard.poison();}
     sources.set(pin.path,raw.toString('utf8'));
    }
    // Include the existing CAS closure when a collector imports its verifier.
@@ -251,11 +260,11 @@ export async function loadProtectedSharedOpsAuth(){
 
   }
   const module=await sharedAuthModules;
-  if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function'||typeof module.createInstallApprovalContract!=='function'){sharedAuthPoisoned=true;return null;}
+  if(!verified()||typeof module.createProtectedApprovedSourceVerifier!=='function'||typeof module.createInstallApprovalContract!=='function'){return sharedAuthGuard.poison();}
   const current=JSON.parse(stable(path.join(home,'receiver/owner.json'),131072));
-  if(current.pid!==owner.pid||current.nonce!==owner.nonce){sharedAuthPoisoned=true;return null;}
+  if(current.pid!==owner.pid||current.nonce!==owner.nonce){return sharedAuthGuard.poison();}
   return module;
- }catch{sharedAuthPoisoned=true;return null;}
+ }catch{return sharedAuthGuard.poison();}
 }
 // Fixed-path Controller readback. ACL and source provenance must both be
 // established by the existing protected owner; local self-reported hashes alone
