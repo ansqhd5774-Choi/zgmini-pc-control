@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from '../tools/shared-ops-install-approval.mjs';
-import {backupProtectedAuthFiles,stageCasDestination,rollbackCasDestinations,verifyLateSharedAuthEvidence,selectWatchdogCasTransitionRecovery,executeLateInstallRecovery,activationReady} from '../tools/independent-cas-install.mjs';
+import {backupProtectedAuthFiles,stageCasDestination,rollbackCasDestinations,verifyLateSharedAuthEvidence,selectWatchdogCasTransitionRecovery,executeLateInstallRecovery,activationReady,direct} from '../tools/independent-cas-install.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'cas-auth-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -78,7 +78,7 @@ function lateFixture(t){
  const status=()=>({pid:22,state:fs.existsSync(leaseDir)?'PAUSED':'HEALTHY',standbyPid:23,secondStandbyPid:24,standbyReadyCount:2,standbyRole:'READY',secondStandbyRole:'READY',at:new Date().toISOString()});
  put(home+'/STATUS.json',status());
  const attest=[];
- const env={repo,home,maint,control,install,script,fs,direct:(p,d=false)=>assert.ok(d?fs.lstatSync(p).isDirectory():fs.lstatSync(p).isFile()),load:p=>p===home+'/STATUS.json'?status():load(p),alive,activationReady:(s,p,held)=>activationReady(s,p,held,alive),validateInstallApproval:x=>x,assertRecoveryNotStopped(){},assertCurrentRefreshExternalPins(){},protection:()=>({}),readTrustedReceiptAclDigest:()=>({sha256:a.receiptPathAclSha256}),witness:(mode,p)=>attest.push([mode,p]),wait:async()=>{},pid:process.pid,now:()=>new Date().toISOString()};
+ const env={repo,home,maint,control,install,script,fs,direct,load:p=>p===home+'/STATUS.json'?status():load(p),alive,activationReady:(s,p,held)=>activationReady(s,p,held,alive),validateInstallApproval:x=>x,assertRecoveryNotStopped(){},assertCurrentRefreshExternalPins(){},protection:()=>({}),readTrustedReceiptAclDigest:()=>({sha256:a.receiptPathAclSha256}),witness:(mode,p)=>attest.push([mode,p]),wait:async()=>{},pid:process.pid,now:()=>new Date().toISOString()};
  const approvalFile=repo+'/approvals/independent-cas-activations/'+id+'.json';
  const options={automatic:true,manifestSha256:hash(fs.readFileSync(approvalFile))};
  return {f,id,home,maint,control,backup,leaseDir,archive,journal,resultFile,original,env,attest,load,approvalFile,options};
@@ -158,4 +158,16 @@ for(const kind of ['duplicate-pid','dead-standby','wrong-role','stale-status','f
  await assert.rejects(executeLateInstallRecovery(x.id,null,x.options,x.env),/INSTALL_RECOVERY_POSTRELEASE_HEALTH_UNVERIFIED/);
  assert.equal(fs.existsSync(x.leaseDir),false);assert.equal(fs.existsSync(x.archive),true);assert.equal(fs.existsSync(x.resultFile),false);assert.deepEqual(fs.readFileSync(x.journal),x.original);
  x.env.load=load;assert.equal((await executeLateInstallRecovery(x.id,null,x.options,x.env)).status,'PASS');
+});
+
+for(const kind of ['hardlink','directory','parent-alias'])test('production direct rejects '+kind+' before recovery effects',async t=>{
+ const x=lateFixture(t);
+ if(kind==='hardlink')fs.linkSync(x.approvalFile,x.approvalFile+'.alias');
+ if(kind==='directory'){fs.unlinkSync(x.approvalFile);fs.mkdirSync(x.approvalFile);}
+ if(kind==='parent-alias'){
+  const parent=path.dirname(x.approvalFile),moved=parent+'-real';
+  fs.renameSync(parent,moved);fs.symlinkSync(moved,parent,process.platform==='win32'?'junction':'dir');
+ }
+ await assert.rejects(executeLateInstallRecovery(x.id,null,x.options,x.env),/INSTALL_(PATH|PARENT)_ALIAS/);
+ assert.equal(fs.existsSync(x.leaseDir),true);assert.equal(fs.existsSync(x.archive),false);assert.equal(fs.existsSync(x.resultFile),false);assert.deepEqual(fs.readFileSync(x.journal),x.original);assert.equal(x.attest.length,0);
 });
