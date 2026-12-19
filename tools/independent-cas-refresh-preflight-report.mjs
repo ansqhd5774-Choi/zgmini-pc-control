@@ -398,7 +398,7 @@ export function authenticateApprovalReceipt({issue,comment,run,jobs,requestId,is
  const marker='<!-- independent-cas-refresh-preflight:'+requestId+' -->';
  if(issue?.number!==issueNumber||!owner(issue.user)||issue.title!=='pc-independent-cas-refresh-preimage'||issue.pull_request!=null||!issue.labels?.some(x=>x.name==='pc-maintenance'))deny();
  let request;try{request=JSON.parse(issue.body);}catch{deny();}
- if(!exact(request,['schema','operation','requestId'])||issue.body!==JSON.stringify(request)||request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||request.operation!=='current-bundle-refresh-preimage-readonly'||request.requestId!==requestId)deny();
+ if(!exact(request,['schema','operation','requestId'])||issue.body!==JSON.stringify(request)||![v1,v2].includes(request.schema)||request.operation!=='current-bundle-refresh-preimage-readonly'||request.requestId!==requestId)deny();
  if(comment?.id!==commentId||comment.user?.id!==41898282||comment.user?.login!=='github-actions[bot]'||comment.issue_url!=='https://api.github.com/repos/'+REPO+'/issues/'+issueNumber||comment.created_at!==comment.updated_at||typeof comment.body!=='string'||!comment.body.startsWith(marker+'\n')||hash(Buffer.from(comment.body))!==receiptSha256)deny();
  if(run?.id!==runId||run.repository?.id!==1442936296||run.head_repository?.id!==1442936296||!owner(run.actor)||run.event!=='issues'||run.run_attempt!==1||run.head_branch!=='main'||run.path!=='.github/workflows/pc-independent-cas-refresh-preflight.yml'||run.status!=='completed'||run.conclusion!=='success')deny();
  const started=Date.parse(run.created_at),posted=Date.parse(comment.created_at),ended=Date.parse(run.updated_at),opened=Date.parse(issue.created_at);
