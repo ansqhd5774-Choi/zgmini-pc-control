@@ -1,3 +1,4 @@
+import {createOfficialResultLocator} from './shared-ops-official-result-locator.mjs';
 import {createHash} from 'node:crypto';
 import {projectOfficialInstallationResult,projectOfficialPostcheckResult} from './shared-ops-official-results.mjs';
 import {createRepositoryReader} from './monitor-repository-reader.mjs';
@@ -58,6 +59,7 @@ export function createRepositorySnapshotCollector({token,repositories,fetchImpl=
  const identityUrls=new Set(publicPolicy.map(p=>'https://api.github.com/repos/'+p.name+'/'));
  const reader=createRepositoryReader({token,repositories:publicPolicy,fetchImpl:(url,options)=>fetchImpl(identityUrls.has(url)?url.slice(0,-1):url,options)});
  if(controllerInventoryReader!==undefined&&controllerInventoryLocator!==undefined)throw Error('CONTROLLER_SOURCE_CONFLICT');
+ if(officialResultLocator===true)officialResultLocator=createOfficialResultLocator({reader});
  const inventoryReader=typeof controllerInventoryReader==='function'?controllerInventoryReader:(typeof controllerInventoryLocator==='function'||controllerInventoryLocator===true)?createOfficialControllerInventoryReader({reader,locate:controllerInventoryLocator===true?createControllerInventoryLocator({reader}):controllerInventoryLocator}):undefined;
  return createIntegratedSnapshotCollector({reader,publicRepositories:publicPolicy.map(p=>p.name),resources:createSharedResourceCollector({reader}),installation:typeof inventoryReader==='function'?createInstallationCollector({publicRepositories:publicPolicy.map(p=>p.name),providers:{Controller:async(context)=>projectControllerInventory(await inventoryReader(context))}}):undefined,installationEvidence:typeof officialResultLocator==='function'&&publicPolicy.some(p=>p.name==='ansqhd5774-Choi/zgmini-pc-control')?createOfficialInstallationEvidenceReader({reader,repository:'ansqhd5774-Choi/zgmini-pc-control',locate:officialResultLocator}):undefined});
 }
