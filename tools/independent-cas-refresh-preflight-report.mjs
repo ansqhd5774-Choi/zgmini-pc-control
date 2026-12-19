@@ -229,7 +229,7 @@ export function validSharedOpsAuthPreimage(pins){
 export function collectPreflightSourceHashes(checked,readSource){
  const current=checked.mode==='REFRESH_19_TO_19_CAS';
  if(current&&!validSharedOpsAuthPreimage(checked.sharedOpsAuthPreimageFiles))fail('REFRESH_PREFLIGHT_RESULT_INVALID');
- const files=current?installSourceFiles:installSourceFiles.filter(p=>!sharedOpsAuthFiles.includes(p));
+ const files=current?[...new Set([...installSourceFiles,...sharedOpsAuthFiles])]:installSourceFiles.filter(p=>!sharedOpsAuthFiles.includes(p));
  const hashes=Object.fromEntries(files.map(rel=>{const bytes=readSource(checked.sourceSha,rel);if(!Buffer.isBuffer(bytes))fail('REFRESH_PREFLIGHT_SOURCE_BYTES_INVALID');return [rel,hash(bytes)];}));
  if(current&&sharedOpsAuthFiles.some(p=>p.startsWith('controller/')&&hashes[p]!==checked.sharedOpsAuthPreimageFiles[p]))fail('REFRESH_PREFLIGHT_CONTROLLER_SOURCE_DRIFT');
  return hashes;
