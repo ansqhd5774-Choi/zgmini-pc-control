@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {sharedOpsAuthFiles,sharedOpsAuthFilesV2,planSharedOpsAuthExpansion,verifySharedOpsAuthExpansionRecovery} from '../tools/shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2,planSharedOpsAuthInstall,planSharedOpsAuthExpansion,verifySharedOpsAuthExpansionRecovery} from '../tools/shared-ops-install-approval.mjs';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 function fixture(){
  const before=Object.fromEntries(sharedOpsAuthFilesV2.map(p=>[p,sharedOpsAuthFiles.includes(p)?hash(p):null]));
@@ -37,4 +37,12 @@ test('existing V2 remains compatible and rejects truncated V2 approval',()=>{
  assert.ok(planSharedOpsAuthExpansion(f).entries.every(e=>e.action==='KEEP'));
  for(const path of sharedOpsAuthFilesV2.filter(p=>!sharedOpsAuthFiles.includes(p)))delete f.approval.sharedOpsAuthPreimageFiles[path];
  assert.throws(()=>planSharedOpsAuthExpansion(f),/EXPANSION_INVALID/);
+});
+
+test('V1 planner refuses installed V2 even with complete V1 pins',()=>{
+ const f=fixture(),p=planSharedOpsAuthExpansion(f);
+ f.installed={sharedOpsAuthManifest:p.manifest,sharedOpsAuthManifestSha256:p.manifestSha256};
+ f.approval.sharedOpsAuthPreimageFiles=Object.fromEntries(sharedOpsAuthFiles.map(path=>[path,f.approval.files[path]]));
+ for(const path of sharedOpsAuthFiles)f.before[path]=f.approval.files[path];
+ assert.throws(()=>planSharedOpsAuthInstall(f),/PREIMAGE_INVALID/);
 });
