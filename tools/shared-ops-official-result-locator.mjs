@@ -47,7 +47,11 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
     const path='results/maintenance-'+q.requestId+'.json';
     stage='maintenance-blob';
     const evidence=await read(path),v=evidence.record;
-    if(v.requestId!==q.requestId||v.targetControllerSha!==q.targetControllerSha||!['STATUS: '+v.status,'CODE: '+v.code,'ACTUAL_CONTROLLER_SHA: '+v.actualControllerSha,'REPORT_UPLOAD: VERIFIED','RESULT_JSON: '+path].every(line=>c.body.split(/\r?\n/).includes(line)))return reject('RECEIPT_BLOB_MISMATCH');
+    const lines=c.body.split(/\r?\n/);
+    const uploads=comments.filter(u=>u.body?.startsWith('<!-- zgmini-pc-maintenance-upload:'+q.requestId+' -->\n'));
+    const uploadVerified=lines.includes('REPORT_UPLOAD: VERIFIED')||(lines.includes('REPORT_UPLOAD: REPORT_UPLOAD_PENDING')&&uploads.length===1&&uploads[0].user?.id===owner&&time(uploads[0].created_at)&&Date.parse(uploads[0].created_at)>=at&&Date.parse(uploads[0].created_at)<=Date.parse(now)&&['REPORT_UPLOAD_VERIFIED','RESULT_JSON: '+path,'RESULT_TXT: '+path.replace(/\.json$/,'.txt')].every(line=>uploads[0].body.split(/\r?\n/).includes(line)));
+    if(!uploadVerified)return reject('UPLOAD_NOT_VERIFIED');
+    if(v.requestId!==q.requestId||v.targetControllerSha!==q.targetControllerSha||!['STATUS: '+v.status,'CODE: '+v.code,'ACTUAL_CONTROLLER_SHA: '+v.actualControllerSha,'RESULT_JSON: '+path].every(line=>c.body.split(/\r?\n/).includes(line)))return reject('RECEIPT_BLOB_MISMATCH');
     installs.push({q,evidence,at,observedAt:new Date(at).toISOString()});
    }
    installs.sort((a,b)=>b.at-a.at);
