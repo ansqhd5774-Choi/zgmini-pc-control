@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createOfficialControllerInventoryReader} from '../tools/shared-ops-controller-inventory-reader.mjs';
+import {createRepositorySnapshotCollector} from '../tools/shared-ops-integrated-collector.mjs';
 const repository='ansqhd5774-Choi/zgmini-pc-control',pin='a'.repeat(40),installed='b'.repeat(40),now='2026-12-19T00:00:00.000Z';
 const record={schema:'ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1',requestId:'inventory-1',role:'operating',status:'PASS',code:'PROCESS_INVENTORY_COLLECTED',operationalWrites:0,providerCalls:0,d1Writes:0,maintenance:{status:'PASS',code:'MAINTENANCE_SOURCE_READONLY',localRuntimeObservation:'OBSERVED',integrityState:'VERIFIED',runtimeSignals:{controllerFilesVerified:true},actualControllerSha:installed,observedAtUtc:now,installLockReadbackVerified:true,installLockHeld:false,installLockRecoveryRequired:false}};
 const bytes=Buffer.from(JSON.stringify(record));
@@ -23,4 +24,11 @@ test('rejects corrupt blob and invalid runtime evidence',async()=>{
  const broken=Buffer.from(JSON.stringify({...record,maintenance:{...record.maintenance,installLockHeld:true}}));
  const hash=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+broken.length+'\0'),broken])).digest('hex');
  assert.equal(await setup(base,{bytes:broken,blobSha:hash,revision:pin}),null);
+});
+
+test('repository collector wires authenticated inventory locator and rejects conflicting sources',async()=>{
+ const repositories=[{name:repository,private:false,id:1442936296}];
+ assert.throws(()=>createRepositorySnapshotCollector({token:'fixture',repositories,controllerInventoryReader:async()=>null,controllerInventoryLocator:async()=>base}),/CONTROLLER_SOURCE_CONFLICT/);
+ const collector=createRepositorySnapshotCollector({token:'fixture',repositories,controllerInventoryLocator:async()=>({...base,authenticated:false})});
+ assert.equal(typeof collector.collect,'function');
 });
