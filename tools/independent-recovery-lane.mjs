@@ -195,10 +195,48 @@ export async function processWatchdogLateRecoveryIssue(issue,p){
  }
  return {issueNumber:r.issueNumber,status:'BLOCKED',code:safe({code:result?.code})};
 }
+// Admission only: READY2 remains non-executable until its dedicated durable
+// reconciliation contract is connected. Never route it to --reconcile-auto.
+export function matchesReady2RecoveryObservation(r,{original,owner,ownerSha256,checkpoint,snapshotSha256,installedManifestSha256,installed,status,current,ownerAlive,leasesAbsent,stopped,pidsAlive,now}={}){
+ const digest=v=>/^[a-f0-9]{64}$/.test(v??'');
+ const time=v=>Date.parse(v);
+ const pids=[current?.pid,status?.standbyPid,status?.secondStandbyPid];
+ return original?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&original.requestId===r.requestId&&original.sourceSha===r.sourceSha&&
+  original.status==='STATE_UNKNOWN'&&original.stage==='READY2_AND_POSTCHECK_VERIFIED'&&original.code==='INSTALL_POSTRELEASE_HEALTH_UNVERIFIED'&&
+  owner?.schema==='ZGMINI_WATCHDOG_CAS_TRANSITION_V1'&&!Object.hasOwn(owner,'sourceSha')&&owner.requestId===r.requestId&&owner.targetSourceSha===r.sourceSha&&
+  owner.approvalSha256===r.manifestSha256&&Number.isSafeInteger(owner.pid)&&owner.pid>0&&/^[a-f0-9-]{36}$/.test(owner.nonce??'')&&ownerAlive===false&&
+  leasesAbsent===true&&stopped===false&&digest(ownerSha256)&&digest(snapshotSha256)&&digest(installedManifestSha256)&&
+  checkpoint?.schema==='ZGMINI_WATCHDOG_CAS_POSTCHECK_V1'&&checkpoint.requestId===r.requestId&&checkpoint.sourceSha===r.sourceSha&&
+  checkpoint.transitionOwnerSha256===ownerSha256&&checkpoint.snapshotSha256===snapshotSha256&&checkpoint.manifestSha256===installedManifestSha256&&
+  Number.isFinite(time(owner.at))&&Number.isFinite(time(checkpoint.at))&&Number.isFinite(time(original.at))&&
+  time(owner.at)<=time(checkpoint.at)&&time(checkpoint.at)<=time(original.at)&&
+  installed?.approvedTargetSourceSha===r.sourceSha&&typeof current?.nonce==='string'&&current.nonce.length>0&&
+  checkpoint.newPid===current.pid&&checkpoint.newNonce===current.nonce&&status?.pid===current.pid&&status.state==='HEALTHY'&&
+  status.standbyReadyCount===2&&status.standbyRole==='READY'&&status.secondStandbyRole==='READY'&&
+  new Set(pids).size===3&&pids.every(pid=>Number.isSafeInteger(pid)&&pid>0)&&pidsAlive===true&&
+  Number.isFinite(now)&&Number.isFinite(time(status.at))&&time(status.at)<=now&&now-time(status.at)<30000;
+}
+function observeReady2Recovery(r,watch,original){
+ try{
+  const ownerRaw=direct(path.join(watch,'recovery-lane-install','active','owner.json')),owner=JSON.parse(ownerRaw);
+  const backup=path.join(watch,'backups','independent-cas-'+r.requestId);
+  const checkpoint=json(path.join(backup,'POSTCHECK.json'));
+  const installedRaw=direct(path.join(watch,'INSTALL.json')),installed=JSON.parse(installedRaw);
+  const current=json(path.join(watch,'receiver','owner.json')),status=json(path.join(watch,'STATUS.json'));
+  const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
+  const eligible=matchesReady2RecoveryObservation(r,{original,owner,ownerSha256:sha(ownerRaw),checkpoint,
+   snapshotSha256:sha(direct(path.join(backup,'SNAPSHOT.json'))),installedManifestSha256:sha(installedRaw),installed,status,current,
+   ownerAlive:alive(owner.pid),leasesAbsent:['controller-install','controller-recovery'].every(n=>absent(path.join(maintenance,'leases',n))),
+   stopped:!absent(path.join(watch,'PAUSE'))||!absent(path.join(watch,'GUARDIAN_STOP.txt'))||!absent(path.join(control,'DRAIN')),
+   pidsAlive:[current.pid,status.standbyPid,status.secondStandbyPid].every(pid=>Number.isSafeInteger(pid)&&pid>0&&alive(pid)===true),now:Date.now()});
+  return eligible?{ready:false,ready2Observed:true,mode:'POSTRELEASE_READBACK'}:{};
+ }catch{return {};}
+}
 function observeWatchdogLateRecovery(r){
  const watch=path.dirname(home),journal=path.join(watch,'independent-cas-install-'+r.requestId+'.json');
  if(!fs.existsSync(journal))return {};
  const original=json(journal);
+ if(original.stage==='READY2_AND_POSTCHECK_VERIFIED')return observeReady2Recovery(r,watch,original);
  if(original.schema!=='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'||original.requestId!==r.requestId||original.sourceSha!==r.sourceSha||
   original.status!=='STATE_UNKNOWN'||original.stage!=='NEW_ORIGIN_VERIFIED'||original.code!=='INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED')return {};
  const terminal=journal.replace(/\.json$/,'.reconciled.json');
