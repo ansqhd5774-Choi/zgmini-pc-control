@@ -1,5 +1,6 @@
 // Select existing official receipts; never use request order as execution order.
 import {createHash} from 'node:crypto';
+import {renderBoundedReport} from '../controller/report-upload-verified.mjs';
 import {projectOfficialInstallationResult,projectOfficialPostcheckResult} from './shared-ops-official-results.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner=327938088;
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
@@ -140,6 +141,12 @@ export function createOfficialCoreResultLocator({reader,verifyOrigin}={}){
     const f=await reader.snapshotFile(snapshot,repo,path);
     if(f.revision!==snapshot[repo]||!Buffer.isBuffer(f.bytes)||hash('sha1',Buffer.concat([Buffer.from('blob '+f.bytes.length+'\0'),f.bytes]))!==f.blobSha)return null;
     const record=JSON.parse(f.bytes.toString('utf8')),native=record.nativeCore,original=envelope.value?.core?.nativeCore;
+    const txtPath=path.replace(/\.json$/,'.txt');
+    if(!dl.includes('https://github.com/'+repo+'/blob/main/'+txtPath))return null;
+    const t=await reader.snapshotFile(snapshot,repo,txtPath);
+    if(t.revision!==snapshot[repo]||!Buffer.isBuffer(t.bytes)||hash('sha1',Buffer.concat([Buffer.from('blob '+t.bytes.length+'\0'),t.bytes]))!==t.blobSha)return null;
+    const rendered=renderBoundedReport(record,32768);
+    if(!f.bytes.equals(Buffer.from(rendered.json))||!t.bytes.equals(Buffer.from(rendered.txt)))return null;
     if(record.schema!=='ZGMINI_PC_RESULT_V1'||record.executionRoute!=='INDEPENDENT_WATCHDOG'||record.operation!=='core-status'||record.status!=='PASS'||record.requestId!==q.requestId||record.jobId!==jobId||record.seat!==seat||record.sourceRepository!==core||record.sourceBranch!==q.sourceBranch||record.requestedSourceSha!==q.sourceSha||record.actualExecutionSha!==actual||record.reportTransfer?.status!=='NATIVE_SUMMARY'||record.reportTransfer.code!=='FIXED_NATIVE_PROJECTION'||!native||JSON.stringify(native)!==JSON.stringify(historical.nativeCore))return null;
     if(!original||original.status!=='PASS'||original.mode!=='NATIVE'||original.code!=='NATIVE_CORE_OBSERVED'||original.operationalWrites!==0||original.providerCalls!==0||original.d1Writes!==0||original.sqliteOpened!==false||original.selected?.status!=='VERIFIED'||original.selected.sourceSha!==native.selected?.sourceSha||original.selected.manifestSha256!==native.selected?.manifestSha256)return null;
     const evidenceSha256=hash('sha256',f.bytes);
