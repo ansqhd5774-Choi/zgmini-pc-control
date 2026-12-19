@@ -14,12 +14,11 @@ export function createOfficialInstallationCollector({officialReader,controllerOf
   }else if(request.route==='INDEPENDENT_B'){
    if(result.executionStatus!=='SUCCEEDED'||result.details?.resultStatus!=='SUCCEEDED'||result.installationStatus!=='SUCCEEDED')return null;
   }else if(!['GENERAL_RETAINED','GENERAL_PAGED','INDEPENDENT_A'].includes(request.route)||result.executionStatus!=='PASS')return null;
-  return {request,result};
+  // The protected verifier must return the normalized evidence itself.
+  // Never promote a historical report to authenticated/public evidence here.
+  return verifyCurrentInstallation(component,{request,result});
  }]));
- return createInstallationCollector({providers,publicRepositories,verifyEvidence:async(component,raw)=>{
-  if(!raw)return null;
-  return verifyCurrentInstallation(component,raw);
- }});
+ return createInstallationCollector({providers,publicRepositories});
 }
 
 // Bind existing authenticated Maintenance evidence to an independently authenticated
