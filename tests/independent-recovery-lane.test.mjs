@@ -1582,9 +1582,26 @@ function ready2CrashFixture(t){
  const proof={schema:'ZGMINI_READY2_RECOVERY_PROOF_V1',requestId:r.requestId,sourceSha:r.sourceSha,approvalSha256:r.manifestSha256,ownerSha256:hash(raw),ownerNonce:owner.nonce,journalSha256:hash(jr),checkpointSha256:hash(cp),mode:'POSTRELEASE_READBACK',at};
  const run=phase=>{
   const url=new URL('../tools/independent-cas-install.mjs',import.meta.url).href;
-  const code='import {publishReady2RecoveryProof as publish,archiveWatchdogCasTransition as archive} from '+JSON.stringify(url)+';const [root,backup,proof,raw,phase]=JSON.parse(process.argv[1]);if(phase==="before")process.kill(process.pid,"SIGKILL");publish(backup,proof);if(phase==="proof")process.kill(process.pid,"SIGKILL");archive(root,Buffer.from(raw,"base64"));if(phase==="archive")process.kill(process.pid,"SIGKILL");';
-  const result=ready2Spawn(process.execPath,['--input-type=module','-e',code,JSON.stringify([root,backup,proof,raw.toString('base64'),phase])],{encoding:'utf8',timeout:30000});
-  assert.ifError(result.error);if(phase==='finish')assert.equal(result.status,0,result.stderr);else assert.equal(result.signal,'SIGKILL',result.stderr);
+  const marker=path.join(root,'crash-boundary.json');fs.rmSync(marker,{force:true});
+  const code='import fs from "node:fs";import {publishReady2RecoveryProof as publish,archiveWatchdogCasTransition as archive} from '+JSON.stringify(url)+';const [root,backup,proof,raw,phase,marker]=JSON.parse(process.argv[1]);function stop(point){if(phase!==point)return;const fd=fs.openSync(marker,"wx");try{fs.writeFileSync(fd,JSON.stringify({point,pid:process.pid}));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}process.kill(process.pid,"SIGKILL");throw Error("SIGKILL returned");}stop("before");publish(backup,proof);stop("proof");archive(root,Buffer.from(raw,"base64"));stop("archive");';
+  const result=ready2Spawn(process.execPath,['--input-type=module','-e',code,JSON.stringify([root,backup,proof,raw.toString('base64'),phase,marker])],{encoding:'utf8',timeout:30000});
+  assert.ifError(result.error);
+  if(phase==='finish'){assert.equal(result.status,0,result.stderr);assert.equal(fs.existsSync(marker),false);}
+  else{
+   assert.deepEqual(JSON.parse(fs.readFileSync(marker,'utf8')),{point:phase,pid:result.pid});
+   if(process.platform==='win32'){assert.equal(result.signal,null);assert.equal(result.status,1,result.stderr);}
+   else{assert.equal(result.signal,'SIGKILL',result.stderr);assert.equal(result.status,null);}
+   assert.equal(result.stderr,'','unexpected child exception');
+   assert.throws(()=>process.kill(result.pid,0),{code:'ESRCH'});
+   const archive=path.join(root,'recovery-lane-install','cas-released-'+proof.ownerNonce);
+   assert.equal(fs.existsSync(active),phase!=='archive');
+   assert.equal(fs.existsSync(archive),phase==='archive');
+   assert.deepEqual(fs.readFileSync(path.join(phase==='archive'?archive:active,'owner.json')),raw);
+   const proofFile=path.join(backup,'READY2-RECOVERY','proof.json');
+   assert.equal(fs.existsSync(proofFile),phase!=='before');
+   if(phase!=='before')assert.deepEqual(JSON.parse(fs.readFileSync(proofFile,'utf8')),proof);
+   assert.deepEqual(fs.readFileSync(path.join(backup,'POSTCHECK.json')),cp);
+  }
   assert.deepEqual(fs.readFileSync(journal),jr);
  };
  return {root,r,original,active,backup,run,read:()=>ready2Read(r,root,original)};
