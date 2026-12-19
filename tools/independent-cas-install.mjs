@@ -1236,15 +1236,21 @@ async function reconcileWatchdogCasTransition(id,approvalDigest,{automaticReady2
   direct(consumed);need(fs.readFileSync(consumed).equals(proof)&&verify()===mode,'INSTALL_CAS_PRECLAIM_RECEIPT_DRIFT');
  }
  if(automaticReady2){
-  const proofFile=path.join(backup,'READY2-RECOVERY.json');
+  const proofDir=path.join(backup,'READY2-RECOVERY'),proofFile=path.join(proofDir,'proof.json');
   const proof={schema:'ZGMINI_READY2_RECOVERY_PROOF_V1',requestId:id,sourceSha:a.sourceSha,approvalSha256:approvalDigest,ownerSha256:hash(raw),ownerNonce:owner.nonce,journalSha256:hash(journalBytes),checkpointSha256:hash(checkpointBytes),mode,at:checkpoint.at};
   const bytes=Buffer.from(JSON.stringify(proof)+'\n');
-  if(absent(proofFile)){
-   const temp=proofFile+'.'+randomUUID()+'.tmp',fd=fs.openSync(temp,'wx');
+  if(absent(proofDir)){
+   const stage=proofDir+'.'+randomUUID()+'.prepared';
+   fs.mkdirSync(stage);
+   const staged=path.join(stage,'proof.json'),fd=fs.openSync(staged,'wx');
    try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
-   try{fs.linkSync(temp,proofFile);}catch(e){if(e.code!=='EEXIST')throw e;}finally{fs.unlinkSync(temp);}
+   direct(staged);need(fs.readFileSync(staged).equals(bytes),'INSTALL_READY2_PROOF_DRIFT');
+   if(absent(proofDir)){
+    try{fs.renameSync(stage,proofDir);}catch(e){if(absent(proofDir))throw e;}
+   }
   }
-  direct(proofFile);need(fs.readFileSync(proofFile).equals(bytes)&&verify()===mode,'INSTALL_READY2_PROOF_DRIFT');
+  direct(proofDir,true);direct(proofFile);
+  need(fs.readdirSync(proofDir).length===1&&fs.readFileSync(proofFile).equals(bytes)&&verify()===mode,'INSTALL_READY2_PROOF_DRIFT');
  }
  archiveWatchdogCasTransition(home,raw);
  return {schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_RECOVERY_V1',status:'PASS',code:'INSTALL_WATCHDOG_TRANSITION_ARCHIVED',
