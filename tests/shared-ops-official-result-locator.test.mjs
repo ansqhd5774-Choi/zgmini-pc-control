@@ -4,15 +4,17 @@ import {createHash} from 'node:crypto';
 import {createOfficialResultLocator} from '../tools/shared-ops-official-result-locator.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner=327938088,sha='a'.repeat(40),h='b'.repeat(64),id='pc-update-7033d019-110e-46ad-8ce1-8bee425ca4c3',at='2026-12-19T00:00:00.000Z',now='2026-12-19T00:01:00.000Z';
 const path='results/maintenance-'+id+'.json',postpath='results/123-1-seat-1.json';
-function fixture({pending=false,duplicate=false,reused=false,badBlob=false,truncated=false}={}){
+function fixture({pending=false,duplicate=false,reused=false,badBlob=false,truncated=false,old=false}={}){
  const user={id:owner},i={id:1,number:1,title:'pc-controller-update',user,state:pending?'open':'closed',body:JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId:id,operation:'controller-update',controlRepository:repo,targetControllerSha:sha})},p={id:2,number:2,title:'PC Update '+id+' postcheck',user,state:'closed',body:JSON.stringify({schema:'ZGMINI_PC_JOB_V1',requestId:id+'-postcheck',operation:'core-status'})};
  const record={schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId:id,targetControllerSha:sha,actualControllerSha:sha,status:'SUCCEEDED',code:'APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED',lastPass:'PASS',firstFail:'NONE'};
  const c={id:3,user,created_at:at,body:['<!-- zgmini-pc-maintenance-result:'+id+' -->','STATUS: SUCCEEDED','CODE: '+record.code,'ACTUAL_CONTROLLER_SHA: '+sha,'REPORT_UPLOAD: VERIFIED','RESULT_JSON: '+path].join('\n')};
  const post={schema:'ZGMINI_PC_RESULT_V1',requestId:id+'-postcheck',jobId:'run-123-1-seat-1',operation:'core-status',status:'PASS',code:'CORE_READONLY_DIAGNOSIS',actualExecutionSha:sha,controlSourceSha:sha,startedAt:at,finishedAt:at,exitCode:0,operationalWrites:0,providerCalls:0,d1Writes:0,protectedStateUnchanged:true,protectedBeforeSha256:h,protectedAfterSha256:h,returnContract:{status:'COMPLETE',missingFields:[]},reused};
  const reader={async get(r,p){assert.equal(r,repo);return {data:p==='issues'?[i,pIssue()]:p==='issues/1/comments'?(duplicate?[c,{...c,id:5}]:[c]):[{id:4,user,body:'<!-- zgmini-pc-result:123:1:1 -->'}],link:truncated?'rel="next"':null};function pIssue(){return {...fixturePost};}},async snapshotFile(s,r,p){const bytes=Buffer.from(JSON.stringify(p===path?record:post));assert.ok([path,postpath].includes(p));return {bytes,revision:sha,blobSha:badBlob?'0'.repeat(40):createHash('sha1').update(Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes])).digest('hex')};}};
  const fixturePost=p;
- return createOfficialResultLocator({reader})({repository:repo,snapshot:{[repo]:sha},now,maxAgeMs:300000});
+ return createOfficialResultLocator({reader})({repository:repo,snapshot:{[repo]:sha},now:old?'2026-12-19T12:00:00.000Z':now,maxAgeMs:300000});
 }
 test('official installation and original postcheck',async()=>{const r=await fixture();assert.equal(r.requestId,id);assert.equal(r.postcheckPath,postpath);assert.equal(r.postcheckLatestVerified,true);});
 test('pending, ambiguous, corrupt or truncated evidence fails closed',async()=>{for(const k of ['pending','duplicate','badBlob','truncated'])assert.equal(await fixture({[k]:true}),null,k);});
 test('reused postcheck does not become original observation',async()=>{const r=await fixture({reused:true});assert.equal(r.requestId,id);assert.equal(r.postcheckPath,undefined);});
+
+test('historical receipts remain discoverable after live TTL',async()=>{const r=await fixture({old:true});assert.equal(r.requestId,id);assert.equal(r.observedAt,at);assert.equal(r.postcheckPath,postpath);});
