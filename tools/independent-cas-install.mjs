@@ -1,7 +1,11 @@
 // Owner-invoked Windows operator transaction. No Actions, generic commands,
 // task/ACL changes, Controller replacement, or request replay.
 import fs from 'node:fs';
-import {sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from './shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2,sharedOpsPublisherAuthFiles,planSharedOpsAuthInstall as planV1,verifySharedOpsAuthRecovery as recoverV1,planSharedOpsAuthExpansion,verifySharedOpsAuthExpansionRecovery} from './shared-ops-install-approval.mjs';
+const expansionRequested=a=>sharedOpsPublisherAuthFiles.some(p=>Object.hasOwn(a?.files??{},p));
+const planSharedOpsAuthInstall=args=>expansionRequested(args.approval)?planSharedOpsAuthExpansion(args):planV1(args);
+const verifySharedOpsAuthRecovery=args=>args.plan?.manifest?.schema==='ZGMINI_SHARED_OPS_AUTH_V2'?verifySharedOpsAuthExpansionRecovery(args):recoverV1(args);
+
 import path from 'node:path';
 import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
@@ -569,9 +573,10 @@ export function validateInstallApproval(a){
   need(t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>/^[a-f0-9]{64}$/.test(t[k]??'')),'INSTALL_TASK_PREIMAGE_INVALID');
  }
  const authRequested=sharedOpsAuthFiles.some(p=>Object.hasOwn(a.files??{},p));
- const expected=authRequested?[...installSourceFiles,...sharedOpsAuthFiles]:installSourceFiles;
+ const authFiles=expansionRequested(a)?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
+ const expected=authRequested?[...installSourceFiles,...authFiles]:installSourceFiles;
  const pins=a.sharedOpsAuthPreimageFiles;
- need(authRequested? a.mode==='REFRESH_19_TO_19_CAS'&&pins&&typeof pins==='object'&&!Array.isArray(pins)&&Object.keys(pins).length===sharedOpsAuthFiles.length&&sharedOpsAuthFiles.every(p=>Object.hasOwn(pins,p)&&(pins[p]===null||/^[a-f0-9]{64}$/.test(pins[p]??''))):pins===undefined,'INSTALL_SHARED_AUTH_APPROVAL_INVALID');
+ need(authRequested? a.mode==='REFRESH_19_TO_19_CAS'&&pins&&typeof pins==='object'&&!Array.isArray(pins)&&Object.keys(pins).length===authFiles.length&&authFiles.every(p=>Object.hasOwn(pins,p)&&(pins[p]===null||/^[a-f0-9]{64}$/.test(pins[p]??''))):pins===undefined,'INSTALL_SHARED_AUTH_APPROVAL_INVALID');
  need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
  if(Object.hasOwn(a,'independentControllerPolicy')){
   need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
