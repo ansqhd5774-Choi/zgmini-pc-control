@@ -128,3 +128,16 @@ for(const kind of ['tampered','missing','wrong'])test('automatic late recovery r
  assert.deepEqual(fs.readFileSync(x.leaseDir+'/owner.json'),leaseOwner);assert.deepEqual(fs.readFileSync(x.leaseDir+'/RECOVERY_REQUIRED.json'),marker);
  assert.deepEqual(fs.readFileSync(x.journal),x.original);assert.equal(x.attest.length,0);
 });
+
+for(const target of ['installed','backup','watchdog','manifest','archive','new-lease'])test('existing recovery receipt rejects '+target+' drift without replay',async t=>{
+ const x=lateFixture(t);await executeLateInstallRecovery(x.id,null,x.options,x.env);
+ const bytes=fs.readFileSync(x.resultFile),count=x.attest.length,p=sharedOpsAuthFiles[1];
+ if(target==='installed')fs.writeFileSync(path.join(x.control,p),'tamper');
+ if(target==='backup')fs.writeFileSync(path.join(x.backup,'shared-auth',p),'tamper');
+ if(target==='watchdog')fs.writeFileSync(x.env.script,'tamper');
+ if(target==='manifest')fs.writeFileSync(x.env.install,'{}');
+ if(target==='archive')fs.rmSync(x.archive,{recursive:true});
+ if(target==='new-lease')fs.mkdirSync(x.leaseDir,{recursive:true});
+ await assert.rejects(executeLateInstallRecovery(x.id,null,x.options,x.env));
+ assert.deepEqual(fs.readFileSync(x.resultFile),bytes);assert.deepEqual(fs.readFileSync(x.journal),x.original);assert.equal(x.attest.length,count);
+});
