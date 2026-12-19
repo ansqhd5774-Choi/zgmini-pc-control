@@ -1,8 +1,11 @@
+import {readFileSync} from 'node:fs';
+import {isInventoryCompletion} from './shared-ops-inventory-event.mjs';
 import {createRepositorySnapshotCollector} from './shared-ops-integrated-collector.mjs';
 import {createCollectedSharedOpsPublisher} from './shared-ops-publisher.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',issue=8074;
 const token=process.env.GITHUB_TOKEN;
 if(!token||process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!==repo||process.env.GITHUB_REPOSITORY_ID!=='1442936296'||process.env.GITHUB_REF!=='refs/heads/main'||process.env.GITHUB_WORKFLOW!=='Shared operations snapshot 8074')throw Error('WORKFLOW_CONTEXT');
+if(process.env.GITHUB_EVENT_NAME==='workflow_run'&&!isInventoryCompletion(JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'))))throw Error('INVENTORY_EVENT_CONTEXT');
 const endpoint='https://api.github.com/repos/'+repo+'/issues/'+issue;
 async function api(method,body){
  const r=await fetch(endpoint,{method,redirect:'error',headers:{authorization:'Bearer '+token,accept:'application/vnd.github+json','content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000)});
