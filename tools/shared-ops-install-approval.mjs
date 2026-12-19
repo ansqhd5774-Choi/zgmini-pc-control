@@ -90,6 +90,7 @@ export function planSharedOpsAuthInstall({approval,installed,readDigest,hash}){
   if(readDigest(path)!==before)deny();
   // Shared Controller-owned file may be adopted but not replaced by CAS.
   if(path.startsWith('controller/')&&(before===null||before!==after))deny();
+  if(first&&!path.startsWith('controller/')&&before!==null)deny();
   return Object.freeze({path,before,after,action:before===after?'KEEP':before===null?'CREATE':'REPLACE'});
  });
  const manifest={schema:'ZGMINI_SHARED_OPS_AUTH_V1',files:entries.map(({path,after})=>({path,sha256:after}))};
@@ -109,11 +110,12 @@ export function planSharedOpsAuthExpansion({approval,installed,readDigest,hash}=
  const deny=()=>{throw Error('INSTALL_SHARED_AUTH_EXPANSION_INVALID');};
  const prior=installed?.sharedOpsAuthManifest,pins=approval?.sharedOpsAuthPreimageFiles;
  const priorPaths=prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V2'?sharedOpsAuthFilesV2:prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'?sharedOpsAuthFiles:null;
- if(approval?.mode!=='REFRESH_19_TO_19_CAS'||!priorPaths||Object.keys(prior).length!==2||!Array.isArray(prior.files)||prior.files.length!==priorPaths.length||hash(JSON.stringify(prior))!==installed.sharedOpsAuthManifestSha256||!pins||typeof pins!=='object'||Array.isArray(pins)||Object.keys(pins).length!==sharedOpsAuthFilesV2.length)deny();
+ const first=installed&&typeof installed==='object'&&!Array.isArray(installed)&&!Object.hasOwn(installed,'sharedOpsAuthManifest')&&!Object.hasOwn(installed,'sharedOpsAuthManifestSha256');
+ if(approval?.mode!=='REFRESH_19_TO_19_CAS'||(!first&&(!priorPaths||Object.keys(prior).length!==2||!Array.isArray(prior.files)||prior.files.length!==priorPaths.length||hash(JSON.stringify(prior))!==installed.sharedOpsAuthManifestSha256))||!pins||typeof pins!=='object'||Array.isArray(pins)||Object.keys(pins).length!==sharedOpsAuthFilesV2.length)deny();
  const entries=sharedOpsAuthFilesV2.map((path,i)=>{
   const before=pins[path],after=approval.files?.[path];
   if(!Object.hasOwn(pins,path)||!(before===null||/^[a-f0-9]{64}$/.test(before??''))||!/^[a-f0-9]{64}$/.test(after??'')||readDigest(path)!==before)deny();
-  if(i<priorPaths.length){const p=prior.files[i];if(!p||Object.keys(p).length!==2||p.path!==path||p.sha256!==before||before===null)deny();}
+  if(!first&&i<priorPaths.length){const p=prior.files[i];if(!p||Object.keys(p).length!==2||p.path!==path||p.sha256!==before||before===null)deny();}
   if(path.startsWith('controller/')&&(before===null||before!==after))deny();
   return Object.freeze({path,before,after,action:before===after?'KEEP':before===null?'CREATE':'REPLACE'});
  });
