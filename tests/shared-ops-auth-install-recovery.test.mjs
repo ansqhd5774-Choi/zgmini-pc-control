@@ -162,3 +162,10 @@ for(const kind of ['normal','author','body','run-id','runner','source','time','r
  if(['normal','owner-followup','closed'].includes(kind))assert.deepEqual(authenticateApprovalReceipt(args),receipt);
  else assert.throws(()=>authenticateApprovalReceipt(args),/REFRESH_APPROVAL_RECEIPT_UNVERIFIED/);
 });
+
+for(const current of [false,true])test('preflight exact unique source reads '+(current?'52':'32'),()=>{
+ const seen=[];const checked={mode:current?'REFRESH_19_TO_19_CAS':'UPGRADE_16_TO_19_CAS',sourceSha:'a'.repeat(40),sharedOpsAuthPreimageFiles:Object.fromEntries(sharedOpsAuthFiles.map(p=>[p,hash(p)]))};
+ const result=collectPreflightSourceHashes(checked,(sha,p)=>{assert.equal(sha,checked.sourceSha);seen.push(p);return Buffer.from(p);});
+ const expected=current?contract.installSourceFiles:contract.legacyInstallSourceFiles;
+ assert.deepEqual(seen,expected);assert.equal(new Set(seen).size,current?52:32);assert.deepEqual(Object.keys(result),expected);
+});
