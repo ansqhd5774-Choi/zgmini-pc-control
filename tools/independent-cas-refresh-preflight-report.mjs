@@ -66,7 +66,7 @@ export function validateResult(result,request,event){
  if(request?.operation==='independent-cas-read-only-observation'){
   const keys=['schema','status','observationOnly','executionAuthorized','installationAuthorized',
    'activeMarkers','controllerInstallLease','files','checks','expectedRunnerName','preflightRequestId','preflightIssueNumber','controllerRecovery',
-   ...(request?.targetRequestId?['targetInstallEvidence']:[])];
+   ...(request?.targetRequestId?['targetInstallEvidence']:[]),...(Object.hasOwn(result??{},'watchdogRuntime')?['watchdogRuntime']:[])];
   const markerIds=new Set(independentCasTransitionMarkers.map(x=>x.id));
   const lease=result?.controllerInstallLease;
   const fileSafe=value=>value&&(
@@ -164,6 +164,14 @@ export function validateResult(result,request,event){
     fail('TARGET_INSTALL_EVIDENCE_INVALID');
   }
   if(!exact(result,keys))fail('READ_ONLY_OBSERVATION_ENVELOPE_SHAPE_INVALID');
+  if(Object.hasOwn(result,'watchdogRuntime')){
+   const w=result.watchdogRuntime;
+   if(!exact(w,['status','nodeVersion','registerHooksAvailable','ownerVerified','installedBytesVerified','installedWatchdogSha256','evidenceScope'])||
+    w.evidenceScope!=='FIXED_EXECUTABLE_PROBE_NOT_IN_PROCESS'||
+    !(w.status==='UNKNOWN'?w.nodeVersion===null&&w.registerHooksAvailable===null&&w.ownerVerified===false&&w.installedBytesVerified===false&&w.installedWatchdogSha256===null:
+    ['COMPATIBLE','INCOMPATIBLE'].includes(w.status)&&/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(w.nodeVersion??'')&&w.registerHooksAvailable===(w.status==='COMPATIBLE')&&w.ownerVerified===true&&w.installedBytesVerified===true&&/^[a-f0-9]{64}$/.test(w.installedWatchdogSha256??'')&&w.installedWatchdogSha256===result.files?.watchdog?.sha256))
+    fail('READ_ONLY_OBSERVATION_RUNTIME_INVALID');
+  }
   if(result.schema!=='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'||
    !['COMPLETE','INCOMPLETE'].includes(result.status))
    fail('READ_ONLY_OBSERVATION_IDENTITY_INVALID');
