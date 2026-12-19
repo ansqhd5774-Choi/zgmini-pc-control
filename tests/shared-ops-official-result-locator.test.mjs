@@ -47,11 +47,12 @@ function coreFixture({fault='',two=false}={}){
   const requestId='pc-core-status-'+n,jobId='run-90'+n+'-1-seat-1',user={id:owner};
   const issue={id:n,number:n,title:'pc-independent-job',user,state:'closed',created_at:'2026-12-18T23:50:00Z',updated_at:now,body:JSON.stringify({schema:'ZGMINI_PC_JOB_V1',operation:'core-status',requestId,sourceRepository:coreRepo,sourceBranch:'main',sourceSha:sha})};
   const nativeCore={status:'PASS',mode:'NATIVE',code:'NATIVE_CORE_OBSERVED',operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,selected:{status:'VERIFIED',sourceSha:sha,manifestSha256:h},active:{status:'IDLE',verified:false}};
-  const raw=JSON.stringify({value:{status:'PASS',core:{nativeCore}},returnContract:{schema:'ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1',status:'COMPLETE'}});
+  const raw=JSON.stringify({value:{status:'PASS',core:{nativeCore:fault==='activeMismatch'?{...nativeCore,active:{status:'VERIFIED',verified:true,sourceSha:sha,manifestSha256:h,taskOriginVerified:true}}:nativeCore}},returnContract:{schema:'ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1',status:'COMPLETE'}});
   const resultPath='results/90'+n+'-1-seat-1.json';
   const record={schema:'ZGMINI_PC_RESULT_V1',executionRoute:'INDEPENDENT_WATCHDOG',operation:'core-status',status:'PASS',requestId,jobId,seat:1,sourceRepository:coreRepo,sourceBranch:'main',requestedSourceSha:sha,actualExecutionSha:sha,nativeCore,reportTransfer:{status:'NATIVE_SUMMARY',code:'FIXED_NATIVE_PROJECTION'}};
   const receipt={id:n*10+1,user,created_at:now,updated_at:now,body:['<!-- zgmini-independent-job:'+n+' -->','Independent Controller A — PASS','','executionRoute=INDEPENDENT_WATCHDOG; issue='+n+'; code=CORE_READONLY_DIAGNOSIS; actualExecutionSha='+sha,'','OPERATION_EVIDENCE: '+raw,'','OPERATION_EVIDENCE_DELIVERY: '+JSON.stringify({status:'DELIVERED',kind:'INLINE',sha256:fault==='hash'?'0'.repeat(64):digest('sha256',raw)})].join('\n')};
   const diagnostic={id:n*10+2,user,created_at:now,updated_at:now,body:['<!-- zgmini-independent-diagnostic-v1:'+n+' -->','Independent A fixed diagnostic (saved result; no replay)','',''+JSON.stringify({historical:{operation:'core-status',status:'PASS',finishedAt,jobId,seat:1,nativeCore}}),'','https://github.com/'+repo+'/blob/main/'+resultPath,...(fault==='missingTxtLink'?[]:['https://github.com/'+repo+'/blob/main/'+resultPath.replace(/\.json$/,'.txt')])].join('\n')};
+  if(fault==='publicOnly'||fault==='partialInline')receipt.body=receipt.body.split('\n').filter(x=>!x.startsWith('OPERATION_EVIDENCE: ')&&(fault==='partialInline'||!x.startsWith('OPERATION_EVIDENCE_DELIVERY: '))).join('\n');
   if(fault==='author')receipt.user={id:1};
   if(fault==='edited')diagnostic.updated_at='2026-12-19T00:02:00Z';
   return {issue,comments:[receipt,diagnostic],record,resultPath};
@@ -77,7 +78,7 @@ function coreFixture({fault='',two=false}={}){
   const rendered=renderBoundedReport(row.record,32768),bytes=Buffer.from(isTxt?rendered.txt+(fault==='txtMismatch'?'changed':''):rendered.json);
   return {bytes,revision:isTxt&&fault==='txtRevision'?'0'.repeat(40):sha,blobSha:fault==='blob'||(isTxt&&fault==='txtBlob')?'0'.repeat(40):digest('sha1',Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes]))};
  }};
- const locate=createOfficialCoreResultLocator({reader,verifyOrigin:async x=>{verified=x;return fault!=='origin';}});
+ const locate=createOfficialCoreResultLocator({reader,...(fault==='publicOnly'?{}:{verifyOrigin:async x=>{verified=x;return fault!=='origin';}})});
  return {run:()=>locate({snapshot:{[repo]:sha},now,maxAgeMs:300000}),verified:()=>verified};
 }
 test('Core locator returns verified official inline evidence',async()=>{
@@ -90,4 +91,6 @@ test('Core locator selects actual latest completion across pages',async()=>{
  const f=coreFixture({two:true});assert.equal((await f.run()).observedAt,'2026-12-19T00:00:30.000Z');assert.equal(f.verified().issueNumber,8003);
 });
 for(const fault of ['unresolved','tie'])test('Core locator rejects '+fault+' latest candidate',async()=>assert.equal(await coreFixture({two:true,fault}).run(),null));
-test('Core locator requires independent origin authority',()=>assert.throws(()=>createOfficialCoreResultLocator({reader:{get(){},snapshotFile(){}}}),/CORE_LOCATOR_POLICY/));
+test('Core locator rejects invalid supplied origin authority',()=>assert.throws(()=>createOfficialCoreResultLocator({reader:{get(){},snapshotFile(){}},verifyOrigin:true}),/CORE_LOCATOR_POLICY/));
+test('Core locator accepts fixed public pair without inline or external authority',async()=>assert.ok(await coreFixture({fault:'publicOnly'}).run()));
+for(const fault of ['partialInline','activeMismatch'])test('Core locator rejects '+fault,async()=>assert.equal(await coreFixture({fault}).run(),null));
