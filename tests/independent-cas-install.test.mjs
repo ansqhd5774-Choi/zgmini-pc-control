@@ -1,3 +1,4 @@
+import {sharedOpsAuthFiles} from '../tools/shared-ops-install-approval.mjs';
 import './process-inventory-timeout.test.mjs';
 // The existing independent CAS regression entry includes fixed collection boundary fixtures.
 import './independent-company-identity-effect.test.mjs';
@@ -836,8 +837,17 @@ test('authenticated current 19-module preflight binds exact mode, files and prov
   installedModuleCount:19,expectedRunnerName:'zgmini-pc-06',
   preflightRequestId:request.requestId,preflightIssueNumber:x.event.issue.number,
   sourceSha:'e'.repeat(40),expectedNewModules:[],newModulePresent:false,aclWrites:0,
-  externalRuntimeManifestPins:pins,maintenancePreimage:{status:'UNVERIFIED'}};
+  externalRuntimeManifestPins:pins,maintenancePreimage:{status:'UNVERIFIED'},
+  sharedOpsAuthPreimageFiles:Object.fromEntries(sharedOpsAuthFiles.map((p,i)=>[p,i===0?null:'a'.repeat(64)]))};
  assert.equal(validateResult(result,request,x.event),result);
+ const {sharedOpsAuthPreimageFiles:authPins,...missingAuth}=result;
+ for(const bad of [missingAuth,
+  {...result,sharedOpsAuthPreimageFiles:Object.fromEntries(Object.entries(authPins).slice(1))},
+  {...result,sharedOpsAuthPreimageFiles:{...authPins,extra:null}},
+  {...result,sharedOpsAuthPreimageFiles:{...authPins,[sharedOpsAuthFiles[0]]:'UNKNOWN'}},
+  {...result,sharedOpsAuthPreimageFiles:{...authPins,[sharedOpsAuthFiles.at(-1)]:null}}])
+  assert.throws(()=>validateResult(bad,request,x.event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
+
  for(const bad of [{...result,mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A'},
   {...result,installedModuleCount:16},{...result,expectedNewModules:['unexpected']},
   {...result,preimageBundleFiles:Object.fromEntries(Object.entries(result.preimageBundleFiles).slice(1))},
