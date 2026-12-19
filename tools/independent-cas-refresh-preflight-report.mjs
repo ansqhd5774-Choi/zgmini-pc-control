@@ -234,6 +234,21 @@ export function collectPreflightSourceHashes(checked,readSource){
  if(current&&sharedOpsAuthFiles.some(p=>p.startsWith('controller/')&&hashes[p]!==checked.sharedOpsAuthPreimageFiles[p]))fail('REFRESH_PREFLIGHT_CONTROLLER_SOURCE_DRIFT');
  return hashes;
 }
+// Pure evidence binding for the existing owner approval file; never grants approval.
+export function bindProtectedAuthApprovalEvidence({receipt,approval,expectedPreflightRequestId,expectedPreflightIssueNumber,readSource,validateApproval}={}){
+ const deny=()=>fail('REFRESH_APPROVAL_EVIDENCE_INVALID');
+ if(receipt?.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||receipt.status!=='PASS'||receipt.mode!=='REFRESH_19_TO_19_CAS'||receipt.executionAuthorized!==false||receipt.installationAuthorized!==false||!expectedPreflightRequestId||receipt.requestId!==expectedPreflightRequestId||!Number.isSafeInteger(expectedPreflightIssueNumber)||expectedPreflightIssueNumber<1||receipt.issueNumber!==expectedPreflightIssueNumber||approval?.mode!==receipt.mode||approval.sourceSha!==receipt.sourceSha||approval.expectedRunnerName!==receipt.runnerName||typeof validateApproval!=='function'||typeof readSource!=='function')deny();
+ for(const k of ['preimageManifestSha256','preimageSourceSha256','preimageBundleManifestSha256','receiptPathAclSha256','preimageBundleFiles','externalRuntimeManifestPins'])
+  if(receipt[k]===undefined||JSON.stringify(approval[k])!==JSON.stringify(receipt[k]))deny();
+ const files=collectPreflightSourceHashes(receipt,readSource);
+ if(!exact(receipt.sourceFileHashes,Object.keys(files))||!Object.keys(files).every(p=>receipt.sourceFileHashes[p]===files[p]))deny();
+ if(approval.files!==undefined&&(!exact(approval.files,Object.keys(files))||!Object.keys(files).every(p=>approval.files[p]===files[p])))deny();
+ if(approval.sharedOpsAuthPreimageFiles!==undefined&&(!validSharedOpsAuthPreimage(approval.sharedOpsAuthPreimageFiles)||!sharedOpsAuthFiles.every(p=>approval.sharedOpsAuthPreimageFiles[p]===receipt.sharedOpsAuthPreimageFiles[p])))deny();
+ const candidate={...approval,files,sharedOpsAuthPreimageFiles:{...receipt.sharedOpsAuthPreimageFiles}};
+ validateApproval(candidate);
+ const bytes=Buffer.from(JSON.stringify(candidate,null,2)+'\n','utf8');
+ return {candidate,bytes,manifestSha256:hash(bytes),executionAuthorized:false,installationAuthorized:false};
+}
 export function classifyPreflightOutcome({jobResult,checkoutOutcome,preflightOutcome,payload}={}){
  const safeCode=/^[A-Z0-9_]{1,80}$/;
  if(jobResult==='success'&&payload?.status==='UPGRADE_PREPARED')
