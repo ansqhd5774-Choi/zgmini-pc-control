@@ -8,14 +8,14 @@ const components=Object.freeze(['Controller','WriterA','WriterB','Core']);
 export function createInstallationCollector({providers,publicRepositories}={}){
  if(!providers||!Array.isArray(publicRepositories)||!publicRepositories.every(repo))throw Error('INSTALLATION_POLICY');
  const allowed=new Set(publicRepositories);
- return Object.freeze({async collect({now,maxAgeMs}={}){
+ return Object.freeze({async collect({now,maxAgeMs,snapshot}={}){
   const clock=typeof now==='function'?now:()=>now;
   if(!iso(clock())||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)throw Error('INSTALLATION_CLOCK');
   const observations={},installations=[],previous={};
   for(const [index,component] of components.entries()){
    try{
     if(typeof providers[component]!=='function')continue;
-    const e=await providers[component](),at=clock();
+    const e=await providers[component]({now:clock(),maxAgeMs,snapshot}),at=clock();
     if(!iso(at))continue;
     if(e?.authenticated!==true||e.publicationAllowed!==true||e.component!==component||!allowed.has(e.repository)||!iso(e.observedAt)||Date.parse(e.observedAt)>Date.parse(at)||Date.parse(at)-Date.parse(e.observedAt)>maxAgeMs||!hash(e.evidenceSha256)||!sha(e.installedSha)||e.installationVerified!==true)continue;
     const source='sha256:'+e.evidenceSha256;
