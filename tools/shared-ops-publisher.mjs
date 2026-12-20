@@ -13,7 +13,7 @@ function validate(s){
  const fields={};
  for(let i=1;i<=31;i++){
   const f=s.fields[i];
-  if(!f||!['VALID','STALE','UNKNOWN',...(i===18?['PARTIAL']:[])].includes(f.status)||(f.status!=='UNKNOWN'&&(!iso(f.observedAt)||f.observedAt>s.generatedAt||typeof f.source!=='string'||!f.source||f.value==null)))throw Error('FIELD_INVALID');
+  if(!f||!['VALID','STALE','UNKNOWN',...([18,19].includes(i)?['PARTIAL']:[])].includes(f.status)||(f.status!=='UNKNOWN'&&(!iso(f.observedAt)||f.observedAt>s.generatedAt||typeof f.source!=='string'||!f.source||f.value==null)))throw Error('FIELD_INVALID');
   if(i!==2&&i!==3)fields[i]={status:f.status,value:f.value,source:f.source};
  }
  if(createHash('sha256').update(canonical({status:s.status,fields})).digest('hex')!==s.hash)throw Error('HASH_MISMATCH');

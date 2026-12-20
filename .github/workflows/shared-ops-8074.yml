@@ -6,12 +6,12 @@ on:
     - cron: '17,47 * * * *'
   workflow_dispatch:
   workflow_run:
-    workflows: ['ZGMINI Operating PC Process Inventory Readonly']
+    workflows: ['ZGMINI Operating PC Process Inventory Readonly', 'ZGMINI Independent CAS 16-Module Refresh Preflight (Read-only)']
     types: [completed]
 permissions: {}
 jobs:
   publish:
-    if: github.repository_id == '1442936296' && github.repository_owner_id == '327938088' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || github.actor_id == '327938088') && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'issues' && github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.repository.id == 1442936296 && github.event.workflow_run.actor.id == 327938088 && github.event.workflow_run.triggering_actor.id == 327938088 && github.event.workflow_run.path == '.github/workflows/pc-process-inventory-readonly.yml'))
+    if: github.repository_id == '1442936296' && github.repository_owner_id == '327938088' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || github.actor_id == '327938088') && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'issues' && github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.repository.id == 1442936296 && github.event.workflow_run.actor.id == 327938088 && github.event.workflow_run.triggering_actor.id == 327938088 && (github.event.workflow_run.path == '.github/workflows/pc-process-inventory-readonly.yml' || (github.event.workflow_run.path == '.github/workflows/pc-independent-cas-refresh-preflight.yml' && github.event.workflow_run.display_title == 'pc-independent-cas-refresh-preimage'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
