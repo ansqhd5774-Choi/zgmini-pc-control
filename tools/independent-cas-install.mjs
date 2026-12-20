@@ -162,6 +162,23 @@ function readRefreshPreimage(){
  need(watchdog.sha256===m.sha256&&startupFile.sha256===m.startupSha256,'INSTALL_PREIMAGE_DRIFT');
  return {m,manifestSha256:manifest.sha256,sourceSha256:watchdog.sha256};
 }
+export function runtimeReady(owner,status,probe=alive,now=Date.now()){
+ const age=now-Date.parse(status?.at);
+ return Number.isSafeInteger(owner?.pid)&&owner.pid>0&&status?.state==='HEALTHY'&&
+  status.pid===owner.pid&&probe(owner.pid)===true&&age>=0&&age<60000&&status.standbyReadyCount===2;
+}
+async function waitForRuntimeReady({readOwner=()=>load(home+'/receiver/owner.json'),readStatus=()=>load(home+'/STATUS.json'),probe=alive,clock=Date.now,pause=wait}={}){
+ const owner=readOwner(),deadline=clock()+60000;
+ for(let attempt=0;attempt<=12;attempt++){
+  need(findActiveIndependentCasTransitionMarkers().length===0,'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE');
+  const current=readOwner();
+  need(current.pid===owner.pid&&probe(owner.pid)===true,'INSTALL_RUNTIME_UNVERIFIED');
+  if(runtimeReady(current,readStatus(),probe,clock()))return;
+  if(attempt===12||clock()>=deadline)break;
+  await pause(Math.min(5000,Math.max(0,deadline-clock())));
+ }
+ fail('INSTALL_RUNTIME_UNVERIFIED');
+}
 function ready(approvedTaskPreimages){
  const activeMarkers=findActiveIndependentCasTransitionMarkers();
  if(activeMarkers.length){
@@ -179,7 +196,7 @@ function ready(approvedTaskPreimages){
  const owner=load(home+'/receiver/owner.json'),status=load(home+'/STATUS.json');
  need(m.scope==='RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1'&&m.standby?.mode==='ACTIVE_1_STANDBY_2'&&m.standby.approved===true,'INSTALL_SCOPE_MISMATCH');
  need(hash(fs.readFileSync(startup))===m.startupSha256,'INSTALL_PREIMAGE_DRIFT');
- need(status.state==='HEALTHY'&&status.pid===owner.pid&&alive(owner.pid)===true&&Date.now()-Date.parse(status.at)>=0&&Date.now()-Date.parse(status.at)<60000&&status.standbyReadyCount===2,'INSTALL_RUNTIME_UNVERIFIED');
+ need(runtimeReady(owner,status),'INSTALL_RUNTIME_UNVERIFIED');
  witness('PROBE',owner.pid);
  const protectedState=protection();requireCurrentProtection({historical:load(home+'/PROTECTION_BEFORE.json'),current:protectedState,approvedTaskPreimages});
  return {m,owner,protectedState,...preimageDigests};
@@ -1406,6 +1423,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  need(a.requestId===args[1],'INSTALL_REQUEST_MISMATCH');
  git(['merge-base','--is-ancestor',a.sourceSha,'HEAD']);
  verifyApprovedSourceFiles(a,git);
+ if(a.mode==='REFRESH_19_TO_19_CAS')await waitForRuntimeReady();
  const before=ready(a.approvedTaskPreimages);direct(receipts,true);direct(control+'/tools',true);
  const liveExternalRuntimePins=readExternalRuntimeManifestPins();
  if(Object.hasOwn(a,'independentControllerPolicy'))need(JSON.stringify(liveExternalRuntimePins)===JSON.stringify(a.externalRuntimeManifestPins),'INSTALL_EXTERNAL_RUNTIME_PREIMAGE_MISMATCH');
