@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createInstallationCollector as create} from '../tools/shared-ops-installation-collector.mjs';
 const now='2026-12-19T00:00:00.000Z',repository='owner/repo',a='a'.repeat(40),b='b'.repeat(40),h='c'.repeat(64);
-const evidence=component=>({authenticated:true,publicationAllowed:true,component,repository,observedAt:now,evidenceSha256:h,installedSha:a,installationVerified:true,scope:'LANE_INSTALLATION',lane:component,mode:'NATIVE',selectedVerified:true,selectedSha:a,selectedManifestSha256:h,activeVerified:true,activeSha:b,previousVerified:true,previousSha:b,previousEvidenceSha256:h,comparable:true});
+const evidence=component=>({authenticated:true,publicationAllowed:true,component,repository,observedAt:now,evidenceSha256:h,installedSha:a,installationVerified:true,scope:'LANE_EXECUTION',lane:component,executionSha:a,executionVerified:true,mode:'NATIVE',selectedVerified:true,selectedSha:a,selectedManifestSha256:h,activeVerified:true,activeSha:b,previousVerified:true,previousSha:b,previousEvidenceSha256:h,comparable:true});
 const run=async(overrides={})=>create({publicRepositories:[repository],providers:Object.fromEntries(['Controller','WriterA','WriterB','Core'].map(c=>[c,async()=>({...evidence(c),...overrides[c]})]))}).collect({now,maxAgeMs:1000});
-test('four verified components and history',async()=>{const x=await run();assert.equal(x.installations.length,4);assert.equal(x.observations[9].value.Core.sha,b);});
+test('two installed units and separate execution lanes',async()=>{const x=await run();assert.equal(x.installations.length,2);assert.equal(x.observations[6].value.executionSha,a);assert.equal(x.observations[7].value.executionSha,a);assert.deepEqual(Object.keys(x.observations[9].value),['Controller','Core']);assert.equal(x.observations[9].value.Core.sha,b);});
 test('core selected and active distinct',async()=>{const x=await run();assert.equal(x.observations[8].value.installedSha,a);assert.equal(x.observations[8].value.activeSha,b);});
-test('writer observation is not installation',async()=>{const x=await run({WriterA:{scope:'PREIMAGE'}});assert.equal(x.observations[6],undefined);assert.equal(x.observations[9],undefined);});
+test('writer observation is not installation',async()=>{const x=await run({WriterA:{scope:'PREIMAGE'}});assert.equal(x.observations[6],undefined);assert.ok(x.observations[9]);});
 test('overlay comparison disabled',async()=>{const x=await run({Core:{overlay:true}});assert.equal(x.installations.find(i=>i.component==='Core').comparable,false);});
-test('stale and private evidence excluded',async()=>{const x=await run({Controller:{observedAt:'2026-12-18T00:00:00.000Z'},WriterB:{repository:'private/repo'}});assert.equal(x.installations.length,2);});
-test('untrusted or private official evidence excluded',async()=>{const x=await run({Controller:{authenticated:false},WriterA:{publicationAllowed:false}});assert.equal(x.installations.length,2);});
+test('stale and private evidence excluded',async()=>{const x=await run({Controller:{observedAt:'2026-12-18T00:00:00.000Z'},WriterB:{repository:'private/repo'}});assert.equal(x.installations.length,1);});
+test('untrusted or private official evidence excluded',async()=>{const x=await run({Controller:{authenticated:false},WriterA:{publicationAllowed:false}});assert.equal(x.installations.length,1);});
 test('core unverified selection excluded',async()=>{const x=await run({Core:{selectedVerified:false}});assert.equal(x.observations[8],undefined);});
 
 import {projectControllerInventory} from '../tools/shared-ops-installation-collector.mjs';
@@ -33,3 +33,6 @@ test('native core rejects unverified selection and non-native mode',()=>{for(con
 test('native core does not infer active pin from selected or completed',async()=>{const x=await coreRun(corePatch({active:{...native.active,taskOriginVerified:false},completed:{sourceSha:b}}));assert.equal(x.observations[8].value.activeSha,null);});
 test('native core rejects unauthenticated and public summary inputs',()=>{for(const patch of [{authenticated:false},{publicationAllowed:false},{observedAt:null},{record:{nativeCore:native}}])assert.equal(projectCoreInventory({...coreEnvelope,...patch}),null);});
 test('native core stale observation is excluded by collector',async()=>{const x=await coreRun({...coreEnvelope,observedAt:'2026-12-18T00:00:00.000Z'});assert.equal(x.observations[8],undefined);});
+
+test('lane installation claims cannot substitute for execution evidence',async()=>{const x=await run({WriterA:{scope:'LANE_INSTALLATION'},WriterB:{executionVerified:false}});assert.equal(x.observations[6],undefined);assert.equal(x.observations[7],undefined);assert.ok(x.observations[9]);});
+test('missing real installation history remains unknown',async()=>{for(const c of ['Controller','Core'])assert.equal((await run({[c]:{previousVerified:false}})).observations[9],undefined);});
