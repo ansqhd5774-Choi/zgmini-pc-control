@@ -211,12 +211,32 @@ test('fixed historical provider authenticates complete isolated evidence without
  const operatorReceipt={authenticated:true,source:'AUTHENTICATED_LOCAL_LEDGER',path:p.journalPath,issueNumber:p.issueNumber,requestId:p.requestId,sourceRevision:p.sourceRevision,sha256:observation.operatorSha256,observedAt:'2026-11-28T01:20:33.243Z'};
  assert.equal(gitBlob(source),p.sourceBlobSha);
  assert.equal(digest(manifest),JSON.parse(issue.body).approvalManifestSha256);
- const read=createHistorical4330EvidenceProvider({reader:{
+ const repositoryReader={
   get:async(r,key)=>({data:key==='issues/4330'?issue:key==='issues/4331'?post.issue:key.endsWith('/jobs')?{jobs:post.jobs,total_count:post.jobs.length}:post.run}),
   snapshotFile:async(s,r,key)=>{const b=key===p.sourcePath?source:key.startsWith('approvals/')?manifest:post.publicReportBytes;return {revision:s[r],bytes:b,blobSha:gitBlob(b)};}
- }});
+ };
+ const read=createHistorical4330EvidenceProvider({reader:repositoryReader});
  const result=await read({snapshot:{[repo]:revision},io:f.io,observation,operatorReceipt,postcheckLedgerSha256:post.ledgerSha256});
  assert.equal(result?.route,'INDEPENDENT_B');
  assert.equal(result?.historicalOnly,true);
  assert.equal(result?.publicationAllowed,false);
+ const inventoryReader=async()=>({authenticated:true,evidenceSha256:'f'.repeat(64),record:{
+  controllerLedgerObservation:{schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',
+   complete:false,diagnosticCode:'ORPHAN_EXECUTION_LEDGER',orphanCount:4,
+   truncated:false,historicalIndependentObservation:{...observation,authenticated:false}}
+ }});
+ const trusted=async()=>({authenticated:true,source:'PROTECTED_ORIGINAL_LEDGER_READBACK',
+  operatorReceipt,postcheckLedgerSha256:post.ledgerSha256});
+ const bridge=createHistorical4330ReadOnlyControllerReader({inventoryReader,
+  reader:repositoryReader,readProtectedOriginalEvidence:trusted,io:f.io});
+ const summary=await bridge({snapshot:{[repo]:revision}});
+ assert.equal(summary?.route,'INDEPENDENT_B');
+ assert.equal(summary?.controllerLedgerComplete,false);
+ assert.equal(summary?.historicalOnly,true);
+ assert.equal(summary?.publicationAllowed,false);
+ const deny=createHistorical4330ReadOnlyControllerReader({inventoryReader,
+  reader:repositoryReader,readProtectedOriginalEvidence:async()=>null,io:f.io});
+ assert.equal(await deny({snapshot:{[repo]:revision}}),null);
 });
+
+import {createHistorical4330ReadOnlyControllerReader} from '../tools/shared-ops-controller-installation-state.mjs';
