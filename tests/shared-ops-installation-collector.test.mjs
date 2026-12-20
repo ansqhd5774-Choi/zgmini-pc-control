@@ -51,3 +51,44 @@ test('Writer A original receipt byte integrity and execution identity',()=>{
   assert.equal(receipt.result.observedAt,'2026-12-17T16:30:11.329Z');
   console.log('WRITER_A_ORIGINAL_RECEIPT '+JSON.stringify({blobSha:blob,bytes:bytes.length,evidenceSha256:createHash('sha256').update(bytes).digest('hex'),executionSha:receipt.actualExecutionSha,observedAt:receipt.result.observedAt}));
 });
+
+import {normalizedResult} from '../tools/maintenance-agent.mjs';
+const writerRequest={operation:'pc-writer-source-install',requestId:'00000000-0000-4000-8000-000000000001',targetControllerSha:null,writerEffectSha256:h};
+const writerResult={status:'SUCCEEDED',writerStatus:'WRITER_B_INSTALLED_VERIFIED',requestId:writerRequest.requestId,writerEffectSha256:h,manifestSha256:h,sourceSha:b,candidateSourceSha:b,fileCount:1,code:'WRITER_B_INSTALLED_VERIFIED'};
+const identityProof={schema:'ZGMINI_WRITER_EXECUTION_IDENTITY_V1',requestId:writerRequest.requestId,effectSha256:h,lane:'WriterB',executionRepository:inventoryRepository,executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER',executionVerified:true,executionSha:a,observedAt:now,installedManifestSha256:h};
+const sealIdentity=proof=>({...proof,evidenceSha256:createHash('sha256').update(JSON.stringify(proof)).digest('hex')});
+const writerIdentity=sealIdentity(identityProof);
+const normalizeWriter=(identity,patch={})=>normalizedResult(writerRequest,{...writerResult,...patch,writerExecutionIdentity:identity},writerResult.code);
+test('Writer B identity preserves distinct execution and installed target SHA',()=>{
+ const result=normalizeWriter(writerIdentity);
+ assert.equal(result.status,'SUCCEEDED');
+ assert.deepEqual(result.writerExecutionIdentity,writerIdentity);
+ assert.equal(result.writerSourceSha,b);
+});
+test('Writer B identity rejects foreign request, effect, lane, repository and route even with recomputed digest',()=>{
+ for(const patch of [{requestId:'foreign'},{effectSha256:'d'.repeat(64)},{lane:'WriterA'},{executionRepository:'foreign/repo'},{executionRoute:'OTHER'},{executionVerified:false},{observedAt:'invalid'}]){
+  const result=normalizeWriter(sealIdentity({...identityProof,...patch}));
+  assert.equal(result.writerExecutionIdentity,undefined);
+  assert.equal(result.status,'SUCCEEDED');
+ }
+});
+test('Writer B identity rejects changed SHA and manifest without matching digest',()=>{
+ for(const patch of [{executionSha:b},{installedManifestSha256:'d'.repeat(64)},{evidenceSha256:'e'.repeat(64)}])
+  assert.equal(normalizeWriter({...writerIdentity,...patch}).writerExecutionIdentity,undefined);
+});
+test('Writer B identity survives ledger serialization and delivery normalization',()=>{
+ const first=normalizeWriter(writerIdentity);
+ const restored=JSON.parse(JSON.stringify(first));
+ const delivered=normalizedResult(writerRequest,restored,restored.code);
+ assert.deepEqual(delivered.writerExecutionIdentity,first.writerExecutionIdentity);
+ assert.equal(delivered.status,first.status);
+});
+test('Writer B legacy receipt remains unchanged without identity',()=>{
+ const old=normalizeWriter(undefined);
+ assert.equal(old.status,'SUCCEEDED');
+ assert.equal(old.writerExecutionIdentity,undefined);
+ assert.deepEqual(normalizedResult(writerRequest,JSON.parse(JSON.stringify(old)),old.code),old);
+});
+test('Writer B unsuccessful effect cannot publish execution identity',()=>{
+ assert.equal(normalizeWriter(writerIdentity,{status:'BLOCKED',writerStatus:'WRITER_B_PREFLIGHT_STOP'}).writerExecutionIdentity,undefined);
+});
