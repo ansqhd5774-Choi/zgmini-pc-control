@@ -76,14 +76,27 @@ export function createSharedOpsPublisher({transport,serialize,collect}={}){
  });}});
 }
 
+// A public snapshot digest is integrity evidence, not origin authentication.
+// Only an independently supplied authority may attest a restored snapshot.
+export async function authenticateRestoredSnapshot(snapshot,verifyPrevious){
+ if(!snapshot||typeof verifyPrevious!=='function')return null;
+ try{
+  validate(snapshot);
+  const proof=await verifyPrevious({hash:snapshot.hash,generatedAt:snapshot.generatedAt,publishedAt:snapshot.publishedAt});
+  if(proof?.authenticated!==true||proof.complete!==true||proof.hash!==snapshot.hash||proof.generatedAt!==snapshot.generatedAt||proof.publishedAt!==snapshot.publishedAt)return null;
+  return structuredClone(snapshot);
+ }catch{return null;}
+}
+
 // Connect the existing collector and publisher without changing their contracts.
-export function createCollectedSharedOpsPublisher({transport,serialize,collector,clock=()=>new Date().toISOString(),maxAgeMs,previous=null}={}){
+export function createCollectedSharedOpsPublisher({transport,serialize,collector,clock=()=>new Date().toISOString(),maxAgeMs,previous=null,verifyPrevious}={}){
  if(typeof collector?.collect!=='function'||typeof clock!=='function'||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)throw Error('COLLECTOR_CONTRACT');
  if(previous)validate(previous);
  let retained=previous;
  return createSharedOpsPublisher({transport,serialize,collect:async({published,previous:restored})=>{
   const prior=restored??(published&&retained?.hash===published.hash?retained:null);
-  const snapshot=await collector.collect({now:clock(),maxAgeMs,previous:prior});
+  const authenticatedPrevious=await authenticateRestoredSnapshot(prior,verifyPrevious);
+  const snapshot=await collector.collect({now:clock(),maxAgeMs,previous:prior,authenticatedPrevious});
   validate(snapshot);
   retained=snapshot;
   return snapshot;
