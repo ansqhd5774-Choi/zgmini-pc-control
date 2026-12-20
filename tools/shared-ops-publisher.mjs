@@ -13,7 +13,7 @@ function validate(s){
  const fields={};
  for(let i=1;i<=31;i++){
   const f=s.fields[i];
-  if(!f||!['VALID','STALE','UNKNOWN'].includes(f.status)||(f.status!=='UNKNOWN'&&(!iso(f.observedAt)||f.observedAt>s.generatedAt||typeof f.source!=='string'||!f.source||f.value==null)))throw Error('FIELD_INVALID');
+  if(!f||!['VALID','STALE','UNKNOWN',...(i===18?['PARTIAL']:[])].includes(f.status)||(f.status!=='UNKNOWN'&&(!iso(f.observedAt)||f.observedAt>s.generatedAt||typeof f.source!=='string'||!f.source||f.value==null)))throw Error('FIELD_INVALID');
   if(i!==2&&i!==3)fields[i]={status:f.status,value:f.value,source:f.source};
  }
  if(createHash('sha256').update(canonical({status:s.status,fields})).digest('hex')!==s.hash)throw Error('HASH_MISMATCH');
@@ -40,7 +40,7 @@ export function restoreManagedSnapshot(region){
   if(!line?.startsWith(prefix))throw Error('RESTORE_FIELD');
   const tail=line.slice(prefix.length);
   if(tail==='UNKNOWN'){fields[i]={status:'UNKNOWN',value:null,source:null,observedAt:null};continue;}
-  const m=/^(VALID|STALE) — (.+) — 출처 ("(?:[^"\\]|\\.)*") — 관측 ([^ ]+)$/.exec(tail);
+  const m=/^(VALID|STALE|PARTIAL) — (.+) — 출처 ("(?:[^"\\]|\\.)*") — 관측 ([^ ]+)$/.exec(tail);
   if(!m)throw Error('RESTORE_FIELD');
   fields[i]={status:m[1],value:decode(m[2]),source:decode(m[3]),observedAt:m[4]};
  }
