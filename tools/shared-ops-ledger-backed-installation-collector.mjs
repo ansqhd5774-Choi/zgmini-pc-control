@@ -1,4 +1,3 @@
-import {createWriterABundleVerifier} from './shared-ops-writer-a-bundle-verifier.mjs';
 import {createInstallationLedgerSelector} from './shared-ops-installation-ledger-selector.mjs';
 import {createOfficialInstallationCollector,createInstallationPublicationPolicy,createWriterExecutionPublicationPolicy} from './shared-ops-installation-result-provider.mjs';
 // Authority functions must be supplied by the existing protected ledger owner.
@@ -21,10 +20,9 @@ export function createLedgerBackedInstallationCollector({officialReader,controll
    return evidence;
   }catch{return null;}
  }]));
- const writerA=typeof ledgerAuthority.readAuthenticatedCurrentBundle==='function'?createWriterABundleVerifier({readAuthenticatedCurrentBundle:raw=>ledgerAuthority.readAuthenticatedCurrentBundle(raw),authorizePublication:permit}):null;
  const selector=createInstallationLedgerSelector({readLedger:c=>ledgerAuthority.readLedger(c),authenticateLedger:(c,raw)=>ledgerAuthority.authenticateLedger(c,raw),now,maxAgeMs});
  return createOfficialInstallationCollector({officialReader,controllerOfficialReader,selectRequest:c=>selector.selectRequest(c),verifyCurrentInstallation:async(c,raw)=>{
-  const e=await (c==='WriterA'?(writerA?writerA(raw):null):ledgerAuthority.verifyCurrentInstallation(c,raw));
+  const e=await ledgerAuthority.verifyCurrentInstallation(c,raw);
   if(c==='Controller'&&e?.authenticated===true)return {...e,publicationAllowed:e.publicationAllowed===true&&await permit(e)};
   return e;
  },publicRepositories,writerExecutionProviders:laneProviders});
