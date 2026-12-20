@@ -67,3 +67,31 @@ test('historical 4330 adapter pins approved source and immutable local journal l
  assert.equal(HISTORICAL_4330_PIN.sourceBlobSha,'02ed11d820aa22f700250df529ecb19348d4e6dc');
  assert.equal(HISTORICAL_4330_PIN.journalPath,'E:/ZGmini/automation/pc-maintenance/operator-public-b-66b8a66c6112441576917e0ac9fbe4d39cbd5eea.json');
 });
+
+import {observeHistorical4330} from '../tools/shared-ops-independent-ledger-adapter.mjs';
+function observation4330Fixture(){
+ const p=HISTORICAL_4330_PIN;
+ const common={requestId:p.requestId,issueNumber:p.issueNumber,targetSha:p.targetSha,actualInstalledSha:p.targetSha,status:'PASS'};
+ const journal=bytes({...common,schema:'ZGMINI_PUBLIC_B_OPERATOR_ONCE_V1',phase:'FINAL_RESULT'});
+ const execution=bytes({...common,schema:'ZGMINI_PC_UPDATE_RESULT_V1',phase:'PASS'});
+ const files=new Map([[p.journalPath,journal],['E:/ZGmini/automation/pc-maintenance/ledger/'+p.requestId+'.json',execution]]);
+ const io={lstatSync(p){if(!files.has(p))throw Error('ENOENT');return {isFile:()=>true,isSymbolicLink:()=>false,nlink:1,size:files.get(p).length,mtimeMs:1,ino:1,dev:1};},realpathSync:p=>p,readFileSync:p=>files.get(p)};
+ return {files,io,journal,execution};
+}
+test('4330 observation returns bounded hashes without authorization',()=>{
+ const f=observation4330Fixture(),r=observeHistorical4330({io:f.io});
+ assert.equal(r?.operatorSha256,digest(f.journal));assert.equal(r?.executionSha256,digest(f.execution));
+ assert.equal(r?.publicationAllowed,false);assert.equal(r?.installationAuthorized,false);
+});
+test('4330 observation rejects missing and mismatched ledger',()=>{
+ const f=observation4330Fixture(),p=HISTORICAL_4330_PIN;
+ f.files.set(p.journalPath,bytes({...JSON.parse(f.journal),requestId:'forged'}));
+ assert.equal(observeHistorical4330({io:f.io}),null);
+ f.files.delete(p.journalPath);assert.equal(observeHistorical4330({io:f.io}),null);
+});
+test('4330 observation rejects redirected path and malformed bytes',()=>{
+ const f=observation4330Fixture();
+ assert.equal(observeHistorical4330({io:{...f.io,realpathSync:()=> 'E:/other.json'}}),null);
+ f.files.set(HISTORICAL_4330_PIN.journalPath,Buffer.from('invalid'));
+ assert.equal(observeHistorical4330({io:f.io}),null);
+});
