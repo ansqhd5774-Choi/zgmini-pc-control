@@ -2,13 +2,13 @@ import {createRepositoryReader} from './monitor-repository-reader.mjs';
 import {normalizeComparison} from './shared-ops-comparison.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const unknown=()=>normalizeComparison();
-export function createSharedOpsComparisonCollector({token,repositories,fetchImpl=fetch}={}){
+export function createSharedOpsComparisonCollector({token,repositories,fetchImpl=fetch,evidenceStore}={}){
  const reader=createRepositoryReader({token,repositories,fetchImpl});
  // Only the trusted policy may authorize public disclosure of repository metadata.
  const allowed=new Set(repositories.filter(p=>p.private===false&&p.publishComparison===true).map(p=>p.name));
  // Retain only complete comparisons produced by this authenticated reader.
  const retained=new Map();
- const metrics={compareRequests:0,treeRequests:0,retainedHits:0,cycleHits:0};
+ const metrics={compareRequests:0,treeRequests:0,retainedHits:0,cycleHits:0,artifactHits:0};
  const get=(repository,path,query)=>{metrics[path.startsWith('compare/')?'compareRequests':'treeRequests']++;return reader.get(repository,path,query);};
  return Object.freeze({metrics:()=>({...metrics}),async collect({installations,snapshot}={}){
   if(!Array.isArray(installations)||installations.length>32)throw Error('INSTALLATIONS_INVALID');
@@ -24,6 +24,14 @@ export function createSharedOpsComparisonCollector({token,repositories,fetchImpl
    if(main===installed){results[component]=normalizeComparison(input);continue;}
    const key=repository+':'+installed+':'+main;
    if(retained.has(key)){metrics.retainedHits++;results[component]=structuredClone(retained.get(key));continue;}
+   if(!cache.has(key)&&evidenceStore){
+    try{
+     const recovered=await evidenceStore.load(input);
+     if(recovered?.identity==='DIFFERENT'&&recovered.lineage==='MAIN_AHEAD'&&Number.isSafeInteger(recovered.pendingCommits)&&recovered.pendingCommits>0&&Array.isArray(recovered.changedFiles)){
+      metrics.artifactHits++;retained.set(key,structuredClone(recovered));results[component]=structuredClone(recovered);continue;
+     }
+    }catch{/* Direct comparison remains authoritative. */}
+   }
    if(cache.has(key))metrics.cycleHits++;
    if(!cache.has(key))cache.set(key,(async()=>{
     try{
@@ -68,6 +76,7 @@ export function createSharedOpsComparisonCollector({token,repositories,fetchImpl
    const v=results[component];
    if(v.lineage==='MAIN_AHEAD'&&Number.isSafeInteger(v.pendingCommits)&&Array.isArray(v.changedFiles)){
     retained.set(key,structuredClone(v));
+    try{await evidenceStore?.save(input,v);}catch{/* Evidence persistence is optional. */}
     if(retained.size>128)retained.delete(retained.keys().next().value);
    }
   }
