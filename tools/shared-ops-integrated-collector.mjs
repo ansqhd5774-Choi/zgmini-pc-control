@@ -163,7 +163,10 @@ export function createOfficialWriterExecutionReader({reader,locate,component}={}
        !c.body.includes('https://github.com/'+repository+'/blob/main/'+ref.path.replace(/\\.json$/,'.txt')))return null;
    }else{
     const i=result.writerExecutionIdentity;
-    if(q.title!=='pc-writer-source-install'||result.schema!=='ZGMINI_PC_MAINTENANCE_RESULT_V1'||
+    if(q.title!=='pc-writer-source-install'||request.schema!=='ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1'||
+       request.operation!=='pc-writer-source-install'||request.controlRepository!==repository||
+       ref.path!=='results/maintenance-'+ref.requestId+'.json'||
+       result.schema!=='ZGMINI_PC_MAINTENANCE_RESULT_V1'||
        result.status!=='SUCCEEDED'||!['WRITER_B_INSTALLED_VERIFIED','WRITER_NATIVE_CORE_REGISTERED'].includes(result.writerStatus)||
        result.requestId!==ref.requestId||result.reused===true||result.automaticRetryAllowed!==false||
        request.effectSha256!==result.writerEffectSha256||!hash(result.writerEffectSha256)||
