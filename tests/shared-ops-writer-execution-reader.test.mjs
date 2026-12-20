@@ -153,9 +153,9 @@ test('protected Watchdog to official locator to ledger to #8074 publisher retain
  assert.equal(receipt.observations[7].value.executionSha,executionSha);
  assert.deepEqual(receipt.installations,[]);
  assert.equal((await f.publisher.publish()).status,'PUBLISHED');
- assert.match(f.state.body,/6\\. Writer A 인증 실행 소스 SHA — VALID/);
- assert.match(f.state.body,/7\\. Writer B 인증 실행 소스 SHA — VALID/);
- assert.match(f.state.body,/5\\. 최종 운영 Controller SHA — UNKNOWN/);
+ assert.match(f.state.body,/6\. Writer A 인증 실행 소스 SHA — VALID/);
+ assert.match(f.state.body,/7\. Writer B 인증 실행 소스 SHA — VALID/);
+ assert.match(f.state.body,/5\. 최종 운영 Controller SHA — UNKNOWN/);
  assert.equal(f.state.writes,1);
 });
 test('protected generation drift after original locator read rejects both Writer lanes',async()=>{
@@ -165,8 +165,8 @@ test('protected generation drift after original locator read rejects both Writer
  assert.equal(out.observations[7],undefined);
  assert.deepEqual(out.installations,[]);
  assert.equal((await f.publisher.publish()).status,'PUBLISHED');
- assert.match(f.state.body,/6\\. Writer A 인증 실행 소스 SHA — UNKNOWN/);
- assert.match(f.state.body,/7\\. Writer B 인증 실행 소스 SHA — UNKNOWN/);
+ assert.match(f.state.body,/6\. Writer A 인증 실행 소스 SHA — UNKNOWN/);
+ assert.match(f.state.body,/7\. Writer B 인증 실행 소스 SHA — UNKNOWN/);
 });
 test('missing original receipt or forged execution identity cannot become installed pin',async()=>{
  const f=protectedLaneFixture();
