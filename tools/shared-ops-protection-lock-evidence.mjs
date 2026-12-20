@@ -30,7 +30,7 @@ export function createProtectionLockEvidenceCollector({readProtection,readLocks,
   const out=await collector.collect({now,maxAgeMs});
   try{
    const e=await readControllerInstallation?.({now:at,maxAgeMs,snapshot});
-   const v=projectControllerInstallationInventory(e,{now:at,maxAgeMs});
+   const v=e?.coverage==='CONTROLLER_LEDGER_ONLY'&&trusted({...e,latestVerified:true})&&iso(e.observedAt)&&Date.parse(e.observedAt)<=Date.parse(at)&&Date.parse(at)-Date.parse(e.observedAt)<=maxAgeMs?e:projectControllerInstallationInventory(e,{now:at,maxAgeMs});
    if(v)out[20]={verified:true,source:'sha256:'+v.evidenceSha256,observedAt:v.observedAt,value:{scope:v.scope,coverage:v.coverage,rows:v.rows}};
   }catch{/* isolate unavailable observation */}
   return out;
