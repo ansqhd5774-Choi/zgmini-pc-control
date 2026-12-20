@@ -249,3 +249,10 @@ test('first V2 late recovery resumes after postrelease health failure',async t=>
  assert.equal((await executeLateInstallRecovery(x.id,null,x.options,x.env)).status,'PASS');
  assert.deepEqual(fs.readFileSync(x.journal),x.original);
 });
+
+test('first V2 activation postimage verification detects late backup drift',t=>{
+ const f=fixture(t,true);f.apply();assert.equal(f.verifyAuth('POSTIMAGE'),true);
+ const keep=f.authPlan.entries.find(e=>e.action==='KEEP');
+ fs.writeFileSync(path.join(f.backup,'shared-auth',keep.path),'late drift');
+ assert.equal(f.verifyAuth('POSTIMAGE'),false);
+});
