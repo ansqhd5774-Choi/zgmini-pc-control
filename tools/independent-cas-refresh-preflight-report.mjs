@@ -68,7 +68,7 @@ export function validateResult(result,request,event){
  if(request?.operation==='independent-cas-read-only-observation'){
   const keys=['schema','status','observationOnly','executionAuthorized','installationAuthorized',
    'activeMarkers','controllerInstallLease','files','checks','expectedRunnerName','preflightRequestId','preflightIssueNumber','controllerRecovery',
-   ...(request?.targetRequestId?['targetInstallEvidence']:[]),...(Object.hasOwn(result??{},'watchdogRuntime')?['watchdogRuntime']:[])];
+   ...(request?.targetRequestId?['targetInstallEvidence']:[]),...(Object.hasOwn(result??{},'watchdogRuntime')?['watchdogRuntime']:[]),...(Object.hasOwn(result??{},'protectedTaskHashes')?['protectedTaskHashes']:[])];
   const markerIds=new Set(independentCasTransitionMarkers.map(x=>x.id));
   const lease=result?.controllerInstallLease;
   const fileSafe=value=>value&&(
@@ -175,6 +175,9 @@ export function validateResult(result,request,event){
     fail('TARGET_INSTALL_EVIDENCE_INVALID');
   }
   if(!exact(result,keys))fail('READ_ONLY_OBSERVATION_ENVELOPE_SHAPE_INVALID');
+  if(Object.hasOwn(result,'protectedTaskHashes')){
+   if(!request.targetRequestId||!validProtectedTaskHashes(result.protectedTaskHashes))fail('READ_ONLY_OBSERVATION_TASK_HASHES_INVALID');
+  }
   if(Object.hasOwn(result,'watchdogRuntime')){
    const w=result.watchdogRuntime;
    if(!exact(w,['status','nodeVersion','registerHooksAvailable','ownerVerified','installedBytesVerified','installedWatchdogSha256','evidenceScope'])||
@@ -335,6 +338,7 @@ async function main(){
    files:checked.files,checks:checked.checks,controllerRecovery:checked.controllerRecovery,
    ...(request.targetRequestId?{targetInstallEvidence:checked.targetInstallEvidence}:{}),
    ...(checked.watchdogRuntime?{watchdogRuntime:checked.watchdogRuntime}:{}),
+   ...(checked.protectedTaskHashes?{protectedTaskHashes:checked.protectedTaskHashes}:{}),
    executionAuthorized:false,installationAuthorized:false
   };
   body=[marker,'Independent operational Runner read-only observation — '+checked.status,
@@ -447,3 +451,9 @@ async function runEntry(){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))
  runEntry().catch(e=>{console.log(JSON.stringify({status:'BLOCKED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'REFRESH_PREFLIGHT_REPORT_FAILED'}));process.exitCode=1;});
+
+export function validProtectedTaskHashes(value){
+ const keys=['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'];
+ const fields=['historicalSha256','currentSha256','approvedHistoricalSha256','approvedCurrentSha256'];
+ return exact(value,keys)&&keys.every(k=>exact(value[k],fields)&&fields.every(f=>value[k][f]===null||typeof value[k][f]==='string'&&/^[a-f0-9]{64}$/.test(value[k][f])))&&value[keys[1]].approvedHistoricalSha256===null&&value[keys[1]].approvedCurrentSha256===null;
+}
