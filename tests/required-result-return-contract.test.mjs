@@ -271,3 +271,27 @@ test('bounded shared resource diagnostic survives official JSON and repeated pro
   assert.equal(project({...base,diagnosticCode:'TASK_PROBE_FAILED',message:'DO_NOT_PUBLISH'}).value.message,undefined);
  }
 });
+
+test('independent lock observations survive official return without granting authority',async()=>{
+ const {inspectSharedResourceReleaseReadonly}=await import('../controller/shared-resource-release-readonly.mjs');
+ for(const writerLock of [false,true])for(const coreLock of [false,true]){
+  let n=0;
+  const result=await inspectSharedResourceReleaseReadonly({platform:'win32',wait:async()=>{},sample:()=>({
+   task:{ok:true,enabled:true,state:3,instances:0,relatedProcesses:0,unknownProcessLines:0},
+   taskXmlSha256:'a'.repeat(64),configSourceSha:'b'.repeat(40),coreLock,writerLock,
+   nativeSourceUnverified:true,observedAtMs:10000+1500*n++
+  })});
+  const out=publicPcReportProjection({...report(),operation:'shared-resource-release-readonly',status:result.status,code:result.code,result});
+  const normalized=normalizeTechnicalEnvelope({value:out.result,returnContract:out.returnContract}).value;
+  const rendered=JSON.parse(renderCompleteReport(out,65536).json).result;
+  for(const v of [out.result,normalized,rendered]){
+   assert.equal(v.status,'STATE_UNKNOWN');assert.equal(v.diagnosticCode,'NATIVE_SOURCE_UNVERIFIED');
+   assert.equal(v.resources['writer-source'].state,'UNVERIFIED');
+   assert.equal(v.resources['writer-source'].writerLockObserved,writerLock);
+   assert.equal(v.resources['writer-source'].coreLockObserved,coreLock);
+   for(const k of ['releaseVerified','runtimeSourceVerified','approvalVerified','ownerReplanAuthorized'])assert.equal(v[k],false);
+   assert.equal(v.operationalWrites,0);
+  }
+  assert.equal(out.returnContract.status,'COMPLETE');
+ }
+});
