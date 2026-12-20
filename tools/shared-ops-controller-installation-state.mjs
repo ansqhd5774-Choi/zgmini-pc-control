@@ -2,7 +2,7 @@
 // Controller inventory, including closed issues with unsettled execution.
 import {validateUpdateRequest} from './maintenance-contract.mjs';
 import {createHash} from 'node:crypto';
-import {observeHistorical4330,HISTORICAL_4330_PIN} from './shared-ops-independent-ledger-adapter.mjs';
+import {observeHistorical4330,HISTORICAL_4330_PIN,createHistorical4330EvidenceProvider} from './shared-ops-independent-ledger-adapter.mjs';
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const iso=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
@@ -117,5 +117,51 @@ export function createObservedControllerInstallationReader({inventoryReader,read
    rows.push({key:entry.requestId,state:'UNKNOWN',receiverStatus:entry.receiverStatus,executionStatus:entry.executionStatus});
   }
   return {scope:'installation',coverage:'CONTROLLER_LEDGER_ONLY',authenticated:true,publicationAllowed:true,observedAt:e.record.maintenance.observedAtUtc,evidenceSha256:createHash('sha256').update(JSON.stringify([e.evidenceSha256,rows])).digest('hex'),rows};
+ };
+}
+
+
+// Historical proof is an independent diagnostic, NEVER an inventory completeness
+// or publication authority. The protected local readback must be supplied by the
+// existing Owner/Watchdog boundary; the GitHub Reader alone cannot attest local bytes.
+export function createHistorical4330ReadOnlyControllerReader({
+ inventoryReader,reader,readProtectedOriginalEvidence,io
+}={}){
+ if(typeof inventoryReader!=='function'||typeof readProtectedOriginalEvidence!=='function')
+  throw Error('HISTORICAL_4330_PROTECTED_READBACK_REQUIRED');
+ const verify=createHistorical4330EvidenceProvider({reader});
+ return async function readHistorical4330(context={}){
+  try{
+   const inventory=await inventoryReader(context),o=inventory?.record?.controllerLedgerObservation;
+   const observed=o?.historicalIndependentObservation,p=HISTORICAL_4330_PIN;
+   if(inventory?.authenticated!==true||!hash(inventory.evidenceSha256)||
+    o?.schema!=='ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1'||
+    o.complete!==false||o.diagnosticCode!=='ORPHAN_EXECUTION_LEDGER'||
+    o.truncated!==false||!Number.isSafeInteger(o.orphanCount)||o.orphanCount<1||
+    observed?.schema!=='ZGMINI_HISTORICAL_OWNER_LEDGER_OBSERVATION_V1'||
+    observed.issueNumber!==p.issueNumber||observed.requestId!==p.requestId||
+    observed.targetSha!==p.targetSha||!hash(observed.operatorSha256)||
+    !hash(observed.executionSha256)||observed.authenticated!==false||
+    observed.publicationAllowed!==false)return null;
+   const protectedEvidence=await readProtectedOriginalEvidence({
+    requestId:p.requestId,issueNumber:p.issueNumber,observation:observed
+   });
+   if(protectedEvidence?.authenticated!==true||
+    protectedEvidence.source!=='PROTECTED_ORIGINAL_LEDGER_READBACK'||
+    !hash(protectedEvidence.postcheckLedgerSha256)||
+    protectedEvidence.operatorReceipt?.authenticated!==true||
+    protectedEvidence.operatorReceipt.sha256!==observed.operatorSha256)return null;
+   const historical=await verify({snapshot:context.snapshot,io,
+    observation:observed,operatorReceipt:protectedEvidence.operatorReceipt,
+    postcheckLedgerSha256:protectedEvidence.postcheckLedgerSha256});
+   if(!historical||historical.historicalOnly!==true||
+    historical.publicationAllowed!==false||historical.requestId!==p.requestId||
+    historical.issueNumber!==p.issueNumber||historical.targetSha!==p.targetSha)
+    return null;
+   return Object.freeze({schema:'ZGMINI_HISTORICAL_CONTROLLER_EVIDENCE_V1',
+    authenticated:true,historicalOnly:true,publicationAllowed:false,
+    controllerLedgerComplete:false,issueNumber:p.issueNumber,
+    requestId:p.requestId,targetSha:p.targetSha,route:historical.route});
+  }catch{return null;}
  };
 }
