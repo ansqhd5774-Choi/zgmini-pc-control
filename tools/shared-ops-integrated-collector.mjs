@@ -10,7 +10,7 @@ import {createControllerInventoryLocator} from './shared-ops-controller-inventor
 import {buildSnapshot} from './shared-ops-snapshot.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const iso=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;
-const components=['Controller','WriterA','WriterB','Core'];
+const components=['Controller','Core'];
 const repoName=x=>typeof x==='string'&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(x);
 // Trusted existing collectors only; no new operational authorization.
 export function createIntegratedSnapshotCollector({reader,publicRepositories,installation,comparison,operating,resources,installationEvidence}={}){
