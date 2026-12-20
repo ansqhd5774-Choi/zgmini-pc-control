@@ -161,3 +161,15 @@ test('4331 provider rejects execution SHA mismatch even with recomputed ledger d
 });
 
 import {verifyMaintenanceOriginalPostcheck,summarizeMaintenancePublicPostcheckLedger} from '../tools/maintenance-contract.mjs';
+
+import {collectAuthenticatedHistorical4330} from '../tools/shared-ops-independent-ledger-adapter.mjs';
+test('4330 integrated reader fails closed when original postcheck is absent or altered',()=>{
+ const f=observation4330Fixture(),observation=observeHistorical4330({io:f.io});
+ const post=postcheck4331Fixture();
+ const localPath='E:/ZGmini/automation/pc-control/ledger/'+HISTORICAL_4330_PIN.requestId+'-postcheck.json';
+ assert.equal(collectAuthenticatedHistorical4330({io:f.io,observation,postcheckEvidence:post}),null);
+ f.files.set(localPath,Buffer.from('altered'));
+ assert.equal(collectAuthenticatedHistorical4330({io:f.io,observation,postcheckEvidence:post}),null);
+ f.files.set(localPath,post.ledgerBytes);
+ assert.equal(collectAuthenticatedHistorical4330({io:f.io,observation:{...observation,executionSha256:'0'.repeat(64)},postcheckEvidence:post}),null);
+});

@@ -111,3 +111,23 @@ export function authenticateHistorical4331({ledgerBytes,ledgerSha256,publicRepor
    requestId:p.requestId+'-postcheck',actualExecutionSha:p.targetSha,issueNumber:4331});
  }catch{return null;}
 }
+
+ // Called only with independently obtained GitHub evidence and trusted local
+ // observation hashes. Never promotes an orphan to complete inventory.
+export function collectAuthenticatedHistorical4330({io=fs,postcheckEvidence,observation,...evidence}={}){
+ try{
+  const p=HISTORICAL_4330_PIN;
+  const current=observeHistorical4330({io});
+  if(!current||observation?.operatorSha256!==current.operatorSha256||
+   observation?.executionSha256!==current.executionSha256)return null;
+  const ledgerBytes=readExact(io,'E:/ZGmini/automation/pc-control/ledger/'+p.requestId+'-postcheck.json');
+  if(!ledgerBytes||ledgerBytes.length>131072)return null;
+  const postcheck=authenticateHistorical4331({...postcheckEvidence,ledgerBytes});
+  if(!postcheck)return null;
+  const executionBytes=readExact(io,'E:/ZGmini/automation/pc-maintenance/ledger/'+p.requestId+'.json');
+  if(!executionBytes||digest(executionBytes)!==current.executionSha256||
+   evidence.operatorReceipt?.sha256!==current.operatorSha256)return null;
+  return collectHistoricalIndependentLedger({...evidence,pin:p,io,executionBytes,
+   executionSha256:current.executionSha256,postcheck});
+ }catch{return null;}
+}
