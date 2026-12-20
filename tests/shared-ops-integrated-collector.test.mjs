@@ -148,3 +148,14 @@ test('public Core locator through repository factory and publisher',async()=>{
  for(const [id,label] of [[10,'Main과 운영 설치 SHA 일치 여부'],[11,'Main과 운영 설치 SHA의 커밋 계보'],[12,'운영 미반영 커밋 수'],[13,'운영 미반영 변경 파일 목록']])assert.ok(body.includes(id+'. '+label+' — UNKNOWN'));
  }
 });
+
+ test('historical receipts remain valid only after latest official reauthentication',async()=>{
+ const {provider}=evidenceFixture();
+ const later={now:'2026-12-20T00:00:00.000Z',maxAgeMs:60000};
+ const previous=await fixture({installationEvidence:provider}).collect(later);
+ for(const id of [15,16]){assert.equal(previous.fields[id].status,'VALID');assert.equal(previous.fields[id].observedAt,now);}
+ assert.equal(previous.fields[5].status,'STALE');
+ const missing=await fixture({installationEvidence:undefined}).collect({...later,previous});
+ for(const id of [15,16])assert.equal(missing.fields[id].status,'STALE');
+ const unverified=await fixture().collect(later);assert.equal(unverified.fields[15].status,'STALE');
+ });
