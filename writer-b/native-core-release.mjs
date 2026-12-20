@@ -23,12 +23,25 @@ const ENTRY=HOME+'/core-release-entry.mjs',JOURNALS=HOME+'/writer-b-install-once
 const need=(ok,c)=>{if(!ok)throw Object.assign(Error(c),{code:c});};
 const same=(a,b)=>path.resolve(a).toLowerCase()===path.resolve(b).toLowerCase();
 // Task cadence belongs to the observed scheduler policy, not executable
-// identity. Preserve every other XML byte after decoding. Never edit the Task.
+// identity. GUI save may also insert the display-only RegistrationInfo Author.
+// Preserve all other registration values and every executable/security byte.
+// Never edit the Task, its Principal/UserId, actions or execution policy.
 export function sameNativeTaskExceptCadence(before,after){
  try{
   const mask=bytes=>{
    if(!Buffer.isBuffer(bytes)||bytes.length<64||bytes.length>131072)return null;
-   const text=decodeTaskXmlBytes(bytes),triggers=[...text.matchAll(/<Triggers>[\s\S]*?<\/Triggers>/g)];
+   let text=decodeTaskXmlBytes(bytes);
+   const infos=[...text.matchAll(/<RegistrationInfo>([\s\S]*?)<\/RegistrationInfo>/g)];
+   if(infos.length>1)return null;
+   if(infos.length===1){
+    const info=infos[0],children=[...info[1].matchAll(/<([A-Za-z][A-Za-z0-9]*)>[^<]*<\/\1>/g)];
+    const known=new Set(['Date','Author','Version','Description','Documentation','URI','SecurityDescriptor','Source']);
+    if(children.some(c=>!known.has(c[1]))||new Set(children.map(c=>c[1])).size!==children.length||
+     info[1].replace(/<([A-Za-z][A-Za-z0-9]*)>[^<]*<\/\1>/g,'').trim()!=='')return null;
+    const canonical='<RegistrationInfo>'+children.filter(c=>c[1]!=='Author').map(c=>c[0]).join('')+'</RegistrationInfo>';
+    text=text.slice(0,info.index)+canonical+text.slice(info.index+info[0].length);
+   }
+   const triggers=[...text.matchAll(/<Triggers>[\s\S]*?<\/Triggers>/g)];
    if(triggers.length!==1)return null;
    const matches=[...text.matchAll(/(<Repetition>\s*<Interval>)(P[0-9DTHMS.]+)(<\/Interval>)/g)];
    if(matches.length!==1)return null;
