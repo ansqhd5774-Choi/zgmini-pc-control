@@ -97,7 +97,7 @@ export function authenticateHistorical4331({ledgerBytes,ledgerSha256,publicRepor
   if(!Buffer.isBuffer(ledgerBytes)||ledgerBytes.length<1||ledgerBytes.length>262144||
    !hash(ledgerSha256)||digest(ledgerBytes)!==ledgerSha256||
    !Buffer.isBuffer(publicReportBytes)||publicReportBytes.length>262144||
-   blob(publicReportBytes)!=='127b2187500cbdeb5b286ac9c5e0ddbb776f80'||
+   blob(publicReportBytes)!=='127b2187500cbdeb5b286ac9c5c5e0ddbb776f80'||
    issue?.number!==4331||run?.id!==46092550651||run.conclusion!=='success')return null;
   const ledger=JSON.parse(ledgerBytes),publicReport=JSON.parse(publicReportBytes);
   const input={ledger,issue,run,jobs,requestId:p.requestId,issueNumber:4331,
