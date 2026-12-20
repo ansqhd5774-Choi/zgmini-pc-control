@@ -615,14 +615,15 @@ export function validateRefreshPreflightEvent({event,env}={}){
   const request=JSON.parse(raw);
   const hasTarget=Object.prototype.hasOwnProperty.call(request??{},'targetRequestId');
   const expand=request?.schema==='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2';
+  const historical=request?.schema==='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V3';
   const expectedKeys=hasTarget?'operation,requestId,schema,targetRequestId':'operation,requestId,schema';
   const validRequestId=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
   if(raw!==JSON.stringify(request)||Object.keys(request??{}).sort().join(',')!==expectedKeys||
-   (!expand&&request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1')||(expand&&(hasTarget||request.operation!=='current-bundle-refresh-preimage-readonly'))||
+   (!expand&&!historical&&request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1')||((expand||historical)&&(hasTarget||request.operation!=='current-bundle-refresh-preimage-readonly'))||
    !['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
    !validRequestId(request.requestId)||
    (hasTarget&&(request.operation!=='independent-cas-read-only-observation'||!validRequestId(request.targetRequestId))))return null;
-  return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME,...(expand?{expand:true}:{}),...(hasTarget?{targetRequestId:request.targetRequestId}:{})});
+  return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME,...(expand?{expand:true}:{}),...(historical?{historical:true}:{}),...(hasTarget?{targetRequestId:request.targetRequestId}:{})});
  }catch{return null;}
 }
 export function validateInstallApproval(a){
@@ -1423,7 +1424,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   }
   const externalRuntimeManifestPins=readExternalRuntimeManifestPins();
   const maintenancePreimage=current?collectMaintenancePreimage({pins:externalRuntimeManifestPins}):undefined;
-  const sharedOpsAuthPreimageFiles=current?collectSharedOpsAuthPreimage(control,state.m,undefined,{expand:preflightContext?.expand===true}):undefined;
+  const sharedOpsAuthPreimageFiles=current?collectSharedOpsAuthPreimage(control,state.m,undefined,{expand:preflightContext?.expand===true,historical:preflightContext?.historical===true}):undefined;
   if(current){const finalState=readRefreshPreimage();need(finalState.manifestSha256===state.manifestSha256&&finalState.sourceSha256===state.sourceSha256,'INSTALL_PREIMAGE_DRIFT');}
   return {status:'UPGRADE_PREPARED',mode:current?'REFRESH_19_TO_19_CAS':refresh?'UPGRADE_16_TO_19_CAS_WITH_WRITER_A':writer?'UPGRADE_11_TO_16_WRITER_A':'UPGRADE_10_TO_11',
    receiptPathAclSha256:acl.sha256,
