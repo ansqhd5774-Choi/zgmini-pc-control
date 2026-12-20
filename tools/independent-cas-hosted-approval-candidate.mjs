@@ -29,7 +29,9 @@ export function publicCandidateResult(out,q){
 }
 export function buildCandidateInput(p,old,q){
  if(p.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2'||p.status!=='PASS'||p.sourceSha!==q.sourceSha||p.requestId!==q.preflightRequestId||p.issueNumber!==q.issueNumber||p.executionAuthorized!==false||p.installationAuthorized!==false)deny();
- return {schema:old.schema,scope:old.scope,mode:p.mode,requestId:q.requestId,sourceSha:p.sourceSha,expectedRunnerName:p.runnerName,preimageManifestSha256:p.preimageManifestSha256,preimageSourceSha256:p.preimageSourceSha256,receiptPathAclSha256:p.receiptPathAclSha256,preimageBundleManifestSha256:p.preimageBundleManifestSha256,externalRuntimeManifestPins:p.externalRuntimeManifestPins,independentControllerPolicy:old.independentControllerPolicy,preimageBundleFiles:p.preimageBundleFiles,files:{...p.sourceFileHashes},sharedOpsAuthPreimageFiles:{...p.sharedOpsAuthPreimageFiles}};
+ const pins=old.approvedTaskPreimages,t=pins?.['ZGMINI-PC-Local-Core'];
+ if(old.mode!=='REFRESH_19_TO_19_CAS'||!exact(pins,['ZGMINI-PC-Local-Core'])||!exact(t,['historicalSha256','currentSha256'])||!hex.test(t.historicalSha256)||!hex.test(t.currentSha256))deny();
+ return {schema:old.schema,scope:old.scope,mode:p.mode,requestId:q.requestId,sourceSha:p.sourceSha,expectedRunnerName:p.runnerName,preimageManifestSha256:p.preimageManifestSha256,preimageSourceSha256:p.preimageSourceSha256,receiptPathAclSha256:p.receiptPathAclSha256,preimageBundleManifestSha256:p.preimageBundleManifestSha256,externalRuntimeManifestPins:p.externalRuntimeManifestPins,independentControllerPolicy:old.independentControllerPolicy,approvedTaskPreimages:pins,preimageBundleFiles:p.preimageBundleFiles,files:{...p.sourceFileHashes},sharedOpsAuthPreimageFiles:{...p.sharedOpsAuthPreimageFiles}};
 }
 function main(){
  const q=validateCandidateEvent(JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')),process.env);
