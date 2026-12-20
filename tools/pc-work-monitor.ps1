@@ -1504,6 +1504,12 @@ function Show-ZgComponentHealth($Snapshot) {
 # ZGMINI_PROVIDER_HEALTH_6837: independent read-only observation, no provider calls.
 function Convert-ZgProviderTime($Value) {
     try {
+        # ConvertFrom-Json can materialize ISO timestamps as DateTime values.
+        # Keep their explicit timezone; never guess for an unspecified value.
+        if ($Value -is [DateTimeOffset]) { return $Value }
+        if ($Value -is [datetime] -and $Value.Kind -ne [DateTimeKind]::Unspecified) {
+            return [DateTimeOffset]::new($Value)
+        }
         if ($Value -is [int] -or $Value -is [long]) {
             if ($Value -le 0) { return $null }
             return [DateTimeOffset]::FromUnixTimeMilliseconds([long]$Value)
