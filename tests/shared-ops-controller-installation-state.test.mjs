@@ -62,3 +62,52 @@ test('approval reader rejects forged owner, body and manifest evidence',async()=
  const reader=createControllerLedgerApprovalReader({reader:{get:async()=>({data:issue}),snapshotFile:async()=>({revision:'d'.repeat(40),bytes:Buffer.from('{}')})}});
  assert.equal(await reader({snapshot:{[repo]:s},entry:{...q,approvalEvidence:{receiver,execution}}}),null);
 });
+
+import {CONTROL_ACTOR,CONTROL_REPOSITORY,MAINTENANCE_ISSUE_SCHEMA,UPDATE_SCHEMA,manifestFingerprint} from '../tools/maintenance-contract.mjs';
+import {createObservedControllerInstallationReader} from '../tools/shared-ops-controller-installation-state.mjs';
+const OLD="c491d95fdb594a729f08deff68d86e04c18a9544",NEXT="b".repeat(40),POST="6f70c04ced91aebbe8ec543f33a4d95c052d73e6";
+const HASH_A="a".repeat(64),HASH_B="b".repeat(64);
+const digest=v=>createHash('sha256').update(v).digest('hex');
+function fixture(){
+  const allowFiles=[
+    {path:"controller/fear-greed-archive-readonly.mjs",sha256:HASH_B},
+    {path:"controller/operations.mjs",sha256:HASH_A},
+  ];
+  const manifest={
+    schema:UPDATE_SCHEMA,installedSha:OLD,targetSha:NEXT,allowFiles,
+    purpose:"employment-r6-readonly-adapter",
+    approval:{grade:"B",ref:"https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/28",scope:"EMPLOYMENT_R6_READONLY_RUNNER"},
+    checks:{targetSha:NEXT,status:"PASS",manifestSha256:manifestFingerprint(allowFiles).sha256},
+    backup:{strategy:"VERSIONED_SNAPSHOT",rollback:{kind:"RESTORE_INSTALLED_SHA",sha:OLD}},
+    postOperation:"core-status",
+    postSourceBranch:"codex/employment-1y-reader-r1",postSourceSha:POST,
+  };
+  const bytes=Buffer.from(JSON.stringify(manifest)+"\n");
+  const issue={
+    schema:MAINTENANCE_ISSUE_SCHEMA,
+    requestId:"pc-update-12345678-1234-4234-9234-1234567890ab",
+    chatId:"chat-12345678-1234-4234-9234-1234567890ab",
+    operation:"controller-update",controlRepository:CONTROL_REPOSITORY,
+    targetControllerSha:NEXT,approvalManifestSha256:digest(bytes),
+  };
+  const context={actor:CONTROL_ACTOR,allowedActors:[CONTROL_ACTOR],
+    controlRepository:CONTROL_REPOSITORY,installedSha:OLD,approvedTargets:[NEXT]};
+  return {manifest,bytes,issue,context};
+}
+
+test('valid approval manifest and authenticated receipt reach field 20 as partial',async()=>{
+ const f=fixture(),body=JSON.stringify(f.issue),repo=CONTROL_REPOSITORY;
+ const issue={number:4938,user:{id:327938088,login:CONTROL_ACTOR},body};
+ const receiver={schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',requestId:f.issue.requestId,issueNumber:4938,targetControllerSha:NEXT,bodyDigest:digest(body),fingerprint:digest(body)};
+ const execution={schema:'ZGMINI_PC_UPDATE_RESULT_V1',requestId:f.issue.requestId,targetSha:NEXT,installedShaBefore:OLD};
+ assert.equal(verifyControllerLedgerApproval({issue,manifestBytes:f.bytes,receiver,execution})?.manifestSha256,digest(f.bytes));
+ const entry={requestId:f.issue.requestId,issueNumber:4938,targetSha:NEXT,receiverStatus:'RUNNING',executionStatus:'RUNNING',receiverSha256:h,executionSha256:h,approvalEvidence:{receiver,execution}};
+ const reader={get:async()=>({data:issue}),snapshotFile:async()=>({revision:s,bytes:f.bytes})};
+ const inventoryReader=async()=>({authenticated:true,publicationAllowed:true,evidenceSha256:h,record:{maintenance:{observedAtUtc:now},controllerLedgerObservation:{schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',scope:'LOCAL_LEDGER_ONLY',complete:true,entries:[entry]}}});
+ const collect=createProtectionLockEvidenceCollector({readControllerInstallation:createObservedControllerInstallationReader({inventoryReader,reader})});
+ const observations=await collect.collect({...opts,snapshot:{[repo]:s}});
+ const result=buildSnapshot({...opts,observations});
+ assert.equal(result.fields[20].status,'PARTIAL');
+ assert.equal(result.fields[20].value.coverage,'CONTROLLER_LEDGER_ONLY');
+ assert.equal(result.fields[20].value.rows[0].state,'UNKNOWN');
+});
