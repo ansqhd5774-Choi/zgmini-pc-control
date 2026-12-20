@@ -12,7 +12,7 @@ test('invalid completion provenance rejected',()=>{
 });
 test('workflow completion trigger retains fixed main checkout and authenticated gate',()=>{
  const w=readFileSync(new URL('../.github/workflows/shared-ops-8074.yml',import.meta.url),'utf8');
- assert.match(w,/workflow_run:\s+workflows: \['ZGMINI Operating PC Process Inventory Readonly'\]\s+types: \[completed\]/);
+ assert.match(w,/workflow_run:\s+workflows: \['ZGMINI Operating PC Process Inventory Readonly', 'ZGMINI Independent CAS 16-Module Refresh Preflight \(Read-only\)'\]\s+types: \[completed\]/);
  assert.match(w,/github.event.workflow_run.conclusion == 'success'/);
  assert.match(w,/github.event.workflow_run.run_attempt == 1/);
  assert.match(w,/ref: main/);
