@@ -33,7 +33,7 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
    complete?safe(()=>installationEvidence?.collect({snapshot,now,maxAgeMs})):null
   ]);
   merge(installed?.observations,5,9);merge(evidence,15,15);
-  if(evidence?.postcheck?.latestVerified===true)merge(projectOfficialPostcheckResult(evidence.postcheck),16,16);merge(states,17,25);merge(resource,26,31);
+  if(evidence?.postcheck?.latestVerified===true)merge(Object.fromEntries(Object.entries(projectOfficialPostcheckResult(evidence.postcheck)).map(([id,o])=>[id,{...o,latestVerified:true}])),16,16);merge(states,17,25);merge(resource,26,31);
   if(complete&&Array.isArray(installed?.installations)){
    const pins=installed.installations.filter(i=>components.includes(i.component)&&allowed.has(i.repository)&&i.authenticated===true&&sha(i.installed));
    const c=comparison?await safe(()=>comparison.collect({installations:pins,snapshot})):null;
@@ -88,6 +88,7 @@ export function createOfficialInstallationEvidenceReader({reader,repository,loca
    const installation=await read(pin,'results/maintenance-'+ref.requestId+'.json');
    if(installation.record.requestId!==ref.requestId)return {};
    const out=projectOfficialInstallationResult({...installation,observedAt:ref.observedAt,authenticated:true,publicationAllowed:true});
+   if(out[15])out[15].latestVerified=true;
    if(/^results\/[1-9][0-9]*-[1-9][0-9]*-seat-[1-9][0-9]*\.json$/.test(ref.postcheckPath??'')&&ref.postcheckLatestVerified===true){
     try{
      const post=await read(pin,ref.postcheckPath);
