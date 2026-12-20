@@ -74,7 +74,7 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
    const posts=postIssues.filter(i=>!i.pull_request&&i.title==='PC Update '+q.requestId+' postcheck');
    if(posts.length!==1)return ref;
    const p=posts[0],pq=JSON.parse(p.body);
-   if(p.user?.id!==owner||p.state!=='closed'||pq.schema!=='ZGMINI_PC_JOB_V1'||pq.requestId!==q.requestId+'-postcheck'||pq.operation!=='core-status')return ref;
+   if(p.user?.id!==owner||!['open','closed'].includes(p.state)||pq.schema!=='ZGMINI_PC_JOB_V1'||pq.requestId!==q.requestId+'-postcheck'||pq.operation!=='core-status')return ref;
    const candidates=[];
    for(const c of await pages('issues/'+p.number+'/comments')){
     const m=/^<!-- zgmini-pc-result:([1-9][0-9]*):([1-9][0-9]*):([1-9][0-9]*) -->/.exec(c.body??'');
