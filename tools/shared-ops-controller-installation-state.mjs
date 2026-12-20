@@ -1,5 +1,6 @@
 // Read-only projection. A trusted observation adapter must supply the complete
 // Controller inventory, including closed issues with unsettled execution.
+import {validateUpdateRequest} from './maintenance-contract.mjs';
 import {createHash} from 'node:crypto';
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
@@ -51,4 +52,16 @@ export function collectControllerLedgerEvidence({io,root,join,readStatus}={}){
   if(JSON.stringify(before)!==JSON.stringify(dirs.map(list))||pins.some(([d,n,b])=>!read(d,n).bytes.equals(b)))return fail();
   return {schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',complete:true,scope:'LOCAL_LEDGER_ONLY',entries};
  }catch{return fail();}
+}
+
+ // Historical approval verification is not authorization to execute again.
+export function verifyControllerLedgerApproval({issue,manifestBytes,receiver,execution}={}){
+ try{
+  if(issue?.user?.id!==327938088||issue.user.login!=='ansqhd5774-Choi'||issue.pull_request||issue.number!==receiver?.issueNumber||typeof issue.body!=='string'||!Buffer.isBuffer(manifestBytes))return null;
+  const request=JSON.parse(issue.body),digest=v=>createHash('sha256').update(v).digest('hex');
+  if(receiver.schema!=='ZGMINI_PC_MAINTENANCE_LEDGER_V1'||receiver.requestId!==request.requestId||receiver.targetControllerSha!==request.targetControllerSha||receiver.bodyDigest!==digest(issue.body)||receiver.fingerprint!==digest(JSON.stringify(request)))return null;
+  if(execution?.schema!=='ZGMINI_PC_UPDATE_RESULT_V1'||execution.requestId!==request.requestId||execution.targetSha!==request.targetControllerSha||!sha(execution.installedShaBefore))return null;
+  const validated=validateUpdateRequest(request,manifestBytes,{actor:issue.user.login,installedSha:execution.installedShaBefore});
+  return {validated,requestId:request.requestId,issueNumber:issue.number,manifestSha256:digest(manifestBytes),historicalOnly:true};
+ }catch{return null;}
 }
