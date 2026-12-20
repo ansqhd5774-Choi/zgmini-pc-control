@@ -173,3 +173,27 @@ test('4330 integrated reader fails closed when original postcheck is absent or a
  f.files.set(localPath,post.ledgerBytes);
  assert.equal(collectAuthenticatedHistorical4330({io:f.io,observation:{...observation,executionSha256:'0'.repeat(64)},postcheckEvidence:post}),null);
 });
+
+
+import {createHistorical4330EvidenceProvider} from '../tools/shared-ops-independent-ledger-adapter.mjs';
+test('fixed historical provider rejects missing authenticated digest before repository reads',async()=>{
+ let calls=0;
+ const read=createHistorical4330EvidenceProvider({reader:{get:async()=>{calls++;},snapshotFile:async()=>{calls++;}}});
+ assert.equal(await read({snapshot:{'ansqhd5774-Choi/zgmini-pc-control':'a'.repeat(40)}}),null);
+ assert.equal(calls,0);
+});
+test('fixed historical provider fails closed on repository permission denial',async()=>{
+ const deny=async()=>{throw Object.assign(Error('Forbidden'),{status:403});};
+ const read=createHistorical4330EvidenceProvider({reader:{get:deny,snapshotFile:deny}});
+ assert.equal(await read({snapshot:{'ansqhd5774-Choi/zgmini-pc-control':'a'.repeat(40)},postcheckLedgerSha256:'b'.repeat(64)}),null);
+});
+test('fixed historical provider rejects altered source and incomplete job inventory',async()=>{
+ const repo='ansqhd5774-Choi/zgmini-pc-control',p=HISTORICAL_4330_PIN,post=postcheck4331Fixture();
+ for(const total_count of [post.jobs.length,post.jobs.length+1]){
+  const read=createHistorical4330EvidenceProvider({reader:{
+   get:async(r,key)=>({data:key==='issues/4330'?{number:4330}:key==='issues/4331'?post.issue:key.endsWith('/jobs')?{jobs:post.jobs,total_count}:post.run}),
+   snapshotFile:async(s,r,key)=>{const b=key===p.sourcePath?Buffer.from('altered source'):post.publicReportBytes;return {revision:s[r],bytes:b,blobSha:gitBlob(b)};}
+  }});
+  assert.equal(await read({snapshot:{[repo]:'a'.repeat(40)},postcheckLedgerSha256:post.ledgerSha256}),null);
+ }
+});
