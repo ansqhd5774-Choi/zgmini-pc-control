@@ -35,3 +35,11 @@ test('Writer lane reads use the existing protected generation guard without gran
  assert.match(source,/PROTECTED_WRITER_REPOSITORY_POLICY/);
  assert.match(source,/writerExecutionLocators=\{\}/);
 });
+
+test('protected Watchdog defaults to authenticated latest Writer locator without caller overrides',()=>{
+ assert.match(source,/createOfficialWriterExecutionLocator:\s*publisher\?\.createOfficialWriterExecutionLocator/);
+ assert.match(source,/typeof auth\.createOfficialWriterExecutionLocator==='function'\|\|Object\.keys\(writerExecutionLocators\)\.length/);
+ assert.match(source,/auth\.createOfficialWriterExecutionLocator\(\{reader:writerReader,component\}\)/);
+ assert.match(source,/locate:input=>guard\(\(\)=>locate\(input\)\)/);
+ assert.match(source,/writerExecutionProviders\[component\]=input=>guard\(\(\)=>original\(input\)\)/);
+});
