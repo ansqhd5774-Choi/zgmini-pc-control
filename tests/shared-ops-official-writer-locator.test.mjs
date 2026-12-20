@@ -28,7 +28,7 @@ function fixture(component='WriterB'){
    automaticRetryAllowed:false,writerExecutionIdentity:identity};
  const issue={id:1,number,title:a?'pc-job':'pc-writer-source-install',
   state:'closed',user:{id:327938088,login:'ansqhd5774-Choi'},
-  labels:[{name:a?'pc-job':'pc-writer-b-install'}],created_at:issueCreated,updated_at:issueUpdated,
+  labels:a?[{name:'pc-job'}]:[{name:'pc-writer-b-install'},{name:'pc-independent'}],created_at:issueCreated,updated_at:issueUpdated,
   body:JSON.stringify(request)};
  const body=a?['<!-- zgmini-pc-result:500:1:2 -->','**PASS — WRITER_APPROVED_PREIMAGE_READONLY**',
    'https://github.com/'+repo+'/blob/main/'+path,
