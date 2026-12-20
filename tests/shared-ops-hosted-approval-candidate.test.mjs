@@ -31,3 +31,11 @@ test('digest-only output excludes candidate bytes and rejects tampering',()=>{
  assert.equal(JSON.stringify(result).includes(out.candidateBase64),false);
  for(const patch of [{candidateBase64:Buffer.from('tampered').toString('base64')},{receiptSha256:'d'.repeat(64)},{sourceSha:'d'.repeat(40)},{installationAuthorized:true},{receiptAuthenticated:false},{extra:'leak'}])assert.throws(()=>publicCandidateResult({...out,...patch},request));
 });
+
+test('candidate preserves existing Core approval and rejects missing or expanded scope',()=>{
+ const p={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2',status:'PASS',sourceSha:q.sourceSha,requestId:q.preflightRequestId,issueNumber:q.issueNumber,executionAuthorized:false,installationAuthorized:false};
+ const core='ZGMINI-PC-Local-Core',pins={[core]:{historicalSha256:'a'.repeat(64),currentSha256:'b'.repeat(64)}};
+ const old={mode:'REFRESH_19_TO_19_CAS',approvedTaskPreimages:pins};
+ assert.deepEqual(buildCandidateInput(p,old,q).approvedTaskPreimages,pins);
+ for(const bad of [undefined,{}, {...pins,'ZGMINI-PC-Local-Korea':pins[core]}, {[core]:{...pins[core],currentSha256:'bad'}}, {[core]:{...pins[core],extra:true}}])assert.throws(()=>buildCandidateInput(p,{...old,approvedTaskPreimages:bad},q),/CANDIDATE_BLOCKED/);
+});
