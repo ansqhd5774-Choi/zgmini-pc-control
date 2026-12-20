@@ -192,6 +192,8 @@ export function createOfficialWriterExecutionLocator({reader,component}={}){
        (!a&&!i.labels.some(v=>v.name==='pc-independent'))){reject();continue;}
     let q;
     try{q=JSON.parse(i.body);}catch{reject();continue;}
+    // Unrelated pc-job operations are not unresolved Writer A executions.
+    if(a&&q?.operation!=='writer-install-preimage-readonly')continue;
     if(!id(q?.requestId)||(a?(q.schema!=='ZGMINI_PC_JOB_V1'||q.operation!=='writer-install-preimage-readonly'||
        q.sourceRepository!=='ansqhd5774-Choi/zgmini'||q.sourceBranch!=='main'||!sha(q.sourceSha)||!hash64(q.preimageManifestSha256)):
        (q.schema!=='ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1'||q.operation!=='pc-writer-source-install'||
