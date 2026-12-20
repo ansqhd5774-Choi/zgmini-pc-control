@@ -1,4 +1,4 @@
-import {createOfficialResultLocator,createOfficialCoreResultLocator} from './shared-ops-official-result-locator.mjs';
+import {createOfficialResultLocator,createOfficialCoreResultLocator,createOfficialWriterExecutionLocator} from './shared-ops-official-result-locator.mjs';
 import {createHash} from 'node:crypto';
 import {projectOfficialInstallationResult,projectOfficialPostcheckResult} from './shared-ops-official-results.mjs';
 import {createRepositoryReader} from './monitor-repository-reader.mjs';
@@ -63,7 +63,9 @@ export function createRepositorySnapshotCollector({token,repositories,fetchImpl=
  if(controllerInventoryReader!==undefined&&controllerInventoryLocator!==undefined)throw Error('CONTROLLER_SOURCE_CONFLICT');
  if(coreInventoryReader!==undefined&&coreInventoryLocator!==undefined)throw Error('CORE_SOURCE_CONFLICT');
  if(coreInventoryLocator===true)coreInventoryReader=createOfficialCoreResultLocator({reader});
- for(const locator of [writerAExecutionLocator,writerBExecutionLocator])if(locator!==undefined&&typeof locator!=='function')throw Error('WRITER_EXECUTION_AUTHORITY_REQUIRED');
+ for(const locator of [writerAExecutionLocator,writerBExecutionLocator])if(locator!==undefined&&locator!==true&&typeof locator!=='function')throw Error('WRITER_EXECUTION_AUTHORITY_REQUIRED');
+ if(writerAExecutionLocator===true)writerAExecutionLocator=createOfficialWriterExecutionLocator({reader,component:'WriterA'});
+ if(writerBExecutionLocator===true)writerBExecutionLocator=createOfficialWriterExecutionLocator({reader,component:'WriterB'});
  const writerA=typeof writerAExecutionLocator==='function'?createOfficialWriterExecutionReader({reader,locate:writerAExecutionLocator,component:'WriterA'}):null;
  const writerB=typeof writerBExecutionLocator==='function'?createOfficialWriterExecutionReader({reader,locate:writerBExecutionLocator,component:'WriterB'}):null;
  if(officialResultLocator===true)officialResultLocator=createOfficialResultLocator({reader});
