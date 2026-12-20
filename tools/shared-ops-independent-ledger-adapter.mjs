@@ -70,3 +70,21 @@ export function collectHistoricalIndependentLedger({
    sourceRevision:pin.sourceRevision,sourceBlobSha:pin.sourceBlobSha};
  }catch{return null;}
 }
+
+ // Fixed historical observation; raw bytes remain inside the trusted local reader.
+export function observeHistorical4330({io=fs}={}){
+ const pin=HISTORICAL_4330_PIN;
+ const executionPath='E:/ZGmini/automation/pc-maintenance/ledger/'+pin.requestId+'.json';
+ try{
+  const operatorBytes=readExact(io,pin.journalPath),executionBytes=readExact(io,executionPath);
+  if(!operatorBytes||!executionBytes)return null;
+  const o=JSON.parse(operatorBytes),e=JSON.parse(executionBytes);
+  if(o.schema!=='ZGMINI_PUBLIC_B_OPERATOR_ONCE_V1'||o.phase!=='FINAL_RESULT'||o.status!=='PASS'||
+   e.schema!=='ZGMINI_PC_UPDATE_RESULT_V1'||e.phase!=='PASS'||e.status!=='PASS'||
+   [o,e].some(v=>v.requestId!==pin.requestId||v.issueNumber!==pin.issueNumber||v.targetSha!==pin.targetSha||v.actualInstalledSha!==pin.targetSha))return null;
+  return {schema:'ZGMINI_HISTORICAL_OWNER_LEDGER_OBSERVATION_V1',requestId:pin.requestId,
+   issueNumber:pin.issueNumber,targetSha:pin.targetSha,operatorSha256:digest(operatorBytes),
+   executionSha256:digest(executionBytes),observationOnly:true,installationAuthorized:false,
+   publicationAllowed:false};
+ }catch{return null;}
+}
