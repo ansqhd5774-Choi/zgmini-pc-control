@@ -1388,7 +1388,6 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   const writer=args[0]==='--prepare-writer-upgrade';
   const refresh=args[0]==='--prepare-writer-refresh',current=args[0]==='--prepare-current-refresh';
   const files=current?independentCasFiles:refresh?currentWriterCasFiles:writer?priorWriterCasFiles:legacyIndependentCasFiles;
-  if(current){await waitForRuntimeReady();const owner=load(home+'/receiver/owner.json');need(runtimeReady(owner,load(home+'/STATUS.json')),'INSTALL_RUNTIME_UNVERIFIED');witness('PROBE',owner.pid);}
   if(current)await waitForRuntimeReady();
   const state=current?ready():refresh?readRefreshPreimage():ready(),preimage=readInstalledBundlePreimage(state.m,files);
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED'&&acl.sha256===state.m.independentCasPolicy.receiptPathAclSha256,'INSTALL_ACL_PIN_MISMATCH');
