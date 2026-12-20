@@ -142,7 +142,7 @@ export function validateResult(result,request,event){
     ['PRESENT','ABSENT','UNAVAILABLE'].includes(v.directory)&&
     ['READ','ABSENT','UNAVAILABLE'].includes(v.owner)&&['READ','ABSENT','UNAVAILABLE'].includes(v.marker)&&
     typeof v.ownerMarkerCorrelated==='boolean'&&['ALIVE','DEAD','UNKNOWN'].includes(v.ownerProcess);
-   if(!exact(e,['schema','requestId','journal','snapshot','backup','lease','observationOnly','executionAuthorized','installationAuthorized'])||
+   if(!exact(e,['schema','requestId','journal','snapshot','backup','lease','admission','observationOnly','executionAuthorized','installationAuthorized'])||
     e.schema!=='ZGMINI_TARGET_INSTALL_EVIDENCE_READONLY_V1'||e.requestId!==request.targetRequestId||
     e.observationOnly!==true||e.executionAuthorized!==false||e.installationAuthorized!==false||
     !exact(e.journal,['status','sha256','identityMatched','record'])||!validFileStatus(e.journal)||
@@ -162,7 +162,16 @@ export function validateResult(result,request,event){
     !independentCasFiles.every(p=>Object.hasOwn(e.backup.bundle,p)&&validFileStatus(e.backup.bundle[p])&&
      (e.backup.bundle[p].sha256===undefined||/^[a-f0-9]{64}$/.test(e.backup.bundle[p].sha256))&&
      (e.backup.bundle[p].matchesPreimage===undefined||typeof e.backup.bundle[p].matchesPreimage==='boolean'))||
-    !exact(e.lease,['current','archived'])||!validLease(e.lease.current)||!validLease(e.lease.archived))
+    !exact(e.lease,['current','archived'])||!validLease(e.lease.current)||!validLease(e.lease.archived)||
+    !exact(e.admission,['directory','ownerStatus','ownerSha256','requestId','targetMatches','pidState'])||
+    !['PRESENT','ABSENT','UNAVAILABLE'].includes(e.admission.directory)||
+    !['READ','ABSENT','UNAVAILABLE'].includes(e.admission.ownerStatus)||
+    !(e.admission.ownerSha256===null||/^[a-f0-9]{64}$/.test(e.admission.ownerSha256))||
+    !['ALIVE','DEAD','UNKNOWN'].includes(e.admission.pidState)||
+    !(e.admission.requestId===null?e.admission.targetMatches===null&&e.admission.pidState==='UNKNOWN':
+      /^[a-f0-9-]{36}$/.test(e.admission.requestId)&&e.admission.directory==='PRESENT'&&e.admission.ownerStatus==='READ'&&
+      /^[a-f0-9]{64}$/.test(e.admission.ownerSha256??'')&&e.admission.targetMatches===(e.admission.requestId===request.targetRequestId))||
+    result.expectedRunnerName!=='zgmini-pc-04')
     fail('TARGET_INSTALL_EVIDENCE_INVALID');
   }
   if(!exact(result,keys))fail('READ_ONLY_OBSERVATION_ENVELOPE_SHAPE_INVALID');
