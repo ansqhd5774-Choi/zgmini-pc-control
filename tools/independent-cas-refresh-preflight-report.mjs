@@ -1,6 +1,6 @@
 // Delivers only the sanitized read-only 16-module preimage. No host writes.
 import fs from 'node:fs';
-import {sharedOpsAuthFiles,sharedOpsAuthFilesV2} from './shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2,sharedOpsAuthFilesV3} from './shared-ops-install-approval.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
@@ -9,8 +9,8 @@ import {validIndependentRuntimeManifestPins} from './independent-cas-watchdog-ru
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const v1='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',v2='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2';
-const authPaths=schema=>schema===v2?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
+const v1='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',v2='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2',v3='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V3';
+const authPaths=schema=>schema===v3?sharedOpsAuthFilesV3:schema===v2?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const OWNER='ansqhd5774-Choi';
 const OWNER_ID=327938088;
@@ -46,7 +46,7 @@ export function validateEvent(event){
  let request;try{request=JSON.parse(raw);}catch{fail('REFRESH_PREFLIGHT_REQUEST_INVALID');}
  const hasTarget=Object.hasOwn(request??{},'targetRequestId');
  if(raw!==JSON.stringify(request)||!exact(request,hasTarget?['schema','operation','requestId','targetRequestId']:['schema','operation','requestId'])||
-  (![v1,v2].includes(request.schema)||(request.schema===v2&&(hasTarget||request.operation!=='current-bundle-refresh-preimage-readonly')))||
+  (![v1,v2,v3].includes(request.schema)||(request.schema!==v1&&(hasTarget||request.operation!=='current-bundle-refresh-preimage-readonly')))||
   !['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')||
   (hasTarget&&(request.operation!=='independent-cas-read-only-observation'||
@@ -251,7 +251,7 @@ export function validateResult(result,request,event){
 }
 export function validSharedOpsAuthPreimage(pins,schema=v1){
  const paths=authPaths(schema);
- return [v1,v2].includes(schema)&&!!exact(pins,paths)&&paths.every(p=>typeof pins[p]==='string'&&/^[a-f0-9]{64}$/.test(pins[p])||pins[p]===null&&!p.startsWith('controller/'));
+ return [v1,v2,v3].includes(schema)&&!!exact(pins,paths)&&paths.every(p=>typeof pins[p]==='string'&&/^[a-f0-9]{64}$/.test(pins[p])||pins[p]===null&&!p.startsWith('controller/'));
 }
 export function collectPreflightSourceHashes(checked,readSource){
  const current=checked.mode==='REFRESH_19_TO_19_CAS';
@@ -265,7 +265,7 @@ export function collectPreflightSourceHashes(checked,readSource){
 // Pure evidence binding for the existing owner approval file; never grants approval.
 export function bindProtectedAuthApprovalEvidence({receipt,approval,expectedPreflightRequestId,expectedPreflightIssueNumber,readSource,validateApproval}={}){
  const deny=()=>fail('REFRESH_APPROVAL_EVIDENCE_INVALID');
- if(![v1,v2].includes(receipt?.schema)||receipt.status!=='PASS'||receipt.mode!=='REFRESH_19_TO_19_CAS'||receipt.executionAuthorized!==false||receipt.installationAuthorized!==false||!expectedPreflightRequestId||receipt.requestId!==expectedPreflightRequestId||!Number.isSafeInteger(expectedPreflightIssueNumber)||expectedPreflightIssueNumber<1||receipt.issueNumber!==expectedPreflightIssueNumber||approval?.mode!==receipt.mode||approval.sourceSha!==receipt.sourceSha||approval.expectedRunnerName!==receipt.runnerName||typeof validateApproval!=='function'||typeof readSource!=='function')deny();
+ if(![v1,v2,v3].includes(receipt?.schema)||receipt.status!=='PASS'||receipt.mode!=='REFRESH_19_TO_19_CAS'||receipt.executionAuthorized!==false||receipt.installationAuthorized!==false||!expectedPreflightRequestId||receipt.requestId!==expectedPreflightRequestId||!Number.isSafeInteger(expectedPreflightIssueNumber)||expectedPreflightIssueNumber<1||receipt.issueNumber!==expectedPreflightIssueNumber||approval?.mode!==receipt.mode||approval.sourceSha!==receipt.sourceSha||approval.expectedRunnerName!==receipt.runnerName||typeof validateApproval!=='function'||typeof readSource!=='function')deny();
  for(const k of ['preimageManifestSha256','preimageSourceSha256','preimageBundleManifestSha256','receiptPathAclSha256','preimageBundleFiles','externalRuntimeManifestPins'])
   if(receipt[k]===undefined||JSON.stringify(approval[k])!==JSON.stringify(receipt[k]))deny();
  const files=collectPreflightSourceHashes(receipt,readSource);
@@ -416,7 +416,7 @@ export function authenticateApprovalReceipt({issue,comment,run,jobs,requestId,is
  const marker='<!-- independent-cas-refresh-preflight:'+requestId+' -->';
  if(issue?.number!==issueNumber||!owner(issue.user)||issue.title!=='pc-independent-cas-refresh-preimage'||issue.pull_request!=null||!issue.labels?.some(x=>x.name==='pc-maintenance'))deny();
  let request;try{request=JSON.parse(issue.body);}catch{deny();}
- if(!exact(request,['schema','operation','requestId'])||issue.body!==JSON.stringify(request)||![v1,v2].includes(request.schema)||request.operation!=='current-bundle-refresh-preimage-readonly'||request.requestId!==requestId)deny();
+ if(!exact(request,['schema','operation','requestId'])||issue.body!==JSON.stringify(request)||![v1,v2,v3].includes(request.schema)||request.operation!=='current-bundle-refresh-preimage-readonly'||request.requestId!==requestId)deny();
  if(comment?.id!==commentId||comment.user?.id!==41898282||comment.user?.login!=='github-actions[bot]'||comment.issue_url!=='https://api.github.com/repos/'+REPO+'/issues/'+issueNumber||comment.created_at!==comment.updated_at||typeof comment.body!=='string'||!comment.body.startsWith(marker+'\n')||hash(Buffer.from(comment.body))!==receiptSha256)deny();
  if(run?.id!==runId||run.repository?.id!==1442936296||run.head_repository?.id!==1442936296||!owner(run.actor)||run.event!=='issues'||run.run_attempt!==1||run.head_branch!=='main'||run.path!=='.github/workflows/pc-independent-cas-refresh-preflight.yml'||run.status!=='completed'||run.conclusion!=='success')deny();
  const started=Date.parse(run.created_at),posted=Date.parse(comment.created_at),ended=Date.parse(run.updated_at),opened=Date.parse(issue.created_at);
