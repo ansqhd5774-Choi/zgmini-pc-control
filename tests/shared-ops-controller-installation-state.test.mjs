@@ -25,3 +25,24 @@ test('Controller-only inventory remains PARTIAL even when empty',async()=>{
  const c=createProtectionLockEvidenceCollector({});
  assert.equal((await c.collect(opts))[20],undefined);
 });
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {collectControllerLedgerEvidence} from '../tools/shared-ops-controller-installation-state.mjs';
+test('local ledger observation verifies bytes and detects orphan and changing records',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'controller-ledger-'));
+ try{
+  for(const d of ['requests','ledger'])fs.mkdirSync(path.join(root,d));
+  const receiver=path.join(root,'requests',createHash('sha256').update(q.requestId).digest('hex')+'.json');
+  const execution=path.join(root,'ledger',q.requestId+'.json');
+  fs.writeFileSync(receiver,JSON.stringify(a));fs.writeFileSync(execution,JSON.stringify(b));
+  const input={io:fs,root,join:path.join,readStatus:()=>({status:'STATUS',ledger:b})};
+  const result=collectControllerLedgerEvidence(input);
+  assert.equal(result.complete,true);assert.equal(result.scope,'LOCAL_LEDGER_ONLY');assert.equal(result.entries.length,1);
+  assert.equal(collectControllerLedgerEvidence({...input,readStatus:()=>({status:'STATUS',ledger:{...b,status:'PASS'}})}).complete,false);
+  assert.equal(collectControllerLedgerEvidence({...input,readStatus:()=>{fs.writeFileSync(receiver,JSON.stringify({...a,status:'UNKNOWN'}));return {status:'STATUS',ledger:b};}}).complete,false);
+  fs.unlinkSync(receiver);assert.equal(collectControllerLedgerEvidence(input).complete,false);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
