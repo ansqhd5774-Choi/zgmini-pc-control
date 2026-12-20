@@ -96,3 +96,19 @@ test('probe failure and non-Windows environment return state unknown',async()=>{
   sample:()=>{throw Error('MUST_NOT_RUN');}});
  assert.equal(linux.code,'SHARED_RESOURCE_WINDOWS_REQUIRED');
 });
+
+test('bounded probe diagnostics preserve all failure protections at either sample',async()=>{
+ const codes=['WINDOWS_TASK_REQUIRED','DATA_ROOT_UNVERIFIED','WRITER_ROOT_UNVERIFIED','CONFIG_UNVERIFIED','CONFIG_READ_DRIFT','CONFIG_SOURCE_UNVERIFIED','TASK_XML_UNVERIFIED','TASK_PROBE_UNAVAILABLE','TASK_PROBE_FAILED','NATIVE_SOURCE_UNVERIFIED','secret path','__proto__'];
+ for(const code of codes)for(const failAt of [1,2]){
+  let calls=0;
+  const out=await inspectSharedResourceReleaseReadonly({platform:'win32',
+   sample:()=>{if(++calls===failAt)throw Error(code);return snapshot();},wait:async()=>{}});
+  assert.equal(out.status,'STATE_UNKNOWN');
+  assert.equal(out.code,'SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE');
+  assert.equal(out.diagnosticCode,codes.indexOf(code)<10?code:'UNCLASSIFIED_PROBE_FAILURE');
+  for(const key of ['releaseVerified','runtimeSourceVerified','approvalVerified','ownerReplanAuthorized','sqliteOpened'])assert.equal(out[key],false);
+  for(const key of ['automaticPcRetries','providerCalls','d1Writes','operationalWrites'])assert.equal(out[key],0);
+  assert.equal(calls,failAt);
+  assert.equal(out.resources,undefined);
+ }
+});
