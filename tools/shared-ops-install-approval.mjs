@@ -20,7 +20,7 @@ return function validateInstallApproval(a){
   const t=a.approvedTaskPreimages['ZGMINI-PC-Local-Core'];
   need(t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>/^[a-f0-9]{64}$/.test(t[k]??'')),'INSTALL_TASK_PREIMAGE_INVALID');
  }
- const authFiles=sharedOpsPublisherAuthFiles.some(p=>Object.hasOwn(a.files??{},p))?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
+ const authFiles=historicalAuthRequested(a)?sharedOpsAuthFilesV3:sharedOpsPublisherAuthFiles.some(p=>Object.hasOwn(a.files??{},p))?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
  const authRequested=authFiles.some(p=>Object.hasOwn(a.files??{},p));
  const pins=a.sharedOpsAuthPreimageFiles;
  need(authRequested? a.mode==='REFRESH_19_TO_19_CAS'&&pins&&typeof pins==='object'&&!Array.isArray(pins)&&Object.keys(pins).length===authFiles.length&&authFiles.every(p=>Object.hasOwn(pins,p)&&(pins[p]===null||/^[a-f0-9]{64}$/.test(pins[p]??''))):pins===undefined,'INSTALL_SHARED_AUTH_APPROVAL_INVALID');
@@ -68,7 +68,7 @@ const installSourceFiles=Object.freeze([...legacyInstallSourceFiles,...sharedOps
 
 
  const validateInstallApproval=a=>{
- const expected=sharedOpsPublisherAuthFiles.some(p=>Object.hasOwn(a?.files??{},p))?[...legacyInstallSourceFiles,...sharedOpsAuthFilesV2]:sharedOpsAuthFiles.some(p=>Object.hasOwn(a?.files??{},p))?installSourceFiles:legacyInstallSourceFiles;
+ const expected=historicalAuthRequested(a)?[...legacyInstallSourceFiles,...sharedOpsAuthFilesV3]:sharedOpsPublisherAuthFiles.some(p=>Object.hasOwn(a?.files??{},p))?[...legacyInstallSourceFiles,...sharedOpsAuthFilesV2]:sharedOpsAuthFiles.some(p=>Object.hasOwn(a?.files??{},p))?installSourceFiles:legacyInstallSourceFiles;
  return createInstallApprovalValidator({need,independentControllerEnabled,independentCasFiles,priorWriterCasFiles,currentWriterCasFiles,legacyIndependentCasFiles,installSourceFiles:expected,validIndependentRuntimeManifestPins})(a);
  };
  return Object.freeze({validateInstallApproval,installSourceFiles,legacyInstallSourceFiles});
@@ -104,6 +104,10 @@ export function verifySharedOpsAuthRecovery({plan,readDigest,readBackupDigest,ph
 export const sharedOpsPublisherAuthFiles=Object.freeze(["tools/shared-ops-watchdog-publisher.mjs","tools/shared-ops-integrated-collector.mjs","tools/shared-ops-publisher.mjs","tools/shared-ops-official-result-locator.mjs","tools/shared-ops-official-results.mjs","tools/shared-ops-comparison-collector.mjs","tools/shared-ops-resource-collector.mjs","tools/shared-ops-controller-inventory-reader.mjs","tools/shared-ops-controller-inventory-locator.mjs","tools/shared-ops-snapshot.mjs","tools/shared-ops-comparison.mjs"]);
 
 export const sharedOpsAuthFilesV2=Object.freeze([...sharedOpsAuthFiles,...sharedOpsPublisherAuthFiles]);
+export const sharedOpsHistoricalAuthFiles=Object.freeze(['tools/shared-ops-controller-installation-state.mjs','tools/shared-ops-independent-ledger-adapter.mjs','tools/shared-ops-independent-ledger-auth.mjs','tools/maintenance-contract.mjs','tools/source-bundle-register.mjs']);
+export const sharedOpsAuthFilesV3=Object.freeze([...sharedOpsAuthFilesV2,...sharedOpsHistoricalAuthFiles]);
+export const historicalAuthRequested=a=>sharedOpsHistoricalAuthFiles.some(p=>Object.hasOwn(a?.files??{},p));
+
 // Pure expansion planner. Existing V1 admission and recovery remain unchanged.
 export function planSharedOpsAuthExpansion({approval,installed,readDigest,hash}={}){
  const deny=()=>{throw Error('INSTALL_SHARED_AUTH_EXPANSION_INVALID');};
@@ -125,4 +129,26 @@ export function planSharedOpsAuthExpansion({approval,installed,readDigest,hash}=
 export function verifySharedOpsAuthExpansionRecovery({plan,readDigest,readBackupDigest,phase}={}){
  if(!['PREIMAGE','POSTIMAGE'].includes(phase)||!Array.isArray(plan?.entries)||plan.entries.length!==sharedOpsAuthFilesV2.length)return false;
  try{return plan.entries.every((e,i)=>e.path===sharedOpsAuthFilesV2[i]&&(e.before===null||/^[a-f0-9]{64}$/.test(e.before))&&/^[a-f0-9]{64}$/.test(e.after)&&readDigest(e.path)===(phase==='PREIMAGE'?e.before:e.after)&&readBackupDigest(e.path)===e.before);}catch{return false;}
+}
+
+export function planSharedOpsAuthHistoricalExpansion({approval,installed,readDigest,hash}={}){
+ const deny=()=>{throw Error('INSTALL_SHARED_AUTH_EXPANSION_INVALID');};
+ const prior=installed?.sharedOpsAuthManifest,pins=approval?.sharedOpsAuthPreimageFiles;
+ const priorPaths=prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V3'?sharedOpsAuthFilesV3:prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V2'?sharedOpsAuthFilesV2:prior?.schema==='ZGMINI_SHARED_OPS_AUTH_V1'?sharedOpsAuthFiles:null;
+ const first=installed&&typeof installed==='object'&&!Array.isArray(installed)&&!Object.hasOwn(installed,'sharedOpsAuthManifest')&&!Object.hasOwn(installed,'sharedOpsAuthManifestSha256');
+ if(approval?.mode!=='REFRESH_19_TO_19_CAS'||(!first&&(!priorPaths||Object.keys(prior).length!==2||!Array.isArray(prior.files)||prior.files.length!==priorPaths.length||hash(JSON.stringify(prior))!==installed.sharedOpsAuthManifestSha256))||!pins||typeof pins!=='object'||Array.isArray(pins)||Object.keys(pins).length!==sharedOpsAuthFilesV3.length)deny();
+ const entries=sharedOpsAuthFilesV3.map((path,i)=>{
+  const before=pins[path],after=approval.files?.[path];
+  if(!Object.hasOwn(pins,path)||!(before===null||/^[a-f0-9]{64}$/.test(before??''))||!/^[a-f0-9]{64}$/.test(after??'')||readDigest(path)!==before)deny();
+  if(!first&&i<priorPaths.length){const p=prior.files[i];if(!p||Object.keys(p).length!==2||p.path!==path||p.sha256!==before||before===null)deny();}
+  if(path.startsWith('controller/')&&(before===null||before!==after))deny();
+  if((first||i>=priorPaths.length)&&!path.startsWith('controller/')&&before!==null)deny();
+  return Object.freeze({path,before,after,action:before===after?'KEEP':before===null?'CREATE':'REPLACE'});
+ });
+ const manifest={schema:'ZGMINI_SHARED_OPS_AUTH_V3',files:entries.map(({path,after})=>({path,sha256:after}))};
+ return {entries,manifest,manifestSha256:hash(JSON.stringify(manifest))};
+}
+export function verifySharedOpsAuthHistoricalRecovery({plan,readDigest,readBackupDigest,phase}={}){
+ if(plan?.manifest?.schema!=='ZGMINI_SHARED_OPS_AUTH_V3'||!['PREIMAGE','POSTIMAGE'].includes(phase)||!Array.isArray(plan.entries)||plan.entries.length!==sharedOpsAuthFilesV3.length)return false;
+ try{return plan.entries.every((e,i)=>e.path===sharedOpsAuthFilesV3[i]&&(e.before===null||/^[a-f0-9]{64}$/.test(e.before))&&/^[a-f0-9]{64}$/.test(e.after)&&readDigest(e.path)===(phase==='PREIMAGE'?e.before:e.after)&&readBackupDigest(e.path)===e.before);}catch{return false;}
 }
