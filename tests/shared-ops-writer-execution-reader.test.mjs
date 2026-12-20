@@ -14,20 +14,21 @@ function fixture(component='WriterB',patch={}){
  const proof={schema:'ZGMINI_WRITER_EXECUTION_IDENTITY_V1',requestId,effectSha256:effect,lane:'WriterB',executionRepository:repository,
   executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER',executionVerified:true,executionSha,observedAt:now,installedManifestSha256:manifest};
  const identity={...proof,evidenceSha256:digest(Buffer.from(JSON.stringify(proof)))};
- let result=isA?{schema:'ZGMINI_PC_RESULT_V1',status:'PASS',operation:'writer-install-preimage-readonly',requestId,
+ let result=isA?{schema:'ZGMINI_PC_RESULT_V1',status:'PASS',operation:'writer-install-preimage-readonly',requestId,jobId:'run-230-1-seat-1',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',requestedSourceSha:sourceSha,
   actualExecutionSha:executionSha,controlSourceSha:executionSha,operationalWrites:0,reused:false,
   result:{runtimeSourceVerified:true,installedManifestSha256:manifest,observedAt:now}}
   :{schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId,status:'SUCCEEDED',writerStatus:'WRITER_B_INSTALLED_VERIFIED',
   writerEffectSha256:effect,writerManifestSha256:manifest,writerSourceSha:sourceSha,
   writerExecutionIdentity:identity,automaticRetryAllowed:false};
- let request=isA?{requestId,operation:'writer-install-preimage-readonly'}:{schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',requestId,effectSha256:effect};
- let issue={number:issueNumber,title:isA?'pc-independent-job':'pc-writer-source-install',
-  body:JSON.stringify(request),user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-independent'}]};
- let lines=isA?['RESULT_JSON: '+path,'ACTUAL_EXECUTION_SHA: '+executionSha]:
+ let request=isA?{schema:'ZGMINI_PC_JOB_V1',requestId,operation:'writer-install-preimage-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha,preimageManifestSha256:manifest}:{schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',requestId,effectSha256:effect};
+ let issue={number:issueNumber,title:isA?'pc-job':'pc-writer-source-install',
+  body:JSON.stringify(request),user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:isA?'pc-job':'pc-independent'}]};
+ let lines=isA?['<!-- zgmini-pc-result:230:1:1 -->','**PASS — WRITER_APPROVED_PREIMAGE_READONLY**','',
+  'https://github.com/'+repository+'/blob/main/'+path,'https://github.com/'+repository+'/blob/main/'+path.replace(/\.json$/,'.txt')]:
   ['<!-- zgmini-pc-maintenance-result:'+requestId+' -->','REQUEST_ID: '+requestId,'STATUS: SUCCEEDED',
    'WRITER_EFFECT_SHA256: '+effect,'WRITER_MANIFEST_SHA256: '+manifest,'WRITER_SOURCE_SHA: '+sourceSha,
    'WRITER_EXECUTION_IDENTITY: '+JSON.stringify(identity),'RESULT_JSON: '+path];
- let comment={id:commentId,user:{id:327938088,login:'ansqhd5774-Choi'},
+ let comment={id:commentId,user:{id:isA?41898282:327938088,login:isA?'github-actions[bot]':'ansqhd5774-Choi'},
   issue_url:'https://api.github.com/repos/'+repository+'/issues/'+issueNumber,
   created_at:'2026-12-20T16:00:00Z',body:lines.join('\n')};
  const state={result,request,issue,comment,revision,origin:true};
@@ -80,7 +81,7 @@ for(const component of ['WriterA','WriterB']){
   f.state.request.requestId='another-id';f.state.issue.body=JSON.stringify(f.state.request);
   assert.equal(await f.read({snapshot,now,maxAgeMs:60000}),null);
   f.state.request.requestId=f.requestId;f.state.issue.body=JSON.stringify(f.state.request);
-  if(component==='WriterA')f.state.result.result.installedManifestSha256=null;
+  if(component==='WriterA'){f.state.request.preimageManifestSha256=null;f.state.issue.body=JSON.stringify(f.state.request);}
   else f.state.result.writerExecutionIdentity.installedManifestSha256='f'.repeat(64);
   assert.equal(await f.read({snapshot,now,maxAgeMs:60000}),null);
  });
