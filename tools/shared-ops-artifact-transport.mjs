@@ -9,25 +9,26 @@ async function bounded(response,max=LIMIT){
 export function createArtifactTransport({token,repository,fetchImpl=fetch}={}){
  if(!token||repository!=='ansqhd5774-Choi/zgmini-pc-control')throw Error('ARTIFACT_POLICY');
  const base='https://api.github.com/repos/'+repository+'/actions/';
- const get=path=>fetchImpl(base+path,{redirect:'manual',headers:{authorization:'Bearer '+token,accept:'application/vnd.github+json'},signal:AbortSignal.timeout(15000)});
+ const metrics={restRequests:0,downloadRequests:0};
+ const get=path=>{metrics.restRequests++;return fetchImpl(base+path,{redirect:'manual',headers:{authorization:'Bearer '+token,accept:'application/vnd.github+json'},signal:AbortSignal.timeout(15000)});};
  const id=n=>{if(!Number.isSafeInteger(n)||n<1)throw Error('ARTIFACT_ID');return n;};
  const json=async path=>JSON.parse((await bounded(await get(path),1048576)).toString('utf8'));
- return {async listCandidates(key){
+ return {metrics:()=>({...metrics}),async listCandidates(key){
  if(!/^[a-f0-9]{64}$/.test(key??''))return [];
  const ids=new Set();
- for(let page=1;page<=10;page++){
+ for(let page=1;page<=1;page++){
  const data=await json('artifacts?per_page=100&page='+page);
  if(!Array.isArray(data.artifacts)||!Number.isSafeInteger(data.total_count))return [];
  for(const a of data.artifacts)if(a.expired===false&&a.name?.startsWith('shared-ops-comparison-'+key+'-')&&Number.isSafeInteger(a.id))ids.add(a.id);
- if(ids.size>=16||data.artifacts.length<100||page*100>=data.total_count)return [...ids].slice(0,16);
+ if(ids.size>=16||data.artifacts.length<100||page*100>=data.total_count)return [...ids].slice(0,1);
  }
- return [...ids].slice(0,16);
+ return [...ids].slice(0,1);
  },readMetadata:n=>json('artifacts/'+id(n)),readRun:n=>json('runs/'+id(n)),async download(n){
  const r=await get('artifacts/'+id(n)+'/zip');
  if(r.status!==302)return bounded(r);
  const u=new URL(r.headers.get('location'));
  if(u.protocol!=='https:'||u.username||u.password||u.port||!/(^|\.)blob\.core\.windows\.net$/.test(u.hostname))throw Error('ARTIFACT_REDIRECT');
- return bounded(await fetchImpl(u,{redirect:'error',signal:AbortSignal.timeout(15000)}));
+ metrics.downloadRequests++;return bounded(await fetchImpl(u,{redirect:'error',signal:AbortSignal.timeout(15000)}));
  }};
 }
 export function extractSingle(zip,name,max=LIMIT){
