@@ -969,3 +969,22 @@ test('runtime readiness preserves freshness, process identity and both standby r
  assert.equal(requireCurrentProtection({historical,current,approvedTaskPreimages:read(approval)}),true);
  for(const patch of [{[core]:'e'.repeat(64)},{[korea]:'e'.repeat(64)}])assert.throws(()=>requireCurrentProtection({historical,current:{...current,...patch},approvedTaskPreimages:pins}),/WATCHDOG_B_CORE_KOREA_TASK_DRIFT/);
  });
+
+test('task protection observation exposes only fixed digests and never grants authority',async()=>{
+ const {observeTaskProtection}=await import('../tools/independent-cas-install.mjs');
+ const {validTaskProtectionObservation}=await import('../tools/independent-cas-refresh-preflight-report.mjs');
+ const core='ZGMINI-PC-Local-Core',korea='ZGMINI-PC-Local-Korea';
+ const historical={[core]:'a'.repeat(64),[korea]:'b'.repeat(64),private:'not returned'};
+ const current={[core]:'c'.repeat(64),[korea]:'d'.repeat(64)};
+ const approved={[core]:{historicalSha256:'a'.repeat(64),currentSha256:'e'.repeat(64)}};
+ const v=observeTaskProtection(historical,current,approved);
+ assert.equal(validTaskProtectionObservation(v),true);
+ assert.equal(v.tasks[core].currentSha256,current[core]);
+ assert.equal(v.tasks[core].approvedCurrentSha256,approved[core].currentSha256);
+ assert.equal(v.tasks[korea].approvedCurrentSha256,null);
+ assert.equal(JSON.stringify(v).includes('not returned'),false);
+ assert.equal(validTaskProtectionObservation({...v,executionAuthorized:true}),false);
+ assert.equal(validTaskProtectionObservation({status:'UNAVAILABLE'}),true);
+ assert.equal(validTaskProtectionObservation({status:'UNAVAILABLE',tasks:v.tasks}),false);
+ assert.throws(()=>observeTaskProtection(historical,{...current,[core]:'bad'},approved),/INSTALL_TASK_PREIMAGE_INVALID/);
+});
