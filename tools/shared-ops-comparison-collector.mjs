@@ -6,6 +6,8 @@ export function createSharedOpsComparisonCollector({token,repositories,fetchImpl
  const reader=createRepositoryReader({token,repositories,fetchImpl});
  // Only the trusted policy may authorize public disclosure of repository metadata.
  const allowed=new Set(repositories.filter(p=>p.private===false&&p.publishComparison===true).map(p=>p.name));
+ // Retain only complete comparisons produced by this authenticated reader.
+ const retained=new Map();
  return Object.freeze({async collect({installations,snapshot}={}){
   if(!Array.isArray(installations)||installations.length>32)throw Error('INSTALLATIONS_INVALID');
   const names=new Set();
@@ -19,6 +21,7 @@ export function createSharedOpsComparisonCollector({token,repositories,fetchImpl
    const main=revisions[repository],input={repository,main,installed,comparable:true};
    if(main===installed){results[component]=normalizeComparison(input);continue;}
    const key=repository+':'+installed+':'+main;
+   if(retained.has(key)){results[component]=structuredClone(retained.get(key));continue;}
    if(!cache.has(key))cache.set(key,(async()=>{
     try{
      const path='compare/'+installed+'...'+main;
@@ -59,6 +62,11 @@ export function createSharedOpsComparisonCollector({token,repositories,fetchImpl
     }catch{return unknown();}
    })());
    results[component]=await cache.get(key);
+   const v=results[component];
+   if(v.lineage==='MAIN_AHEAD'&&Number.isSafeInteger(v.pendingCommits)&&Array.isArray(v.changedFiles)){
+    retained.set(key,structuredClone(v));
+    if(retained.size>128)retained.delete(retained.keys().next().value);
+   }
   }
   return {results,main:Object.fromEntries(Object.entries(revisions).filter(([r])=>allowed.has(r)))};
  }});

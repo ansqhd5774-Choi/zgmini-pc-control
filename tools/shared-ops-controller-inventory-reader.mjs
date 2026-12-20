@@ -16,7 +16,7 @@ export function createOfficialControllerInventoryReader({reader,locate}={}){
    const pinned=snapshot??await reader.repositorySnapshot(),pin=pinned?.[repository];
    if(!sha(pin))return null;
    const ref=await locate({repository,snapshot:pinned,now,maxAgeMs});
-   if(ref?.authenticated!==true||ref.publicationAllowed!==true||ref.latestVerified!==true||ref.role!=='operating'||ref.revision!==pin||!iso(ref.observedAt)||Date.parse(ref.observedAt)>Date.parse(now)||Date.parse(now)-Date.parse(ref.observedAt)>maxAgeMs)return null;
+   if(ref?.historicalOnly===true||ref?.authenticated!==true||ref.publicationAllowed!==true||ref.latestVerified!==true||ref.role!=='operating'||ref.revision!==pin||!iso(ref.observedAt)||Date.parse(ref.observedAt)>Date.parse(now)||Date.parse(now)-Date.parse(ref.observedAt)>maxAgeMs)return null;
    if(!/^results\/pc-process-inventory-[A-Za-z0-9_-]+-1-operating\.json$/.test(ref.path??''))return null;
    const file=await reader.snapshotFile(pinned,repository,ref.path);
    if(file.revision!==pin||!Buffer.isBuffer(file.bytes)||file.bytes.length>1048576)return null;

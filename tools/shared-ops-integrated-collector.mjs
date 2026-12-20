@@ -11,6 +11,17 @@ import {buildSnapshot} from './shared-ops-snapshot.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const iso=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;
 const components=['Controller','Core'];
+const controlRepo='ansqhd5774-Choi/zgmini-pc-control';
+const canonicalPin=x=>x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(canonicalPin).join(',')+']':'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonicalPin(x[k])).join(',')+'}';
+function attestDocument(id,o,snapshot,now){
+ const revision=snapshot[controlRepo],docs=o?.value?.documents;
+ if(![26,27].includes(id)||o?.verified!==true||!sha(revision)||o.source!==controlRepo+'@'+revision||!Array.isArray(docs)||docs.length!==2||!docs.every(d=>d.repository===controlRepo&&d.revision===revision&&sha(d.blobSha)))return o;
+ const expected=id===26?['AGENTS.md','docs/GENERAL_CHAT_START.md']:['docs/PC_AUTOMATION_STANDARD.md','docs/operations/ZGMINI_SHARED_SKILL_LIBRARY_GUIDELINE_R2.md'];
+ if(!expected.every(p=>docs.some(d=>d.path===p)))return o;
+ const pins={revision};
+ const evidenceSha256=createHash('sha256').update(canonicalPin({id,value:o.value,source:o.source,observedAt:o.observedAt,pins})).digest('hex');
+ return {...o,pinAttestation:{authenticated:true,complete:true,checkedAt:now,evidencePins:pins,currentPins:pins,evidenceSha256}};
+}
 const repoName=x=>typeof x==='string'&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(x);
 // Trusted existing collectors only; no new operational authorization.
 export function createIntegratedSnapshotCollector({reader,publicRepositories,installation,comparison,operating,resources,installationEvidence}={}){
@@ -34,6 +45,7 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
   ]);
   merge(installed?.observations,5,9);merge(evidence,15,15);
   if(evidence?.postcheck?.latestVerified===true)merge(Object.fromEntries(Object.entries(projectOfficialPostcheckResult(evidence.postcheck)).map(([id,o])=>[id,{...o,latestVerified:true}])),16,16);merge(states,17,25);merge(resource,26,31);
+  if(complete)for(const id of [26,27])if(observations[id])observations[id]=attestDocument(id,observations[id],snapshot,now);
   if(complete&&Array.isArray(installed?.installations)){
    const pins=installed.installations.filter(i=>components.includes(i.component)&&allowed.has(i.repository)&&i.authenticated===true&&sha(i.installed));
    const c=comparison?await safe(()=>comparison.collect({installations:pins,snapshot})):null;
@@ -90,7 +102,7 @@ export function createOfficialInstallationEvidenceReader({reader,repository,loca
    const pin=snapshot??await reader.repositorySnapshot();
    if(!sha(pin?.[repository]))return {};
    const ref=await locate({snapshot:pin,repository,now,maxAgeMs,get:(path,params)=>reader.get(repository,path,params)});
-   if(ref?.latestVerified!==true||ref.authenticated!==true||ref.publicationAllowed!==true||ref.revision!==pin[repository]||!/^pc-update-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(ref.requestId??''))return {};
+   if(ref?.historicalOnly===true||ref?.latestVerified!==true||ref.authenticated!==true||ref.publicationAllowed!==true||ref.revision!==pin[repository]||!/^pc-update-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(ref.requestId??''))return {};
    const installation=await read(pin,'results/maintenance-'+ref.requestId+'.json');
    if(installation.record.requestId!==ref.requestId)return {};
    const out=projectOfficialInstallationResult({...installation,observedAt:ref.observedAt,authenticated:true,publicationAllowed:true});

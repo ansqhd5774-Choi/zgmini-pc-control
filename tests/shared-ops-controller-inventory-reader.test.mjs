@@ -32,3 +32,10 @@ test('repository collector wires authenticated inventory locator and rejects con
  const collector=createRepositorySnapshotCollector({token:'fixture',repositories,controllerInventoryLocator:async()=>({...base,authenticated:false})});
  assert.equal(typeof collector.collect,'function');
 });
+
+test('historical evidence cannot be promoted even when fresh and authenticated',async()=>{
+ assert.equal(await setup({...base,historicalOnly:true}),null);
+});
+test('live inventory rejects future and expired observations and changed revision',async()=>{
+ for(const change of [{observedAt:'2026-12-19T00:00:00.001Z'},{observedAt:'2026-12-18T23:54:59.999Z'},{revision:'d'.repeat(40)},{publicationAllowed:false}])assert.equal(await setup({...base,...change}),null);
+});

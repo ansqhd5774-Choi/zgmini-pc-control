@@ -18,7 +18,7 @@ export function createInstallationCollector({providers,publicRepositories}={}){
     if(typeof providers[component]!=='function')continue;
     const e=await providers[component]({now:clock(),maxAgeMs,snapshot}),at=clock();
     if(!iso(at))continue;
-    if(e?.authenticated!==true||e.publicationAllowed!==true||e.component!==component||!allowed.has(e.repository)||!iso(e.observedAt)||Date.parse(e.observedAt)>Date.parse(at)||Date.parse(at)-Date.parse(e.observedAt)>maxAgeMs||!hash(e.evidenceSha256))continue;
+    if(e?.historicalOnly===true||e?.authenticated!==true||e.publicationAllowed!==true||e.component!==component||!allowed.has(e.repository)||!iso(e.observedAt)||Date.parse(e.observedAt)>Date.parse(at)||Date.parse(at)-Date.parse(e.observedAt)>maxAgeMs||!hash(e.evidenceSha256))continue;
     const source='sha256:'+e.evidenceSha256;
     if(component==='WriterA'||component==='WriterB'){
      if(e.scope!=='LANE_EXECUTION'||e.lane!==component||e.executionVerified!==true||!sha(e.executionSha))continue;
@@ -59,9 +59,9 @@ export function projectControllerInventory({record,repository,evidenceSha256,aut
 
  // Project the authenticated original core-status report, not a request SHA
  // or a public summary. The caller supplies the authenticated observation time.
-export function projectCoreInventory({record,repository,evidenceSha256,authenticated,publicationAllowed,observedAt}={}){
+export function projectCoreInventory({record,repository,evidenceSha256,authenticated,publicationAllowed,observedAt,historicalOnly}={}){
  const n=record?.result?.core?.nativeCore,s=n?.selected,a=n?.active;
- if(repository!=='ansqhd5774-Choi/zgmini'||authenticated!==true||publicationAllowed!==true||!hash(evidenceSha256)||!iso(observedAt)||
+ if(historicalOnly===true||repository!=='ansqhd5774-Choi/zgmini'||authenticated!==true||publicationAllowed!==true||!hash(evidenceSha256)||!iso(observedAt)||
  record?.schema!=='ZGMINI_PC_RESULT_V1'||record.operation!=='core-status'||record.status!=='PASS'||
  n?.status!=='PASS'||n.code!=='NATIVE_CORE_OBSERVED'||n.mode!=='NATIVE'||
  n.operationalWrites!==0||n.providerCalls!==0||n.d1Writes!==0||n.sqliteOpened!==false||

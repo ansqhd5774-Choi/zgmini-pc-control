@@ -5,11 +5,11 @@ const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const validTime=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
 export function createControllerInventoryLocator({reader}={}){
  if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function')throw Error('INVENTORY_LOCATOR_POLICY');
- return async function locate({repository,snapshot,now,maxAgeMs}={}){
-  if(repository!==repo||!sha(snapshot?.[repo])||!validTime(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
+ return async function locate({repository,snapshot,now,maxAgeMs,evidenceMode='LIVE'}={}){
+  if(!['LIVE','HISTORICAL'].includes(evidenceMode)||repository!==repo||!sha(snapshot?.[repo])||!validTime(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
   try{
    const cutoff=new Date(Date.parse(now)-maxAgeMs).toISOString();
-   const {data}=await reader.get(repo,'actions/runs',{event:'issues',created:'>='+cutoff,per_page:100,page:1});
+   const {data}=await reader.get(repo,'actions/runs',{event:'issues',...(evidenceMode==='LIVE'?{created:'>='+cutoff}:{}),per_page:100,page:1});
    if(!Number.isSafeInteger(data?.total_count)||data.total_count>100||!Array.isArray(data.workflow_runs)||data.workflow_runs.length!==data.total_count)return null;
    const candidates=data.workflow_runs.filter(r=>r.path===workflow);
    if(!candidates.length)return null;
@@ -28,8 +28,8 @@ export function createControllerInventoryLocator({reader}={}){
    if(file.revision!==snapshot[repo])return null;
    const record=JSON.parse(file.bytes.toString('utf8'));
    const observedAt=record.maintenance?.observedAtUtc;
-   if(record.runId!==String(run.id)||record.attempt!=='1'||record.issueNumber!==issueNumber||record.role!=='operating'||!validTime(observedAt)||Date.parse(observedAt)>Date.parse(now)||Date.parse(now)-Date.parse(observedAt)>maxAgeMs||Date.parse(observedAt)<Date.parse(run.created_at)-60000||Date.parse(observedAt)>Date.parse(operating[0].completed_at)+60000)return null;
-   return {authenticated:true,publicationAllowed:true,latestVerified:true,role:'operating',revision:snapshot[repo],path,requestId:record.requestId,observedAt};
+   if(record.runId!==String(run.id)||record.attempt!=='1'||record.issueNumber!==issueNumber||record.role!=='operating'||!validTime(observedAt)||Date.parse(observedAt)>Date.parse(now)||(evidenceMode==='LIVE'&&Date.parse(now)-Date.parse(observedAt)>maxAgeMs)||Date.parse(observedAt)<Date.parse(run.created_at)-60000||Date.parse(observedAt)>Date.parse(operating[0].completed_at)+60000)return null;
+   return {historicalOnly:evidenceMode==='HISTORICAL',authenticated:true,publicationAllowed:true,latestVerified:true,role:'operating',revision:snapshot[repo],path,requestId:record.requestId,observedAt};
   }catch{return null;}
  };
 }
