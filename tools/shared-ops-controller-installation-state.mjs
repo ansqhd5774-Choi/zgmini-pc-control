@@ -46,7 +46,7 @@ export function collectControllerLedgerEvidence({io,root,join,readStatus}={}){
    if(b)pins.push([dirs[1],filename,b.bytes]);
    const status=readStatus(v.requestId);
    if(status?.status!=='STATUS'||status.ledgerReadbackCode||status.lockReadbackCode||JSON.stringify(status.ledger)!==JSON.stringify(b?.value??null))return fail();
-   entries.push({requestId:v.requestId,issueNumber:v.issueNumber,targetSha:v.targetControllerSha,receiverStatus:v.status,executionStatus:b?.value?.status??null,receiverSha256:createHash('sha256').update(a.bytes).digest('hex'),executionSha256:b?createHash('sha256').update(b.bytes).digest('hex'):null});
+   entries.push({requestId:v.requestId,issueNumber:v.issueNumber,targetSha:v.targetControllerSha,receiverStatus:v.status,executionStatus:b?.value?.status??null,approvalEvidence:{receiver:{schema:v.schema,requestId:v.requestId,issueNumber:v.issueNumber,targetControllerSha:v.targetControllerSha,bodyDigest:v.bodyDigest,fingerprint:v.fingerprint},execution:b?{schema:b.value.schema,requestId:b.value.requestId,targetSha:b.value.targetSha,installedShaBefore:b.value.installedShaBefore}:null},receiverSha256:createHash('sha256').update(a.bytes).digest('hex'),executionSha256:b?createHash('sha256').update(b.bytes).digest('hex'):null});
   }
   if(before[1].some(n=>/^pc-update-[a-f0-9-]{36}\.json$/.test(n)&&!seen.has(n.slice(0,-5))))return fail();
   if(JSON.stringify(before)!==JSON.stringify(dirs.map(list))||pins.some(([d,n,b])=>!read(d,n).bytes.equals(b)))return fail();
@@ -64,4 +64,20 @@ export function verifyControllerLedgerApproval({issue,manifestBytes,receiver,exe
   const validated=validateUpdateRequest(request,manifestBytes,{actor:issue.user.login,installedSha:execution.installedShaBefore});
   return {validated,requestId:request.requestId,issueNumber:issue.number,manifestSha256:digest(manifestBytes),historicalOnly:true};
  }catch{return null;}
+}
+
+ // Reuse the pinned repository reader; never trust an approval embedded in a receipt.
+export function createControllerLedgerApprovalReader({reader}={}){
+ if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function')throw Error('CONTROLLER_APPROVAL_READER_POLICY');
+ return async ({entry,snapshot}={})=>{
+  try{
+   const repository='ansqhd5774-Choi/zgmini-pc-control';
+   if(!sha(snapshot?.[repository])||!Number.isSafeInteger(entry?.issueNumber)||entry.issueNumber<1||!sha(entry.targetSha))return null;
+   const {data:issue}=await reader.get(repository,'issues/'+entry.issueNumber);
+   const file=await reader.snapshotFile(snapshot,repository,'approvals/controller-updates/'+entry.targetSha+'.json');
+   if(file.revision!==snapshot[repository]||!Buffer.isBuffer(file.bytes)||file.bytes.length>32768)return null;
+   const result=verifyControllerLedgerApproval({issue,manifestBytes:file.bytes,...entry.approvalEvidence});
+   return result?.requestId===entry.requestId&&result.issueNumber===entry.issueNumber?result:null;
+  }catch{return null;}
+ };
 }
