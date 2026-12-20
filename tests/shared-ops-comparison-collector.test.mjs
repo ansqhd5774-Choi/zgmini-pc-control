@@ -39,3 +39,35 @@ test('missing next rejected',async()=>{const {collector}=largeFixture({missingNe
 test('page metadata drift rejected',async()=>{const {collector}=largeFixture({drift:true});assert.equal((await collector.collect({installations:[installation]})).results.Controller.lineage,'UNKNOWN');});
 test('complete trees recover 301 changed paths',async()=>{const {collector}=largeFixture({treeFallback:true});assert.equal((await collector.collect({installations:[installation]})).results.Controller.changedFiles.length,301);});
 test('truncated trees retain count but no file list',async()=>{const {collector}=largeFixture({treeFallback:true,treeTruncated:true});const x=await collector.collect({installations:[installation]});assert.equal(x.results.Controller.pendingCommits,101);assert.equal(x.results.Controller.changedFiles,null);});
+
+test('unchanged authenticated pins reuse comparison across collection cycles',async()=>{
+ const {collector,calls}=fixture();
+ for(let i=0;i<12;i++)await collector.collect({installations:[installation,{...installation,component:'Core'}]});
+ assert.equal(calls.filter(c=>c.url.includes('/compare/')).length,1);
+});
+test('partial pin change preserves unchanged component cache',async()=>{
+ const {collector,calls}=fixture();
+ await collector.collect({installations:[installation,{...installation,component:'Core'}]});
+ const x=await collector.collect({installations:[installation,{...installation,component:'Core',installed:b}]});
+ assert.equal(x.results.Controller.pendingCommits,1);
+ assert.equal(x.results.Core.pendingCommits,0);
+ assert.equal(calls.filter(c=>c.url.includes('/compare/')).length,1);
+});
+test('cached result cannot bypass current installation authentication',async()=>{
+ const {collector}=fixture();
+ await collector.collect({installations:[installation]});
+ const x=await collector.collect({installations:[{...installation,authenticated:false}]});
+ assert.equal(x.results.Controller.identity,'UNKNOWN');
+});
+test('incomplete comparison is retried rather than retained',async()=>{
+ const {collector,calls}=fixture({files:Array.from({length:300},(_,i)=>({filename:String(i)}))});
+ for(let i=0;i<2;i++)await collector.collect({installations:[installation]});
+ assert.equal(calls.filter(c=>c.url.includes('/compare/')).length,2);
+});
+test('caller mutation cannot corrupt retained comparison',async()=>{
+ const {collector}=fixture();
+ const x=await collector.collect({installations:[installation]});
+ x.results.Controller.changedFiles.push('forged');
+ const y=await collector.collect({installations:[installation]});
+ assert.deepEqual(y.results.Controller.changedFiles,['x']);
+});
