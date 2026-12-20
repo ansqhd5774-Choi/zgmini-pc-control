@@ -25,3 +25,17 @@ for(const [name,mutate,expected] of [
 test('live state never reuses old observation',()=>{assert.equal(buildSnapshot({observations:{20:fixture()},now,maxAgeMs:ttl}).fields[20].status,'STALE');});
 test('historical latest result remains compatible',()=>{assert.equal(buildSnapshot({observations:{15:{...fixture(),latestVerified:true}},now,maxAgeMs:ttl}).fields[15].status,'VALID');});
 test('change state is independent of proof validity',()=>{const o=fixture();o.pinAttestation.currentPins.revision='b'.repeat(40);assert.deepEqual(assessPinnedEvidence(26,o,now,ttl),{verificationStatus:'VERIFIED',changeStatus:'CHANGED',observationStatus:'FRESH',reusable:false});});
+
+test('invalid supplied pin cannot fall back to fresh observation',()=>{
+ const o=fixture();o.observedAt=now;o.pinAttestation.evidenceSha256='0'.repeat(64);
+ assert.equal(buildSnapshot({observations:{26:o},now,maxAgeMs:ttl}).fields[26].status,'STALE');
+ assert.equal(assessPinnedEvidence(26,o,now,ttl).verificationStatus,'FAILED');
+});
+test('expired current pin check preserves historical proof validity',()=>{
+ const o=fixture();o.pinAttestation.checkedAt=observedAt;
+ assert.deepEqual(assessPinnedEvidence(26,o,now,ttl),{verificationStatus:'VERIFIED',changeStatus:'UNKNOWN',observationStatus:'STALE',reusable:false});
+});
+test('historical-only evidence cannot claim live status',()=>{
+ const o={...fixture(),observedAt:now,historicalOnly:true};delete o.pinAttestation;
+ assert.equal(buildSnapshot({observations:{20:o},now,maxAgeMs:ttl}).fields[20].status,'STALE');
+});
