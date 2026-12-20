@@ -44,7 +44,7 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
     if(Number.isFinite(upper(i))&&upper(i)<latest)continue;
     issueNumber=i.number;stage='maintenance-request';
     let q;try{q=JSON.parse(i.body);}catch{classify(i,'REQUEST_JSON');continue;}
-    if(i.user?.id!==owner||i.state!=='closed'||q.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||q.operation!=='controller-update'||q.controlRepository!==repo||!request(q.requestId)||!sha(q.targetControllerSha)){classify(i,'REQUEST_CONTRACT');continue;}
+    if(i.user?.id!==owner||!['open','closed'].includes(i.state)||q.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||q.operation!=='controller-update'||q.controlRepository!==repo||!request(q.requestId)||!sha(q.targetControllerSha)){classify(i,'REQUEST_CONTRACT');continue;}
     stage='maintenance-comments';
     const comments=await pages('issues/'+i.number+'/comments');
     const marker='<!-- zgmini-pc-maintenance-result:'+q.requestId+' -->';
