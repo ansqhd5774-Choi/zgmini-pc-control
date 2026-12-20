@@ -47,3 +47,30 @@ test('artifact authority verifies archive digest and extracts deflated evidence'
  assert.equal(await auth({readRun:async()=>({...run,head_branch:'other'})})(1,key),null);
  assert.equal(await auth()(1,'c'.repeat(64)),null);
 });
+
+import {createArtifactEvidenceStore} from '../tools/shared-ops-artifact-store.mjs';
+import {encodeComparisonEvidence} from '../tools/shared-ops-comparison-evidence.mjs';
+test('real transport counts hit miss and rejected source including redirected download',async()=>{
+ const repository='ansqhd5774-Choi/zgmini-pc-control',workflowPath='.github/workflows/shared-ops-8074.yml',sha='b'.repeat(40);
+ const input={repository,installed:'a'.repeat(40),main:sha};
+ const result={identity:'DIFFERENT',lineage:'MAIN_AHEAD',pendingCommits:901,changedFiles:['x']};
+ const key=createHash('sha256').update(JSON.stringify([repository,input.installed,input.main])).digest('hex');
+ const zip=zipOne(encodeComparisonEvidence({...input,result}));
+ const a={id:1,expired:false,expires_at:'2099-01-01T00:00:00Z',name:'shared-ops-comparison-'+key+'-2-1',digest:'sha256:'+createHash('sha256').update(zip).digest('hex'),size_in_bytes:zip.length,workflow_run:{id:2,repository_id:3,head_repository_id:3,head_branch:'main',head_sha:sha}};
+ const run={id:2,workflow_id:4,path:workflowPath,repository:{id:3,full_name:repository},head_repository:{id:3},head_branch:'main',head_sha:sha,status:'completed',conclusion:'success',event:'push',run_attempt:1};
+ for(const mode of ['hit','miss','reject']){
+ const calls=[];
+ const fetchImpl=async(url,opts)=>{const u=new URL(url);calls.push(u.href);
+ if(u.hostname==='fixture.blob.core.windows.net'){assert.equal(opts.headers,undefined);return new Response(zip);}
+ if(u.pathname.endsWith('/artifacts'))return Response.json({total_count:mode==='miss'?0:1,artifacts:mode==='miss'?[]:[a]});
+ if(u.pathname.endsWith('/artifacts/1'))return Response.json(a);
+ if(u.pathname.endsWith('/runs/2'))return Response.json(run);
+ if(u.pathname.endsWith('/zip'))return new Response(null,{status:302,headers:{location:'https://fixture.blob.core.windows.net/archive'}});
+ throw Error('unexpected URL');
+ };
+ const store=createArtifactEvidenceStore({token:'fixture',repository,repositoryId:3,workflowId:4,workflowPath,verifySource:async()=>mode!=='reject',fetchImpl});
+ assert.deepEqual(await store.load(input),mode==='hit'?result:null);
+ assert.deepEqual(store.metrics(),{restRequests:mode==='hit'?4:mode==='miss'?1:3,downloadRequests:mode==='hit'?1:0});
+ assert.equal(calls.length,mode==='hit'?5:mode==='miss'?1:3);
+ }
+});
