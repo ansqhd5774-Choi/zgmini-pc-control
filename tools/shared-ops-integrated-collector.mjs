@@ -27,7 +27,7 @@ const repoName=x=>typeof x==='string'&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test
 export function createIntegratedSnapshotCollector({reader,publicRepositories,installation,comparison,operating,resources,installationEvidence}={}){
  if(typeof reader?.repositorySnapshot!=='function'||!Array.isArray(publicRepositories)||!publicRepositories.length||!publicRepositories.every(repoName))throw Error('INTEGRATION_POLICY');
  const allowed=new Set(publicRepositories);
- return Object.freeze({async collect({now,maxAgeMs,previous=null}={}){
+ return Object.freeze({comparisonMetrics:()=>comparison?.metrics?.()??null,async collect({now,maxAgeMs,previous=null}={}){
   if(!iso(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)throw Error('INVALID_CLOCK');
   const observations={};
   const safe=async fn=>{try{return await fn();}catch{return null;}};

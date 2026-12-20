@@ -111,3 +111,25 @@ test('valid approval manifest and authenticated receipt reach field 20 as partia
  assert.equal(result.fields[20].value.coverage,'CONTROLLER_LEDGER_ONLY');
  assert.equal(result.fields[20].value.rows[0].state,'UNKNOWN');
 });
+
+test('ledger diagnostics preserve fail closed output for each failure',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ledger-diag-'));
+ try{
+ const req=path.join(root,'requests'),led=path.join(root,'ledger');
+ const receiver=path.join(req,digest(q.requestId)+'.json'),execution=path.join(led,q.requestId+'.json');
+ const input={io:fs,root,join:path.join,readStatus:()=>({status:'STATUS',ledger:b})};
+ const check=(code,over={})=>{const x=collectControllerLedgerEvidence({...input,...over});assert.equal(x.diagnosticCode,code);assert.equal(x.complete,false);assert.deepEqual(x.entries,[]);};
+ check('LEDGER_PATH_MISSING');
+ fs.mkdirSync(req);fs.mkdirSync(led);
+ for(const code of ['EACCES','EPERM','EIO'])check(code==='EIO'?'LEDGER_READ_FAILED':'LEDGER_ACCESS_DENIED',{io:{...fs,lstatSync:()=>{throw Object.assign(Error('io'),{code});}}});
+ check('UNSAFE_DIRECTORY',{io:{...fs,lstatSync:()=>({isDirectory:()=>false})}});
+ check('LEDGER_LIMIT',{io:{...fs,readdirSync:()=>Array(4097).fill('x')}});
+ fs.writeFileSync(receiver,'{');check('LEDGER_JSON_INVALID');
+ fs.writeFileSync(receiver,JSON.stringify({...a,requestId:'pc-update-12345678-1234-4234-9234-1234567890ab'}));check('REQUEST_IDENTITY_MISMATCH');
+ fs.writeFileSync(receiver,JSON.stringify(a));fs.writeFileSync(execution,JSON.stringify(b));
+ check('UNSAFE_LEDGER',{io:{...fs,lstatSync:p=>p===receiver?{isFile:()=>false}:fs.lstatSync(p)}});
+ check('STATUS_READBACK_MISMATCH',{readStatus:()=>({status:'STATUS',ledger:null})});
+ check('LEDGER_CHANGED',{readStatus:()=>{fs.writeFileSync(receiver,JSON.stringify({...a,status:'PASS'}));return {status:'STATUS',ledger:b};}});
+ fs.unlinkSync(receiver);check('ORPHAN_EXECUTION_LEDGER');
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
