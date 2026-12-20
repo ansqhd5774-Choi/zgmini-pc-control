@@ -248,3 +248,26 @@ test('projected isolated result satisfies existing recipe success contract',asyn
   assert.equal(verifiedIsolatedResult(request,publicPcReportProjection({...report(),result:bad}).result),false);
  }
 });
+
+
+test('bounded shared resource diagnostic survives official JSON and repeated projection',async()=>{
+ const {inspectSharedResourceReleaseReadonly}=await import('../controller/shared-resource-release-readonly.mjs');
+ const codes=["WINDOWS_TASK_REQUIRED","DATA_ROOT_UNVERIFIED","WRITER_ROOT_UNVERIFIED","CONFIG_UNVERIFIED","CONFIG_READ_DRIFT","CONFIG_SOURCE_UNVERIFIED","TASK_XML_UNVERIFIED","TASK_PROBE_UNAVAILABLE","TASK_PROBE_FAILED","NATIVE_SOURCE_UNVERIFIED","UNCLASSIFIED_PROBE_FAILURE"];
+ for(const code of codes){
+  const result=await inspectSharedResourceReleaseReadonly({platform:'win32',sample:()=>{throw Error(code)},wait:async()=>{}});
+  const input={...report(),operation:'shared-resource-release-readonly',status:result.status,code:result.code,result};
+  const out=publicPcReportProjection(input);
+  assert.equal(out.result.diagnosticCode,code);
+  assert.equal(out.status,'STATE_UNKNOWN');assert.equal(out.result.releaseVerified,false);
+  assert.equal(out.result.operationalWrites,0);assert.equal(out.returnContract.status,'COMPLETE');
+  assert.equal(normalizeTechnicalEnvelope({value:out.result,returnContract:out.returnContract}).value.diagnosticCode,code);
+  const rendered=renderCompleteReport(out,65536);assert.equal(JSON.parse(rendered.json).result.diagnosticCode,code);
+ }
+ for(const project of [projectTechnicalEvidence,projectControllerTechnicalEvidence]){
+  const base={status:'STATE_UNKNOWN',code:'SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE'};
+  for(const v of ['SECRET_PRIVATE_VALUE','DO_NOT_PUBLISH','ARBITRARY_CODE',null,true,42,{},['TASK_PROBE_FAILED']])assert.equal(project({...base,diagnosticCode:v}).value.diagnosticCode,undefined);
+  assert.equal(project({status:'PASS',diagnosticCode:'TASK_PROBE_FAILED'}).value.diagnosticCode,undefined);
+  assert.equal(project({...base,nested:{diagnosticCode:'TASK_PROBE_FAILED'}}).value.nested.diagnosticCode,undefined);
+  assert.equal(project({...base,diagnosticCode:'TASK_PROBE_FAILED',message:'DO_NOT_PUBLISH'}).value.message,undefined);
+ }
+});
