@@ -158,7 +158,7 @@ export function createOfficialWriterExecutionReader({reader,locate,component}={}
     // The official CI bot publishes the run/attempt/seat marker and pinned JSON/TXT.
     const match=/^run-([1-9][0-9]*)-([1-9][0-9]*)-seat-([1-6])$/.exec(result.jobId??'');
     if(!match||ref.path!=='results/'+match[1]+'-'+match[2]+'-seat-'+match[3]+'.json'||
-       !c.body.startsWith('<!-- zgmini-pc-result:'+match[1]+':'+match[2]+':'+match[3]+' -->\\n')||
+       !c.body.startsWith('<!-- zgmini-pc-result:'+match[1]+':'+match[2]+':'+match[3]+' -->\n')||
        !c.body.includes('https://github.com/'+repository+'/blob/main/'+ref.path)||
        !c.body.includes('https://github.com/'+repository+'/blob/main/'+ref.path.replace(/\\.json$/,'.txt')))return null;
    }else{
