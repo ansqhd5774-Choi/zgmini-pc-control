@@ -3208,7 +3208,7 @@ test('bounded refresh diagnostics accept known readiness failures only',()=>{
 });
 
 import {independentWriterExecutionFiles,verifyIndependentWriterCheckout} from '../tools/maintenance-agent.mjs';
-for(const mode of ['normal','origin-before','origin-after'])test('Writer B receiver identity '+mode,async t=>{
+for(const mode of ['normal','origin-before','origin-after','redelivery'])test('Writer B receiver identity '+mode,async t=>{
  const root=fs.mkdtempSync(path.join(fs.realpathSync.native(process.cwd()),'zgmini-writer-identity-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const checkout=path.join(root,'checkout');fs.mkdirSync(checkout);
@@ -3274,4 +3274,11 @@ assert.equal(claimed.code,'WRITER_B_RECEIVER_CLAIMED');
  assert.equal(result.writerExecutionIdentity.observedAt,observedAt);
  const {evidenceSha256,...proof}=result.writerExecutionIdentity;
  assert.equal(evidenceSha256,digest(JSON.stringify(proof)));
+ if(mode==='redelivery'){
+  const replay=await agent.processIssue(issue);
+  assert.equal(replay.code,'DUPLICATE_REQUEST_SUPPRESSED');
+  await agent.waitForWriter();
+  assert.equal(calls,1);
+  assert.deepEqual(agent.loadLedger(requestId).result.writerExecutionIdentity,result.writerExecutionIdentity);
+ }
 });
