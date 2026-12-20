@@ -1,4 +1,6 @@
-import {createIntegratedSnapshotCollector} from './shared-ops-integrated-collector.mjs';
+import {createIntegratedSnapshotCollector,createOfficialWriterExecutionReader} from './shared-ops-integrated-collector.mjs';
+// Export only the already pinned, read-only verifier; never a signing authority.
+export {createOfficialWriterExecutionReader};
 import {createCollectedSharedOpsPublisher} from './shared-ops-publisher.mjs';
 const repository='ansqhd5774-Choi/zgmini-pc-control',issue=8074,owner=327938088;
 const endpoint='repos/'+repository+'/issues/'+issue;
