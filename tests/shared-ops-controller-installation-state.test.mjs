@@ -46,3 +46,19 @@ test('local ledger observation verifies bytes and detects orphan and changing re
   fs.unlinkSync(receiver);assert.equal(collectControllerLedgerEvidence(input).complete,false);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+import {verifyControllerLedgerApproval,createControllerLedgerApprovalReader} from '../tools/shared-ops-controller-installation-state.mjs';
+test('approval reader rejects forged owner, body and manifest evidence',async()=>{
+ const request={requestId:q.requestId,targetControllerSha:q.targetSha};
+ const body=JSON.stringify(request),digest=v=>createHash('sha256').update(v).digest('hex');
+ const receiver={...a,bodyDigest:digest(body),fingerprint:digest(body)};
+ const execution={...b,installedShaBefore:'c'.repeat(40)};
+ const issue={number:q.issueNumber,user:{id:327938088,login:'ansqhd5774-Choi'},body};
+ const input={issue,manifestBytes:Buffer.from('{}'),receiver,execution};
+ assert.equal(verifyControllerLedgerApproval(input),null);
+ assert.equal(verifyControllerLedgerApproval({...input,issue:{...issue,user:{id:1,login:issue.user.login}}}),null);
+ assert.equal(verifyControllerLedgerApproval({...input,receiver:{...receiver,bodyDigest:h}}),null);
+ const repo='ansqhd5774-Choi/zgmini-pc-control';
+ const reader=createControllerLedgerApprovalReader({reader:{get:async()=>({data:issue}),snapshotFile:async()=>({revision:'d'.repeat(40),bytes:Buffer.from('{}')})}});
+ assert.equal(await reader({snapshot:{[repo]:s},entry:{...q,approvalEvidence:{receiver,execution}}}),null);
+});
