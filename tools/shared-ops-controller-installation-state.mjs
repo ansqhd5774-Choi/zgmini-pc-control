@@ -81,3 +81,22 @@ export function createControllerLedgerApprovalReader({reader}={}){
   }catch{return null;}
  };
 }
+
+ // Local inventory cannot establish waiting requests or current execution ownership.
+ // Publish only authenticated ledger observations, never infer a live active count.
+export function createObservedControllerInstallationReader({inventoryReader,reader}={}){
+ const approve=createControllerLedgerApprovalReader({reader});
+ return async context=>{
+  const e=await inventoryReader(context),o=e?.record?.controllerLedgerObservation;
+  if(e?.authenticated!==true||e.publicationAllowed!==true||!hash(e.evidenceSha256)||o?.schema!=='ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1'||o.complete!==true||o.scope!=='LOCAL_LEDGER_ONLY'||!Array.isArray(o.entries)||o.entries.length>256)return null;
+  const rows=[],ids=new Set();
+  for(const entry of o.entries){
+   if(ids.has(entry.requestId)||!hash(entry.receiverSha256)||!hash(entry.executionSha256))return null;
+   ids.add(entry.requestId);
+   const approval=await approve({...context,entry});
+   if(!approval)return null;
+   rows.push({key:entry.requestId,state:'UNKNOWN',receiverStatus:entry.receiverStatus,executionStatus:entry.executionStatus});
+  }
+  return {scope:'installation',coverage:'CONTROLLER_LEDGER_ONLY',authenticated:true,publicationAllowed:true,observedAt:e.record.maintenance.observedAtUtc,evidenceSha256:createHash('sha256').update(JSON.stringify([e.evidenceSha256,rows])).digest('hex'),rows};
+ };
+}
