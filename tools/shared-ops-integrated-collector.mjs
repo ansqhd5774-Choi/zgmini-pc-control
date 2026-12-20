@@ -7,6 +7,7 @@ import {createSharedResourceCollector} from './shared-ops-resource-collector.mjs
 import {createInstallationCollector,projectControllerInventory,projectCoreInventory} from './shared-ops-installation-collector.mjs';
 import {createOfficialControllerInventoryReader} from './shared-ops-controller-inventory-reader.mjs';
 import {createControllerInventoryLocator} from './shared-ops-controller-inventory-locator.mjs';
+import {createProtectionLockEvidenceCollector,createControllerInstallLockProvider,createIndividualEvidenceReader} from './shared-ops-protection-lock-evidence.mjs';
 import {buildSnapshot} from './shared-ops-snapshot.mjs';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const iso=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;
@@ -28,7 +29,7 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
   if(complete){add(1,Object.keys(snapshot).map(repository=>({repository,url:'https://github.com/'+repository})));add(4,snapshot);}
   const [installed,states,resource,evidence]=await Promise.all([
    installation?safe(()=>installation.collect({now,maxAgeMs,snapshot:complete?snapshot:null})):null,
-   operating?safe(()=>operating.collect({now,maxAgeMs})):null,
+   operating?safe(()=>operating.collect({now,maxAgeMs,snapshot:complete?snapshot:null})):null,
    complete&&resources?safe(()=>resources.collect({snapshot,now,maxAgeMs})):null,
    complete?safe(()=>installationEvidence?.collect({snapshot,now,maxAgeMs})):null
   ]);
@@ -55,7 +56,7 @@ export function createIntegratedSnapshotCollector({reader,publicRepositories,ins
 }
 
 // Existing authenticated GitHub reader; no operational request or installation.
-export function createRepositorySnapshotCollector({token,repositories,fetchImpl=fetch,officialResultLocator,controllerInventoryReader,controllerInventoryLocator,coreInventoryReader,coreInventoryLocator}={}){
+export function createRepositorySnapshotCollector({token,repositories,fetchImpl=fetch,officialResultLocator,controllerInventoryReader,controllerInventoryLocator,coreInventoryReader,coreInventoryLocator,protectionProviders={},lockProviders={}}={}){
  const publicPolicy=repositories.filter(p=>p.private===false);
  const identityUrls=new Set(publicPolicy.map(p=>'https://api.github.com/repos/'+p.name+'/'));
  const publicFetch=(url,options)=>fetchImpl(identityUrls.has(url)?url.slice(0,-1):url,options);
@@ -65,7 +66,8 @@ export function createRepositorySnapshotCollector({token,repositories,fetchImpl=
  if(coreInventoryLocator===true)coreInventoryReader=createOfficialCoreResultLocator({reader});
  if(officialResultLocator===true)officialResultLocator=createOfficialResultLocator({reader});
  const inventoryReader=typeof controllerInventoryReader==='function'?controllerInventoryReader:(typeof controllerInventoryLocator==='function'||controllerInventoryLocator===true)?createOfficialControllerInventoryReader({reader,locate:controllerInventoryLocator===true?createControllerInventoryLocator({reader}):controllerInventoryLocator}):undefined;
- return createIntegratedSnapshotCollector({reader,publicRepositories:publicPolicy.map(p=>p.name),resources:createSharedResourceCollector({reader}),comparison:createSharedOpsComparisonCollector({token,repositories:publicPolicy,fetchImpl:publicFetch}),installation:createInstallationCollector({publicRepositories:publicPolicy.map(p=>p.name),providers:{...(typeof inventoryReader==='function'?{Controller:async(context)=>projectControllerInventory(await inventoryReader(context))}:{}),...(typeof coreInventoryReader==='function'?{Core:async(context)=>projectCoreInventory(await coreInventoryReader(context))}:{})}}),installationEvidence:typeof officialResultLocator==='function'&&publicPolicy.some(p=>p.name==='ansqhd5774-Choi/zgmini-pc-control')?createOfficialInstallationEvidenceReader({reader,repository:'ansqhd5774-Choi/zgmini-pc-control',locate:officialResultLocator}):undefined});
+ const operating=createProtectionLockEvidenceCollector({readProtection:createIndividualEvidenceReader('protection',protectionProviders),readLocks:createIndividualEvidenceReader('locks',{...lockProviders,...(inventoryReader?{'controller-install':createControllerInstallLockProvider(inventoryReader)}:{})})});
+ return createIntegratedSnapshotCollector({reader,operating,publicRepositories:publicPolicy.map(p=>p.name),resources:createSharedResourceCollector({reader}),comparison:createSharedOpsComparisonCollector({token,repositories:publicPolicy,fetchImpl:publicFetch}),installation:createInstallationCollector({publicRepositories:publicPolicy.map(p=>p.name),providers:{...(typeof inventoryReader==='function'?{Controller:async(context)=>projectControllerInventory(await inventoryReader(context))}:{}),...(typeof coreInventoryReader==='function'?{Core:async(context)=>projectCoreInventory(await coreInventoryReader(context))}:{})}}),installationEvidence:typeof officialResultLocator==='function'&&publicPolicy.some(p=>p.name==='ansqhd5774-Choi/zgmini-pc-control')?createOfficialInstallationEvidenceReader({reader,repository:'ansqhd5774-Choi/zgmini-pc-control',locate:officialResultLocator}):undefined});
 }
 
  // Read existing official artifacts at the shared Main pin. The existing trusted
