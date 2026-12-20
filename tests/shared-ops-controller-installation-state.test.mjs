@@ -11,3 +11,17 @@ test('Controller active inventory projects only authenticated correlated executi
 test('Controller waiting requires verified approval and absence of both ledgers',()=>{assert.equal(project(envelope([{request:q,receiver:null,execution:null,waitingVerified:true}]),opts).rows[0].state,'WAITING');assert.equal(project(envelope([{request:q,receiver:null,execution:null}]),opts),null);});
 test('Controller recovery is blocked; verified terminal excluded',()=>{assert.equal(project(envelope([{...entry,execution:{...b,status:'RECOVERY_REQUIRED'},unsettledVerified:true}]),opts).rows[0].state,'BLOCKED');assert.deepEqual(project(envelope([{...entry,execution:{...b,status:'PASS'},terminalVerified:true}]),opts).rows,[]);});
 test('Controller rejects duplicate, incomplete, stale and mismatched evidence',()=>{for(const e of [envelope([entry,entry]),{...envelope([]),complete:false},{...envelope([]),authenticated:false},{...envelope([]),observedAt:'2026-12-20T17:00:00.000Z'},envelope([{...entry,execution:{...b,fingerprint:'c'.repeat(64)}}]),envelope([{...entry,executionOwnerVerified:false}])])assert.equal(project(e,opts),null);});
+
+import {createProtectionLockEvidenceCollector} from '../tools/shared-ops-protection-lock-evidence.mjs';
+import {buildSnapshot} from '../tools/shared-ops-snapshot.mjs';
+test('Controller-only inventory remains PARTIAL even when empty',async()=>{
+ for(const entries of [[],[entry]]){
+  const c=createProtectionLockEvidenceCollector({readControllerInstallation:async()=>envelope(entries)});
+  const observations=await c.collect(opts);
+  const s=buildSnapshot({...opts,observations});
+  assert.equal(s.fields[20].status,'PARTIAL');
+  assert.equal(s.fields[20].value.coverage,'CONTROLLER_ONLY');
+ }
+ const c=createProtectionLockEvidenceCollector({});
+ assert.equal((await c.collect(opts))[20],undefined);
+});
