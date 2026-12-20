@@ -163,3 +163,100 @@ export function createOfficialCoreResultLocator({reader,verifyOrigin}={}){
   }catch{return null;}
  };
 }
+
+
+// Select a single latest Writer lane execution proof from the official, bounded
+// GitHub queue. This is READ ONLY: a completed install or preimage alone is
+// never promoted into live execution evidence.
+export function createOfficialWriterExecutionLocator({reader,component}={}){
+ if(!['WriterA','WriterB'].includes(component)||typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function')throw Error('WRITER_LOCATOR_POLICY');
+ const a=component==='WriterA',label=a?'pc-job':'pc-writer-b-install',title=a?'pc-job':'pc-writer-source-install';
+ const iso=x=>time(x)&&new Date(x).toISOString()===x;
+ const hash64=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+ const id=x=>typeof x==='string'&&/^[a-z0-9-]{8,96}$/.test(x);
+ return async ({repository,snapshot,now,maxAgeMs}={})=>{
+  if(repository!==repo||!sha(snapshot?.[repo])||!iso(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
+  const end=Date.parse(now),cut=end-maxAgeMs;
+  try{
+   const get=(path,params)=>reader.get(repo,path,params);
+   const issues=await readOfficialPages(get,'issues',{state:'all',labels:label,since:new Date(cut-60000).toISOString(),sort:'updated',direction:'desc'});
+   const candidates=[],unresolved=[];
+   for(const i of issues){
+    if(i.pull_request||i.title!==title)continue;
+    const upper=Date.parse(i.updated_at);
+    if(Number.isFinite(upper)&&upper<cut)continue;
+    const reject=()=>unresolved.push(upper);
+    if(!Number.isSafeInteger(i.number)||i.number<1||i.user?.id!==owner||
+       !['open','closed'].includes(i.state)||!time(i.created_at)||!time(i.updated_at)||
+       !Array.isArray(i.labels)||!i.labels.some(v=>v.name===label)||
+       (!a&&!i.labels.some(v=>v.name==='pc-independent'))){reject();continue;}
+    let q;
+    try{q=JSON.parse(i.body);}catch{reject();continue;}
+    // Unrelated pc-job operations are not unresolved Writer A executions.
+    if(a&&q?.operation!=='writer-install-preimage-readonly')continue;
+    if(!id(q?.requestId)||(a?(q.schema!=='ZGMINI_PC_JOB_V1'||q.operation!=='writer-install-preimage-readonly'||
+       q.sourceRepository!=='ansqhd5774-Choi/zgmini'||q.sourceBranch!=='main'||!sha(q.sourceSha)||!hash64(q.preimageManifestSha256)):
+       (q.schema!=='ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1'||q.operation!=='pc-writer-source-install'||
+       q.controlRepository!==repo||!hash64(q.effectSha256)))){reject();continue;}
+    const comments=await readOfficialPages(get,'issues/'+i.number+'/comments');
+    const marker='<!-- zgmini-pc-maintenance-result:'+q.requestId+' -->';
+    const receipts=comments.filter(c=>typeof c.body==='string'&&
+       (a?/^<!-- zgmini-pc-result:[1-9][0-9]*:[1-9][0-9]*:[1-6] -->\r?\n/.test(c.body):
+         c.body.startsWith(marker+'\n')));
+    if(receipts.length!==1){reject();continue;}
+    const c=receipts[0],m=a?/^<!-- zgmini-pc-result:([1-9][0-9]*):([1-9][0-9]*):([1-6]) -->\r?\n/.exec(c.body):null;
+    const path=a&&m?'results/'+m[1]+'-'+m[2]+'-seat-'+m[3]+'.json':'results/maintenance-'+q.requestId+'.json';
+    if(!Number.isSafeInteger(c.id)||c.id<1||c.user?.id!==(a?41898282:owner)||
+       !time(c.created_at)||(c.updated_at!==undefined&&c.updated_at!==c.created_at)||
+       Date.parse(c.created_at)>end||Date.parse(c.created_at)<Date.parse(i.created_at)||
+       !/^results\/[a-zA-Z0-9._-]+\.json$/.test(path)){reject();continue;}
+    let f,v;
+    try{
+     f=await reader.snapshotFile(snapshot,repo,path);
+     if(f.revision!==snapshot[repo]||!Buffer.isBuffer(f.bytes)||f.bytes.length>1048576||
+        hash('sha1',Buffer.concat([Buffer.from('blob '+f.bytes.length+'\0'),f.bytes]))!==f.blobSha)throw Error('BLOB');
+     v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(f.bytes));
+    }catch{reject();continue;}
+    const lines=c.body.split(/\r?\n/),at=a?v.result?.observedAt:v.writerExecutionIdentity?.observedAt;
+    if(!iso(at)||Date.parse(at)>end||Date.parse(at)<cut||
+       Date.parse(at)<Date.parse(i.created_at)-60000||Date.parse(at)>Date.parse(c.created_at)+60000||
+       v.requestId!==q.requestId){reject();continue;}
+    if(a){
+     if(v.schema!=='ZGMINI_PC_RESULT_V1'||v.status!=='PASS'||v.reused===true||
+        v.jobId!=='run-'+m[1]+'-'+m[2]+'-seat-'+m[3]||
+        v.operation!==q.operation||v.sourceRepository!==q.sourceRepository||v.sourceBranch!==q.sourceBranch||
+        v.requestedSourceSha!==q.sourceSha||!sha(v.actualExecutionSha)||v.controlSourceSha!==v.actualExecutionSha||
+        v.operationalWrites!==0||v.result?.runtimeSourceVerified!==true||
+        !c.body.includes('https://github.com/'+repo+'/blob/main/'+path)||
+        !c.body.includes('https://github.com/'+repo+'/blob/main/'+path.replace(/\.json$/,'.txt'))){reject();continue;}
+    }else{
+     const x=v.writerExecutionIdentity;
+     if(v.schema!=='ZGMINI_PC_MAINTENANCE_RESULT_V1'||v.status!=='SUCCEEDED'||v.reused===true||
+        !['WRITER_B_INSTALLED_VERIFIED','WRITER_NATIVE_CORE_REGISTERED'].includes(v.writerStatus)||
+        v.automaticRetryAllowed!==false||!hash64(v.writerEffectSha256)||
+        v.writerEffectSha256!==q.effectSha256||!hash64(v.writerManifestSha256)||!sha(v.writerSourceSha)||
+        x?.schema!=='ZGMINI_WRITER_EXECUTION_IDENTITY_V1'||x.requestId!==q.requestId||
+        x.effectSha256!==q.effectSha256||x.lane!=='WriterB'||x.executionVerified!==true||
+        x.executionRepository!==repo||x.executionRoute!=='INDEPENDENT_MAINTENANCE_RECEIVER'||
+        !sha(x.executionSha)||!hash64(x.installedManifestSha256)||!hash64(x.evidenceSha256)||
+        !lines.includes('STATUS: SUCCEEDED')||!lines.includes('REPORT_UPLOAD: VERIFIED')||
+        !lines.includes('WRITER_EFFECT_SHA256: '+q.effectSha256)||
+        !lines.includes('WRITER_MANIFEST_SHA256: '+v.writerManifestSha256)||
+        !lines.includes('WRITER_EXECUTION_IDENTITY: '+JSON.stringify(x))||
+        !lines.includes('RESULT_JSON: '+path)){reject();continue;}
+     const {evidenceSha256,...proof}=x;
+     if(hash('sha256',Buffer.from(JSON.stringify(proof)))!==evidenceSha256){reject();continue;}
+    }
+    candidates.push({at:Date.parse(at),upper,ref:{component,repository:repo,revision:snapshot[repo],
+     issueNumber:i.number,commentId:c.id,requestId:q.requestId,path,
+     observedAt:at,evidenceSha256:hash('sha256',f.bytes),
+     latestVerified:true,authenticated:true,publicationAllowed:true}});
+   }
+   candidates.sort((x,y)=>y.at-x.at);
+   if(!candidates.length||candidates.length>1&&candidates[0].at===candidates[1].at)return null;
+   // Do not claim a latest result when newer unresolved issues could supersede it.
+   if(unresolved.some(x=>!Number.isFinite(x)||x>=candidates[0].at))return null;
+   return candidates[0].ref;
+  }catch{return null;}
+ };
+}

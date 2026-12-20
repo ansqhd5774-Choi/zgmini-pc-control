@@ -1,11 +1,16 @@
 import {createInstallationCollector} from './shared-ops-installation-collector.mjs';
 const components=['Controller','WriterA','WriterB','Core'];
 // A recovered report is historical evidence, not proof of current installation.
-export function createOfficialInstallationCollector({officialReader,controllerOfficialReader=officialReader,selectRequest,verifyCurrentInstallation,publicRepositories}={}){
+export function createOfficialInstallationCollector({officialReader,controllerOfficialReader=officialReader,selectRequest,verifyCurrentInstallation,publicRepositories,writerExecutionProviders={}}={}){
  if(typeof officialReader?.read!=='function'||typeof selectRequest!=='function'||typeof verifyCurrentInstallation!=='function')throw Error('INSTALLATION_RESULT_AUTHORITY_REQUIRED');
- const providers=Object.fromEntries(components.map(component=>[component,async()=>{
+ const providers=Object.fromEntries(components.map(component=>[component,async context=>{
+  if(component==='WriterA'||component==='WriterB'){
+   const read=writerExecutionProviders[component];
+   if(typeof read!=='function')return null;
+   return read(context);
+  }
   const request=await selectRequest(component);
-  if(!request||(component==='WriterA')!==(request.route==='INDEPENDENT_CAS_WRITER_A'))return null;
+  if(!request||request.route==='INDEPENDENT_CAS_WRITER_A')return null;
   const result=await (component==='Controller'?controllerOfficialReader:officialReader).read(request);
   if(result?.schema!=='ZGMINI_SHARED_OFFICIAL_RESULT_V1'||result.route!==request.route||result.issueNumber!==request.issueNumber||result.transferStatus!=='VERIFIED'||result.evidenceStatus!=='COMPLETE')return null;
   if(component==='Controller'&&request.route==='INDEPENDENT_B'&&result.postcheckStatus!=='PASS')return null;
@@ -53,4 +58,16 @@ export function createInstallationPublicationPolicy({publicRepositories}={}){
   /^[a-f0-9]{40}$/.test(evidence.installedSha??'')&&/^[a-f0-9]{64}$/.test(evidence.evidenceSha256??'')&&
   typeof evidence.observedAt==='string'&&Number.isFinite(Date.parse(evidence.observedAt))&&new Date(evidence.observedAt).toISOString()===evidence.observedAt&&
   (evidence.component!=='WriterA'||(evidence.scope==='LANE_INSTALLATION'&&evidence.lane==='WriterA'&&evidence.installationUnit==='WATCHDOG_CAS_BUNDLE'));
+}
+
+// Separate from installation authority. This policy never infers Writer installation.
+export function createWriterExecutionPublicationPolicy({publicRepositories}={}){
+ const allowed=new Set(Array.isArray(publicRepositories)?publicRepositories:[]);
+ return e=>e?.authenticated===true&&e.publicationAllowed===true&&
+  ['WriterA','WriterB'].includes(e.component)&&e.scope==='LANE_EXECUTION'&&
+  e.lane===e.component&&e.executionVerified===true&&
+  e.repository==='ansqhd5774-Choi/zgmini-pc-control'&&allowed.has(e.repository)&&
+  /^[a-f0-9]{40}$/.test(e.executionSha??'')&&/^[a-f0-9]{64}$/.test(e.evidenceSha256??'')&&
+  typeof e.observedAt==='string'&&Number.isFinite(Date.parse(e.observedAt))&&
+  new Date(e.observedAt).toISOString()===e.observedAt;
 }

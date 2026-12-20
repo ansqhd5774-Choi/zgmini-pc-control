@@ -3206,3 +3206,79 @@ test('bounded refresh diagnostics accept known readiness failures only',()=>{
  for(const code of ['INSTALL_RUNTIME_UNVERIFIED','INSTALL_GUARDIAN_UNVERIFIED','INSTALL_SOURCE_HASH_MISMATCH','INSTALL_PROTECTION_DRIFT'])assert.equal(parseWatchdogBlockedDiagnostic({code:1,stdout:JSON.stringify({status:'BLOCKED',code})},child),code);
  assert.equal(parseWatchdogBlockedDiagnostic({code:1,stdout:JSON.stringify({status:'BLOCKED',code:'INSTALL_UNRECOGNIZED'})},child),null);
 });
+
+import {independentWriterExecutionFiles,verifyIndependentWriterCheckout} from '../tools/maintenance-agent.mjs';
+for(const mode of ['normal','origin-before','origin-after','redelivery'])test('Writer B receiver identity '+mode,async t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync.native(process.cwd()),'zgmini-writer-identity-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const checkout=path.join(root,'checkout');fs.mkdirSync(checkout);
+ const git=(...args)=>execFileSync('git',args,{cwd:checkout,env:{...process.env,GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:process.platform==='win32'?'NUL':'/dev/null'}});
+ git('init');git('config','core.autocrlf','false');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid');
+ git('remote','add','origin','https://github.com/'+REPO);
+ const files={};
+ const maintenance=['tools/maintenance-contract.mjs','tools/maintenance-apply.mjs','tools/maintenance-agent.mjs','tools/maintenance-lock.mjs','tools/update.mjs','tools/maintenance-ancestry.vbs','tools/source-bundle-register.mjs'];
+ for(const rel of new Set([...maintenance,...independentWriterExecutionFiles])){
+  const file=path.join(checkout,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'fixture '+rel+'\n');
+  if(maintenance.includes(rel))files[rel]=digest(fs.readFileSync(file));
+ }
+ git('add','.');git('commit','-m','fixture');const sourceSha=String(git('rev-parse','HEAD')).trim();git('update-ref','refs/remotes/origin/main',sourceSha);
+ const installed={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha,files};
+ const manifestBytes=Buffer.from(JSON.stringify(installed));
+ fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),manifestBytes);
+ const requestId='22345678-1234-4123-8123-123456789abc',effectSha256='c'.repeat(64),title='pc-writer-source-install';
+ const raw={schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',requestId,chatId:'32345678-1234-4123-8123-123456789abc',operation:title,controlRepository:REPO,preimageIssueNumber:99,effectSha256};
+ const labels=['pc-maintenance','pc-independent','pc-writer-b-install'].map(name=>({name}));
+ const issue={number:88,title,state:'OPEN',body:JSON.stringify(raw),author:{login:ACTOR},labels,comments:[]};
+ const actual={number:88,title,state:'open',body:issue.body,user:{id:327938088,login:ACTOR},labels};
+ const leaseRoot=path.join(root,'leases');fs.mkdirSync(leaseRoot);
+ let calls=0,origin=true;
+ const execFileImpl=async(binary,args)=>{
+  let v;
+  if(args[0]==='repo')v={isPrivate:false,nameWithOwner:REPO};
+  else if(args[0]==='api'&&args[1]==='repos/'+REPO)v={id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:ACTOR}};
+  else if(args[0]==='api'&&args[1]==='user')v={id:327938088,login:ACTOR};
+  else if(args[0]==='api'&&args[1]==='repos/'+REPO+'/issues/88')v=actual;
+  else if(args[0]==='api'&&args[1]==='repos/'+REPO+'/branches/main')v={commit:{sha:sourceSha}};
+  else if(args[0]==='issue'&&args[1]==='view')v=issue;
+  else if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+  else throw Error('unexpected fixture call '+args);
+  return {stdout:JSON.stringify(v)};
+ };
+ const entry=path.join(checkout,'writer-b','independent-receiver-entry.mjs');
+ // Surface the actual checkout rejection instead of the receiver's intentionally silent identity omission.
+ for(let p=checkout;;p=path.dirname(p)){
+  const st=fs.lstatSync(p),real=fs.realpathSync.native(p);
+  assert.ok(st.isDirectory()&&!st.isSymbolicLink()&&path.resolve(real).toLowerCase()===path.resolve(p).toLowerCase(),JSON.stringify({p,real,directory:st.isDirectory(),symbolicLink:st.isSymbolicLink()}));
+  if(path.dirname(p)===p)break;
+ }
+ verifyIndependentWriterCheckout(checkout,installed);
+ const observedAt='2026-12-20T12:00:00.000Z';
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot,execFileImpl,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>origin,now:()=>observedAt,
+  writerSourceCheckout:async()=>({checkout,entry,sourceSha}),
+  writerAdapterLoad:async loaded=>{assert.equal(loaded,entry);return {executeIndependentWriterB:async()=>{
+   calls++;if(mode==='origin-after')origin=false;return {status:'WRITER_B_INSTALLED_VERIFIED',code:'WRITER_B_INSTALLED_VERIFIED',requestId,effectSha256,manifestSha256:'b'.repeat(64),sourceSha,candidateSourceSha:'d'.repeat(40),fileCount:1,
+    writerExecutionIdentity:{executionSha:'e'.repeat(40),installedManifestSha256:'f'.repeat(64)}};
+  }};}
+ });
+ if(mode==='origin-before')origin=false;
+ const claimed=await agent.processIssue(issue);
+ if(mode==='origin-before'){assert.equal(claimed.code,'WRITER_B_INDEPENDENT_ORIGIN_STOP');assert.equal(calls,0);return;}
+assert.equal(claimed.code,'WRITER_B_RECEIVER_CLAIMED');
+ await agent.waitForWriter();assert.equal(calls,1);
+ const result=agent.loadLedger(requestId).result;
+ assert.equal(result.status,'SUCCEEDED');
+ if(mode==='origin-after'){assert.equal(result.writerExecutionIdentity,undefined);return;}
+ assert.ok(result.writerExecutionIdentity,'verified checkout identity must be present');
+ assert.equal(result.writerExecutionIdentity.executionSha,sourceSha);
+ assert.equal(result.writerExecutionIdentity.installedManifestSha256,digest(manifestBytes));
+ assert.equal(result.writerExecutionIdentity.observedAt,observedAt);
+ const {evidenceSha256,...proof}=result.writerExecutionIdentity;
+ assert.equal(evidenceSha256,digest(JSON.stringify(proof)));
+ if(mode==='redelivery'){
+  const replay=await agent.processIssue(issue);
+  assert.equal(replay.code,'DUPLICATE_REQUEST_SUPPRESSED');
+  await agent.waitForWriter();
+  assert.equal(calls,1);
+  assert.deepEqual(agent.loadLedger(requestId).result.writerExecutionIdentity,result.writerExecutionIdentity);
+ }
+});

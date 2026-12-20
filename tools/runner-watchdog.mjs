@@ -264,7 +264,7 @@ export async function loadProtectedSharedOpsAuth(){
    for(const rel of authFiles)pinnedUrl(rel);
    const writerRuntime=pinnedUrl('tools/independent-cas-watchdog-runtime.mjs');
    if(!verified())throw Error('SHARED_AUTH_GENERATION_DRIFT');
-   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs')),import(writerRuntime),authFiles===sharedOpsAuthFilesV2?import(pinnedUrl('tools/shared-ops-watchdog-publisher.mjs')):Promise.resolve(null)]).then(([reader,approval,collector,official,provider,origin,delivery,runtime,publisher])=>Object.freeze({readGenerationAcl:additionalPaths=>readSharedOpsAuthAcl({manifest:installed.sharedOpsAuthManifest,additionalPaths}),createWatchdogSharedOpsPublisher:publisher?.createWatchdogSharedOpsPublisher??null,createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createInstallationPublicationPolicy:provider.createInstallationPublicationPolicy,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader,loadVerifiedControllerNormalizer:delivery.loadVerifiedControllerNormalizer,readWriterBundleLedgerCandidate:runtime.readWriterBundleLedgerCandidate,readAuthenticatedWriterBundleReceiptReadonly:runtime.readAuthenticatedWriterBundleReceiptReadonly}));
+   sharedAuthModules=Promise.all([import(reader),import(approval),import(collector),import(official),import(pinnedUrl('tools/shared-ops-installation-result-provider.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-origin.mjs')),import(pinnedUrl('tools/shared-ops-maintenance-delivery.mjs')),import(writerRuntime),authFiles===sharedOpsAuthFilesV2?import(pinnedUrl('tools/shared-ops-watchdog-publisher.mjs')):Promise.resolve(null),import(pinnedUrl('tools/monitor-repository-reader.mjs'))]).then(([reader,approval,collector,official,provider,origin,delivery,runtime,publisher,repositoryReader])=>Object.freeze({readGenerationAcl:additionalPaths=>readSharedOpsAuthAcl({manifest:installed.sharedOpsAuthManifest,additionalPaths}),createWatchdogSharedOpsPublisher:publisher?.createWatchdogSharedOpsPublisher??null,createRepositoryReader:repositoryReader.createRepositoryReader,createOfficialWriterExecutionReader:publisher?.createOfficialWriterExecutionReader??null,createOfficialWriterExecutionLocator:publisher?.createOfficialWriterExecutionLocator??null,createProtectedApprovedSourceVerifier:reader.createProtectedApprovedSourceVerifier,createInstallApprovalContract:approval.createInstallApprovalContract,createLedgerBackedInstallationCollector:collector.createLedgerBackedInstallationCollector,createOfficialResultReader:official.createOfficialResultReader,createControllerInstallationVerifier:provider.createControllerInstallationVerifier,createInstallationPublicationPolicy:provider.createInstallationPublicationPolicy,createMaintenanceOriginReader:origin.createMaintenanceOriginReader,createMaintenanceDeliveryReader:delivery.createMaintenanceDeliveryReader,loadVerifiedControllerNormalizer:delivery.loadVerifiedControllerNormalizer,readWriterBundleLedgerCandidate:runtime.readWriterBundleLedgerCandidate,readAuthenticatedWriterBundleReceiptReadonly:runtime.readAuthenticatedWriterBundleReceiptReadonly}));
 
   }
   const module=await sharedAuthGuard.complete(sharedAuthModules);
@@ -425,7 +425,8 @@ export function createControllerProtectedReadback({verifyProtectedPaths,verifyAp
 export async function createProtectedWatchdogInstallationCollector(options={}){
  const auth=await loadProtectedSharedOpsAuth();
  if(!auth)throw Error('PROTECTED_SHARED_AUTH_UNVERIFIED');
- const {token,repositories,fetchImpl,authorities={},ledgerAuthority,publicRepositories,now,maxAgeMs}=options;
+ const {token,repositories,fetchImpl,authorities={},ledgerAuthority,publicRepositories,now,maxAgeMs,writerExecutionLocators={}}=options;
+ if(writerExecutionLocators===null||typeof writerExecutionLocators!=='object'||Array.isArray(writerExecutionLocators)||Object.entries(writerExecutionLocators).some(([c,f])=>!['WriterA','WriterB'].includes(c)||typeof f!=='function'))throw Error('PROTECTED_WRITER_LOCATOR_POLICY');
  if(ledgerAuthority)for(const key of ['readLedger','authenticateLedger','verifyCurrentInstallation'])if(typeof ledgerAuthority[key]!=='function')throw Error('OPERATING_LEDGER_AUTHORITY_REQUIRED');
  const receipts=createProtectedWriterBundleReceiptAuthority(),current=createProtectedCurrentWriterBundleAuthority();
  // A missing external authority never becomes an authenticated projection.
@@ -448,6 +449,22 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
   return {component:'WriterA',complete:true,observedAt:new Date().toISOString(),evidenceSha256:raw.evidenceSha256,entries:[{current:true,scope:'WATCHDOG_CAS_BUNDLE',recordSha256:q.receiptSha256,request:q}]};
  };
  const guard=async fn=>{if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');const result=await fn();if(await loadProtectedSharedOpsAuth()!==auth)throw Error('SHARED_AUTH_GENERATION_DRIFT');return result;};
+ // Optional owner-supplied original receipt locators. No default or discovery
+ // fallback: absent authority keeps Writer A/B UNKNOWN.
+ const writerExecutionProviders={};
+ if(typeof auth.createOfficialWriterExecutionLocator==='function'||Object.keys(writerExecutionLocators).length){
+  if(typeof auth.createRepositoryReader!=='function'||typeof auth.createOfficialWriterExecutionReader!=='function')throw Error('PROTECTED_WRITER_READER_UNAVAILABLE');
+  const allowed=(repositories??[]).filter(p=>p.private===false&&p.id===REPO_ID&&publicRepositories?.includes(p.name));
+  if(!allowed.some(p=>p.name===repo))throw Error('PROTECTED_WRITER_REPOSITORY_POLICY');
+  const writerReader=auth.createRepositoryReader({token,repositories:allowed,fetchImpl});
+  for(const component of ['WriterA','WriterB']){
+   const locate=writerExecutionLocators[component]??(typeof auth.createOfficialWriterExecutionLocator==='function'?auth.createOfficialWriterExecutionLocator({reader:writerReader,component}):null);
+   if(typeof locate!=='function')continue;
+   const original=auth.createOfficialWriterExecutionReader({reader:writerReader,component,locate:input=>guard(()=>locate(input))});
+   writerExecutionProviders[component]=input=>guard(()=>original(input));
+  }
+ }
+
  const controllerReadback=createControllerProtectedReadback({verifyProtectedPaths:paths=>auth.readGenerationAcl(paths),verifyApprovedControllerSource:verifyControllerGitHubSource});
  const policy=auth.createInstallationPublicationPolicy({publicRepositories:publicRepositories?.filter(name=>repositories?.some(p=>p.name===name&&p.private===false&&p.id===REPO_ID))});
  const authorizePublication=e=>guard(async()=>policy(e));
@@ -512,7 +529,7 @@ export async function createProtectedWatchdogInstallationCollector(options={}){
   readPostcheck:binding=>guard(async()=>{const x=await controllerEvidence(binding);return x?{...x,status:'PASS'}:null;}),
   readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
  const officialReader=auth.createOfficialResultReader({token,repositories,fetchImpl,authorities:{...legacyAuthorities,readAuthenticatedWriterBundleReceipt:q=>guard(()=>receipts.readAuthenticatedWriterBundleReceipt(q))}});
- return auth.createLedgerBackedInstallationCollector({officialReader,controllerOfficialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():c==='Controller'?controllerLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):c==='Controller'?authenticateControllerLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs,authorizePublication});
+ return auth.createLedgerBackedInstallationCollector({officialReader,controllerOfficialReader,ledgerAuthority:{readLedger:c=>guard(()=>c==='WriterA'?readWriterLedger():c==='Controller'?controllerLedger():ledgerAuthority?.readLedger(c)??null),authenticateLedger:(c,raw)=>guard(()=>c==='WriterA'?authenticateWriterLedger(raw):c==='Controller'?authenticateControllerLedger(raw):ledgerAuthority?.authenticateLedger(c,raw)??null),verifyCurrentInstallation:(c,raw)=>guard(()=>c==='Controller'?(controllerVerifier?controllerVerifier(raw):null):ledgerAuthority?.verifyCurrentInstallation(c,raw)??null),readAuthenticatedCurrentBundle:raw=>guard(()=>current.readAuthenticatedCurrentBundle(raw))},publicRepositories,now,maxAgeMs,authorizePublication,writerExecutionProviders});
 }
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 // Current installation bytes are not proof of a live process or an approved

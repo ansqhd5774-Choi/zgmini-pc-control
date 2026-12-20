@@ -118,4 +118,6 @@ test('V2 protected closure contains 50 distinct modules and loads publisher expo
  for(const p of paths)assert.doesNotThrow(()=>r(p),p);
  const m=await import(r('tools/shared-ops-watchdog-publisher.mjs'));
  assert.equal(typeof m.createWatchdogSharedOpsPublisher,'function');
+ assert.equal(typeof m.createOfficialWriterExecutionReader,'function');
+ assert.equal(typeof m.createOfficialWriterExecutionLocator,'function');
 });
