@@ -20,7 +20,7 @@ function fixture(component='WriterB',patch={}){
   :{schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId,status:'SUCCEEDED',writerStatus:'WRITER_B_INSTALLED_VERIFIED',
   writerEffectSha256:effect,writerManifestSha256:manifest,writerSourceSha:sourceSha,
   writerExecutionIdentity:identity,automaticRetryAllowed:false};
- let request=isA?{schema:'ZGMINI_PC_JOB_V1',requestId,operation:'writer-install-preimage-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha,preimageManifestSha256:manifest}:{schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',requestId,effectSha256:effect};
+ let request=isA?{schema:'ZGMINI_PC_JOB_V1',requestId,operation:'writer-install-preimage-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha,preimageManifestSha256:manifest}:{schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',requestId,operation:'pc-writer-source-install',controlRepository:repository,effectSha256:effect};
  let issue={number:issueNumber,title:isA?'pc-job':'pc-writer-source-install',
   body:JSON.stringify(request),user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:isA?'pc-job':'pc-independent'}]};
  let lines=isA?['<!-- zgmini-pc-result:230:1:1 -->','**PASS — WRITER_APPROVED_PREIMAGE_READONLY**','',
@@ -176,4 +176,11 @@ test('missing original receipt or forged execution identity cannot become instal
  assert.equal(out.observations[6],undefined);
  assert.equal(out.observations[7],undefined);
  assert.deepEqual(out.installations,[]);
+});
+
+test('Writer B rejects wrong request operation or foreign repository despite owner comment',async()=>{
+ const f=fixture('WriterB');f.state.request.controlRepository='foreign/repo';f.state.issue.body=JSON.stringify(f.state.request);
+ assert.equal(await f.read({snapshot,now,maxAgeMs:60000}),null);
+ f.state.request.controlRepository=repository;f.state.request.operation='controller-update';f.state.issue.body=JSON.stringify(f.state.request);
+ assert.equal(await f.read({snapshot,now,maxAgeMs:60000}),null);
 });
