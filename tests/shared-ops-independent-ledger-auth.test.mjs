@@ -19,7 +19,7 @@ test('recovery evidence requires archived original',()=>{const r=verifyIndepende
 test('reject missing, forged and mismatched evidence',()=>{for(const patch of [{source:null},{postcheck:null},{operatorBytes:null},{executionSha256:'0'.repeat(64)},{operatorSha256:'0'.repeat(64)},{issue:{...fixture().issue,user:{id:1,login:'fake'}}},{source:{...fixture().source,route:'RECOVER_4263'}},{postcheck:{...fixture().postcheck,actualExecutionSha:old}}])assert.equal(verifyIndependentLedger({...fixture(),...patch}),null);assert.equal(verifyIndependentLedger({...fixture(true),recoveryBeforeBytes:null}),null);});
 
 import {collectHistoricalIndependentLedger,HISTORICAL_4330_PIN} from '../tools/shared-ops-independent-ledger-adapter.mjs';
-const gitBlob=b=>createHash('sha1').update(Buffer.from('blob '+b.length+'\\0'.replace('\\0','\0'))).update(b).digest('hex');
+const gitBlob=b=>createHash('sha1').update(Buffer.concat([Buffer.from('blob '+b.length),Buffer.from([0])])).update(b).digest('hex');
 function historicalAdapterFixture(){
  const evidence=fixture();
  const sourceBytes=Buffer.from('immutable reviewed operator source fixture');
