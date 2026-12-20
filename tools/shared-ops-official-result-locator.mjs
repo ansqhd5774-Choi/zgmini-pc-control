@@ -188,7 +188,8 @@ export function createOfficialWriterExecutionLocator({reader,component}={}){
     const reject=()=>unresolved.push(upper);
     if(!Number.isSafeInteger(i.number)||i.number<1||i.user?.id!==owner||
        !['open','closed'].includes(i.state)||!time(i.created_at)||!time(i.updated_at)||
-       !Array.isArray(i.labels)||!i.labels.some(v=>v.name===label)){reject();continue;}
+       !Array.isArray(i.labels)||!i.labels.some(v=>v.name===label)||
+       (!a&&!i.labels.some(v=>v.name==='pc-independent'))){reject();continue;}
     let q;
     try{q=JSON.parse(i.body);}catch{reject();continue;}
     if(!id(q?.requestId)||(a?(q.schema!=='ZGMINI_PC_JOB_V1'||q.operation!=='writer-install-preimage-readonly'||
