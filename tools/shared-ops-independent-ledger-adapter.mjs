@@ -131,3 +131,61 @@ export function collectAuthenticatedHistorical4330({io=fs,postcheckEvidence,obse
    executionSha256:current.executionSha256,postcheck});
  }catch{return null;}
 }
+
+
+// Fixed GitHub evidence source for #4330/#4331. All repository reads use the
+// existing authenticated Reader; no credentials, mutable latest-run selection,
+// installation actions or publication authority are introduced here.
+// The caller must supply an independently authenticated local postcheck digest.
+// A public SUMMARY_ONLY receipt is never sufficient to authenticate that ledger.
+export function createHistorical4330EvidenceProvider({reader}={}){
+ if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function')
+  throw Error('HISTORICAL_4330_READER_POLICY');
+ const repository='ansqhd5774-Choi/zgmini-pc-control';
+ const runId=46092550651;
+ const publicReceiptBlob='127b2187500cbdeb5b286ac9c5c5e0ddbb776f80';
+ return async function collectFixedHistorical4330({
+  snapshot,io=fs,observation,operatorReceipt,postcheckLedgerSha256
+ }={}){
+  try{
+   const pin=HISTORICAL_4330_PIN;
+   if(!sha(snapshot?.[repository])||!hash(postcheckLedgerSha256))return null;
+   const sourceSnapshot={[repository]:pin.sourceRevision};
+   const [requestResult,postcheckResult,runResult,jobsResult,source,manifest,receipt]=await Promise.all([
+    reader.get(repository,'issues/'+pin.issueNumber),
+    reader.get(repository,'issues/4331'),
+    reader.get(repository,'actions/runs/'+runId),
+    reader.get(repository,'actions/runs/'+runId+'/jobs',{per_page:100,page:1}),
+    reader.snapshotFile(sourceSnapshot,repository,pin.sourcePath),
+    reader.snapshotFile(snapshot,repository,'approvals/controller-updates/'+pin.targetSha+'.json'),
+    reader.snapshotFile(snapshot,repository,'results/'+runId+'-1-seat-2.json')
+   ]);
+   const issue=requestResult?.data,postIssue=postcheckResult?.data;
+   const run=runResult?.data,jobs=jobsResult?.data;
+   if(issue?.number!==pin.issueNumber||postIssue?.number!==4331||
+    run?.id!==runId||run.run_attempt!==1||run.status!=='completed'||
+    run.conclusion!=='success'||run.repository?.id!==1442936296||
+    run.actor?.id!==327938088||
+    !Array.isArray(jobs?.jobs)||!Number.isSafeInteger(jobs.total_count)||
+    jobs.total_count<1||jobs.total_count>100||jobs.jobs.length!==jobs.total_count||
+    source?.revision!==pin.sourceRevision||!Buffer.isBuffer(source.bytes)||
+    source.bytes.length<1||source.bytes.length>3000000||
+    source.blobSha!==pin.sourceBlobSha||blob(source.bytes)!==pin.sourceBlobSha||
+    manifest?.revision!==snapshot[repository]||!Buffer.isBuffer(manifest.bytes)||
+    manifest.bytes.length<1||manifest.bytes.length>32768||
+    manifest.blobSha!==blob(manifest.bytes)||
+    receipt?.revision!==snapshot[repository]||!Buffer.isBuffer(receipt.bytes)||
+    receipt.bytes.length<1||receipt.bytes.length>262144||
+    receipt.blobSha!==publicReceiptBlob||blob(receipt.bytes)!==publicReceiptBlob)
+    return null;
+   // collectAuthenticatedHistorical4330 re-reads the local journals and checks
+   // their hashes before delegating to the original approval and postcheck verifiers.
+   return collectAuthenticatedHistorical4330({
+    io,observation,operatorReceipt,issue,manifestBytes:manifest.bytes,
+    sourceBytes:source.bytes,sourceRevision:pin.sourceRevision,
+    postcheckEvidence:{ledgerSha256:postcheckLedgerSha256,
+     publicReportBytes:receipt.bytes,issue:postIssue,run,jobs:jobs.jobs}
+   });
+  }catch{return null;}
+ };
+}
