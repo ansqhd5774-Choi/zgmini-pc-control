@@ -96,3 +96,84 @@ test('Writer B comment must match the actual identity and pinned result bytes',a
  f.state.comment.body=f.state.comment.body.replace('WRITER_EXECUTION_IDENTITY: ','WRITER_EXECUTION_IDENTITY: forged-');
  assert.equal(await f.read({snapshot,now,maxAgeMs:60000}),null);
 });
+
+import {createWriterExecutionPublicationPolicy,createInstallationPublicationPolicy} from '../tools/shared-ops-installation-result-provider.mjs';
+import {createLedgerBackedInstallationCollector} from '../tools/shared-ops-ledger-backed-installation-collector.mjs';
+import {createWatchdogSharedOpsPublisher} from '../tools/shared-ops-watchdog-publisher.mjs';
+
+test('Writer execution publication policy is distinct from existing installation policy',()=>{
+ const p=createWriterExecutionPublicationPolicy({publicRepositories:[repository]});
+ const install=createInstallationPublicationPolicy({publicRepositories:[repository]});
+ const e={component:'WriterA',lane:'WriterA',scope:'LANE_EXECUTION',repository,
+  executionSha,executionVerified:true,authenticated:true,publicationAllowed:true,evidenceSha256:manifest,observedAt:now};
+ assert.equal(p(e),true);
+ assert.equal(p({...e,component:'WriterB',lane:'WriterB'}),true);
+ assert.equal(install(e),false);
+ for(const altered of [
+  {...e,scope:'LANE_INSTALLATION'}, {...e,lane:'WriterB'}, {...e,executionVerified:false},
+  {...e,repository:'private/repo'}, {...e,authenticated:false}, {...e,publicationAllowed:false},
+  {...e,executionSha:sourceSha.slice(0,39)}, {...e,evidenceSha256:null}
+ ])assert.equal(p(altered),false);
+ const old={component:'WriterA',repository,authenticated:true,installationVerified:true,installedSha:executionSha,
+  evidenceSha256:manifest,observedAt:now,scope:'LANE_INSTALLATION',lane:'WriterA',installationUnit:'WATCHDOG_CAS_BUNDLE'};
+ assert.equal(install(old),true);
+ assert.equal(p(old),false);
+});
+function protectedLaneFixture(){
+ const a=fixture('WriterA'),b=fixture('WriterB');
+ const state={generation:1,expected:1,drift:false,writes:0,
+  body:'<!-- shared-ops-snapshot:start -->\n31. 공통 운영 원장 및 검증 증거 경로 — UNKNOWN\n<!-- shared-ops-snapshot:end -->'};
+ const guarded=read=>async ctx=>{
+  const initial=state.generation;
+  if(initial!==state.expected)throw Error('SHARED_AUTH_GENERATION_DRIFT');
+  const evidence=await read(ctx);
+  if(state.drift)state.generation++;
+  if(state.generation!==initial)throw Error('SHARED_AUTH_GENERATION_DRIFT');
+  return evidence;
+ };
+ const ledger=createLedgerBackedInstallationCollector({officialReader:{read:async()=>null},
+  ledgerAuthority:{readLedger:async()=>null,authenticateLedger:async()=>null,verifyCurrentInstallation:async()=>null},
+  publicRepositories:[repository],now:()=>now,maxAgeMs:60000,
+  writerExecutionProviders:{WriterA:guarded(a.read),WriterB:guarded(b.read)}});
+ const publisher=createWatchdogSharedOpsPublisher({pid:7,nonce:'protected',
+  readOwner:async()=>({pid:7,nonce:'protected'}),authorize:async()=>true,exclusive:async()=>true,
+  createInstallation:async()=>ledger,publicRepositories:[repository],clock:()=>now,maxAgeMs:60000,
+  reader:{repositorySnapshot:async()=>snapshot},
+  run:async args=>{
+   if(args.includes('PATCH')){state.writes++;state.body=args.at(-1).slice(5);}
+   return JSON.stringify({number:8074,repository_url:'https://api.github.com/repos/'+repository,
+    user:{id:327938088},state:'open',body:state.body});
+  }});
+ return {a,b,state,ledger,publisher};
+}
+test('protected Watchdog to official locator to ledger to #8074 publisher retains Writer execution lanes',async()=>{
+ const f=protectedLaneFixture();
+ const receipt=await f.ledger.collect({now,maxAgeMs:60000,snapshot});
+ assert.equal(receipt.observations[6].value.executionSha,executionSha);
+ assert.equal(receipt.observations[7].value.executionSha,executionSha);
+ assert.deepEqual(receipt.installations,[]);
+ assert.equal((await f.publisher.publish()).status,'PUBLISHED');
+ assert.match(f.state.body,/6\\. Writer A 인증 실행 소스 SHA — VALID/);
+ assert.match(f.state.body,/7\\. Writer B 인증 실행 소스 SHA — VALID/);
+ assert.match(f.state.body,/5\\. 최종 운영 Controller SHA — UNKNOWN/);
+ assert.equal(f.state.writes,1);
+});
+test('protected generation drift after original locator read rejects both Writer lanes',async()=>{
+ const f=protectedLaneFixture();f.state.drift=true;
+ const out=await f.ledger.collect({now,maxAgeMs:60000,snapshot});
+ assert.equal(out.observations[6],undefined);
+ assert.equal(out.observations[7],undefined);
+ assert.deepEqual(out.installations,[]);
+ assert.equal((await f.publisher.publish()).status,'PUBLISHED');
+ assert.match(f.state.body,/6\\. Writer A 인증 실행 소스 SHA — UNKNOWN/);
+ assert.match(f.state.body,/7\\. Writer B 인증 실행 소스 SHA — UNKNOWN/);
+});
+test('missing original receipt or forged execution identity cannot become installed pin',async()=>{
+ const f=protectedLaneFixture();
+ f.a.state.origin=false;
+ f.b.state.result.writerExecutionIdentity.evidenceSha256='0'.repeat(64);
+ const out=await f.ledger.collect({now,maxAgeMs:60000,snapshot});
+ assert.equal(out.observations[6],undefined);
+ assert.equal(out.observations[7],undefined);
+ assert.deepEqual(out.installations,[]);
+});
