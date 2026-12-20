@@ -36,3 +36,18 @@ test('native core stale observation is excluded by collector',async()=>{const x=
 
 test('lane installation claims cannot substitute for execution evidence',async()=>{const x=await run({WriterA:{scope:'LANE_INSTALLATION'},WriterB:{executionVerified:false}});assert.equal(x.observations[6],undefined);assert.equal(x.observations[7],undefined);assert.ok(x.observations[9]);});
 test('missing real installation history remains unknown',async()=>{for(const c of ['Controller','Core'])assert.equal((await run({[c]:{previousVerified:false}})).observations[9],undefined);});
+
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+test('Writer A original receipt byte integrity and execution identity',()=>{
+  const bytes=readFileSync(new URL('../results/50101590920-1-seat-4.json',import.meta.url));
+  const blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+  assert.equal(blob,'c741ff9f111a1cdec78cb7740d324f06c74e25c8');
+  const receipt=JSON.parse(bytes.toString('utf8'));
+  assert.equal(receipt.requestId,'pc-realtime-e1-r4-alpaca-preimage-20261218-01');
+  assert.equal(receipt.actualExecutionSha,'2db20a174df2aa6afdd7c23e599be91f00d0c56a');
+  assert.equal(receipt.controlSourceSha,receipt.actualExecutionSha);
+  assert.notEqual(receipt.reused,true);
+  assert.equal(receipt.result.observedAt,'2026-12-17T16:30:11.329Z');
+  console.log('WRITER_A_ORIGINAL_RECEIPT '+JSON.stringify({blobSha:blob,bytes:bytes.length,evidenceSha256:createHash('sha256').update(bytes).digest('hex'),executionSha:receipt.actualExecutionSha,observedAt:receipt.result.observedAt}));
+});
