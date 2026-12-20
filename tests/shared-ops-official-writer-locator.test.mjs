@@ -189,3 +189,17 @@ test('scheduled #8074 official Writer A/B sources publish both fields without in
  assert.equal((await publisher.publish()).status,'UNCHANGED');
  assert.equal(writes.length,1);
 });
+
+
+test('unrelated newer pc-job does not suppress genuine Writer A original',async()=>{
+ const f=fixture('WriterA');
+ f.state.extra.push({...f.state.issue,id:999,number:999,updated_at:now,
+  body:JSON.stringify({schema:'ZGMINI_PC_JOB_V1',requestId:'pc-other-job-20261220-01',operation:'core-status'})});
+ const r=await f.locate(options);
+ assert.equal(r?.issueNumber,f.number);
+});
+test('Writer B missing independent admission label is not accepted',async()=>{
+ const f=fixture('WriterB');
+ f.state.issue.labels=f.state.issue.labels.filter(x=>x.name!=='pc-independent');
+ assert.equal(await f.locate(options),null);
+});
