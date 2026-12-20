@@ -13,9 +13,14 @@ export function createArtifactTransport({token,repository,fetchImpl=fetch}={}){
  const id=n=>{if(!Number.isSafeInteger(n)||n<1)throw Error('ARTIFACT_ID');return n;};
  const json=async path=>JSON.parse((await bounded(await get(path),1048576)).toString('utf8'));
  return {async listCandidates(){
- const data=await json('artifacts?per_page=100&page=1');
- if(!Array.isArray(data.artifacts))return [];
- return data.artifacts.filter(a=>a.expired===false&&/^shared-ops-comparison-[0-9]+-[0-9]+$/.test(a.name)&&Number.isSafeInteger(a.id)).slice(0,16).map(a=>a.id);
+ const ids=new Set();
+ for(let page=1;page<=10;page++){
+ const data=await json('artifacts?per_page=100&page='+page);
+ if(!Array.isArray(data.artifacts)||!Number.isSafeInteger(data.total_count))return [];
+ for(const a of data.artifacts)if(a.expired===false&&/^shared-ops-comparison-[0-9]+-[0-9]+$/.test(a.name)&&Number.isSafeInteger(a.id))ids.add(a.id);
+ if(ids.size>=16||data.artifacts.length<100||page*100>=data.total_count)return [...ids].slice(0,16);
+ }
+ return [...ids].slice(0,16);
  },readMetadata:n=>json('artifacts/'+id(n)),readRun:n=>json('runs/'+id(n)),async download(n){
  const r=await get('artifacts/'+id(n)+'/zip');
  if(r.status!==302)return bounded(r);
