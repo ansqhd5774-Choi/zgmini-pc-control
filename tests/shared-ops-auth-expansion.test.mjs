@@ -46,3 +46,32 @@ test('V1 planner refuses installed V2 even with complete V1 pins',()=>{
  for(const path of sharedOpsAuthFiles)f.before[path]=f.approval.files[path];
  assert.throws(()=>planSharedOpsAuthInstall(f),/PREIMAGE_INVALID/);
 });
+
+import {sharedOpsAuthFilesV3,planSharedOpsAuthHistoricalExpansion,verifySharedOpsAuthHistoricalRecovery} from '../tools/shared-ops-install-approval.mjs';
+function historicalFixture(){
+ const before=Object.fromEntries(sharedOpsAuthFilesV3.map(p=>[p,sharedOpsAuthFilesV2.includes(p)?hash(p):null]));
+ const files=Object.fromEntries(sharedOpsAuthFilesV3.map(p=>[p,p.startsWith('controller/')?before[p]:hash(p+'new')]));
+ const prior={schema:'ZGMINI_SHARED_OPS_AUTH_V2',files:sharedOpsAuthFilesV2.map(path=>({path,sha256:before[path]}))};
+ return {approval:{mode:'REFRESH_19_TO_19_CAS',files,sharedOpsAuthPreimageFiles:{...before}},installed:{sharedOpsAuthManifest:prior,sharedOpsAuthManifestSha256:hash(JSON.stringify(prior))},readDigest:p=>before[p],hash,before};
+}
+test('V3 preserves ordered V2 prefix and creates five protected dependencies',()=>{
+ const f=historicalFixture(),p=planSharedOpsAuthHistoricalExpansion(f);
+ assert.equal(p.manifest.schema,'ZGMINI_SHARED_OPS_AUTH_V3');
+ assert.equal(p.entries.length,36);
+ assert.deepEqual(p.entries.slice(0,31).map(e=>e.path),sharedOpsAuthFilesV2);
+ assert.equal(p.entries.filter(e=>e.action==='CREATE').length,5);
+ assert.equal(f.installed.sharedOpsAuthManifest.files.length,31);
+});
+test('V3 denies missing pins, drift and unapproved existing new files',()=>{
+ for(const change of [f=>delete f.approval.sharedOpsAuthPreimageFiles[sharedOpsAuthFilesV3.at(-1)],f=>f.before[sharedOpsAuthFilesV2[0]]=hash('drift'),f=>{const p=sharedOpsAuthFilesV3.at(-1);f.before[p]=f.approval.sharedOpsAuthPreimageFiles[p]=hash('unexpected');}]){
+  const f=historicalFixture();change(f);assert.throws(()=>planSharedOpsAuthHistoricalExpansion(f),/EXPANSION_INVALID/);
+ }
+});
+test('V3 recovery requires exact preimage, postimage and backup',()=>{
+ const f=historicalFixture(),plan=planSharedOpsAuthHistoricalExpansion(f);
+ const args={plan,readDigest:f.readDigest,readBackupDigest:f.readDigest,phase:'PREIMAGE'};
+ assert.equal(verifySharedOpsAuthHistoricalRecovery(args),true);
+ assert.equal(verifySharedOpsAuthHistoricalRecovery({...args,readBackupDigest:()=>null}),false);
+ assert.equal(verifySharedOpsAuthHistoricalRecovery({...args,phase:'POSTIMAGE',readDigest:p=>f.approval.files[p]}),true);
+ assert.equal(verifySharedOpsAuthHistoricalRecovery({...args,phase:'POSTIMAGE'}),false);
+});
