@@ -338,6 +338,7 @@ async function main(){
    schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
    requestId:request.requestId,issueNumber:event.issue.number,status:checked.status,
    runnerName:checked.expectedRunnerName,observationOnly:true,
+   runId:process.env.GITHUB_RUN_ID,sourceSha:process.env.GITHUB_SHA,
    activeMarkers:checked.activeMarkers,controllerInstallLease:checked.controllerInstallLease,
    files:checked.files,checks:checked.checks,controllerRecovery:checked.controllerRecovery,
    ...(request.targetRequestId?{targetInstallEvidence:checked.targetInstallEvidence}:{}),
