@@ -1009,6 +1009,20 @@ export function canonicalAdmissionSpecBytes(localBytes,mainBytes){
   'INSTALL_ADMISSION_CHECKOUT_SPEC_DRIFT');
  return mainBytes;
 }
+export function verifyPriorAdmissionAuth({approval,installed,snapshot,backup,control}){
+ try{
+  const priorFile=path.join(backup,'INSTALL.json');direct(priorFile);
+  const bytes=fs.readFileSync(priorFile);
+  if(hash(bytes)!==approval.preimageManifestSha256)return false;
+  const digestAt=(root,rel)=>{
+   const file=path.join(root,rel);
+   try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+   direct(file);return hash(fs.readFileSync(file));
+  };
+  return verifyLateSharedAuthEvidence({approval,installed,prior:JSON.parse(bytes),snapshot,
+   readDigest:rel=>digestAt(control,rel),readBackupDigest:rel=>digestAt(path.join(backup,'shared-auth'),rel),hash});
+ }catch{return false;}
+}
 async function archiveCompletedPriorAdmission(id){
  const file=path.join(repo,'approvals/independent-cas-activations',id+'.json');direct(file);
  const bytes=canonicalAdmissionSpecBytes(fs.readFileSync(file),
@@ -1054,7 +1068,8 @@ async function archiveCompletedPriorAdmission(id){
    originalSnapshotVerified:JSON.stringify(snapshot.approval)===JSON.stringify(prior),
    bundleVerified:bundle.manifestSha256===a.preimageBundleManifestSha256&&independentCasFiles.every(rel=>
     bundle.files[rel]===a.preimageBundleFiles[rel]&&bundle.files[rel]===prior.files[rel]),
-   guardianVerified:true,protectedStateVerified:hash(JSON.stringify(state.protectedState))===p.currentProtectionSha256,
+   guardianVerified:true,protectedStateVerified:hash(JSON.stringify(state.protectedState))===p.currentProtectionSha256&&
+    verifyPriorAdmissionAuth({approval:prior,installed:state.m,snapshot,backup:base,control}),
    leaseAbsent});
  };
  need(verify()&&fs.readFileSync(ownerFile).equals(raw)&&verify(),'INSTALL_ADMISSION_RELEASE_UNVERIFIED');

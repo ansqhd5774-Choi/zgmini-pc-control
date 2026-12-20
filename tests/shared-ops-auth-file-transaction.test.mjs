@@ -202,3 +202,20 @@ for(const fault of [4,15,30])test('first V2 rename fault '+fault+' restores exac
  assert.equal(f.written.length,fault-1);f.rollback();assert.equal(f.verifyAuth('PREIMAGE'),true);
  for(const e of f.authPlan.entries)assert.equal(fs.existsSync(path.join(f.control,e.path)),e.action==='KEEP');
 });
+
+import {verifyPriorAdmissionAuth} from '../tools/independent-cas-install.mjs';
+for(const firstV2 of [false,true])test('prior admission auth verifies real postimage and rejects drift V2='+firstV2,t=>{
+ const f=fixture(t,firstV2);f.apply();
+ const priorFile=path.join(f.backup,'INSTALL.json');fs.writeFileSync(priorFile,'{}');
+ const approval={...f.approval,preimageManifestSha256:hash('{}')};
+ const installed={sharedOpsAuthManifest:f.authPlan.manifest,sharedOpsAuthManifestSha256:f.authPlan.manifestSha256};
+ const snapshot={sharedOpsAuthPlan:f.authPlan,sharedOpsAuthPreimage:null};
+ const verify=(overrides={})=>verifyPriorAdmissionAuth({approval,installed,snapshot,backup:f.backup,control:f.control,...overrides});
+ assert.equal(verify(),true);
+ assert.equal(verify({snapshot:{...snapshot,sharedOpsAuthPlan:null}}),false);
+ assert.equal(verify({installed:{...installed,sharedOpsAuthManifestSha256:'0'.repeat(64)}}),false);
+ const keep=f.authPlan.entries.find(e=>e.action==='KEEP'),file=path.join(f.backup,'shared-auth',keep.path),old=fs.readFileSync(file);
+ fs.writeFileSync(file,'tampered');assert.equal(verify(),false);fs.writeFileSync(file,old);assert.equal(verify(),true);
+ const live=path.join(f.control,keep.path),liveOld=fs.readFileSync(live);fs.writeFileSync(live,'tampered');assert.equal(verify(),false);fs.writeFileSync(live,liveOld);
+ fs.writeFileSync(priorFile,'{ }');assert.equal(verify(),false);
+});
