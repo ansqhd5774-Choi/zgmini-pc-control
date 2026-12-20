@@ -148,7 +148,7 @@ test('orphan diagnostics pin exact bytes without writes or publication authority
  const reader=createObservedControllerInstallationReader({inventoryReader:async()=>({authenticated:true,publicationAllowed:true,evidenceSha256:h,record:{controllerLedgerObservation:observation}}),reader:{get:async()=>{throw Error('unexpected');},snapshotFile:async()=>{throw Error('unexpected');}}});
  assert.equal(await reader({}),null);
  let reads=0;
- const changed=collectControllerLedgerEvidence({...input,io:{...input.io,readFileSync:file=>{if(++reads===2)return Buffer.from(bytes.toString().replace(/./,' '));return fs.readFileSync(file);}}});
+ const changed=collectControllerLedgerEvidence({...input,io:{...input.io,readFileSync:file=>{if(++reads===2)return Buffer.from(bytes.toString().replace(/"([a-f0-9])/,'"z'));return fs.readFileSync(file);}}});
  assert.equal(changed.diagnosticCode,'LEDGER_CHANGED');assert.equal(changed.orphanDiagnostics,undefined);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
