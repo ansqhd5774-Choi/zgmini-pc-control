@@ -21,3 +21,34 @@ export function projectControllerInstallationInventory(e,{now,maxAgeMs}={}){
  rows.sort((a,b)=>a.key.localeCompare(b.key));
  return {scope:'installation',coverage:'CONTROLLER_ONLY',authenticated:true,complete:true,publicationAllowed:true,observedAt:e.observedAt,evidenceSha256:createHash('sha256').update(JSON.stringify([e.evidenceSha256,rows])).digest('hex'),rows};
 }
+
+// Enumerate bounded local ledger evidence without mutating the receiver.
+// Completeness of local files is NOT completeness of approved GitHub requests.
+export function collectControllerLedgerEvidence({io,root,join,readStatus}={}){
+ const fail=()=>({schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',complete:false,entries:[]});
+ try{
+  const dirs=['requests','ledger'].map(n=>join(root,n));
+  const list=dir=>{const st=io.lstatSync(dir);if(!st.isDirectory()||st.isSymbolicLink())throw Error('UNSAFE_DIRECTORY');
+   const names=io.readdirSync(dir).sort();if(names.length>4096)throw Error('LEDGER_LIMIT');return names;};
+  const before=dirs.map(list),entries=[];
+  const read=(dir,name)=>{const p=join(dir,name),s=io.lstatSync(p);if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>262144)throw Error('UNSAFE_LEDGER');
+   const bytes=io.readFileSync(p);if(bytes.length!==s.size)throw Error('LEDGER_CHANGED');return {bytes,value:JSON.parse(bytes.toString('utf8'))};};
+  const seen=new Set(),pins=[];
+  for(const name of before[0]){
+   if(!/^[a-f0-9]{64}\\.json$/.test(name))continue;
+   const a=read(dirs[0],name),v=a.value;
+   if(!/^pc-update-[a-f0-9-]{36}$/.test(v.requestId??''))continue;
+   if(name!==createHash('sha256').update(v.requestId).digest('hex')+'.json'||seen.has(v.requestId))return fail();
+   seen.add(v.requestId);pins.push([dirs[0],name,a.bytes]);
+   const filename=v.requestId+'.json';
+   const b=before[1].includes(filename)?read(dirs[1],filename):null;
+   if(b)pins.push([dirs[1],filename,b.bytes]);
+   const status=readStatus(v.requestId);
+   if(status?.status!=='STATUS'||status.ledgerReadbackCode||status.lockReadbackCode||JSON.stringify(status.ledger)!==JSON.stringify(b?.value??null))return fail();
+   entries.push({requestId:v.requestId,issueNumber:v.issueNumber,targetSha:v.targetControllerSha,receiverStatus:v.status,executionStatus:b?.value?.status??null,receiverSha256:createHash('sha256').update(a.bytes).digest('hex'),executionSha256:b?createHash('sha256').update(b.bytes).digest('hex'):null});
+  }
+  if(before[1].some(n=>/^pc-update-[a-f0-9-]{36}\\.json$/.test(n)&&!seen.has(n.slice(0,-5))))return fail();
+  if(JSON.stringify(before)!==JSON.stringify(dirs.map(list))||pins.some(([d,n,b])=>!read(d,n).bytes.equals(b)))return fail();
+  return {schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',complete:true,scope:'LOCAL_LEDGER_ONLY',entries};
+ }catch{return fail();}
+}
