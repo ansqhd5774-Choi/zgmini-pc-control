@@ -30,7 +30,7 @@ function diagnosticControllerProvider(reader){
   finally{console.log(JSON.stringify({provider:'controller-install',authenticated:result?.authenticated===true,observedAt:result?.observedAt??null,evidenceSha256:result?.evidenceSha256??null}));}
  };
 }
-const collector=createRepositorySnapshotCollector({token,repositories:[{name:repo,private:false,id:1442936296,publishComparison:true},{name:'ansqhd5774-Choi/zgmini',private:false,id:1398455648,publishComparison:true}],controllerInventoryLocator:true,officialResultLocator:true,coreInventoryLocator:true,createOperatingCollector:({inventoryReader})=>createProtectionLockEvidenceCollector({readLocks:createIndividualEvidenceReader('locks',inventoryReader?{'controller-install':diagnosticControllerProvider(inventoryReader)}:{})})});
+const collector=createRepositorySnapshotCollector({token,repositories:[{name:repo,private:false,id:1442936296,publishComparison:true},{name:'ansqhd5774-Choi/zgmini',private:false,id:1398455648,publishComparison:true}],controllerInventoryLocator:true,officialResultLocator:true,coreInventoryLocator:true,writerAExecutionLocator:true,writerBExecutionLocator:true,createOperatingCollector:({inventoryReader})=>createProtectionLockEvidenceCollector({readLocks:createIndividualEvidenceReader('locks',inventoryReader?{'controller-install':diagnosticControllerProvider(inventoryReader)}:{})})});
 // Cross-run exclusion is provided by the fixed workflow concurrency group.
 const publisher=createCollectedSharedOpsPublisher({transport,collector,maxAgeMs:300000,serialize:async(key,fn)=>{if(key!=='shared-ops-8074')throw Error('SERIALIZE_KEY');return fn();}});
 console.log(JSON.stringify(await publisher.publish()));
