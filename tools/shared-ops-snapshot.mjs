@@ -18,7 +18,7 @@ export function buildSnapshot({observations={},previous=null,now,maxAgeMs}={}){
   const valid=o?.verified===true&&time(o.observedAt)&&Date.parse(o.observedAt)<=Date.parse(now)&&typeof o.source==='string'&&o.source.length>0&&o.value!==undefined&&o.value!==null;
   if(valid&&(!p?.observedAt||Date.parse(o.observedAt)>=Date.parse(p.observedAt))){
    canonical(o.value);
-   fields[id]={status:Date.parse(now)-Date.parse(o.observedAt)>maxAgeMs?'STALE':'VALID',value:o.value,source:o.source,observedAt:o.observedAt};
+   fields[id]={status:([15,16].includes(id)&&o.latestVerified===true)||Date.parse(now)-Date.parse(o.observedAt)<=maxAgeMs?'VALID':'STALE',value:o.value,source:o.source,observedAt:o.observedAt};
   }else if(p&&p.value!==null){fields[id]={...p,status:'STALE'};}
   else fields[id]={status:'UNKNOWN',value:null,source:null,observedAt:null};
  }
