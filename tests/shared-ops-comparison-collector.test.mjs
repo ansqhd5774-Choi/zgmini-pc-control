@@ -91,16 +91,18 @@ test('failed comparison counts attempts and same cycle deduplication',async()=>{
  assert.deepEqual(collector.metrics(),{compareRequests:1,treeRequests:0,retainedHits:0,cycleHits:1,artifactHits:0});
 });
 
-test('cross-instance evidence reuse skips comparison requests but not current authentication',async()=>{
- let saved=null,loads=0;
- const evidenceStore={async load(){loads++;return saved;},async save(_,result){saved=structuredClone(result);}};
- const first=fixture({evidenceStore});await first.collector.collect({installations:[installation]});
- const second=fixture({evidenceStore});const x=await second.collector.collect({installations:[installation]});
- assert.deepEqual(x.results.Controller,saved);
- assert.equal(first.calls.filter(c=>c.url.includes('/compare/')).length,1);
- assert.equal(second.calls.filter(c=>c.url.includes('/compare/')).length,0);
- assert.equal(second.collector.metrics().artifactHits,1);
- assert.equal(second.calls.length,2);
- await second.collector.collect({installations:[{...installation,authenticated:false}]});
- assert.equal(loads,2);
+test('simple comparison bypasses artifact initialization entirely',async()=>{
+ let loads=0,saves=0;
+ const evidenceStore={async load(){loads++;},async save(){saves++;}};
+ const x=fixture({evidenceStore});await x.collector.collect({installations:[installation]});
+ assert.equal(x.calls.length,3);assert.equal(x.collector.metrics().artifactHits,0);assert.equal(loads+saves,0);
+});
+test('large comparison saves total requests with bounded artifact overhead',async()=>{
+ const calls=[];const total=901;
+ const result={identity:'DIFFERENT',lineage:'MAIN_AHEAD',pendingCommits:total,changedFiles:['x']};
+ const fetchImpl=async(url)=>{calls.push(url);return new Response(JSON.stringify({base_commit:{sha:a},merge_base_commit:{sha:a},status:'ahead',ahead_by:total,behind_by:0,total_commits:total,commits:[],files:[]}));};
+ const evidenceStore={async load(){for(let i=0;i<6;i++)calls.push('artifact-request');return result;},async save(){}};
+ const collector=create({token:'fixture',repositories:[{name:repo,private:false,publishComparison:true}],fetchImpl,evidenceStore});
+ const x=await collector.collect({installations:[installation],snapshot:{[repo]:b}});
+ assert.deepEqual(x.results.Controller,result);assert.equal(calls.length,7);assert.ok(calls.length<Math.ceil(total/100));assert.equal(collector.metrics().artifactHits,1);
 });
