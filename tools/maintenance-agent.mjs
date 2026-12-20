@@ -292,6 +292,14 @@ const S6_RECOVERY_FAILED_PHASES=new Set([
  "WATCHDOG_RELEASE_OUTCOME_UNVERIFIED","BACKLOG_RECONCILE_ATTEMPT",
  "BACKLOG_RECONCILED"
 ]);
+// Diagnostic only: no raw output, no change to UNKNOWN or replay policy.
+export function parseWatchdogBlockedDiagnostic(error,child){
+ if(error?.code!==1||error.killed===true||error.signal!=null||child?.state!=='EXITED'||child.exitCode!==1||child.signal!=null||
+    typeof error.stdout!=='string'||Buffer.byteLength(error.stdout)>1024)return null;
+ // Exact canonical two-key envelope; reject duplicate keys and arbitrary text.
+ const match=/^\{"status":"BLOCKED","code":"(INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED|INSTALL_ENVIRONMENT_ERROR)"\}\r?\n?$/.exec(error.stdout);
+ return match?.[1]??null;
+}
 export function parseS6NonzeroRecoveryReport(error,requestId){
  if(error?.code!==2||error?.killed===true||error?.signal!=null||
    typeof error?.stdout!=="string"||
@@ -2078,7 +2086,12 @@ export function createMaintenanceAgent({
           });
         }catch(error){
           entry=loadLedger(raw.requestId)??entry;
-          const child=entry.childProcess??null;
+          let child=entry.childProcess??null;
+          const diagnostic=parseWatchdogBlockedDiagnostic(error,child);
+          if(diagnostic){
+            entry=persistWatchdogChildLifecycle(identity,{...child,errorCode:diagnostic});
+            child=entry.childProcess;
+          }
           if(child?.state==='SPAWN_FAILED'){
             persistResult(entry,toResult({status:'BLOCKED',code:'WATCHDOG_REFRESH_CHILD_SPAWN_FAILED',childProcess:child}));
             return;
