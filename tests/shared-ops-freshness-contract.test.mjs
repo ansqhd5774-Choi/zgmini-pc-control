@@ -23,7 +23,8 @@ for(const [name,mutate,expected] of [
  test(name,()=>{const o=fixture();mutate(o);assert.equal(buildSnapshot({observations:{26:o},now,maxAgeMs:ttl}).fields[26].status,expected);});
 }
 test('live state never reuses old observation',()=>{assert.equal(buildSnapshot({observations:{20:fixture()},now,maxAgeMs:ttl}).fields[20].status,'STALE');});
-test('historical latest result remains compatible',()=>{assert.equal(buildSnapshot({observations:{15:{...fixture(),latestVerified:true}},now,maxAgeMs:ttl}).fields[15].status,'VALID');});
+test('historical latest result remains compatible',()=>{const o=fixture();delete o.pinAttestation;assert.equal(buildSnapshot({observations:{15:{...o,latestVerified:true}},now,maxAgeMs:ttl}).fields[15].status,'VALID');});
+test('foreign field pin proof cannot override latest historical result',()=>{assert.equal(buildSnapshot({observations:{15:{...fixture(),latestVerified:true}},now,maxAgeMs:ttl}).fields[15].status,'STALE');});
 test('change state is independent of proof validity',()=>{const o=fixture();o.pinAttestation.currentPins.revision='b'.repeat(40);assert.deepEqual(assessPinnedEvidence(26,o,now,ttl),{verificationStatus:'VERIFIED',changeStatus:'CHANGED',observationStatus:'FRESH',reusable:false});});
 
 test('invalid supplied pin cannot fall back to fresh observation',()=>{
