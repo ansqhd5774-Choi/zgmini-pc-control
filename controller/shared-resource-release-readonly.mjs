@@ -133,5 +133,9 @@ export async function inspectSharedResourceReleaseReadonly({dataRoot,queryTask,
   await wait(1500);
   const second=await sample({dataRoot,queryTask,platform});
   return classifySharedResourceSamples(first,second);
- }catch{return unknown('SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE');}
+  }catch(error){
+  const diagnosticCodes=new Set(['WINDOWS_TASK_REQUIRED','DATA_ROOT_UNVERIFIED','WRITER_ROOT_UNVERIFIED','CONFIG_UNVERIFIED','CONFIG_READ_DRIFT','CONFIG_SOURCE_UNVERIFIED','TASK_XML_UNVERIFIED','TASK_PROBE_UNAVAILABLE','TASK_PROBE_FAILED','NATIVE_SOURCE_UNVERIFIED']);
+  return {...unknown('SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE'),
+   diagnosticCode:diagnosticCodes.has(error?.message)?error.message:'UNCLASSIFIED_PROBE_FAILURE'};
+ }
 }
