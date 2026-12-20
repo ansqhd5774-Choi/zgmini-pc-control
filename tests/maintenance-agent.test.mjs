@@ -3209,7 +3209,7 @@ test('bounded refresh diagnostics accept known readiness failures only',()=>{
 
 import {independentWriterExecutionFiles,verifyIndependentWriterCheckout} from '../tools/maintenance-agent.mjs';
 for(const mode of ['normal','origin-before','origin-after'])test('Writer B receiver identity '+mode,async t=>{
- const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-writer-identity-'));
+ const root=fs.mkdtempSync(path.join(fs.realpathSync.native(process.cwd()),'zgmini-writer-identity-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const checkout=path.join(root,'checkout');fs.mkdirSync(checkout);
  const git=(...args)=>execFileSync('git',args,{cwd:checkout,env:{...process.env,GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:process.platform==='win32'?'NUL':'/dev/null'}});
@@ -3246,6 +3246,11 @@ for(const mode of ['normal','origin-before','origin-after'])test('Writer B recei
  };
  const entry=path.join(checkout,'writer-b','independent-receiver-entry.mjs');
  // Surface the actual checkout rejection instead of the receiver's intentionally silent identity omission.
+ for(let p=checkout;;p=path.dirname(p)){
+  const st=fs.lstatSync(p),real=fs.realpathSync.native(p);
+  assert.ok(st.isDirectory()&&!st.isSymbolicLink()&&path.resolve(real).toLowerCase()===path.resolve(p).toLowerCase(),JSON.stringify({p,real,directory:st.isDirectory(),symbolicLink:st.isSymbolicLink()}));
+  if(path.dirname(p)===p)break;
+ }
  verifyIndependentWriterCheckout(checkout,installed);
  const observedAt='2026-12-20T12:00:00.000Z';
  const agent=createMaintenanceAgent({stateDir:root,leaseRoot,execFileImpl,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>origin,now:()=>observedAt,
