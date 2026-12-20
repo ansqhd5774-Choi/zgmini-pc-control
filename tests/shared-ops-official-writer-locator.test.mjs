@@ -38,7 +38,7 @@ function fixture(component='WriterB'){
     'WRITER_EFFECT_SHA256: '+effect,'WRITER_MANIFEST_SHA256: '+manifest,
     'WRITER_SOURCE_SHA: '+source,'WRITER_EXECUTION_IDENTITY: '+JSON.stringify(identity),
     'RESULT_JSON: '+path].join('\n');
- const comment={id:10,user:{id:a?41898282:327938088,login:a?'github-actions[bot]':'ansqhd5774-Choi'},
+ const comment={id:a?10:20,user:{id:a?41898282:327938088,login:a?'github-actions[bot]':'ansqhd5774-Choi'},
   created_at:receiptCreated,updated_at:receiptCreated,
   issue_url:'https://api.github.com/repos/'+repo+'/issues/'+number,body};
  const state={issue,comment,result,extra:[],commentsExtra:[],badBlob:false,badRevision:false,
@@ -54,7 +54,7 @@ function fixture(component='WriterB'){
    }
    if(p==='issues/'+number+'/comments')return {data:[state.comment,...state.commentsExtra],link:null};
    if(p==='issues/'+number)return {data:state.issue};
-   if(p==='issues/comments/10')return {data:state.comment};
+   if(p==='issues/comments/'+state.comment.id)return {data:state.comment};
    return {data:[],link:null};
   },
   async snapshotFile(snapshot,r,p){
@@ -66,7 +66,7 @@ function fixture(component='WriterB'){
  };
  const locate=createOfficialWriterExecutionLocator({reader,component});
  const read=createOfficialWriterExecutionReader({reader,locate,component});
- return {state,locate,read,requestId,path,number};
+ return {state,reader,locate,read,requestId,path,number};
 }
 const options={repository:repo,snapshot:{[repo]:pin},now,maxAgeMs:60000};
 for(const component of ['WriterA','WriterB']){
@@ -136,4 +136,56 @@ test('Writer A replayed CI result never authenticates execution',async()=>{
 test('fixed Writer Locator accepts only the supported component and trusted reader',()=>{
  assert.throws(()=>createOfficialWriterExecutionLocator({reader:{get(){},snapshotFile(){}},component:'Core'}),/WRITER_LOCATOR_POLICY/);
  assert.throws(()=>createOfficialWriterExecutionLocator({component:'WriterA'}),/WRITER_LOCATOR_POLICY/);
+});
+
+
+import {createRepositorySnapshotCollector} from '../tools/shared-ops-integrated-collector.mjs';
+import {createCollectedSharedOpsPublisher} from '../tools/shared-ops-publisher.mjs';
+test('scheduled #8074 official Writer A/B sources publish both fields without installation privileges',async()=>{
+ const a=fixture('WriterA'),b=fixture('WriterB');
+ let body='<!-- shared-ops-snapshot:start -->\n31. 공통 운영 원장 및 검증 증거 경로 — UNKNOWN\n<!-- shared-ops-snapshot:end -->';
+ const rows=[a,b],reads=[],writes=[];
+ const fetchImpl=async(url,options)=>{
+  assert.equal(options.method,'GET');
+  const u=new URL(url),p=u.pathname;
+  reads.push(p);
+  let data=null;
+  if(p==='/repos/'+repo)data={id:1442936296,full_name:repo,private:false};
+  if(p==='/repos/'+repo+'/git/ref/heads/main')data={ref:'refs/heads/main',object:{type:'commit',sha:pin}};
+  if(p==='/repos/'+repo+'/issues'){
+   const label=u.searchParams.get('labels');
+   if(label==='pc-job')data=[a.state.issue];
+   else if(label==='pc-writer-b-install')data=[b.state.issue];
+   else data=[];
+  }
+  for(const row of rows){
+   if(p==='/repos/'+repo+'/issues/'+row.number+'/comments')data=[row.state.comment];
+   if(p==='/repos/'+repo+'/issues/'+row.number)data=row.state.issue;
+   if(p==='/repos/'+repo+'/issues/comments/'+row.state.comment.id)data=row.state.comment;
+   if(p==='/repos/'+repo+'/contents/'+row.path){
+    assert.equal(u.searchParams.get('ref'),pin);
+    const bytes=Buffer.from(JSON.stringify(row.state.result));
+    data={type:'file',path:row.path,encoding:'base64',content:bytes.toString('base64'),
+      size:bytes.length,sha:blob(bytes)};
+   }
+  }
+  return {ok:data!==null,status:data===null?404:200,json:async()=>data,headers:{get:()=>null}};
+ };
+ const collector=createRepositorySnapshotCollector({token:'test-token',repositories:[
+  {name:repo,private:false,id:1442936296,publishComparison:true}
+ ],fetchImpl,writerAExecutionLocator:true,writerBExecutionLocator:true});
+ const publisher=createCollectedSharedOpsPublisher({collector,maxAgeMs:60000,clock:()=>now,
+  serialize:async(_key,fn)=>fn(),
+  transport:{read:async()=>({repository:repo,issue:8074,state:'open',body}),
+   updateBody:async x=>{writes.push(x);body=x.body;}}
+ });
+ assert.equal((await publisher.publish()).status,'PUBLISHED');
+ assert.match(body,/6\. Writer A 인증 실행 소스 SHA — VALID/);
+ assert.match(body,/7\. Writer B 인증 실행 소스 SHA — VALID/);
+ assert.match(body,/5\. 최종 운영 Controller SHA — UNKNOWN/);
+ assert.match(body,/8\. 최종 운영 Core SHA — UNKNOWN/);
+ assert.equal(writes.length,1);
+ assert.ok(reads.includes('/repos/'+repo+'/issues'));
+ assert.equal((await publisher.publish()).status,'UNCHANGED');
+ assert.equal(writes.length,1);
 });
