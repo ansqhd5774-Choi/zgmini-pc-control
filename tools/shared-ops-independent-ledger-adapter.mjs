@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {verifyMaintenanceOriginalPostcheck,summarizeMaintenancePublicPostcheckLedger} from './maintenance-contract.mjs';
 import {verifyIndependentLedger} from './shared-ops-independent-ledger-auth.mjs';
 
 const digest=b=>createHash('sha256').update(b).digest('hex');
@@ -86,5 +87,27 @@ export function observeHistorical4330({io=fs}={}){
    issueNumber:pin.issueNumber,targetSha:pin.targetSha,operatorSha256:digest(operatorBytes),
    executionSha256:digest(executionBytes),observationOnly:true,installationAuthorized:false,
    publicationAllowed:false};
+ }catch{return null;}
+}
+
+ // Trusted reader inputs only; no raw ledger is returned or published.
+export function authenticateHistorical4331({ledgerBytes,ledgerSha256,publicReportBytes,issue,run,jobs}={}){
+ try{
+  const p=HISTORICAL_4330_PIN;
+  if(!Buffer.isBuffer(ledgerBytes)||ledgerBytes.length<1||ledgerBytes.length>262144||
+   !hash(ledgerSha256)||digest(ledgerBytes)!==ledgerSha256||
+   !Buffer.isBuffer(publicReportBytes)||publicReportBytes.length>262144||
+   blob(publicReportBytes)!=='127b2187500cbdeb5b286ac9c5e0ddbb776f80'||
+   issue?.number!==4331||run?.id!==46092550651||run.conclusion!=='success')return null;
+  const ledger=JSON.parse(ledgerBytes),publicReport=JSON.parse(publicReportBytes);
+  const input={ledger,issue,run,jobs,requestId:p.requestId,issueNumber:4331,
+   operation:'core-status',sourceBranch:'main',sourceSha:'0d7b5bbc82d50b3d9097318d0b016981ac29b006',controllerSha:p.targetSha};
+  const proof=verifyMaintenanceOriginalPostcheck(input);
+  if(proof.status!=='LOCAL_RESULT_MATCHED'||proof.postSourceVerified!==true||proof.seat!==2||proof.attempt!==1)return null;
+  const receipt=summarizeMaintenancePublicPostcheckLedger({...input,issueBody:issue.body,
+   publicReport,runId:proof.runId,attempt:proof.attempt,seat:proof.seat});
+  if(receipt.code!=='POSTCHECK_PUBLIC_LEDGER_AND_SAFE_RECEIPT_VERIFIED'||receipt.postSourceVerified!==true||receipt.actualExecutionSha!==p.targetSha)return null;
+  return Object.freeze({authenticated:true,status:'PASS',operation:'core-status',
+   requestId:p.requestId+'-postcheck',actualExecutionSha:p.targetSha,issueNumber:4331});
  }catch{return null;}
 }

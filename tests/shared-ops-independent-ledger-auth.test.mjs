@@ -123,3 +123,11 @@ test('collector does not attach historical evidence for alternate root',()=>{
  const r=collectControllerLedgerEvidence({...f,root:'E:/other'});
  assert.equal(r.historicalIndependentObservation,undefined);assert.equal(r.complete,false);
 });
+
+import {authenticateHistorical4331} from '../tools/shared-ops-independent-ledger-adapter.mjs';
+test('4331 provider rejects missing or altered original ledger and unpinned receipt',()=>{
+ const ledgerBytes=bytes({report:{actualExecutionSha:HISTORICAL_4330_PIN.targetSha}});
+ for(const input of [{},{ledgerBytes},{ledgerBytes,ledgerSha256:'0'.repeat(64)},
+  {ledgerBytes,ledgerSha256:digest(ledgerBytes),publicReportBytes:bytes({status:'PASS'})}])
+  assert.equal(authenticateHistorical4331(input),null);
+});
