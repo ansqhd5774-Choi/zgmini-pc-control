@@ -934,3 +934,23 @@ test('target admission observation distinguishes absent malformed matching and f
  assert.equal(summarizeAdmissionObservation('PRESENT',file({...owner,requestId:'22345678-1234-4234-8234-123456789abc'}),id,()=>true).targetMatches,false);
  assert.match(refreshWorkflowSource,/runs-on:.*targetRequestId.*zgmini-seat-04/);
 });
+
+import {verifyApprovedSourceFiles,runtimeReady} from '../tools/independent-cas-install.mjs';
+import {createHash as stabilityHash} from 'node:crypto';
+test('refresh source verification batches tree lookup and rejects source or worktree drift',()=>{
+ const bytes=Buffer.from('source'),blob='a'.repeat(40),sha='b'.repeat(40),rel='tools/example.mjs';
+ const approval={sourceSha:sha,files:{[rel]:stabilityHash('sha256').update(bytes).digest('hex')}};
+ const calls=[];
+ const run=args=>{calls.push(args);if(args[0]==='ls-tree')return Buffer.from('100644 blob '+blob+'\t'+rel+'\0');if(args[0]==='show')return bytes;if(args[0]==='hash-object')return Buffer.from(blob+'\n');throw Error('unexpected');};
+ verifyApprovedSourceFiles(approval,run);
+ assert.equal(calls.length,3);
+ assert.throws(()=>verifyApprovedSourceFiles(approval,args=>args[0]==='show'?Buffer.from('changed'):run(args)),/INSTALL_SOURCE_HASH_MISMATCH/);
+ assert.throws(()=>verifyApprovedSourceFiles(approval,args=>args[0]==='hash-object'?Buffer.from('c'.repeat(40)):run(args)),/INSTALL_SOURCE_HASH_MISMATCH/);
+ assert.throws(()=>verifyApprovedSourceFiles(approval,args=>args[0]==='ls-tree'?Buffer.alloc(0):run(args)),/INSTALL_SOURCE_HASH_MISMATCH/);
+});
+test('runtime readiness preserves freshness, process identity and both standby requirements',()=>{
+ const now=Date.parse('2026-12-20T00:00:00Z'),owner={pid:123},status={pid:123,state:'HEALTHY',standbyReadyCount:2,at:new Date(now-1000).toISOString()};
+ assert.equal(runtimeReady(owner,status,()=>true,now),true);
+ for(const patch of [{pid:124},{state:'DEGRADED'},{standbyReadyCount:1},{at:new Date(now-60000).toISOString()},{at:new Date(now+1).toISOString()}])assert.equal(runtimeReady(owner,{...status,...patch},()=>true,now),false);
+ assert.equal(runtimeReady(owner,status,()=>false,now),false);
+});

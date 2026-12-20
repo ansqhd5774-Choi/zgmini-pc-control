@@ -250,7 +250,7 @@ function inspectWindowsChildProcess(pid){
   const executable=path.join(systemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
   try{
     const output=execFileSync(executable,['-NoLogo','-NoProfile','-NonInteractive','-Command',script],{
-      cwd:systemRoot,windowsHide:true,shell:false,timeout:5000,maxBuffer:4096,encoding:'utf8',
+      cwd:systemRoot,windowsHide:true,shell:false,timeout:30000,maxBuffer:4096,encoding:'utf8',
       env:safeUpdaterEnv()
     }).trim();
     const started=Date.parse(output);
@@ -297,7 +297,7 @@ export function parseWatchdogBlockedDiagnostic(error,child){
  if(error?.code!==1||error.killed===true||error.signal!=null||child?.state!=='EXITED'||child.exitCode!==1||child.signal!=null||
     typeof error.stdout!=='string'||Buffer.byteLength(error.stdout)>1024)return null;
  // Exact canonical two-key envelope; reject duplicate keys and arbitrary text.
- const match=/^\{"status":"BLOCKED","code":"(INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED|INSTALL_ENVIRONMENT_ERROR)"\}\r?\n?$/.exec(error.stdout);
+ const match=/^\{"status":"BLOCKED","code":"(INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED|INSTALL_ENVIRONMENT_ERROR|INSTALL_RUNTIME_UNVERIFIED|INSTALL_GUARDIAN_UNVERIFIED|INSTALL_SOURCE_HASH_MISMATCH|INSTALL_ACL_PIN_MISMATCH|INSTALL_ACL_UNAVAILABLE|INSTALL_PROTECTION_DRIFT|INSTALL_PREIMAGE_DRIFT|INSTALL_CAS_MISMATCH|INSTALL_EXTERNAL_RUNTIME_PREIMAGE_MISMATCH|INSTALL_SHARED_AUTH_PREIMAGE_INVALID|INSTALL_SHARED_AUTH_READ_DRIFT|INSTALL_SCOPE_MISMATCH|INSTALL_PATH_ALIAS|INSTALL_PARENT_ALIAS|INSTALL_REMOTE_MANIFEST_HASH_MISMATCH|INSTALL_OPERATOR_ONLY|INSTALL_REQUEST_MISMATCH|INSTALL_APPROVAL_INVALID|INSTALL_FILE_SET_INVALID)"\}\r?\n?$/.exec(error.stdout);
  return match?.[1]??null;
 }
 export function parseS6NonzeroRecoveryReport(error,requestId){
@@ -459,7 +459,7 @@ export async function prepareWatchdogRefreshRequest(issue,{getJson}={}){
 // The exact target checkout also pins imports outside the 32-file spec.
 export async function verifyWatchdogRefreshCheckout(prepared,checkout,{
  gitRun=args=>execFileSync('git',['-c','core.autocrlf=false',...args],{cwd:checkout,
-  windowsHide:true,timeout:20000,maxBuffer:4*1024*1024,env:safeUpdaterEnv()}),
+  windowsHide:true,timeout:60000,maxBuffer:4*1024*1024,env:safeUpdaterEnv()}),
  loadInstaller=script=>import(pathToFileURL(script).href)
 }={}){
  const deny=()=>{throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_INVALID');};
@@ -534,7 +534,7 @@ export async function createWatchdogRefreshSourceCheckout(prepared,{
  if(fs.existsSync(checkout))throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_REUSED');
  const env={...process.env,GIT_TERMINAL_PROMPT:'0',GIT_CONFIG_COUNT:'1',
   GIT_CONFIG_KEY_0:'core.autocrlf',GIT_CONFIG_VALUE_0:'false'};
- const options={shell:false,windowsHide:true,timeout:120000,maxBuffer:250000,env};
+ const options={shell:false,windowsHide:true,timeout:300000,maxBuffer:250000,env};
  await execFileImpl(ghBinary,['repo','clone',CONTROL_REPOSITORY,checkout,
   '--','--single-branch','--branch','main'],{...options,cwd:tempRoot});
  await execFileImpl('git',['checkout','--detach',source],{...options,cwd:checkout});
@@ -928,6 +928,8 @@ export function normalizedResult(request,result,code){
         from.childProcess.requestId===request.requestId&&from.childProcess.sourceSha===request.targetWatchdogSourceSha&&
         from.childProcess.manifestSha256===request.watchdogManifestSha256?{childProcess:{
           schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
+          requestId:request.requestId,sourceSha:request.targetWatchdogSourceSha,
+          manifestSha256:request.watchdogManifestSha256,
           state:['STARTING','SPAWNED','EXITED','SPAWN_FAILED','EXITED_UNOBSERVED'].includes(from.childProcess.state)?from.childProcess.state:'STARTING',
           pid:Number.isSafeInteger(from.childProcess.pid)&&from.childProcess.pid>0?from.childProcess.pid:null,
           startedAt:typeof from.childProcess.startedAt==='string'&&Number.isFinite(Date.parse(from.childProcess.startedAt))?

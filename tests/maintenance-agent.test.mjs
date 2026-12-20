@@ -3190,3 +3190,19 @@ test('watchdog blocked diagnostic is bounded and never accepts arbitrary output'
  assert.equal(parseWatchdogBlockedDiagnostic(error,{...child,exitCode:0}),null);
  assert.equal(parseWatchdogBlockedDiagnostic(error,{...child,state:'SPAWNED'}),null);
 });
+
+test('refresh child identity survives repeated official result normalization',()=>{
+ const request={operation:'current-bundle-refresh',requestId:'80720000-8072-4e7c-9a51-202612200013',targetWatchdogSourceSha:'a'.repeat(40),watchdogManifestSha256:'b'.repeat(64)};
+ const child={schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',requestId:request.requestId,sourceSha:request.targetWatchdogSourceSha,manifestSha256:request.watchdogManifestSha256,state:'EXITED',pid:123,exitCode:1,errorCode:'INSTALL_RUNTIME_UNVERIFIED'};
+ const first=normalizedResult(request,{status:'UNKNOWN',childProcess:child},'WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL');
+ const second=normalizedResult(request,first,first.code);
+ assert.deepEqual(second.childProcess,first.childProcess);
+ assert.equal(second.childProcess.errorCode,child.errorCode);
+ assert.equal(second.automaticRetryAllowed,false);
+ assert.equal(normalizedResult(request,{status:'UNKNOWN',childProcess:{...child,sourceSha:'c'.repeat(40)}},first.code).childProcess,undefined);
+});
+test('bounded refresh diagnostics accept known readiness failures only',()=>{
+ const child={state:'EXITED',exitCode:1,signal:null};
+ for(const code of ['INSTALL_RUNTIME_UNVERIFIED','INSTALL_GUARDIAN_UNVERIFIED','INSTALL_SOURCE_HASH_MISMATCH','INSTALL_PROTECTION_DRIFT'])assert.equal(parseWatchdogBlockedDiagnostic({code:1,stdout:JSON.stringify({status:'BLOCKED',code})},child),code);
+ assert.equal(parseWatchdogBlockedDiagnostic({code:1,stdout:JSON.stringify({status:'BLOCKED',code:'INSTALL_UNRECOGNIZED'})},child),null);
+});
