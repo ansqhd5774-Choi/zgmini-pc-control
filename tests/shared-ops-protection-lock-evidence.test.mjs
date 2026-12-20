@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createProtectionLockEvidenceCollector} from '../tools/shared-ops-protection-lock-evidence.mjs';
+import {createProtectionLockEvidenceCollector,createControllerInstallLockProvider,createIndividualEvidenceReader} from '../tools/shared-ops-protection-lock-evidence.mjs';
 const now='2026-12-20T12:00:00.000Z',a='a'.repeat(64),b='b'.repeat(64);
 const p=()=>({authenticated:true,publicationAllowed:true,latestVerified:true,evidenceSha256:a,observedAt:now,records:Object.fromEntries(['config-json','quota-runner','run-local','core-task','korea-task','retired-iran-task'].map(k=>[k,k==='retired-iran-task'?{approvalVerified:true,approvedState:'APPROVED_RETIRED_ABSENT',actualState:'APPROVED_RETIRED_ABSENT',absenceVerified:true}:{approvalVerified:true,approvedSha256:a,actualSha256:a}]))});
 const l=()=>({authenticated:true,publicationAllowed:true,latestVerified:true,evidenceSha256:b,observedAt:now,records:Object.fromEntries(['controller-install','pc-job-heavy-memory','result-upload','writer-source'].map(k=>[k,{ownershipVerified:true,readbackVerified:true,state:'RELEASED'}]))});
@@ -16,3 +16,10 @@ test('unverified owner rejected',async()=>{const y=l();y.records['controller-ins
 
 test('retired Iran absence must be independently verified',async()=>{const x=p();x.records['retired-iran-task'].absenceVerified=false;assert.deepEqual(Object.keys(await collect(x,l())),['22']);});
 test('retired Iran hash cannot substitute for absence',async()=>{const x=p();x.records['retired-iran-task']={approvalVerified:true,approvedSha256:a,actualSha256:a};assert.deepEqual(Object.keys(await collect(x,l())),['22']);});
+
+const context={now,maxAgeMs:300000};
+const inventory=()=>({repository:'ansqhd5774-Choi/zgmini-pc-control',authenticated:true,publicationAllowed:true,evidenceSha256:a,record:{schema:'ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1',status:'PASS',code:'PROCESS_INVENTORY_COLLECTED',role:'operating',operationalWrites:0,providerCalls:0,d1Writes:0,maintenance:{status:'PASS',code:'MAINTENANCE_SOURCE_READONLY',localRuntimeObservation:'OBSERVED',integrityState:'VERIFIED',runtimeSignals:{controllerFilesVerified:true},actualControllerSha:'a'.repeat(40),observedAtUtc:now,installLockReadbackVerified:true,installLockHeld:false,installLockRecoveryRequired:false}}});
+test('official controller inventory provides only controller lock',async()=>{const e=await createControllerInstallLockProvider(async()=>inventory())(context);assert.equal(e.key,'controller-install');assert.equal(e.record.state,'RELEASED');});
+test('controller lock without integrity fails closed',async()=>{const e=inventory();e.record.maintenance.integrityState='NOT_CHECKED';assert.equal(await createControllerInstallLockProvider(async()=>e)(context),null);});
+test('controller lock alone cannot certify all locks',async()=>assert.equal(await createIndividualEvidenceReader('locks',{'controller-install':createControllerInstallLockProvider(async()=>inventory())})(context),null));
+test('individual lock aggregation preserves oldest timestamp',async()=>{const providers=Object.fromEntries(Object.entries(l().records).map(([key,record])=>[key,async()=>({key,record,authenticated:true,publicationAllowed:true,latestVerified:true,evidenceSha256:b,observedAt:key==='writer-source'?'2026-12-20T11:59:00.000Z':now})]));const e=await createIndividualEvidenceReader('locks',providers)(context);assert.equal(e.observedAt,'2026-12-20T11:59:00.000Z');assert.equal(Object.keys(e.records).length,4);providers['result-upload']=async()=>null;assert.equal(await createIndividualEvidenceReader('locks',providers)(context),null);});
