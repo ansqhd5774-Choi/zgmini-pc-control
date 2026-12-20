@@ -77,16 +77,16 @@ test('comparison metrics count requests and retained hits without bypassing auth
  await collector.collect({installations:[installation,{...installation,component:'Core'}]});
  await collector.collect({installations:[installation]});
  await collector.collect({installations:[{...installation,authenticated:false}]});
- assert.deepEqual(collector.metrics(),{compareRequests:1,treeRequests:0,retainedHits:2,cycleHits:0});
+ assert.deepEqual(collector.metrics(),{compareRequests:1,treeRequests:0,retainedHits:2,cycleHits:0,artifactHits:0});
  assert.equal(calls.filter(c=>c.url.includes('/compare/')).length,1);
 });
 test('comparison metrics count pagination and tree fallback',async()=>{
  const {collector}=largeFixture({treeFallback:true});
  await collector.collect({installations:[installation]});
- assert.deepEqual(collector.metrics(),{compareRequests:2,treeRequests:4,retainedHits:0,cycleHits:0});
+ assert.deepEqual(collector.metrics(),{compareRequests:2,treeRequests:4,retainedHits:0,cycleHits:0,artifactHits:0});
 });
 test('failed comparison counts attempts and same cycle deduplication',async()=>{
  const {collector}=fixture({fail:true});
  await collector.collect({installations:[installation,{...installation,component:'Core'}]});
- assert.deepEqual(collector.metrics(),{compareRequests:1,treeRequests:0,retainedHits:0,cycleHits:1});
+ assert.deepEqual(collector.metrics(),{compareRequests:1,treeRequests:0,retainedHits:0,cycleHits:1,artifactHits:0});
 });
