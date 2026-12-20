@@ -75,3 +75,38 @@ test('V3 recovery requires exact preimage, postimage and backup',()=>{
  assert.equal(verifySharedOpsAuthHistoricalRecovery({...args,phase:'POSTIMAGE',readDigest:p=>f.approval.files[p]}),true);
  assert.equal(verifySharedOpsAuthHistoricalRecovery({...args,phase:'POSTIMAGE'}),false);
 });
+
+import {collectSharedOpsAuthPreimage} from '../tools/independent-cas-install.mjs';
+import {validSharedOpsAuthPreimage,collectPreflightSourceHashes,bindProtectedAuthApprovalEvidence} from '../tools/independent-cas-refresh-preflight-report.mjs';
+const preflightV2='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2';
+const preflightV3='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V3';
+test('preflight collects exact V2 and V3 pins from installed V2',()=>{
+ const f=historicalFixture();
+ for(const [options,paths,schema] of [[{expand:true},sharedOpsAuthFilesV2,preflightV2],[{historical:true},sharedOpsAuthFilesV3,preflightV3]]){
+  const pins=collectSharedOpsAuthPreimage('',f.installed,f.readDigest,options);
+  assert.deepEqual(Object.keys(pins),paths);
+  assert.equal(validSharedOpsAuthPreimage(pins,schema),true);
+  assert.deepEqual(pins,Object.fromEntries(paths.map(p=>[p,f.before[p]])));
+ }
+});
+test('V3 preflight rejects tampered V2 manifest and missing digest',()=>{
+ const f=historicalFixture();
+ f.installed.sharedOpsAuthManifest.files[0].sha256=hash('tampered');
+ assert.throws(()=>collectSharedOpsAuthPreimage('',f.installed,f.readDigest,{historical:true}),/INSTALL_SHARED_AUTH_PREIMAGE_INVALID/);
+ const g=historicalFixture();
+ delete g.before[sharedOpsAuthFilesV3.at(-1)];
+ assert.throws(()=>collectSharedOpsAuthPreimage('',g.installed,g.readDigest,{historical:true}),/INSTALL_SHARED_AUTH_PREIMAGE_INVALID/);
+});
+test('V3 receipt binds exact source hashes and pins without granting authority',()=>{
+ const f=historicalFixture(),readSource=(_sha,p)=>Buffer.from(p);
+ const receipt={schema:preflightV3,status:'PASS',mode:'REFRESH_19_TO_19_CAS',executionAuthorized:false,installationAuthorized:false,requestId:'test-request',issueNumber:1,sourceSha:'test-source',runnerName:'zgmini-pc-01',sharedOpsAuthPreimageFiles:{...f.before}};
+ const approval={mode:receipt.mode,sourceSha:receipt.sourceSha,expectedRunnerName:receipt.runnerName};
+ for(const k of ['preimageManifestSha256','preimageSourceSha256','preimageBundleManifestSha256','receiptPathAclSha256','preimageBundleFiles','externalRuntimeManifestPins'])approval[k]=receipt[k]=hash(k);
+ receipt.sourceFileHashes=collectPreflightSourceHashes(receipt,readSource);
+ const args={receipt,approval,expectedPreflightRequestId:receipt.requestId,expectedPreflightIssueNumber:1,readSource,validateApproval:c=>{assert.deepEqual(c.sharedOpsAuthPreimageFiles,f.before);assert.deepEqual(c.files,receipt.sourceFileHashes);}};
+ const bound=bindProtectedAuthApprovalEvidence(args);
+ assert.equal(bound.executionAuthorized,false);
+ assert.equal(bound.installationAuthorized,false);
+ delete receipt.sharedOpsAuthPreimageFiles[sharedOpsAuthFilesV3.at(-1)];
+ assert.throws(()=>bindProtectedAuthApprovalEvidence(args),/REFRESH_PREFLIGHT_RESULT_INVALID/);
+});
