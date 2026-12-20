@@ -3207,8 +3207,8 @@ test('bounded refresh diagnostics accept known readiness failures only',()=>{
  assert.equal(parseWatchdogBlockedDiagnostic({code:1,stdout:JSON.stringify({status:'BLOCKED',code:'INSTALL_UNRECOGNIZED'})},child),null);
 });
 
-import {independentWriterExecutionFiles} from '../tools/maintenance-agent.mjs';
-test('Writer B receiver replaces forged adapter identity with verified checkout and durable manifest evidence',async t=>{
+import {independentWriterExecutionFiles,verifyIndependentWriterCheckout} from '../tools/maintenance-agent.mjs';
+for(const mode of ['normal','origin-before','origin-after'])test('Writer B receiver identity '+mode,async t=>{
  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-writer-identity-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const checkout=path.join(root,'checkout');fs.mkdirSync(checkout);
@@ -3231,7 +3231,7 @@ test('Writer B receiver replaces forged adapter identity with verified checkout 
  const issue={number:88,title,state:'OPEN',body:JSON.stringify(raw),author:{login:ACTOR},labels,comments:[]};
  const actual={number:88,title,state:'open',body:issue.body,user:{id:327938088,login:ACTOR},labels};
  const leaseRoot=path.join(root,'leases');fs.mkdirSync(leaseRoot);
- let calls=0;
+ let calls=0,origin=true;
  const execFileImpl=async(binary,args)=>{
   let v;
   if(args[0]==='repo')v={isPrivate:false,nameWithOwner:REPO};
@@ -3245,18 +3245,25 @@ test('Writer B receiver replaces forged adapter identity with verified checkout 
   return {stdout:JSON.stringify(v)};
  };
  const entry=path.join(checkout,'writer-b','independent-receiver-entry.mjs');
+ // Surface the actual checkout rejection instead of the receiver's intentionally silent identity omission.
+ verifyIndependentWriterCheckout(checkout,installed);
  const observedAt='2026-12-20T12:00:00.000Z';
- const agent=createMaintenanceAgent({stateDir:root,leaseRoot,execFileImpl,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,now:()=>observedAt,
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot,execFileImpl,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>origin,now:()=>observedAt,
   writerSourceCheckout:async()=>({checkout,entry,sourceSha}),
   writerAdapterLoad:async loaded=>{assert.equal(loaded,entry);return {executeIndependentWriterB:async()=>{
-   calls++;return {status:'WRITER_B_INSTALLED_VERIFIED',code:'WRITER_B_INSTALLED_VERIFIED',requestId,effectSha256,manifestSha256:'b'.repeat(64),sourceSha,candidateSourceSha:'d'.repeat(40),fileCount:1,
+   calls++;if(mode==='origin-after')origin=false;return {status:'WRITER_B_INSTALLED_VERIFIED',code:'WRITER_B_INSTALLED_VERIFIED',requestId,effectSha256,manifestSha256:'b'.repeat(64),sourceSha,candidateSourceSha:'d'.repeat(40),fileCount:1,
     writerExecutionIdentity:{executionSha:'e'.repeat(40),installedManifestSha256:'f'.repeat(64)}};
   }};}
  });
- const claimed=await agent.processIssue(issue);assert.equal(claimed.code,'WRITER_B_RECEIVER_CLAIMED');
+ if(mode==='origin-before')origin=false;
+ const claimed=await agent.processIssue(issue);
+ if(mode==='origin-before'){assert.equal(claimed.code,'WRITER_B_INDEPENDENT_ORIGIN_STOP');assert.equal(calls,0);return;}
+assert.equal(claimed.code,'WRITER_B_RECEIVER_CLAIMED');
  await agent.waitForWriter();assert.equal(calls,1);
  const result=agent.loadLedger(requestId).result;
  assert.equal(result.status,'SUCCEEDED');
+ if(mode==='origin-after'){assert.equal(result.writerExecutionIdentity,undefined);return;}
+ assert.ok(result.writerExecutionIdentity,'verified checkout identity must be present');
  assert.equal(result.writerExecutionIdentity.executionSha,sourceSha);
  assert.equal(result.writerExecutionIdentity.installedManifestSha256,digest(manifestBytes));
  assert.equal(result.writerExecutionIdentity.observedAt,observedAt);
