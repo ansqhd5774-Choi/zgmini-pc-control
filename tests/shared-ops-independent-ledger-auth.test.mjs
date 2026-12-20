@@ -143,7 +143,14 @@ function postcheck4331Fixture(){
  return {ledgerBytes,ledgerSha256:digest(ledgerBytes),publicReportBytes:Buffer.from("{\n  \"schema\": \"ZGMINI_PC_RESULT_V1\",\n  \"jobId\": \"run-46092550651-1-seat-2\",\n  \"requestId\": \"pc-update-85808c18-7e84-4483-aff8-ad38ff8e5dd3-postcheck\",\n  \"operation\": \"core-status\",\n  \"seat\": 2,\n  \"status\": \"PASS\",\n  \"code\": \"PUBLIC_RESULT_CODE_REDACTED\",\n  \"actualExecutionSha\": \"66b8a66c6112441576917e0ac9fbe4d39cbd5eea\",\n  \"reportTransfer\": {\n    \"status\": \"SUMMARY_ONLY\",\n    \"code\": \"PUBLIC_REPOSITORY_REDACTED\"\n  }\n}\n"),issue,run,jobs};
 }
 test('4331 provider authenticates matching original and pinned public receipt',()=>{
- const result=authenticateHistorical4331(postcheck4331Fixture());
+ const f=postcheck4331Fixture(),p=HISTORICAL_4330_PIN;
+ assert.equal(gitBlob(f.publicReportBytes),'127b2187500cbdeb5b286ac9c5c5e0ddbb776f80');
+ const input={ledger:JSON.parse(f.ledgerBytes),issue:f.issue,run:f.run,jobs:f.jobs,requestId:p.requestId,issueNumber:4331,operation:'core-status',sourceBranch:'main',sourceSha:'0d7b5bbc82d50b3d9097318d0b016981ac29b006',controllerSha:p.targetSha};
+ const proof=verifyMaintenanceOriginalPostcheck(input);
+ assert.equal(proof.status,'LOCAL_RESULT_MATCHED',proof.code);
+ const receipt=summarizeMaintenancePublicPostcheckLedger({...input,issueBody:f.issue.body,publicReport:JSON.parse(f.publicReportBytes),runId:proof.runId,attempt:proof.attempt,seat:proof.seat});
+ assert.equal(receipt.status,'LOCAL_RESULT_MATCHED',receipt.code);
+ const result=authenticateHistorical4331(f);
  assert.equal(result?.authenticated,true);assert.equal(result?.actualExecutionSha,HISTORICAL_4330_PIN.targetSha);
 });
 test('4331 provider rejects execution SHA mismatch even with recomputed ledger digest',()=>{
@@ -152,3 +159,5 @@ test('4331 provider rejects execution SHA mismatch even with recomputed ledger d
  const ledgerBytes=bytes(ledger);
  assert.equal(authenticateHistorical4331({...f,ledgerBytes,ledgerSha256:digest(ledgerBytes)}),null);
 });
+
+import {verifyMaintenanceOriginalPostcheck,summarizeMaintenancePublicPostcheckLedger} from '../tools/maintenance-contract.mjs';
