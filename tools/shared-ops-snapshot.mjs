@@ -6,6 +6,8 @@ export const FRESHNESS_POLICY=Object.freeze(Object.fromEntries(FIELD_IDS.map(id=
 // Runtime identity, current installation and availability retain their age gate.
 export function isFreshObservation(id,o,now,maxAgeMs){
  const assessment=assessPinnedEvidence(id,o,now,maxAgeMs);
+ if(o?.historicalOnly===true)return false;
+ if(o?.pinAttestation!==undefined)return assessment.reusable;
  if(assessment.changeStatus==='CHANGED')return false;
  return assessment.reusable||([15,16].includes(id)&&o.latestVerified===true)||Date.parse(now)-Date.parse(o.observedAt)<=maxAgeMs;
 }
@@ -25,13 +27,14 @@ export function assessPinnedEvidence(id,o,now,maxAgeMs){
  const a=o?.pinAttestation;
  const unknown={verificationStatus:o?.verified===true?'VERIFIED':'UNKNOWN',changeStatus:'UNKNOWN',observationStatus:'UNKNOWN',reusable:false};
  if(!reusableIds.has(id)||o?.verified!==true||a?.authenticated!==true||a.complete!==true||!time(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1||!time(a.checkedAt)||Date.parse(a.checkedAt)>Date.parse(now)||!time(o.observedAt)||Date.parse(o.observedAt)>Date.parse(a.checkedAt))return unknown;
- if(Date.parse(now)-Date.parse(a.checkedAt)>maxAgeMs)return {...unknown,observationStatus:'STALE'};
+ 
  const keys=id>=26?['revision']:['main','installed'];
  const validPins=p=>p&&Object.keys(p).length===keys.length&&keys.every(k=>pin(p[k]));
  if(!validPins(a.evidencePins)||!validPins(a.currentPins))return unknown;
- if(a.evidenceSha256!==digest({id,value:o.value,source:o.source,observedAt:o.observedAt,pins:a.evidencePins}))return unknown;
+ try{if(a.evidenceSha256!==digest({id,value:o.value,source:o.source,observedAt:o.observedAt,pins:a.evidencePins}))return {...unknown,verificationStatus:'FAILED'};}catch{return {...unknown,verificationStatus:'FAILED'};}
  const same=keys.every(k=>a.evidencePins[k]===a.currentPins[k]);
- return {verificationStatus:'VERIFIED',changeStatus:same?'UNCHANGED':'CHANGED',observationStatus:'FRESH',reusable:same};
+ const fresh=Date.parse(now)-Date.parse(a.checkedAt)<=maxAgeMs;
+ return {verificationStatus:'VERIFIED',changeStatus:fresh?(same?'UNCHANGED':'CHANGED'):'UNKNOWN',observationStatus:fresh?'FRESH':'STALE',reusable:fresh&&same};
 }
 
 // Adapter must authenticate and redact before handing data to this pure module.
