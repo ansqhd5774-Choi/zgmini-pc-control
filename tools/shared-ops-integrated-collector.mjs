@@ -133,8 +133,9 @@ export function createOfficialWriterExecutionReader({reader,locate,component}={}
    ]);
    const q=issue?.data,c=comment?.data,f=file;
    if(q?.number!==ref.issueNumber||q.pull_request||q.user?.id!==ownerId||q.user?.login!=='ansqhd5774-Choi'||
-      !Array.isArray(q.labels)||!q.labels.some(l=>l.name==='pc-independent')||
-      c?.id!==ref.commentId||c.user?.id!==ownerId||c.user?.login!=='ansqhd5774-Choi'||
+      !Array.isArray(q.labels)||!q.labels.some(l=>l.name===(component==='WriterA'?'pc-job':'pc-independent'))||
+      c?.id!==ref.commentId||c.user?.id!==(component==='WriterA'?41898282:ownerId)||
+      c.user?.login!==(component==='WriterA'?'github-actions[bot]':'ansqhd5774-Choi')||
       c.issue_url!=='https://api.github.com/repos/'+repository+'/issues/'+ref.issueNumber||
       !Number.isFinite(Date.parse(c.created_at))||Date.parse(c.created_at)<Date.parse(ref.observedAt)||Date.parse(c.created_at)>Date.parse(now)||
       typeof c.body!=='string'||Buffer.byteLength(c.body)>65536||
@@ -145,18 +146,25 @@ export function createOfficialWriterExecutionReader({reader,locate,component}={}
    if(request?.requestId!==ref.requestId)return null;
    let executionSha,observedAt;
    if(component==='WriterA'){
-    if(q.title!=='pc-independent-job'||result.schema!=='ZGMINI_PC_RESULT_V1'||result.status!=='PASS'||
+    if(q.title!=='pc-job'||request.schema!=='ZGMINI_PC_JOB_V1'||request.operation!=='writer-install-preimage-readonly'||
+       request.sourceRepository!=='ansqhd5774-Choi/zgmini'||request.sourceBranch!=='main'||!sha(request.sourceSha)||
+       !hash(request.preimageManifestSha256)||result.schema!=='ZGMINI_PC_RESULT_V1'||result.status!=='PASS'||
+       result.operation!==request.operation||result.sourceRepository!==request.sourceRepository||
+       result.sourceBranch!==request.sourceBranch||result.requestedSourceSha!==request.sourceSha||
        result.reused===true||result.requestId!==ref.requestId||!sha(result.actualExecutionSha)||
        result.controlSourceSha!==result.actualExecutionSha||result.operationalWrites!==0||
-       result.result?.runtimeSourceVerified!==true||!hash(result.result?.installedManifestSha256)||!iso(result.result?.observedAt))return null;
+       result.result?.runtimeSourceVerified!==true||!iso(result.result?.observedAt))return null;
     executionSha=result.actualExecutionSha;observedAt=result.result.observedAt;
-    // Explicit original reporter binding, not a historical summary.
-    if(!c.body.split(/\r?\n/).includes('RESULT_JSON: '+ref.path)||
-       !c.body.split(/\r?\n/).includes('ACTUAL_EXECUTION_SHA: '+executionSha))return null;
+    // The official CI bot publishes the run/attempt/seat marker and pinned JSON/TXT.
+    const match=/^run-([1-9][0-9]*)-([1-9][0-9]*)-seat-([1-6])$/.exec(result.jobId??'');
+    if(!match||ref.path!=='results/'+match[1]+'-'+match[2]+'-seat-'+match[3]+'.json'||
+       !c.body.startsWith('<!-- zgmini-pc-result:'+match[1]+':'+match[2]+':'+match[3]+' -->\\n')||
+       !c.body.includes('https://github.com/'+repository+'/blob/main/'+ref.path)||
+       !c.body.includes('https://github.com/'+repository+'/blob/main/'+ref.path.replace(/\\.json$/,'.txt')))return null;
    }else{
     const i=result.writerExecutionIdentity;
     if(q.title!=='pc-writer-source-install'||result.schema!=='ZGMINI_PC_MAINTENANCE_RESULT_V1'||
-       result.status!=='SUCCEEDED'||result.writerStatus!=='WRITER_B_INSTALLED_VERIFIED'||
+       result.status!=='SUCCEEDED'||!['WRITER_B_INSTALLED_VERIFIED','WRITER_NATIVE_CORE_REGISTERED'].includes(result.writerStatus)||
        result.requestId!==ref.requestId||result.reused===true||result.automaticRetryAllowed!==false||
        request.effectSha256!==result.writerEffectSha256||!hash(result.writerEffectSha256)||
        !hash(result.writerManifestSha256)||!sha(result.writerSourceSha)||
