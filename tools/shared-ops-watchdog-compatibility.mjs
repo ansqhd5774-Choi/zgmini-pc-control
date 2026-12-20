@@ -21,3 +21,25 @@ export function authenticateWatchdogObservation({issue,comment,run,jobs,now,maxA
  return {authenticated:true,publicationAllowed:true,latestVerified:true,observedAt:new Date(at).toISOString(),evidenceSha256:createHash('sha256').update(comment.body).digest('hex'),records:{controller:{state:'UNKNOWN'},maintenance:{state:'UNKNOWN'},'writer-a':{state:'UNKNOWN'},'writer-b':{state:'UNKNOWN'},core:{state:'UNKNOWN'},'watchdog-fixed-executable':{state:w.status}}};
  }catch{return null;}
 }
+
+export function createWatchdogCompatibilityReader({reader}={}){
+ if(typeof reader?.get!=='function')throw Error('WATCHDOG_READER_POLICY');
+ return async ({now,maxAgeMs}={})=>{
+ try{
+ const cutoff=new Date(time(now)-maxAgeMs).toISOString();
+ const {data}=await reader.get(repo,'issues',{state:'all',since:cutoff,labels:'pc-maintenance',sort:'created',direction:'desc',per_page:100,page:1});
+ if(!Array.isArray(data)||data.length>=100)return null;
+ const candidates=data.filter(i=>i.title==='pc-independent-cas-refresh-preimage'&&i.body?.includes('"operation":"independent-cas-read-only-observation"')).sort((a,b)=>b.number-a.number);
+ const issue=candidates[0];if(!issue)return null;
+ const {data:comments}=await reader.get(repo,'issues/'+issue.number+'/comments',{per_page:100,page:1});
+ if(!Array.isArray(comments)||comments.length>=100)return null;
+ const q=JSON.parse(issue.body),matches=comments.filter(c=>c.body?.startsWith('<!-- independent-cas-refresh-preflight:'+q.requestId+' -->\n'));
+ if(matches.length!==1)return null;
+ const comment=matches[0],v=JSON.parse(comment.body.split('\n').slice(3).join('\n'));
+ if(!/^[1-9][0-9]*$/.test(v.runId)||!Number.isSafeInteger(Number(v.runId)))return null;
+ const [{data:run},{data:jobs}]=await Promise.all([reader.get(repo,'actions/runs/'+v.runId),reader.get(repo,'actions/runs/'+v.runId+'/jobs',{per_page:100,page:1})]);
+ if(run.id!==Number(v.runId)||!Array.isArray(jobs.jobs)||jobs.total_count!==jobs.jobs.length||jobs.total_count>100)return null;
+ return authenticateWatchdogObservation({issue,comment,run,jobs:jobs.jobs,now,maxAgeMs});
+ }catch{return null;}
+ };
+}
