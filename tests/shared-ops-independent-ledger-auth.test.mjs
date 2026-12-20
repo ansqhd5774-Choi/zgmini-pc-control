@@ -17,3 +17,53 @@ function fixture(recovery=false){
 test('independent evidence is historical only',()=>{const r=verifyIndependentLedger(fixture());assert.equal(r?.route,'INDEPENDENT_B');assert.equal(r.publicationAllowed,false);});
 test('recovery evidence requires archived original',()=>{const r=verifyIndependentLedger(fixture(true));assert.equal(r?.route,'RECOVER_4263');});
 test('reject missing, forged and mismatched evidence',()=>{for(const patch of [{source:null},{postcheck:null},{operatorBytes:null},{executionSha256:'0'.repeat(64)},{operatorSha256:'0'.repeat(64)},{issue:{...fixture().issue,user:{id:1,login:'fake'}}},{source:{...fixture().source,route:'RECOVER_4263'}},{postcheck:{...fixture().postcheck,actualExecutionSha:old}}])assert.equal(verifyIndependentLedger({...fixture(),...patch}),null);assert.equal(verifyIndependentLedger({...fixture(true),recoveryBeforeBytes:null}),null);});
+
+import {collectHistoricalIndependentLedger,HISTORICAL_4330_PIN} from '../tools/shared-ops-independent-ledger-adapter.mjs';
+const gitBlob=b=>createHash('sha1').update(Buffer.from('blob '+b.length+'\\0'.replace('\\0','\0'))).update(b).digest('hex');
+function historicalAdapterFixture(){
+ const evidence=fixture();
+ const sourceBytes=Buffer.from('immutable reviewed operator source fixture');
+ const journalPath='E:/ZGmini/automation/pc-maintenance/operator-public-b-'+target+'.json';
+ const pin={issueNumber:evidence.issue.number,requestId:id,targetSha:target,
+  sourceRevision:evidence.source.revision,sourceBlobSha:gitBlob(sourceBytes),
+  sourcePath:'tools/controller-public-b-operator-once.mjs',journalPath};
+ const stat={isFile:()=>true,isSymbolicLink:()=>false,nlink:1,size:evidence.operatorBytes.length,mtimeMs:123,ino:1,dev:1};
+ const io={lstatSync:p=>{if(p!==journalPath)throw Error('WRONG_PATH');return stat;},
+  realpathSync:p=>p,readFileSync:p=>{if(p!==journalPath)throw Error('WRONG_PATH');return evidence.operatorBytes;}};
+ const operatorReceipt={authenticated:true,source:'AUTHENTICATED_LOCAL_LEDGER',
+  path:journalPath,issueNumber:pin.issueNumber,requestId:id,sourceRevision:pin.sourceRevision,
+  sha256:evidence.operatorSha256,observedAt:'2026-11-28T01:20:33.243Z'};
+ return {...evidence,pin,io,sourceBytes,sourceRevision:pin.sourceRevision,operatorReceipt};
+}
+test('historical adapter verifies pinned bytes and delegates to independent verifier',()=>{
+ const result=collectHistoricalIndependentLedger(historicalAdapterFixture());
+ assert.equal(result?.route,'INDEPENDENT_B');
+ assert.equal(result?.historicalOnly,true);
+ assert.equal(result?.publicationAllowed,false);
+});
+test('historical adapter rejects forged bytes, SHA, request identity and source',()=>{
+ const good=historicalAdapterFixture();
+ for(const patch of [
+  {operatorReceipt:{...good.operatorReceipt,sha256:'0'.repeat(64)}},
+  {operatorReceipt:{...good.operatorReceipt,authenticated:false}},
+  {operatorReceipt:{...good.operatorReceipt,requestId:'forged'}},
+  {sourceBytes:Buffer.from('forged operator source')},
+  {sourceRevision:'0'.repeat(40)},
+  {issue:{...good.issue,number:999}},
+  {executionSha256:'0'.repeat(64)},
+  {postcheck:{...good.postcheck,authenticated:false}}
+ ])assert.equal(collectHistoricalIndependentLedger({...good,...patch}),null);
+});
+test('historical adapter rejects path substitution, missing or symlink journal',()=>{
+ const good=historicalAdapterFixture();
+ assert.equal(collectHistoricalIndependentLedger({...good,operatorReceipt:{...good.operatorReceipt,path:'E:/other/journal.json'}}),null);
+ assert.equal(collectHistoricalIndependentLedger({...good,pin:{...good.pin,journalPath:'../traversal'}}),null);
+ assert.equal(collectHistoricalIndependentLedger({...good,io:{...good.io,lstatSync:()=>{throw Error('ENOENT');}}}),null);
+ assert.equal(collectHistoricalIndependentLedger({...good,io:{...good.io,lstatSync:()=>({...good.io.lstatSync(good.pin.journalPath),isSymbolicLink:()=>true})}}),null);
+});
+test('historical 4330 adapter pins approved source and immutable local journal location',()=>{
+ assert.equal(HISTORICAL_4330_PIN.issueNumber,4330);
+ assert.equal(HISTORICAL_4330_PIN.sourceRevision,'991884dc12f96ed6e6bbf737539608d9ed0f87e4');
+ assert.equal(HISTORICAL_4330_PIN.sourceBlobSha,'02ed11d820aa22f700250df529ecb19348d4e6dc');
+ assert.equal(HISTORICAL_4330_PIN.journalPath,'E:/ZGmini/automation/pc-maintenance/operator-public-b-66b8a66c6112441576917e0ac9fbe4d39cbd5eea.json');
+});
