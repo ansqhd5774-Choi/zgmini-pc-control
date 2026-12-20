@@ -5,7 +5,9 @@ export const FRESHNESS_POLICY=Object.freeze(Object.fromEntries(FIELD_IDS.map(id=
 // Only an authenticated latest historical result may bypass observation age.
 // Runtime identity, current installation and availability retain their age gate.
 export function isFreshObservation(id,o,now,maxAgeMs){
- return ([15,16].includes(id)&&o.latestVerified===true)||Date.parse(now)-Date.parse(o.observedAt)<=maxAgeMs;
+ const assessment=assessPinnedEvidence(id,o,now,maxAgeMs);
+ if(assessment.changeStatus==='CHANGED')return false;
+ return assessment.reusable||([15,16].includes(id)&&o.latestVerified===true)||Date.parse(now)-Date.parse(o.observedAt)<=maxAgeMs;
 }
 const time=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x;
 function canonical(x){
@@ -15,6 +17,23 @@ function canonical(x){
  throw Error('INVALID_VALUE');
 }
 const digest=x=>createHash('sha256').update(canonical(x)).digest('hex');
+const pin=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+const reusableIds=new Set([11,12,13,26,27]);
+// The trusted collector must independently authenticate both pin sets and
+// the original evidence. This module never authenticates a caller itself.
+export function assessPinnedEvidence(id,o,now,maxAgeMs){
+ const a=o?.pinAttestation;
+ const unknown={verificationStatus:o?.verified===true?'VERIFIED':'UNKNOWN',changeStatus:'UNKNOWN',observationStatus:'UNKNOWN',reusable:false};
+ if(!reusableIds.has(id)||o?.verified!==true||a?.authenticated!==true||a.complete!==true||!time(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1||!time(a.checkedAt)||Date.parse(a.checkedAt)>Date.parse(now)||!time(o.observedAt)||Date.parse(o.observedAt)>Date.parse(a.checkedAt))return unknown;
+ if(Date.parse(now)-Date.parse(a.checkedAt)>maxAgeMs)return {...unknown,observationStatus:'STALE'};
+ const keys=id>=26?['revision']:['main','installed'];
+ const validPins=p=>p&&Object.keys(p).length===keys.length&&keys.every(k=>pin(p[k]));
+ if(!validPins(a.evidencePins)||!validPins(a.currentPins))return unknown;
+ if(a.evidenceSha256!==digest({id,value:o.value,source:o.source,observedAt:o.observedAt,pins:a.evidencePins}))return unknown;
+ const same=keys.every(k=>a.evidencePins[k]===a.currentPins[k]);
+ return {verificationStatus:'VERIFIED',changeStatus:same?'UNCHANGED':'CHANGED',observationStatus:'FRESH',reusable:same};
+}
+
 // Adapter must authenticate and redact before handing data to this pure module.
 export function buildSnapshot({observations={},previous=null,now,maxAgeMs}={}){
  if(!time(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)throw Error('INVALID_CLOCK');
