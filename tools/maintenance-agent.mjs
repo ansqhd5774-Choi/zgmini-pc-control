@@ -866,6 +866,25 @@ function safeR54SourceInventory(request,from){
   }
   return rows;
 }
+// Identity is descriptive evidence only, never an installation authorization.
+function projectWriterExecutionIdentity(request,identity){
+  if(request.operation!==INDEPENDENT_WRITER_OPERATION||
+     identity?.schema!=='ZGMINI_WRITER_EXECUTION_IDENTITY_V1'||
+     identity.requestId!==request.requestId||identity.effectSha256!==request.writerEffectSha256||
+     !SHA256.test(identity.effectSha256??'')||
+     identity.lane!=='WriterB'||identity.executionRepository!==CONTROL_REPOSITORY||
+     identity.executionRoute!=='INDEPENDENT_MAINTENANCE_RECEIVER'||
+     identity.executionVerified!==true||!isSha(identity.executionSha)||
+     !SHA256.test(identity.installedManifestSha256??'')||
+     typeof identity.observedAt!=='string'||!Number.isFinite(Date.parse(identity.observedAt))||
+     new Date(identity.observedAt).toISOString()!==identity.observedAt)return null;
+  const proof={schema:identity.schema,requestId:identity.requestId,effectSha256:identity.effectSha256,
+    lane:identity.lane,executionRepository:identity.executionRepository,executionRoute:identity.executionRoute,
+    executionVerified:true,executionSha:identity.executionSha,observedAt:identity.observedAt,
+    installedManifestSha256:identity.installedManifestSha256};
+  return sha256(JSON.stringify(proof))===identity.evidenceSha256?
+    {...proof,evidenceSha256:identity.evidenceSha256}:null;
+}
 export function normalizedResult(request,result,code){
   const from=result&&typeof result==="object"?result:{};
   const writer=request.operation===INDEPENDENT_WRITER_OPERATION;
@@ -901,6 +920,7 @@ export function normalizedResult(request,result,code){
     :from.status==="RECOVERY_REQUIRED"?"UNKNOWN"
     :["SUCCEEDED","FAILED","BLOCKED","UNKNOWN"].includes(from.status)
       ?from.status:"UNKNOWN";
+  const writerIdentity=writerSuccess?projectWriterExecutionIdentity(request,from.writerExecutionIdentity):null;
   const inventory=safeR54SourceInventory(request,from);
   // Delivery reconstructs the report from the durable, already normalized
   // request ledger. Preserve only the bounded S6 state across both passes.
@@ -958,6 +978,7 @@ export function normalizedResult(request,result,code){
       ...(!writerSuccess?writerCoreResumeObservationProjection(from):{}),
       ...(!writerSuccess?writerGuardDiagnosticProjection(from,code??from.code):{}),
       ...writerTimingProjection(from),
+      ...(writerIdentity?{writerExecutionIdentity:writerIdentity}:{}),
       automaticRetryAllowed:false}:{}),
     status,code:safeCode(releaseResult?'WRITER_B_RESULT_UNVERIFIED':writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&!writerSuccess?
       'WRITER_B_RESULT_UNVERIFIED':code??from.code??"UNKNOWN_OUTCOME"),
@@ -1044,6 +1065,7 @@ function resultComment(result,uploadStatus=null,revision=0){
       'WRITER_SOURCE_SHA: '+(result.writerSourceSha??'UNVERIFIED'),
       'WRITER_CANDIDATE_SHA: '+(result.writerCandidateSourceSha??'UNVERIFIED'),
       'WRITER_FILE_COUNT: '+(result.writerFileCount??'UNVERIFIED'),
+      ...(result.writerExecutionIdentity?['WRITER_EXECUTION_IDENTITY: '+JSON.stringify(result.writerExecutionIdentity)]:[]),
       ...(result.importDiagnostics?['WRITER_IMPORT_DIAGNOSTICS: '+JSON.stringify(writerImportDiagnosticProjection(result).importDiagnostics)]:[]),
        ...(writerCoreResumeObservationProjection(result).idleObservation?['WRITER_CORE_RESUME_OBSERVATION: '+JSON.stringify(writerCoreResumeObservationProjection(result).idleObservation)]:[]),
       ...(writerGuardDiagnosticProjection(result).guardCheck?['WRITER_GUARD_CHECK: '+writerGuardDiagnosticProjection(result).guardCheck]:[]),
@@ -2223,6 +2245,16 @@ export function createMaintenanceAgent({
             originalIssue:await getJson('issues/'+raw.replanFromIssueNumber),
             originalLedger:loadLedger(raw.replanFromRequestId)});
         }
+        // Recheck the exact staged execution closure immediately before invocation.
+        // Failure to collect identity must not alter the existing effect contract.
+        const observeExecutionSource=()=>{
+          try{
+            if(!verifyOrigin())return false;
+            const checked=verifyIndependentWriterCheckout(staged.checkout,installed);
+            return checked.sourceSha===installed.sourceSha&&checked.entry===staged.entry&&verifyOrigin();
+          }catch{return false;}
+        };
+        const executionSourceVerified=observeExecutionSource();
         preparationStage='ADAPTER_EXECUTION';
         const result=await adapter.executeIndependentWriterB({repository,identity,issue:actual,
           controlSha:installed.sourceSha,getIssue:number=>getJson('issues/'+number),
@@ -2231,7 +2263,17 @@ export function createMaintenanceAgent({
             await getJson('contents/'+relative+'?ref='+mainSha),relative),
           stageCandidate:sourceSha=>writerCandidateCheckout({sourceSha,requestId:raw.requestId},{execFileImpl,ghBinary}),
           verifyOrigin,onInstallStart:()=>{invoked=true;}});
-        persistResult(entry,normalizedResult(request,{lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',...result},result?.code));
+        // Never trust an identity supplied by adapter stdout/result.
+        let writerExecutionIdentity=null;
+        if(executionSourceVerified&&observeExecutionSource()){
+          const proof={schema:'ZGMINI_WRITER_EXECUTION_IDENTITY_V1',requestId:request.requestId,
+            effectSha256:request.writerEffectSha256,lane:'WriterB',executionRepository:CONTROL_REPOSITORY,
+            executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER',executionVerified:true,
+            executionSha:installed.sourceSha,observedAt:now(),installedManifestSha256:sha256(installedBytes)};
+          writerExecutionIdentity={...proof,evidenceSha256:sha256(JSON.stringify(proof))};
+        }
+        persistResult(entry,normalizedResult(request,{lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',...result,
+          writerExecutionIdentity},result?.code));
       }catch(error){
         persistResult(entry,normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED',
           lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',
