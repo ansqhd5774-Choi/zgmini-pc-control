@@ -24,6 +24,12 @@ function ghRun(args){
  return execFileSync(gh,args,{encoding:'utf8',windowsHide:true,timeout:30000,
   maxBuffer:1000000,env:{...process.env,GH_TOKEN:process.env.GITHUB_TOKEN}});
 }
+export function validTaskProtectionObservation(v){
+ const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+ if(v?.status==='UNAVAILABLE')return exact(v,['status']);
+ if(!exact(v,['status','tasks'])||v.status!=='OBSERVED'||!exact(v.tasks,['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']))return false;
+ return Object.entries(v.tasks).every(([task,t])=>exact(t,['historicalSha256','currentSha256','approvedHistoricalSha256','approvedCurrentSha256'])&&hex(t.historicalSha256)&&hex(t.currentSha256)&&(task==='ZGMINI-PC-Local-Core'?hex(t.approvedHistoricalSha256)&&hex(t.approvedCurrentSha256):t.approvedHistoricalSha256===null&&t.approvedCurrentSha256===null));
+}
 export function validateEvent(event){
  // The prior read-only preflight and workflow job gate already validate the
  // immutable run, owner, repository, workflow ref, and operating Runner.
@@ -68,7 +74,7 @@ export function validateResult(result,request,event){
  if(request?.operation==='independent-cas-read-only-observation'){
   const keys=['schema','status','observationOnly','executionAuthorized','installationAuthorized',
    'activeMarkers','controllerInstallLease','files','checks','expectedRunnerName','preflightRequestId','preflightIssueNumber','controllerRecovery',
-   ...(request?.targetRequestId?['targetInstallEvidence']:[]),...(Object.hasOwn(result??{},'watchdogRuntime')?['watchdogRuntime']:[])];
+   ...(request?.targetRequestId?['targetInstallEvidence']:[]),...(Object.hasOwn(result??{},'watchdogRuntime')?['watchdogRuntime']:[]),...(Object.hasOwn(result??{},'taskProtection')?['taskProtection']:[])];
   const markerIds=new Set(independentCasTransitionMarkers.map(x=>x.id));
   const lease=result?.controllerInstallLease;
   const fileSafe=value=>value&&(
@@ -175,6 +181,7 @@ export function validateResult(result,request,event){
     fail('TARGET_INSTALL_EVIDENCE_INVALID');
   }
   if(!exact(result,keys))fail('READ_ONLY_OBSERVATION_ENVELOPE_SHAPE_INVALID');
+  if(Object.hasOwn(result,'taskProtection')&&(!request.targetRequestId||!validTaskProtectionObservation(result.taskProtection)))fail('READ_ONLY_OBSERVATION_TASK_PROTECTION_INVALID');
   if(Object.hasOwn(result,'watchdogRuntime')){
    const w=result.watchdogRuntime;
    if(!exact(w,['status','nodeVersion','registerHooksAvailable','ownerVerified','installedBytesVerified','installedWatchdogSha256','evidenceScope'])||
@@ -335,6 +342,7 @@ async function main(){
    files:checked.files,checks:checked.checks,controllerRecovery:checked.controllerRecovery,
    ...(request.targetRequestId?{targetInstallEvidence:checked.targetInstallEvidence}:{}),
    ...(checked.watchdogRuntime?{watchdogRuntime:checked.watchdogRuntime}:{}),
+   ...(checked.taskProtection?{taskProtection:checked.taskProtection}:{}),
    executionAuthorized:false,installationAuthorized:false
   };
   body=[marker,'Independent operational Runner read-only observation — '+checked.status,

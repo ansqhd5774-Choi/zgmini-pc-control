@@ -132,7 +132,7 @@ function observeControllerInstallLeaseReadOnly(){
  }
 }
 export function summarizeIndependentCasReadOnlyObservation({
- activeMarkers=[],controllerInstallLease={},files={},checks={},controllerRecovery=null,targetInstallEvidence=null,watchdogRuntime=null
+ activeMarkers=[],controllerInstallLease={},files={},checks={},controllerRecovery=null,targetInstallEvidence=null,watchdogRuntime=null,taskProtection=null
 }={}){
  const allowedMarkers=new Set(independentCasTransitionMarkers.map(x=>x.id));
  const markers=Array.isArray(activeMarkers)?[...new Set(activeMarkers.filter(x=>allowedMarkers.has(x)))]:[];
@@ -156,6 +156,7 @@ export function summarizeIndependentCasReadOnlyObservation({
   checks:safeChecks,
   ...(controllerRecovery?{controllerRecovery}: {}),
   ...(watchdogRuntime?{watchdogRuntime}:{}),
+  ...(taskProtection?{taskProtection}:{}),
   ...(targetInstallEvidence?{targetInstallEvidence}: {})
  });
 }
@@ -341,6 +342,23 @@ function observeFixedWatchdogRuntime(){
  };
  return observeWatchdogRuntimeCompatibility({snapshot,probe:()=>JSON.parse(execFileSync(binary,['-e',"console.log(JSON.stringify({nodeVersion:process.version,registerHooksAvailable:typeof require('node:module').registerHooks==='function'}))"],{encoding:'utf8',windowsHide:true,timeout:60000,maxBuffer:4096,env:{SystemRoot:process.env.SystemRoot??'C:/Windows'}}))});
 }
+export function observeTaskProtection(historical,current,approved){
+ const tasks=['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'];
+ const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+ const result={};
+ for(const task of tasks){
+  const h=historical?.[task],c=current?.[task],a=approved?.[task];
+  need(hex(h)&&hex(c),'INSTALL_TASK_PREIMAGE_INVALID');
+  result[task]={historicalSha256:h,currentSha256:c,approvedHistoricalSha256:hex(a?.historicalSha256)?a.historicalSha256:null,approvedCurrentSha256:hex(a?.currentSha256)?a.currentSha256:null};
+ }
+ return {status:'OBSERVED',tasks:result};
+}
+function readTaskProtectionObservation(){
+ try{
+  direct(home+'/PROTECTION_BEFORE.json');
+  return observeTaskProtection(load(home+'/PROTECTION_BEFORE.json'),protection(),readCurrentRefreshTaskPreimages());
+ }catch{return {status:'UNAVAILABLE'};}
+}
 async function observeReadOnly(targetRequestId=null){
  const activeMarkers=findActiveIndependentCasTransitionMarkers();
  const controllerInstallLease=observeControllerInstallLeaseReadOnly();
@@ -394,7 +412,7 @@ async function observeReadOnly(targetRequestId=null){
   operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false};}
  return summarizeIndependentCasReadOnlyObservation({
   activeMarkers,controllerInstallLease,controllerRecovery,watchdogRuntime:observeFixedWatchdogRuntime(),
-  ...(targetRequestId?{targetInstallEvidence:observeTargetInstallEvidence(targetRequestId)}:{}),
+  ...(targetRequestId?{targetInstallEvidence:observeTargetInstallEvidence(targetRequestId),taskProtection:readTaskProtectionObservation()}:{}),
   files:{
    manifest:publicReadOnlyFile(manifestFile),
    watchdog:publicReadOnlyFile(watchdogFile),
