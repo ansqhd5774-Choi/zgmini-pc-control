@@ -1,5 +1,6 @@
 // Source-only adapter. Readers must authenticate official result and approval
 // provenance before returning records. No local observation grants authorization.
+import {projectControllerInstallationInventory} from './shared-ops-controller-installation-state.mjs';
 import {createHash} from 'node:crypto';
 import {projectControllerInventory} from './shared-ops-installation-collector.mjs';
 import {createOperatingStateCollector} from './shared-ops-operating-state-collector.mjs';
@@ -9,7 +10,7 @@ const locks=['controller-install','pc-job-heavy-memory','result-upload','writer-
 const protection=['config-json','quota-runner','run-local','core-task','korea-task','retired-iran-task'];
 const exact=(obj,keys)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.keys(obj).sort().join(',')===[...keys].sort().join(',');
 const trusted=e=>e?.authenticated===true&&e.publicationAllowed===true&&e.latestVerified===true&&sha(e.evidenceSha256);
-export function createProtectionLockEvidenceCollector({readProtection,readLocks,readIntegrity,readCompatibility}={}){
+export function createProtectionLockEvidenceCollector({readProtection,readLocks,readIntegrity,readCompatibility,readControllerInstallation}={}){
  const make=(scope,keys,read,project)=>async(now,maxAgeMs,snapshot)=>{
   if(typeof read!=='function')return null;
   const e=await read({now,maxAgeMs,snapshot});
@@ -26,7 +27,13 @@ export function createProtectionLockEvidenceCollector({readProtection,readLocks,
  return Object.freeze({async collect({now,maxAgeMs,snapshot}={}){
   const at=typeof now==='function'?now():now;
   const collector=createOperatingStateCollector({publicKeys:{protection,locks,integrity:['controller','maintenance','writer-a','writer-b','core'],compatibility,installation:[],recovery:[],incidents:[],restrictions:[],availability:[]},readers:{protection:()=>p(at,maxAgeMs,snapshot),locks:()=>l(at,maxAgeMs,snapshot),integrity:()=>i(at,maxAgeMs,snapshot),compatibility:()=>c(at,maxAgeMs,snapshot)}});
-  return collector.collect({now,maxAgeMs});
+  const out=await collector.collect({now,maxAgeMs});
+  try{
+   const e=await readControllerInstallation?.({now:at,maxAgeMs,snapshot});
+   const v=e?.coverage==='CONTROLLER_LEDGER_ONLY'&&trusted({...e,latestVerified:true})&&iso(e.observedAt)&&Date.parse(e.observedAt)<=Date.parse(at)&&Date.parse(at)-Date.parse(e.observedAt)<=maxAgeMs?e:projectControllerInstallationInventory(e,{now:at,maxAgeMs});
+   if(v)out[20]={verified:true,source:'sha256:'+v.evidenceSha256,observedAt:v.observedAt,value:{scope:v.scope,coverage:v.coverage,rows:v.rows}};
+  }catch{/* isolate unavailable observation */}
+  return out;
  }});
 }
 

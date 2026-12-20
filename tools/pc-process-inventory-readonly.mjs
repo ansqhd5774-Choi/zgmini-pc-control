@@ -28,6 +28,7 @@ import {inspectGrowthPublicReadback} from '../controller/growth-public-d1-api-re
 import {inspectCnnGitPredicatesReadonly} from '../controller/cnn-sidecar-git-predicates-readonly.mjs';
 import {inspectSidecarBManifestPreimageReadonly,inspectSidecarBResourceFlagsReadonly,inspectSidecarBCoreReadinessReadonly} from '../sidecar-b/operating-probe.mjs';
 import {maintenanceLockStatus} from './maintenance-lock.mjs';
+import {collectControllerLedgerEvidence} from './shared-ops-controller-installation-state.mjs';
 import {readMaintenanceRecoveryStatus,protectedSnapshot,backlogPauseWindows,loadApprovedPackage} from './update.mjs';
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
 import {inspect7735StageContentReadonly} from './controller-7735-stage-content-readonly.mjs';
@@ -5236,6 +5237,7 @@ export function collect(role,ctx,env=process.env){
  }
  const withMaintenance=role==='operating'?{...base,
   maintenance:collectMaintenanceStatusReadonly({localOnly:ctx.maintenanceFullStatus!==true}),
+  ...(ctx.maintenanceFullStatus===true?{controllerLedgerObservation:collectControllerLedgerEvidence({io:fs,root:'E:/ZGmini/automation/pc-maintenance',join:path.join,readStatus:readMaintenanceRecoveryStatus})}:{}),
   ...(ctx.w052960MaintenanceStatus?{
    w052960MaintenanceStatus:inspect2960MaintenanceStatusReadonly()}:{}),
   
