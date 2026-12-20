@@ -397,6 +397,24 @@ export function createControllerProtectedReadback({verifyProtectedPaths,verifyAp
     });
    }catch{return null;}
   },
+  async readHistorical4330OriginalEvidence({requestId,issueNumber,observation}={}){
+   try{
+    const id='pc-update-85808c18-7e84-4483-aff8-ad38ff8e5dd3',target='66b8a66c6112441576917e0ac9fbe4d39cbd5eea';
+    if(requestId!==id||issueNumber!==4330||observation?.requestId!==id||observation.issueNumber!==4330||observation.targetSha!==target)return null;
+    const journal='E:/ZGmini/automation/pc-maintenance/operator-public-b-'+target+'.json';
+    const paths=[journal,path.join(maintenance,'ledger',id+'.json'),path.join(control,'ledger',id+'-postcheck.json')];
+    return await guard(paths,async()=>{
+     const acl=await verifyProtectedPaths(paths);
+     if(!/^[a-f0-9]{64}$/.test(acl??''))return null;
+     const raw=paths.map(fixed);
+     if(raw.some(b=>b.length>262144)||raw[2].length>131072||sha(raw[0])!==observation.operatorSha256||sha(raw[1])!==observation.executionSha256)return null;
+     const [o,e]=raw.map(b=>JSON.parse(b));
+     if(o.schema!=='ZGMINI_PUBLIC_B_OPERATOR_ONCE_V1'||o.phase!=='FINAL_RESULT'||o.status!=='PASS'||o.code!=='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'||e.schema!=='ZGMINI_PC_UPDATE_RESULT_V1'||e.phase!=='PASS'||e.status!=='PASS'||e.postIssueNumber!==4331||[o,e].some(v=>v.requestId!==id||v.issueNumber!==4330||v.targetSha!==target||v.actualInstalledSha!==target))return null;
+     if(!paths.every((p,i)=>fixed(p).equals(raw[i]))||await verifyProtectedPaths(paths)!==acl)return null;
+     return {authenticated:true,source:'PROTECTED_ORIGINAL_LEDGER_READBACK',postcheckLedgerSha256:sha(raw[2]),operatorReceipt:{authenticated:true,source:'AUTHENTICATED_LOCAL_LEDGER',path:journal,issueNumber:4330,requestId:id,sourceRevision:'991884dc12f96ed6e6bbf737539608d9ed0f87e4',sha256:sha(raw[0]),observedAt:new Date().toISOString()}};
+    });
+   }catch{return null;}
+  },
   async readAuthenticatedMaintenanceLedger(id){
    try{
     if(!/^(?:pc-update-)?[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id))return null;
