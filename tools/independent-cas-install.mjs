@@ -395,6 +395,15 @@ function targetLeaseEvidence(directory){
  return {directory:state,owner:ownerFile.status,marker:markerFile.status,
   ownerMarkerCorrelated:correlated,ownerProcess:aliveState===true?'ALIVE':aliveState===false?'DEAD':'UNKNOWN'};
 }
+export function summarizeAdmissionObservation(directory,file,requestId,probe){
+ const base={directory,ownerStatus:file.status,ownerSha256:file.sha256??null,requestId:null,targetMatches:null,pidState:'UNKNOWN'};
+ if(directory!=='PRESENT'||file.status!=='READ')return base;
+ let o;try{o=JSON.parse(file.bytes.toString('utf8'));}catch{return base;}
+ if(o?.schema!=='ZGMINI_WATCHDOG_CAS_TRANSITION_V1'||!/^[a-f0-9-]{36}$/.test(o.requestId??'')||
+  !Number.isSafeInteger(o.pid)||o.pid<=0||!/^[a-f0-9]{40}$/.test(o.targetSourceSha??'')||!/^[a-f0-9]{64}$/.test(o.approvalSha256??''))return base;
+ let state=null;try{state=probe(o.pid);}catch{}
+ return {...base,requestId:o.requestId,targetMatches:o.requestId===requestId,pidState:state===true?'ALIVE':state===false?'DEAD':'UNKNOWN'};
+}
 export function observeTargetInstallEvidence(requestId){
  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId??''))
   throw coded('TARGET_INSTALL_OBSERVATION_REQUEST_INVALID');
@@ -455,6 +464,7 @@ export function observeTargetInstallEvidence(requestId){
   backup:{directory:backupDirectory,watchdog:backupWatchdog.status,
    manifest:backupManifest.status,bundle},
   lease:{current:currentLease,archived:archivedLease},
+  admission:summarizeAdmissionObservation(targetDirectoryStatus(path.join(home,'recovery-lane-install','active')),targetReadOnlyFile(path.join(home,'recovery-lane-install','active','owner.json')),requestId,alive),
   observationOnly:true,executionAuthorized:false,installationAuthorized:false
  };
 }
