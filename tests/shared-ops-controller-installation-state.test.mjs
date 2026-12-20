@@ -133,3 +133,22 @@ test('ledger diagnostics preserve fail closed output for each failure',()=>{
  fs.unlinkSync(receiver);check('ORPHAN_EXECUTION_LEDGER');
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('orphan diagnostics pin exact bytes without writes or publication authority',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'orphan-evidence-'));
+ try{
+ const req=path.join(root,'requests'),led=path.join(root,'ledger');
+ fs.mkdirSync(req);fs.mkdirSync(led);
+ const filename=q.requestId+'.json',expectedReceiverFilename=digest(q.requestId)+'.json',p=path.join(led,filename);
+ const bytes=Buffer.from(JSON.stringify(b));fs.writeFileSync(p,bytes);
+ const input={io:{lstatSync:fs.lstatSync,readdirSync:fs.readdirSync,readFileSync:fs.readFileSync},root,join:path.join,readStatus:()=>{throw Error('unexpected status');}};
+ const observation=collectControllerLedgerEvidence(input);
+ assert.deepEqual(observation,{schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',complete:false,entries:[],diagnosticCode:'ORPHAN_EXECUTION_LEDGER',orphanCount:1,orphanDiagnostics:[{filename,sha256:digest(bytes),expectedReceiverFilename,receiverFilePresent:false}],truncated:false});
+ assert.deepEqual(fs.readFileSync(p),bytes);assert.deepEqual(fs.readdirSync(req),[]);
+ const reader=createObservedControllerInstallationReader({inventoryReader:async()=>({authenticated:true,publicationAllowed:true,evidenceSha256:h,record:{controllerLedgerObservation:observation}}),reader:{get:async()=>{throw Error('unexpected');},snapshotFile:async()=>{throw Error('unexpected');}}});
+ assert.equal(await reader({}),null);
+ let reads=0;
+ const changed=collectControllerLedgerEvidence({...input,io:{...input.io,readFileSync:file=>{if(++reads===2)return Buffer.from(bytes.toString().replace(/"([a-f0-9])/,'"z'));return fs.readFileSync(file);}}});
+ assert.equal(changed.diagnosticCode,'LEDGER_CHANGED');assert.equal(changed.orphanDiagnostics,undefined);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
