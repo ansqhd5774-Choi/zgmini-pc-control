@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createOfficialWriterExecutionReader} from '../tools/shared-ops-writer-execution-reader.mjs';
+import {createOfficialWriterExecutionReader} from '../tools/shared-ops-integrated-collector.mjs';
 import {createInstallationCollector} from '../tools/shared-ops-installation-collector.mjs';
 const repository='ansqhd5774-Choi/zgmini-pc-control',now='2026-12-20T16:00:00.000Z';
 const revision='a'.repeat(40),executionSha='b'.repeat(40),sourceSha='c'.repeat(40),effect='d'.repeat(64),manifest='e'.repeat(64);
