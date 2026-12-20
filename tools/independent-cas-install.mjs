@@ -172,7 +172,7 @@ async function waitForRuntimeReady({readOwner=()=>load(home+'/receiver/owner.jso
  for(let attempt=0;attempt<=12;attempt++){
   need(findActiveIndependentCasTransitionMarkers().length===0,'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE');
   const current=readOwner();
-  need(current.pid===owner.pid&&probe(owner.pid)===true,'INSTALL_RUNTIME_UNVERIFIED');
+  need(current.pid===owner.pid&&typeof owner.nonce==='string'&&owner.nonce.length>0&&current.nonce===owner.nonce&&probe(owner.pid)===true,'INSTALL_RUNTIME_UNVERIFIED');
   if(runtimeReady(current,readStatus(),probe,clock()))return;
   if(attempt===12||clock()>=deadline)break;
   await pause(Math.min(5000,Math.max(0,deadline-clock())));
@@ -1389,7 +1389,8 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   const refresh=args[0]==='--prepare-writer-refresh',current=args[0]==='--prepare-current-refresh';
   const files=current?independentCasFiles:refresh?currentWriterCasFiles:writer?priorWriterCasFiles:legacyIndependentCasFiles;
   if(current){await waitForRuntimeReady();const owner=load(home+'/receiver/owner.json');need(runtimeReady(owner,load(home+'/STATUS.json')),'INSTALL_RUNTIME_UNVERIFIED');witness('PROBE',owner.pid);}
-  const state=refresh||current?readRefreshPreimage():ready(),preimage=readInstalledBundlePreimage(state.m,files);
+  if(current)await waitForRuntimeReady();
+  const state=current?ready():refresh?readRefreshPreimage():ready(),preimage=readInstalledBundlePreimage(state.m,files);
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED'&&acl.sha256===state.m.independentCasPolicy.receiptPathAclSha256,'INSTALL_ACL_PIN_MISMATCH');
   if(refresh||current){
    const finalState=readRefreshPreimage();
