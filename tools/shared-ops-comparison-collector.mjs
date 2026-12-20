@@ -24,14 +24,6 @@ export function createSharedOpsComparisonCollector({token,repositories,fetchImpl
    if(main===installed){results[component]=normalizeComparison(input);continue;}
    const key=repository+':'+installed+':'+main;
    if(retained.has(key)){metrics.retainedHits++;results[component]=structuredClone(retained.get(key));continue;}
-   if(!cache.has(key)&&evidenceStore){
-    try{
-     const recovered=await evidenceStore.load(input);
-     if(recovered?.identity==='DIFFERENT'&&recovered.lineage==='MAIN_AHEAD'&&Number.isSafeInteger(recovered.pendingCommits)&&recovered.pendingCommits>0&&Array.isArray(recovered.changedFiles)){
-      metrics.artifactHits++;retained.set(key,structuredClone(recovered));results[component]=structuredClone(recovered);continue;
-     }
-    }catch{/* Direct comparison remains authoritative. */}
-   }
    if(cache.has(key))metrics.cycleHits++;
    if(!cache.has(key))cache.set(key,(async()=>{
     try{
@@ -40,6 +32,14 @@ export function createSharedOpsComparisonCollector({token,repositories,fetchImpl
      const data=first.data,total=data.total_commits;
      if(!Number.isSafeInteger(total)||total<0||total>5000||total!==data.ahead_by)return unknown();
      const pages=Math.max(1,Math.ceil(total/100)),seen=new Set();
+     if(evidenceStore&&pages>=10&&data.status==='ahead'&&data.base_commit?.sha===installed&&data.merge_base_commit?.sha===installed&&data.behind_by===0){
+      try{
+       const recovered=await evidenceStore.load(input);
+       if(recovered?.identity==='DIFFERENT'&&recovered.lineage==='MAIN_AHEAD'&&recovered.pendingCommits===total&&Array.isArray(recovered.changedFiles)){
+        metrics.artifactHits++;return recovered;
+       }
+      }catch{/* Continue direct comparison. */}
+     }
      for(let page=1;page<=pages;page++){
       const {data:d,link}=page===1?first:await get(repository,path,{per_page:100,page});
       if(d.total_commits!==total||d.ahead_by!==data.ahead_by||d.behind_by!==data.behind_by||d.status!==data.status||d.base_commit?.sha!==data.base_commit?.sha||d.merge_base_commit?.sha!==data.merge_base_commit?.sha)return unknown();
@@ -76,7 +76,7 @@ export function createSharedOpsComparisonCollector({token,repositories,fetchImpl
    const v=results[component];
    if(v.lineage==='MAIN_AHEAD'&&Number.isSafeInteger(v.pendingCommits)&&Array.isArray(v.changedFiles)){
     retained.set(key,structuredClone(v));
-    try{await evidenceStore?.save(input,v);}catch{/* Evidence persistence is optional. */}
+    try{if(v.pendingCommits>900)await evidenceStore?.save(input,v);}catch{/* Evidence persistence is optional. */}
     if(retained.size>128)retained.delete(retained.keys().next().value);
    }
   }
