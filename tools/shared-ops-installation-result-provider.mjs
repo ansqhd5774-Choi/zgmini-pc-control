@@ -54,3 +54,15 @@ export function createInstallationPublicationPolicy({publicRepositories}={}){
   typeof evidence.observedAt==='string'&&Number.isFinite(Date.parse(evidence.observedAt))&&new Date(evidence.observedAt).toISOString()===evidence.observedAt&&
   (evidence.component!=='WriterA'||(evidence.scope==='LANE_INSTALLATION'&&evidence.lane==='WriterA'&&evidence.installationUnit==='WATCHDOG_CAS_BUNDLE'));
 }
+
+// Separate from installation authority. This policy never infers Writer installation.
+export function createWriterExecutionPublicationPolicy({publicRepositories}={}){
+ const allowed=new Set(Array.isArray(publicRepositories)?publicRepositories:[]);
+ return e=>e?.authenticated===true&&e.publicationAllowed===true&&
+  ['WriterA','WriterB'].includes(e.component)&&e.scope==='LANE_EXECUTION'&&
+  e.lane===e.component&&e.executionVerified===true&&
+  e.repository==='ansqhd5774-Choi/zgmini-pc-control'&&allowed.has(e.repository)&&
+  /^[a-f0-9]{40}$/.test(e.executionSha??'')&&/^[a-f0-9]{64}$/.test(e.evidenceSha256??'')&&
+  typeof e.observedAt==='string'&&Number.isFinite(Date.parse(e.observedAt))&&
+  new Date(e.observedAt).toISOString()===e.observedAt;
+}
