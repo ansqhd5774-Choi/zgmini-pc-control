@@ -5,7 +5,7 @@ export function createArtifactEvidenceStore({token,repository,repositoryId,workf
  const transport=createArtifactTransport({token,repository,fetchImpl});
  const authority=createArtifactAuthority({repository,repositoryId,workflowId,workflowPath,...transport,extractSingle,verifySource});
  return {async load(input){
- const ids=await listCandidates(input);
+ const ids=await (listCandidates??transport.listCandidates)(input);
  if(!Array.isArray(ids)||ids.length>16)return null;
  for(const artifactId of ids){
  const result=await recoverComparisonEvidence({...input,artifactId,authority});
