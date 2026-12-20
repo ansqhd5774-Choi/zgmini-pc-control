@@ -103,12 +103,13 @@ export function createOfficialCoreResultLocator({reader,verifyOrigin}={}){
  if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function'||(verifyOrigin!==undefined&&typeof verifyOrigin!=='function'))throw Error('CORE_LOCATOR_POLICY');
  const core='ansqhd5774-Choi/zgmini';
  const iso=x=>time(x)&&new Date(x).toISOString()===x;
- return async ({snapshot,now,maxAgeMs}={})=>{
+ return async ({snapshot,now,maxAgeMs,evidenceMode='LIVE'}={})=>{
   if(!sha(snapshot?.[repo])||!iso(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
-  const end=Date.parse(now),cut=end-maxAgeMs;
+  if(!['LIVE','HISTORICAL'].includes(evidenceMode))return null;
+  const end=Date.parse(now),cut=evidenceMode==='HISTORICAL'?-Infinity:end-maxAgeMs;
   const get=(path,params)=>reader.get(repo,path,params);
   try{
-   const issues=await readOfficialPages(get,'issues',{state:'all',labels:'pc-independent',since:new Date(cut-1000).toISOString(),sort:'updated',direction:'desc'});
+   const issues=await readOfficialPages(get,'issues',{state:'all',labels:'pc-independent',...(evidenceMode==='LIVE'?{since:new Date(cut-1000).toISOString()}:{}),sort:'updated',direction:'desc'});
    const candidates=[];
    for(const i of issues){
     if(i.pull_request||i.title!=='pc-independent-job')continue;
@@ -159,7 +160,7 @@ export function createOfficialCoreResultLocator({reader,verifyOrigin}={}){
    if(!candidates.length||candidates[0].at===candidates[1]?.at)return null;
    const x=candidates[0];
    if(verifyOrigin&&await verifyOrigin({issueNumber:x.issueNumber,requestId:x.requestId,jobId:x.jobId,actualExecutionSha:x.actualExecutionSha,requestBodySha256:x.requestBodySha256,technicalEvidenceSha256:x.technicalEvidenceSha256,evidenceSha256:x.evidenceSha256,observedAt:x.observedAt,revision:snapshot[repo]})!==true)return null;
-   return {repository:core,record:x.record,evidenceSha256:x.evidenceSha256,observedAt:x.observedAt,authenticated:true,publicationAllowed:true};
+   return {repository:core,record:x.record,evidenceSha256:x.evidenceSha256,observedAt:x.observedAt,authenticated:true,publicationAllowed:true,...(evidenceMode==='HISTORICAL'?{historicalOnly:true}:{})};
   }catch{return null;}
  };
 }
@@ -174,12 +175,13 @@ export function createOfficialWriterExecutionLocator({reader,component}={}){
  const iso=x=>time(x)&&new Date(x).toISOString()===x;
  const hash64=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
  const id=x=>typeof x==='string'&&/^[a-z0-9-]{8,96}$/.test(x);
- return async ({repository,snapshot,now,maxAgeMs}={})=>{
+ return async ({repository,snapshot,now,maxAgeMs,evidenceMode='LIVE'}={})=>{
   if(repository!==repo||!sha(snapshot?.[repo])||!iso(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
-  const end=Date.parse(now),cut=end-maxAgeMs;
+  if(!['LIVE','HISTORICAL'].includes(evidenceMode))return null;
+  const end=Date.parse(now),cut=evidenceMode==='HISTORICAL'?-Infinity:end-maxAgeMs;
   try{
    const get=(path,params)=>reader.get(repo,path,params);
-   const issues=await readOfficialPages(get,'issues',{state:'all',labels:label,since:new Date(cut-60000).toISOString(),sort:'updated',direction:'desc'});
+   const issues=await readOfficialPages(get,'issues',{state:'all',labels:label,...(evidenceMode==='LIVE'?{since:new Date(cut-60000).toISOString()}:{}),sort:'updated',direction:'desc'});
    const candidates=[],unresolved=[];
    for(const i of issues){
     if(i.pull_request||i.title!==title)continue;
@@ -256,7 +258,7 @@ export function createOfficialWriterExecutionLocator({reader,component}={}){
    if(!candidates.length||candidates.length>1&&candidates[0].at===candidates[1].at)return null;
    // Do not claim a latest result when newer unresolved issues could supersede it.
    if(unresolved.some(x=>!Number.isFinite(x)||x>=candidates[0].at))return null;
-   return candidates[0].ref;
+   return evidenceMode==='HISTORICAL'?{...candidates[0].ref,historicalOnly:true}:candidates[0].ref;
   }catch{return null;}
  };
 }
