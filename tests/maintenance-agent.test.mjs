@@ -3181,3 +3181,12 @@ test('#7731 distinct Owner successor matches updater normalized-manifest fingerp
  const result=await f.agent.processIssue(f.issue);
  assert.equal(result.status,'SUCCEEDED',JSON.stringify(result));assert.equal(f.stats.applies,1);
 });
+import {parseWatchdogBlockedDiagnostic} from '../tools/maintenance-agent.mjs';
+test('watchdog blocked diagnostic is bounded and never accepts arbitrary output',()=>{
+ const child={state:'EXITED',exitCode:1,signal:null};
+ const error={code:1,stdout:'{"status":"BLOCKED","code":"INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED"}\n'};
+ assert.equal(parseWatchdogBlockedDiagnostic(error,child),'INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED');
+ for(const bad of [{code:2},{killed:true},{signal:'SIGTERM'},{stdout:'{"status":"PASS","code":"INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED"}'},{stdout:'{"status":"BLOCKED","code":"SECRET"}'},{stdout:'{"status":"BLOCKED","status":"BLOCKED","code":"INSTALL_ENVIRONMENT_ERROR"}'},{stdout:'x'.repeat(1025)}])assert.equal(parseWatchdogBlockedDiagnostic({...error,...bad},child),null);
+ assert.equal(parseWatchdogBlockedDiagnostic(error,{...child,exitCode:0}),null);
+ assert.equal(parseWatchdogBlockedDiagnostic(error,{...child,state:'SPAWNED'}),null);
+});
