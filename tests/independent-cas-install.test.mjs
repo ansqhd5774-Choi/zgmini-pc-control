@@ -965,7 +965,7 @@ test('runtime readiness preserves freshness, process identity and both standby r
  assert.deepEqual(read(approval),pins);
  for(const p of [undefined,{}, {...pins,[korea]:pins[core]}, {[core]:{...pins[core],currentSha256:'bad'}}])assert.throws(()=>read({...approval,approvedTaskPreimages:p}),/INSTALL_TASK_PREIMAGE_INVALID/);
  const historical={[core]:'a'.repeat(64),[korea]:'c'.repeat(64),[host]:'d'.repeat(64)};
- const current={...historical,[core]:'b'.repeat(64)};
+ const current={...historical,[core]:'b'.repeat(64),'ZGMINI-PC-Iran-Progress-R13':'APPROVED_RETIRED_ABSENT'};
  assert.equal(requireCurrentProtection({historical,current,approvedTaskPreimages:read(approval)}),true);
  for(const patch of [{[core]:'e'.repeat(64)},{[korea]:'e'.repeat(64)}])assert.throws(()=>requireCurrentProtection({historical,current:{...current,...patch},approvedTaskPreimages:pins}),/WATCHDOG_B_CORE_KOREA_TASK_DRIFT/);
  });
