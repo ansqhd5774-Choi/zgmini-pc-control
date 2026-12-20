@@ -35,7 +35,7 @@ export function collectControllerLedgerEvidence({io,root,join,readStatus}={}){
    const bytes=io.readFileSync(p);if(bytes.length!==s.size)throw Error('LEDGER_CHANGED');return {bytes,value:JSON.parse(bytes.toString('utf8'))};};
   const seen=new Set(),pins=[];
   for(const name of before[0]){
-   if(!/^[a-f0-9]{64}\\.json$/.test(name))continue;
+   if(!/^[a-f0-9]{64}\.json$/.test(name))continue;
    const a=read(dirs[0],name),v=a.value;
    if(!/^pc-update-[a-f0-9-]{36}$/.test(v.requestId??''))continue;
    if(name!==createHash('sha256').update(v.requestId).digest('hex')+'.json'||seen.has(v.requestId))return fail();
@@ -47,7 +47,7 @@ export function collectControllerLedgerEvidence({io,root,join,readStatus}={}){
    if(status?.status!=='STATUS'||status.ledgerReadbackCode||status.lockReadbackCode||JSON.stringify(status.ledger)!==JSON.stringify(b?.value??null))return fail();
    entries.push({requestId:v.requestId,issueNumber:v.issueNumber,targetSha:v.targetControllerSha,receiverStatus:v.status,executionStatus:b?.value?.status??null,receiverSha256:createHash('sha256').update(a.bytes).digest('hex'),executionSha256:b?createHash('sha256').update(b.bytes).digest('hex'):null});
   }
-  if(before[1].some(n=>/^pc-update-[a-f0-9-]{36}\\.json$/.test(n)&&!seen.has(n.slice(0,-5))))return fail();
+  if(before[1].some(n=>/^pc-update-[a-f0-9-]{36}\.json$/.test(n)&&!seen.has(n.slice(0,-5))))return fail();
   if(JSON.stringify(before)!==JSON.stringify(dirs.map(list))||pins.some(([d,n,b])=>!read(d,n).bytes.equals(b)))return fail();
   return {schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',complete:true,scope:'LOCAL_LEDGER_ONLY',entries};
  }catch{return fail();}
