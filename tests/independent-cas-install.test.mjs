@@ -954,3 +954,18 @@ test('runtime readiness preserves freshness, process identity and both standby r
  for(const patch of [{pid:124},{state:'DEGRADED'},{standbyReadyCount:1},{at:new Date(now-60000).toISOString()},{at:new Date(now+1).toISOString()}])assert.equal(runtimeReady(owner,{...status,...patch},()=>true,now),false);
  assert.equal(runtimeReady(owner,status,()=>false,now),false);
 });
+
+ test('current refresh reads only the existing Core approval from Git and rejects invalid scope',async()=>{
+ const {readCurrentRefreshTaskPreimages}=await import('../tools/independent-cas-install.mjs');
+ const {requireCurrentProtection}=await import('../watchdog-b/upgrade.mjs');
+ const core='ZGMINI-PC-Local-Core',korea='ZGMINI-PC-Local-Korea',host='E:/ZGmini/automation/pc-control/host.json';
+ const pins={[core]:{historicalSha256:'a'.repeat(64),currentSha256:'b'.repeat(64)}};
+ const approval={mode:'REFRESH_19_TO_19_CAS',approvedTaskPreimages:pins};
+ const read=a=>readCurrentRefreshTaskPreimages(args=>{assert.deepEqual(args,['show','HEAD:approvals/independent-cas-activations/71380000-0000-4000-8000-202612130001.json']);return Buffer.from(JSON.stringify(a));});
+ assert.deepEqual(read(approval),pins);
+ for(const p of [undefined,{}, {...pins,[korea]:pins[core]}, {[core]:{...pins[core],currentSha256:'bad'}}])assert.throws(()=>read({...approval,approvedTaskPreimages:p}),/INSTALL_TASK_PREIMAGE_INVALID/);
+ const historical={[core]:'a'.repeat(64),[korea]:'c'.repeat(64),[host]:'d'.repeat(64)};
+ const current={...historical,[core]:'b'.repeat(64),'ZGMINI-PC-Iran-Progress-R13':'APPROVED_RETIRED_ABSENT'};
+ assert.equal(requireCurrentProtection({historical,current,approvedTaskPreimages:read(approval)}),true);
+ for(const patch of [{[core]:'e'.repeat(64)},{[korea]:'e'.repeat(64)}])assert.throws(()=>requireCurrentProtection({historical,current:{...current,...patch},approvedTaskPreimages:pins}),/WATCHDOG_B_CORE_KOREA_TASK_DRIFT/);
+ });

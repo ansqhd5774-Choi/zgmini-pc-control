@@ -30,6 +30,13 @@ const fail=(c,details)=>{throw Object.assign(Error(c),{code:c,...(details?{detai
 const need=(x,c)=>{if(!x)fail(c);};
 const git=(args)=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4*1024*1024});
 const source=(sha,rel)=>git(['show',sha+':'+rel]);
+export function readCurrentRefreshTaskPreimages(runGit=git){
+ const approval=JSON.parse(runGit(['show','HEAD:approvals/independent-cas-activations/71380000-0000-4000-8000-202612130001.json']).toString('utf8'));
+ const pins=approval.approvedTaskPreimages,t=pins?.['ZGMINI-PC-Local-Core'];
+ need(approval.mode==='REFRESH_19_TO_19_CAS'&&pins&&Object.keys(pins).length===1&&t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>/^[a-f0-9]{64}$/.test(t[k]??'')),'INSTALL_TASK_PREIMAGE_INVALID');
+ return pins;
+}
+
 
  // Batch tree lookup; retain per-file canonical working-tree hash and raw source SHA256.
 export function verifyApprovedSourceFiles(approval,runGit){
@@ -1389,7 +1396,8 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   const refresh=args[0]==='--prepare-writer-refresh',current=args[0]==='--prepare-current-refresh';
   const files=current?independentCasFiles:refresh?currentWriterCasFiles:writer?priorWriterCasFiles:legacyIndependentCasFiles;
   if(current)await waitForRuntimeReady();
-  const state=current?ready():refresh?readRefreshPreimage():ready(),preimage=readInstalledBundlePreimage(state.m,files);
+  const approvedTaskPreimages=current?readCurrentRefreshTaskPreimages():undefined;
+  const state=current?ready(approvedTaskPreimages):refresh?readRefreshPreimage():ready(),preimage=readInstalledBundlePreimage(state.m,files);
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED'&&acl.sha256===state.m.independentCasPolicy.receiptPathAclSha256,'INSTALL_ACL_PIN_MISMATCH');
   if(refresh||current){
    const finalState=readRefreshPreimage();
