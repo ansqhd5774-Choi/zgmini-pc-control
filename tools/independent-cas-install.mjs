@@ -30,6 +30,24 @@ const fail=(c,details)=>{throw Object.assign(Error(c),{code:c,...(details?{detai
 const need=(x,c)=>{if(!x)fail(c);};
 const git=(args)=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4*1024*1024});
 const source=(sha,rel)=>git(['show',sha+':'+rel]);
+
+ // Batch tree lookup; retain per-file canonical working-tree hash and raw source SHA256.
+export function verifyApprovedSourceFiles(approval,runGit){
+ const entries=Object.entries(approval.files);
+ const tree=runGit(['ls-tree','-r','-z',approval.sourceSha,'--',...entries.map(([rel])=>rel)]).toString('utf8');
+ const blobs=new Map();
+ for(const row of tree.split('\0').filter(Boolean)){
+  const match=/^100(?:644|755) blob ([a-f0-9]{40})\t([^\r\n]+)$/.exec(row);
+  need(match&&!blobs.has(match[2]),'INSTALL_SOURCE_HASH_MISMATCH');
+  blobs.set(match[2],match[1]);
+ }
+ need(blobs.size===entries.length,'INSTALL_SOURCE_HASH_MISMATCH');
+ for(const [rel,digest] of entries){
+  need(blobs.has(rel)&&hash(runGit(['show',approval.sourceSha+':'+rel]))===digest&&
+   runGit(['hash-object','--path='+rel,rel]).toString().trim()===blobs.get(rel),'INSTALL_SOURCE_HASH_MISMATCH');
+ }
+}
+
 const alive=pid=>{try{process.kill(pid,0);return true;}catch(e){return e.code==='ESRCH'?false:null;}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 export function direct(p,directory=false){
@@ -57,7 +75,7 @@ export function collectSharedOpsAuthPreimage(root,installed,readDigest=rel=>read
  return pins;
 }
 function witness(mode,pid){
- const out=execFileSync('C:/Windows/System32/cscript.exe',['//Nologo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),mode,String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
+ const out=execFileSync('C:/Windows/System32/cscript.exe',['//Nologo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),mode,String(pid)],{encoding:'utf8',windowsHide:true,timeout:60000});
  need(out.trim()==={PROBE:'WATCHDOG_ROTATION_VERIFIED',ATTEST:'WATCHDOG_RUNTIME_ATTESTED',ACTIVATE:'WATCHDOG_ROTATION_SIGNALLED'}[mode],'INSTALL_GUARDIAN_UNVERIFIED');
 }
 export const independentCasTransitionMarkers=Object.freeze([
@@ -290,14 +308,14 @@ function observeFixedWatchdogRuntime(){
   need(Number.isSafeInteger(o.pid)&&o.pid>0&&typeof o.nonce==='string'&&o.nonce.length>0&&alive(o.pid)===true&&m.sha256===watchdog.sha256,'OBSERVATION_RUNTIME_UNVERIFIED');
   witness('ATTEST',o.pid);
   const query="$ErrorActionPreference='Stop';$p=Get-CimInstance Win32_Process -Filter 'ProcessId = "+o.pid+"';if(@($p).Count -ne 1){throw 'identity'};[Console]::WriteLine($p.CreationDate.ToUniversalTime().ToString('o'))";
-  const born=execFileSync('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',['-NoProfile','-NonInteractive','-Command',query],{encoding:'utf8',windowsHide:true,timeout:15000,maxBuffer:4096}).trim();
+  const born=execFileSync('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',['-NoProfile','-NonInteractive','-Command',query],{encoding:'utf8',windowsHide:true,timeout:60000,maxBuffer:4096}).trim();
   need(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z$/.test(born),'OBSERVATION_RUNTIME_IDENTITY_INVALID');
   direct(binary);const st=fs.lstatSync(binary);
   need(st.size>0&&st.size<=256*1024*1024&&st.mtimeMs<=Date.parse(born)&&st.ctimeMs<=Date.parse(born),'OBSERVATION_RUNTIME_BINARY_CHANGED');
   const digest=readProtectedAuthDigest(path.dirname(binary),path.basename(binary));
   return {ownerVerified:true,installedBytesVerified:true,watchdogSha256:watchdog.sha256,ownerDigest:owner.sha256,manifestDigest:manifest.sha256,born,binaryDigest:digest,binaryIdentity:[st.dev,st.ino,st.size,st.mtimeMs,st.ctimeMs]};
  };
- return observeWatchdogRuntimeCompatibility({snapshot,probe:()=>JSON.parse(execFileSync(binary,['-e',"console.log(JSON.stringify({nodeVersion:process.version,registerHooksAvailable:typeof require('node:module').registerHooks==='function'}))"],{encoding:'utf8',windowsHide:true,timeout:15000,maxBuffer:4096,env:{SystemRoot:process.env.SystemRoot??'C:/Windows'}}))});
+ return observeWatchdogRuntimeCompatibility({snapshot,probe:()=>JSON.parse(execFileSync(binary,['-e',"console.log(JSON.stringify({nodeVersion:process.version,registerHooksAvailable:typeof require('node:module').registerHooks==='function'}))"],{encoding:'utf8',windowsHide:true,timeout:60000,maxBuffer:4096,env:{SystemRoot:process.env.SystemRoot??'C:/Windows'}}))});
 }
 async function observeReadOnly(targetRequestId=null){
  const activeMarkers=findActiveIndependentCasTransitionMarkers();
@@ -1387,7 +1405,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const a=validateInstallApproval(JSON.parse(manifestBytes.toString('utf8')));
  need(a.requestId===args[1],'INSTALL_REQUEST_MISMATCH');
  git(['merge-base','--is-ancestor',a.sourceSha,'HEAD']);
- for(const [rel,digest] of Object.entries(a.files))need(hash(source(a.sourceSha,rel))===digest&&git(['hash-object','--path='+rel,rel]).toString().trim()===git(['rev-parse',a.sourceSha+':'+rel]).toString().trim(),'INSTALL_SOURCE_HASH_MISMATCH');
+ verifyApprovedSourceFiles(a,git);
  const before=ready(a.approvedTaskPreimages);direct(receipts,true);direct(control+'/tools',true);
  const liveExternalRuntimePins=readExternalRuntimeManifestPins();
  if(Object.hasOwn(a,'independentControllerPolicy'))need(JSON.stringify(liveExternalRuntimePins)===JSON.stringify(a.externalRuntimeManifestPins),'INSTALL_EXTERNAL_RUNTIME_PREIMAGE_MISMATCH');
