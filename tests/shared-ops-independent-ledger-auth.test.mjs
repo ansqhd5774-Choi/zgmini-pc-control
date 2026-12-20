@@ -95,3 +95,31 @@ test('4330 observation rejects redirected path and malformed bytes',()=>{
  f.files.set(HISTORICAL_4330_PIN.journalPath,Buffer.from('invalid'));
  assert.equal(observeHistorical4330({io:f.io}),null);
 });
+
+import {collectControllerLedgerEvidence} from '../tools/shared-ops-controller-installation-state.mjs';
+function collector4330Fixture(){
+ const f=observation4330Fixture(),root='E:/ZGmini/automation/pc-maintenance';
+ const dirs=new Map([[root+'/requests',[]],[root+'/ledger',[HISTORICAL_4330_PIN.requestId+'.json']]]);
+ const io={...f.io,lstatSync:p=>dirs.has(p)?{isDirectory:()=>true,isSymbolicLink:()=>false}:f.io.lstatSync(p),readdirSync:p=>dirs.get(p)};
+ return {...f,io,root,join:(...p)=>p.join('/'),readStatus:()=>{throw Error('unexpected receiver read');}};
+}
+test('collector preserves orphan block and returns separate unauthenticated 4330 observation',()=>{
+ const f=collector4330Fixture(),r=collectControllerLedgerEvidence(f);
+ assert.equal(r.complete,false);assert.equal(r.diagnosticCode,'ORPHAN_EXECUTION_LEDGER');assert.deepEqual(r.entries,[]);
+ assert.equal(r.historicalIndependentObservation?.issueNumber,4330);
+ assert.equal(r.historicalIndependentObservation?.authenticated,false);
+ assert.equal(r.historicalIndependentObservation?.publicationAllowed,false);
+});
+test('collector preserves orphan block on missing or malformed operator evidence',()=>{
+ for(const value of [null,Buffer.from('invalid'),bytes({...JSON.parse(observation4330Fixture().journal),requestId:'forged'})]){
+  const f=collector4330Fixture();
+  if(value===null)f.files.delete(HISTORICAL_4330_PIN.journalPath);else f.files.set(HISTORICAL_4330_PIN.journalPath,value);
+  const r=collectControllerLedgerEvidence(f);
+  assert.equal(r.diagnosticCode,'ORPHAN_EXECUTION_LEDGER');assert.equal(r.historicalIndependentObservation,undefined);
+ }
+});
+test('collector does not attach historical evidence for alternate root',()=>{
+ const f=collector4330Fixture();
+ const r=collectControllerLedgerEvidence({...f,root:'E:/other'});
+ assert.equal(r.historicalIndependentObservation,undefined);assert.equal(r.complete,false);
+});

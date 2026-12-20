@@ -2,6 +2,7 @@
 // Controller inventory, including closed issues with unsettled execution.
 import {validateUpdateRequest} from './maintenance-contract.mjs';
 import {createHash} from 'node:crypto';
+import {observeHistorical4330,HISTORICAL_4330_PIN} from './shared-ops-independent-ledger-adapter.mjs';
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const iso=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
@@ -58,7 +59,16 @@ export function collectControllerLedgerEvidence({io,root,join,readStatus}={}){
    orphanDiagnostics.push({filename,sha256:createHash('sha256').update(b.bytes).digest('hex'),expectedReceiverFilename,receiverFilePresent:before[0].includes(expectedReceiverFilename)});
   }
   if(JSON.stringify(before)!==JSON.stringify(dirs.map(list))||pins.some(([d,n,b])=>!read(d,n).bytes.equals(b)))return fail('LEDGER_CHANGED');
-  if(orphanNames.length)return {...fail('ORPHAN_EXECUTION_LEDGER'),orphanCount:orphanNames.length,orphanDiagnostics,truncated:orphanNames.length>orphanDiagnostics.length};
+  if(orphanNames.length){
+   const result={...fail('ORPHAN_EXECUTION_LEDGER'),orphanCount:orphanNames.length,orphanDiagnostics,truncated:orphanNames.length>orphanDiagnostics.length};
+   const diagnostic=orphanDiagnostics.find(x=>x.filename===HISTORICAL_4330_PIN.requestId+'.json');
+   if(diagnostic&&!diagnostic.receiverFilePresent&&root.replace(/\\/g,'/').replace(/\/$/,'').toLowerCase()==='e:/zgmini/automation/pc-maintenance'){
+    const observation=observeHistorical4330({io});
+    if(observation&&observation.executionSha256===diagnostic.sha256)
+     result.historicalIndependentObservation={...observation,authenticated:false};
+   }
+   return result;
+  }
   return {schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',complete:true,scope:'LOCAL_LEDGER_ONLY',entries};
  }catch(e){return fail(known.has(e?.message)?e.message:e instanceof SyntaxError?'LEDGER_JSON_INVALID':e?.code==='ENOENT'?'LEDGER_PATH_MISSING':e?.code==='EACCES'||e?.code==='EPERM'?'LEDGER_ACCESS_DENIED':'LEDGER_READ_FAILED');}
 }
