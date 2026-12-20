@@ -26,7 +26,8 @@ export function projectControllerInstallationInventory(e,{now,maxAgeMs}={}){
 // Enumerate bounded local ledger evidence without mutating the receiver.
 // Completeness of local files is NOT completeness of approved GitHub requests.
 export function collectControllerLedgerEvidence({io,root,join,readStatus}={}){
- const fail=()=>({schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',complete:false,entries:[]});
+ const fail=diagnosticCode=>({schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',complete:false,entries:[],diagnosticCode});
+ const known=new Set(['UNSAFE_DIRECTORY','LEDGER_LIMIT','UNSAFE_LEDGER','LEDGER_CHANGED']);
  try{
   const dirs=['requests','ledger'].map(n=>join(root,n));
   const list=dir=>{const st=io.lstatSync(dir);if(!st.isDirectory()||st.isSymbolicLink())throw Error('UNSAFE_DIRECTORY');
@@ -39,19 +40,19 @@ export function collectControllerLedgerEvidence({io,root,join,readStatus}={}){
    if(!/^[a-f0-9]{64}\.json$/.test(name))continue;
    const a=read(dirs[0],name),v=a.value;
    if(!/^pc-update-[a-f0-9-]{36}$/.test(v.requestId??''))continue;
-   if(name!==createHash('sha256').update(v.requestId).digest('hex')+'.json'||seen.has(v.requestId))return fail();
+   if(name!==createHash('sha256').update(v.requestId).digest('hex')+'.json'||seen.has(v.requestId))return fail('REQUEST_IDENTITY_MISMATCH');
    seen.add(v.requestId);pins.push([dirs[0],name,a.bytes]);
    const filename=v.requestId+'.json';
    const b=before[1].includes(filename)?read(dirs[1],filename):null;
    if(b)pins.push([dirs[1],filename,b.bytes]);
    const status=readStatus(v.requestId);
-   if(status?.status!=='STATUS'||status.ledgerReadbackCode||status.lockReadbackCode||JSON.stringify(status.ledger)!==JSON.stringify(b?.value??null))return fail();
+   if(status?.status!=='STATUS'||status.ledgerReadbackCode||status.lockReadbackCode||JSON.stringify(status.ledger)!==JSON.stringify(b?.value??null))return fail('STATUS_READBACK_MISMATCH');
    entries.push({requestId:v.requestId,issueNumber:v.issueNumber,targetSha:v.targetControllerSha,receiverStatus:v.status,executionStatus:b?.value?.status??null,approvalEvidence:{receiver:{schema:v.schema,requestId:v.requestId,issueNumber:v.issueNumber,targetControllerSha:v.targetControllerSha,bodyDigest:v.bodyDigest,fingerprint:v.fingerprint},execution:b?{schema:b.value.schema,requestId:b.value.requestId,targetSha:b.value.targetSha,installedShaBefore:b.value.installedShaBefore}:null},receiverSha256:createHash('sha256').update(a.bytes).digest('hex'),executionSha256:b?createHash('sha256').update(b.bytes).digest('hex'):null});
   }
-  if(before[1].some(n=>/^pc-update-[a-f0-9-]{36}\.json$/.test(n)&&!seen.has(n.slice(0,-5))))return fail();
-  if(JSON.stringify(before)!==JSON.stringify(dirs.map(list))||pins.some(([d,n,b])=>!read(d,n).bytes.equals(b)))return fail();
+  if(before[1].some(n=>/^pc-update-[a-f0-9-]{36}\.json$/.test(n)&&!seen.has(n.slice(0,-5))))return fail('ORPHAN_EXECUTION_LEDGER');
+  if(JSON.stringify(before)!==JSON.stringify(dirs.map(list))||pins.some(([d,n,b])=>!read(d,n).bytes.equals(b)))return fail('LEDGER_CHANGED');
   return {schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',complete:true,scope:'LOCAL_LEDGER_ONLY',entries};
- }catch{return fail();}
+ }catch(e){return fail(known.has(e?.message)?e.message:e instanceof SyntaxError?'LEDGER_JSON_INVALID':e?.code==='ENOENT'?'LEDGER_PATH_MISSING':e?.code==='EACCES'||e?.code==='EPERM'?'LEDGER_ACCESS_DENIED':'LEDGER_READ_FAILED');}
 }
 
  // Historical approval verification is not authorization to execute again.
