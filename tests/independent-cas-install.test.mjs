@@ -921,3 +921,16 @@ test('current refresh maintenance preimage is exact, stable and bounded',async()
  assert.deepEqual(collectMaintenancePreimage({...base,inspect:()=>({...bytes,startupHashVerified:false})}),{status:'UNVERIFIED'});
  assert.deepEqual(collectMaintenancePreimage({...base,readMarkers:()=>{throw Error('denied');}}),{status:'UNVERIFIED'});
 });
+
+import {summarizeAdmissionObservation} from '../tools/independent-cas-install.mjs';
+test('target admission observation distinguishes absent malformed matching and foreign claims without mutation',()=>{
+ const id='12345678-1234-4234-8234-123456789abc';
+ const owner={schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_V1',requestId:id,pid:42,targetSourceSha:'a'.repeat(40),approvalSha256:'b'.repeat(64)};
+ const file=o=>{const bytes=Buffer.from(JSON.stringify(o));return {status:'READ',bytes,sha256:digest(bytes)};};
+ assert.equal(summarizeAdmissionObservation('ABSENT',{status:'ABSENT'},id,()=>{throw Error('unexpected');}).targetMatches,null);
+ assert.equal(summarizeAdmissionObservation('PRESENT',file({}),id,()=>true).requestId,null);
+ assert.equal(summarizeAdmissionObservation('PRESENT',file(owner),id,()=>false).pidState,'DEAD');
+ assert.equal(summarizeAdmissionObservation('PRESENT',file(owner),id,()=>true).targetMatches,true);
+ assert.equal(summarizeAdmissionObservation('PRESENT',file({...owner,requestId:'22345678-1234-4234-8234-123456789abc'}),id,()=>true).targetMatches,false);
+ assert.match(refreshWorkflowSource,/runs-on:.*targetRequestId.*zgmini-seat-04/);
+});
