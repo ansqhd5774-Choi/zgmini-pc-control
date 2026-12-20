@@ -297,7 +297,7 @@ export function parseWatchdogBlockedDiagnostic(error,child){
  if(error?.code!==1||error.killed===true||error.signal!=null||child?.state!=='EXITED'||child.exitCode!==1||child.signal!=null||
     typeof error.stdout!=='string'||Buffer.byteLength(error.stdout)>1024)return null;
  // Exact canonical two-key envelope; reject duplicate keys and arbitrary text.
- const match=/^\{"status":"BLOCKED","code":"(INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED|INSTALL_ENVIRONMENT_ERROR)"\}\r?\n?$/.exec(error.stdout);
+ const match=/^\{"status":"BLOCKED","code":"(INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED|INSTALL_ENVIRONMENT_ERROR|INSTALL_RUNTIME_UNVERIFIED|INSTALL_GUARDIAN_UNVERIFIED|INSTALL_SOURCE_HASH_MISMATCH|INSTALL_ACL_PIN_MISMATCH|INSTALL_ACL_UNAVAILABLE|INSTALL_PROTECTION_DRIFT|INSTALL_PREIMAGE_DRIFT|INSTALL_CAS_MISMATCH|INSTALL_EXTERNAL_RUNTIME_PREIMAGE_MISMATCH|INSTALL_SHARED_AUTH_PREIMAGE_INVALID|INSTALL_SHARED_AUTH_READ_DRIFT|INSTALL_SCOPE_MISMATCH|INSTALL_PATH_ALIAS|INSTALL_PARENT_ALIAS|INSTALL_REMOTE_MANIFEST_HASH_MISMATCH|INSTALL_OPERATOR_ONLY|INSTALL_REQUEST_MISMATCH|INSTALL_APPROVAL_INVALID|INSTALL_FILE_SET_INVALID)"\}\r?\n?$/.exec(error.stdout);
  return match?.[1]??null;
 }
 export function parseS6NonzeroRecoveryReport(error,requestId){
