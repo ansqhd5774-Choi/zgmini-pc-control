@@ -1424,8 +1424,8 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  };
  const verifyAuth=phase=>!authPlan||verifySharedOpsAuthRecovery({plan:authPlan,readDigest:readAuthDigest,readBackupDigest:authBackupDigest,phase});
  const authEntries=new Map(authPlan?.entries.map(e=>[e.path,e])??[]);
- // Activation remains blocked until late recovery integration is complete.
- need(!authPlan,'INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED');
+ // Protected auth activation uses the existing CAS and late recovery contracts.
+ need(!authPlan||currentRefresh,'INSTALL_SHARED_AUTH_MODE_INVALID');
  const journal=home+'/independent-cas-install-'+a.requestId+'.json',backup=home+'/backups/independent-cas-'+a.requestId;
  need(!fs.existsSync(journal)&&!fs.existsSync(backup)&&!fs.existsSync(home+'/recovery-lane-install/cas-preclaim-'+a.requestId+'.json')&&
   !fs.existsSync(home+'/recovery-lane-install/cas-no-effect-'+a.requestId+'.json'),'INSTALL_REQUEST_CONSUMED');
@@ -1520,6 +1520,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
     if(activationReady(status,owner.pid,true)){
      need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_POSTCHECK_DRIFT');
      for(const d of destinations){direct(d.file);need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_POSTCHECK_BYTES_MISMATCH');}
+     need(verifyAuth('POSTIMAGE'),'INSTALL_SHARED_AUTH_POSTCHECK_DRIFT');
      assertCurrentRefreshExternalPins(a);
       stage='READY2_AND_POSTCHECK_VERIFIED';
      transition.assertOwned();
@@ -1539,6 +1540,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
        witness('ATTEST',owner.pid);
        need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_POSTRELEASE_DRIFT');
        for(const d of destinations){direct(d.file);need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_POSTRELEASE_BYTES_MISMATCH');}
+       need(verifyAuth('POSTIMAGE'),'INSTALL_SHARED_AUTH_POSTRELEASE_DRIFT');
        transition.assertOwned();
        stage='HEALTHY_AFTER_RELEASE';const result=record('PASS','INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED');
        return finishWatchdogCasTransition(result,transition);
