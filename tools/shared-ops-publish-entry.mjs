@@ -38,16 +38,21 @@ function diagnosticControllerProvider(reader){
  };
 }
 const workflowPath='.github/workflows/shared-ops-8074.yml';
-let evidenceStore,output;
+let evidenceStore,output,actualStore,setupTransport;
+let initialized=false;
 if(process.env.RUNNER_TEMP&&process.env.GITHUB_OUTPUT){
+ const initialize=async()=>{if(initialized)return actualStore;initialized=true;
  try{
- const run=await createArtifactTransport({token,repository:repo}).readRun(Number(process.env.GITHUB_RUN_ID));
+ setupTransport=createArtifactTransport({token,repository:repo});
+ const run=await setupTransport.readRun(Number(process.env.GITHUB_RUN_ID));
  if(run.path!==workflowPath||run.head_sha!==process.env.GITHUB_SHA||run.repository?.id!==1442936296)throw Error('ARTIFACT_RUN_CONTEXT');
  output=createArtifactOutput({root:process.env.RUNNER_TEMP+'/shared-ops-comparison'});
- evidenceStore=createArtifactEvidenceStore({token,repository:repo,repositoryId:1442936296,workflowId:run.workflow_id,workflowPath,verifySource:createSourceVerifier({checkout:process.env.GITHUB_SHA,paths:[workflowPath,'tools','package.json']}),writeEvidence:output.writeEvidence});
+ actualStore=createArtifactEvidenceStore({token,repository:repo,repositoryId:1442936296,workflowId:run.workflow_id,workflowPath,verifySource:createSourceVerifier({checkout:process.env.GITHUB_SHA,paths:[workflowPath,'tools','package.json']}),writeEvidence:output.writeEvidence});
  }catch{console.log('COMPARISON_ARTIFACT_DISABLED');}
+ return actualStore;};
+ evidenceStore={async load(input){return (await initialize())?.load(input);},async save(input,result){return (await initialize())?.save(input,result);}};
 }
 const collector=createRepositorySnapshotCollector({token,evidenceStore,repositories:[{name:repo,private:false,id:1442936296,publishComparison:true},{name:'ansqhd5774-Choi/zgmini',private:false,id:1398455648,publishComparison:true}],controllerInventoryLocator:true,officialResultLocator:true,coreInventoryLocator:true,writerAExecutionLocator:true,writerBExecutionLocator:true,createOperatingCollector:({inventoryReader,reader})=>createProtectionLockEvidenceCollector({readControllerInstallation:inventoryReader?createObservedControllerInstallationReader({inventoryReader,reader}):undefined,readCompatibility:createWatchdogCompatibilityReader({reader}),readIntegrity:inventoryReader?createControllerIntegrityReader(inventoryReader):undefined,readLocks:createIndividualEvidenceReader('locks',inventoryReader?{'controller-install':diagnosticControllerProvider(inventoryReader)}:{})})});
 // Cross-run exclusion is provided by the fixed workflow concurrency group.
 const publisher=createCollectedSharedOpsPublisher({transport,collector,maxAgeMs:300000,serialize:async(key,fn)=>{if(key!=='shared-ops-8074')throw Error('SERIALIZE_KEY');return fn();}});
-try{console.log(JSON.stringify(await publisher.publish()));}finally{console.log(JSON.stringify({comparisonMetrics:collector.comparisonMetrics()}));if(output){const keys=output.keys();for(let i=0;i<Math.min(keys.length,4);i++)appendFileSync(process.env.GITHUB_OUTPUT,'evidence'+i+'='+keys[i]+'\n');}}
+try{console.log(JSON.stringify(await publisher.publish()));}finally{console.log(JSON.stringify({comparisonMetrics:collector.comparisonMetrics(),artifactSetupMetrics:setupTransport?.metrics()??null,artifactMetrics:actualStore?.metrics()??null}));if(output){const keys=output.keys();for(let i=0;i<Math.min(keys.length,4);i++)appendFileSync(process.env.GITHUB_OUTPUT,'evidence'+i+'='+keys[i]+'\n');}}
