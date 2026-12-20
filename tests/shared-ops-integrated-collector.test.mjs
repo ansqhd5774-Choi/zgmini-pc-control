@@ -159,3 +159,5 @@ test('public Core locator through repository factory and publisher',async()=>{
  for(const id of [15,16])assert.equal(missing.fields[id].status,'STALE');
  const unverified=await fixture().collect(later);assert.equal(unverified.fields[15].status,'STALE');
  });
+
+test('execution lanes never enter installation comparisons',async()=>{const s=await fixture({installation:{collect:async()=>({observations:{6:obs({executionSha:main})},installations:['Controller','WriterA','WriterB','Core'].map(component=>({component,repository:repo,installed:main,authenticated:true,comparable:true}))})},comparison:{collect:async({installations})=>{assert.deepEqual(installations.map(x=>x.component),['Controller','Core']);return {main:{[repo]:main},results:{Controller:{identity:'MATCH',lineage:'IDENTICAL',pendingCommits:0,changedFiles:[]}}};}}}).collect(args);assert.equal(s.fields[6].status,'VALID');for(const id of [10,11,12,13,14])assert.deepEqual(Object.keys(s.fields[id].value),['Controller','Core']);});
