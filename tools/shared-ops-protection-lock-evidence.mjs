@@ -19,11 +19,11 @@ export function createProtectionLockEvidenceCollector({readProtection,readLocks,
   return {scope,authenticated:true,complete:true,publicationAllowed:true,observedAt:e.observedAt,evidenceSha256:createHash('sha256').update(JSON.stringify([scope,e.evidenceSha256,rows])).digest('hex'),rows};
  };
  const p=make('protection',protection,readProtection,(r,key)=>{if(r?.approvalVerified!==true)return null;if(key==='retired-iran-task')return r.approvedState==='APPROVED_RETIRED_ABSENT'&&r.actualState==='APPROVED_RETIRED_ABSENT'&&r.absenceVerified===true?'PROTECTED':null;return sha(r.approvedSha256)&&sha(r.actualSha256)?(r.approvedSha256===r.actualSha256?'PROTECTED':'UNPROTECTED'):null;});
- const i=make('integrity',['controller','maintenance'],readIntegrity,r=>r?.filesVerified===true?'VERIFIED':null);
+ const i=make('integrity',['controller','maintenance','writer-a','writer-b','core'],readIntegrity,(r,key)=>['controller','maintenance'].includes(key)?(r?.filesVerified===true?'VERIFIED':null):(r?.state==='UNKNOWN'?'UNKNOWN':null));
  const l=make('locks',locks,readLocks,r=>r?.ownershipVerified===true&&r?.readbackVerified===true&&['LOCKED','RELEASED'].includes(r.state)?r.state:null);
  return Object.freeze({async collect({now,maxAgeMs,snapshot}={}){
   const at=typeof now==='function'?now():now;
-  const collector=createOperatingStateCollector({publicKeys:{protection,locks,integrity:['controller','maintenance'],compatibility:[],installation:[],recovery:[],incidents:[],restrictions:[],availability:[]},readers:{protection:()=>p(at,maxAgeMs,snapshot),locks:()=>l(at,maxAgeMs,snapshot),integrity:()=>i(at,maxAgeMs,snapshot)}});
+  const collector=createOperatingStateCollector({publicKeys:{protection,locks,integrity:['controller','maintenance','writer-a','writer-b','core'],compatibility:[],installation:[],recovery:[],incidents:[],restrictions:[],availability:[]},readers:{protection:()=>p(at,maxAgeMs,snapshot),locks:()=>l(at,maxAgeMs,snapshot),integrity:()=>i(at,maxAgeMs,snapshot)}});
   return collector.collect({now,maxAgeMs});
  }});
 }
@@ -62,6 +62,6 @@ export function createControllerIntegrityReader(inventoryReader){
  return async context=>{
   const e=await inventoryReader(context),m=e?.record?.maintenance;
   if(!projectControllerInventory(e)||m.maintenanceFilesVerified!==true||m.runtimeSignals?.controllerFilesVerified!==true)return null;
-  return {authenticated:true,publicationAllowed:true,latestVerified:true,evidenceSha256:e.evidenceSha256,observedAt:m.observedAtUtc,records:{controller:{filesVerified:true},maintenance:{filesVerified:true}}};
+  return {authenticated:true,publicationAllowed:true,latestVerified:true,evidenceSha256:e.evidenceSha256,observedAt:m.observedAtUtc,records:{controller:{filesVerified:true},maintenance:{filesVerified:true},'writer-a':{state:'UNKNOWN'},'writer-b':{state:'UNKNOWN'},core:{state:'UNKNOWN'}}};
  };
 }
