@@ -160,7 +160,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     env.DO_NOT_TRACK='1';
     env.CLINE_TELEMETRY_DISABLED='1';
    }
-   if(request.operation==='cline-development-isolated-publish'){
+   if(request.operation==='cline-development-isolated-verify'||request.operation==='cline-development-isolated-publish'){
     for(const k of ['USERPROFILE','APPDATA','LOCALAPPDATA','HOMEDRIVE','HOMEPATH']){
      if(typeof process.env[k]==='string')env[k]=process.env[k];
     }

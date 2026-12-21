@@ -19,7 +19,13 @@ import {
   MIN_REQUEST_ID_LENGTH
 } from './cline-development-request-contract.mjs';
 import { validateDevelopmentPatch } from './cline-development-patch-validator.mjs';
-import { buildSanitizedTestEnv, parseNodeTestOutput } from './cline-development-isolated-verify.mjs';
+import {
+  acquireIsolatedSourceCheckout,
+  buildSanitizedTestEnv,
+  cleanupIsolatedCheckout,
+  parseNodeTestOutput,
+  resolveDefaultGitPath
+} from './cline-development-isolated-verify.mjs';
 
 export const ISOLATED_PUBLISH_SCHEMA = 'ZGMINI_CLINE_ISOLATED_PUBLISH_V1';
 export const ISOLATED_PUBLISH_RESULT_SCHEMA = 'ZGMINI_CLINE_ISOLATED_PUBLISH_RESULT_V1';
@@ -59,18 +65,10 @@ const PUBLISH_BRANCH_RE = /^(?:codex|fix|feat)\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.
 const DANGEROUS_GIT_REF_RE = /^(refs\/|HEAD|\^|~|\.\.)/i;
 const TEST_FILE_RE = /^tests\/[A-Za-z0-9_./-]+\.test\.mjs$/;
 const WIN_RESERVED_RE = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.[^.]+)*$/i;
-const DEFAULT_WIN_GIT = 'C:\\Program Files\\Git\\cmd\\git.exe';
 const SYNTHETIC_PATCH_BRANCH = 'codex/isolated-publish-patch-check';
 
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const reject = code => ({ status: 'PUBLISH_REJECTED', code });
-
-function resolveDefaultGitPath() {
-  if (process.platform === 'win32' && fs.existsSync(DEFAULT_WIN_GIT)) {
-    return DEFAULT_WIN_GIT;
-  }
-  return 'git';
-}
 
 function checkSafeRelPath(filePath) {
   if (typeof filePath !== 'string' || !filePath.trim()) return 'INVALID_FILE_PATH';
@@ -269,31 +267,7 @@ export function runIsolatedClinePublish({
     });
   }
 
-  const hasRepoRoot = typeof repoRoot === 'string' && repoRoot.trim() && fs.existsSync(repoRoot);
-  let canUseWorktree = false;
-  if (hasRepoRoot) {
-    const commitCheck = spawnSyncImpl(
-      gitPath,
-      ['-C', repoRoot, 'rev-parse', '--verify', `${request.sourceSha}^{commit}`],
-      { encoding: 'utf8', shell: false, windowsHide: true, timeout: 15000 }
-    );
-    canUseWorktree = commitCheck.status === 0;
-  }
-
   const hasExplicitRemote = typeof remoteUrl === 'string' && remoteUrl.trim().length > 0;
-  if (!canUseWorktree && !allowRemoteClone && !hasExplicitRemote) {
-    return buildResult({
-      requestId: request.requestId,
-      sourceSha: request.sourceSha,
-      targetBranch: request.targetBranch,
-      status: 'REJECTED',
-      code: hasRepoRoot ? 'SOURCE_COMMIT_NOT_FOUND' : 'REPO_ROOT_MISSING'
-    });
-  }
-
-  const cloneUrl = hasExplicitRemote
-    ? remoteUrl.trim()
-    : `https://github.com/${request.sourceRepository}.git`;
   const pushTarget = hasExplicitRemote ? remoteUrl.trim() : remoteName;
 
   let tmpDir = null;
@@ -303,71 +277,31 @@ export function runIsolatedClinePublish({
   let result = null;
 
   try {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-cline-publish-'));
-
-    let checkoutOk = false;
-    if (canUseWorktree) {
-      const addRes = spawnSyncImpl(
-        gitPath,
-        ['-C', repoRoot, '-c', 'core.autocrlf=false', 'worktree', 'add', '--detach', tmpDir, request.sourceSha],
-        { encoding: 'utf8', shell: false, windowsHide: true, timeout: 30000 }
-      );
-      if (addRes.status === 0) {
-        usedWorktree = true;
-        checkoutOk = true;
-      } else {
-        result = buildResult({
-          requestId: request.requestId,
-          sourceSha: request.sourceSha,
-          targetBranch: request.targetBranch,
-          status: 'REJECTED',
-          code: 'WORKTREE_CREATE_FAILED'
-        });
-      }
+    const checkout = acquireIsolatedSourceCheckout({
+      repoRoot,
+      sourceRepository: request.sourceRepository,
+      sourceSha: request.sourceSha,
+      targetBranch: request.targetBranch,
+      remoteUrl,
+      allowRemoteClone,
+      gitPath,
+      spawnSyncImpl,
+      tmpPrefix: 'zgmini-cline-publish-'
+    });
+    const checkoutOk = checkout.ok;
+    if (!checkout.ok) {
+      cleanupVerified = checkout.cleanupVerified;
+      result = buildResult({
+        requestId: request.requestId,
+        sourceSha: request.sourceSha,
+        targetBranch: request.targetBranch,
+        status: 'REJECTED',
+        code: checkout.code,
+        cleanupVerified
+      });
     } else {
-      const cloneRes = spawnSyncImpl(
-        gitPath,
-        ['-c', 'core.autocrlf=false', 'clone', '--no-checkout', cloneUrl, tmpDir],
-        { encoding: 'utf8', shell: false, windowsHide: true, timeout: 60000 }
-      );
-      if (cloneRes.status !== 0) {
-        result = buildResult({
-          requestId: request.requestId,
-          sourceSha: request.sourceSha,
-          targetBranch: request.targetBranch,
-          status: 'REJECTED',
-          code: 'REMOTE_CLONE_FAILED'
-        });
-      } else {
-        const hasCommit = spawnSyncImpl(
-          gitPath,
-          ['-C', tmpDir, 'rev-parse', '--verify', `${request.sourceSha}^{commit}`],
-          { encoding: 'utf8', shell: false, windowsHide: true, timeout: 15000 }
-        );
-        if (hasCommit.status !== 0) {
-          spawnSyncImpl(
-            gitPath,
-            ['-C', tmpDir, 'fetch', '--no-tags', cloneUrl, request.sourceSha],
-            { encoding: 'utf8', shell: false, windowsHide: true, timeout: 60000 }
-          );
-        }
-        const checkoutRes = spawnSyncImpl(
-          gitPath,
-          ['-C', tmpDir, '-c', 'core.autocrlf=false', 'checkout', '--detach', request.sourceSha],
-          { encoding: 'utf8', shell: false, windowsHide: true, timeout: 30000 }
-        );
-        if (checkoutRes.status === 0) {
-          checkoutOk = true;
-        } else {
-          result = buildResult({
-            requestId: request.requestId,
-            sourceSha: request.sourceSha,
-            targetBranch: request.targetBranch,
-            status: 'REJECTED',
-            code: 'SOURCE_COMMIT_NOT_FOUND'
-          });
-        }
-      }
+      tmpDir = checkout.tmpDir;
+      usedWorktree = checkout.usedWorktree;
     }
 
     if (checkoutOk && !result) {
@@ -619,28 +553,13 @@ export function runIsolatedClinePublish({
     }
   } finally {
     if (tmpDir) {
-      if (usedWorktree && hasRepoRoot) {
-        try {
-          spawnSyncImpl(gitPath, ['-C', repoRoot, 'worktree', 'remove', '--force', tmpDir], {
-            encoding: 'utf8',
-            shell: false,
-            windowsHide: true,
-            timeout: 15000
-          });
-        } catch {}
-        try {
-          spawnSyncImpl(gitPath, ['-C', repoRoot, 'worktree', 'prune'], {
-            encoding: 'utf8',
-            shell: false,
-            windowsHide: true,
-            timeout: 15000
-          });
-        } catch {}
-      }
-      try {
-        fs.rmSync(tmpDir, { recursive: true, force: true });
-      } catch {}
-      cleanupVerified = !fs.existsSync(tmpDir);
+      cleanupVerified = cleanupIsolatedCheckout({
+        tmpDir,
+        usedWorktree,
+        repoRoot,
+        gitPath,
+        spawnSyncImpl
+      });
     }
   }
 
