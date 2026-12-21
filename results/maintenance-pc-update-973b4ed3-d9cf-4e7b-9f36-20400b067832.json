@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-973b4ed3-d9cf-4e7b-9f36-20400b067832",
+  "targetControllerSha": "a9351f28e9c82f0fbaed3b169ce1d723c80b777b",
+  "status": "BLOCKED",
+  "code": "SELECTIVE_PIN_NOT_ON_MAIN",
+  "lastPass": "BLOCKED",
+  "firstFail": "RECEIVED",
+  "actualControllerSha": "99208440b1c4547f4850497dfec9d6379f1965e2",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": true
+}
