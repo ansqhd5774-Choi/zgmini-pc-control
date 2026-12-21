@@ -1,0 +1,29 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "dbb6f4fd08e5f8c52689f539d8a36399b2df39be",
+  "targetSha": "6478d1de779c1eab4a486fc73c62f91f757a4da2",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "User-directed #2473; PR #8216 merged source, exact Receiver handoff scope.",
+  "files": {
+    "tools/maintenance-contract.mjs": "685244458254b82af6e4c34e8e7931678e0386b14c95c867065f0e5a9b993f9e",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "96d5c7b39b54a5a6beae1c9ed8e68054cceff355b58283493e41f7d02761fa00",
+    "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+    "tools/update.mjs": "433671eddbd217e767084ac67c0f3b5d999f1cd08e9cdaf5f9f3fe3b8f961315",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "5ef4f9b33d1ee6209984123400fd1fc048a1ba7d47fcc909124151374a530714"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-agent.mjs"
+  ],
+  "checks": {
+    "source": "PR #8216 exact head 5dc230a1d938643a4b9c5f9562930a3b441c0587 CI 7/7 PASS; Windows 606/606; nine target Git blobs compared; eight unchanged; changed agent SHA256 verified against exact Git blob.",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
