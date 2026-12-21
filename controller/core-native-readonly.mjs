@@ -121,6 +121,16 @@ export function assertNativeTaskBinding({original,selected,baselineTaskBytes,tas
   else if(raw[0]===254&&raw[1]===255)return null;
   else {const b=raw[0]===239&&raw[1]===187&&raw[2]===191?raw.subarray(3):raw;xml=b.toString('utf8');if(!Buffer.from(xml,'utf8').equals(b))return null;}
   if(!/^\s*<\?xml|^\s*<Task\b/.test(xml))return null;
+  const infos=[...xml.matchAll(/<RegistrationInfo>([\s\S]*?)<\/RegistrationInfo>/g)];
+  if(infos.length>1)return null;
+  if(infos.length===1){
+   const info=infos[0],children=[...info[1].matchAll(/<([A-Za-z][A-Za-z0-9]*)>[^<]*<\/\1>/g)];
+   const known=new Set(['Date','Author','Version','Description','Documentation','URI','SecurityDescriptor','Source']);
+   if(children.some(c=>!known.has(c[1]))||new Set(children.map(c=>c[1])).size!==children.length||
+    info[1].replace(/<([A-Za-z][A-Za-z0-9]*)>[^<]*<\/\1>/g,'').trim()!=='')return null;
+   const canonical='<RegistrationInfo>'+children.filter(c=>c[1]!=='Author').map(c=>c[0]).join('')+'</RegistrationInfo>';
+   xml=xml.slice(0,info.index)+canonical+xml.slice(info.index+info[0].length);
+  }
   const triggers=[...xml.matchAll(/<Triggers>[\s\S]*?<\/Triggers>/g)],matches=[...xml.matchAll(/(<Repetition>\s*<Interval>)(P[0-9DTHMS.]+)(<\/Interval>)/g)];
   if(triggers.length!==1||matches.length!==1)return null;
   const m=matches[0],t=triggers[0],i=m.index+m[1].length;

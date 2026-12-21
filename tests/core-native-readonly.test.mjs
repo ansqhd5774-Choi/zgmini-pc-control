@@ -23,3 +23,16 @@ test('Native task binding accepts only authenticated selected cadence changes',(
   assert.throws(()=>assertNativeTaskBinding({...args,taskBytes:changed,selected:{...selected,taskSha256:H(changed)}}),/NATIVE_CORE_TASK_NON_CADENCE_DRIFT/);
  }
 });
+
+
+test('Native readonly accepts approved GUI Author metadata but preserves authenticated security and execution values',()=>{
+ const H=b=>createHash('sha256').update(b).digest('hex');
+ const xml=(interval,author='')=>Buffer.from('<Task><RegistrationInfo>'+author+'<Description>fixed</Description><SecurityDescriptor>fixed-security</SecurityDescriptor><URI>fixed-uri</URI></RegistrationInfo><Triggers><TimeTrigger><Repetition><Interval>'+interval+'</Interval></Repetition></TimeTrigger></Triggers><Principals><Principal><UserId>fixed-owner</UserId></Principal></Principals><Actions><Exec><Command>fixed-launcher</Command><Arguments>fixed</Arguments></Exec></Actions></Task>');
+ const baselineTaskBytes=xml('PT5M'),taskBytes=xml('PT30M','\r\n<Author>gui-display-author</Author>\r\n'),leafBytes=Buffer.from('fixed leaf');
+ const original={taskSha256:H(baselineTaskBytes),leaf:'E:/fixed.cmd',afterSha256:H(leafBytes)};
+ const check=bytes=>assertNativeTaskBinding({original,selected:{...original,taskSha256:H(bytes)},baselineTaskBytes,taskBytes:bytes,leafBytes});
+ assert.doesNotThrow(()=>check(taskBytes));
+ for(const [a,b] of [['fixed-security','changed-security'],['fixed-owner','changed-owner'],['fixed-launcher','changed-launcher'],['<Arguments>fixed','<Arguments>changed'],['<Description>fixed','<Description>changed'],['fixed-uri','changed-uri'],['<Author>gui-display-author</Author>','<Author>one</Author><Author>two</Author>'],['<Author>gui-display-author</Author>','<Author><UserId>nested</UserId></Author>'],['<Author>gui-display-author</Author>','<Unknown>value</Unknown>']]){
+  assert.throws(()=>check(Buffer.from(taskBytes.toString().replace(a,b))),/NATIVE_CORE_TASK_NON_CADENCE_DRIFT/);
+ }
+});

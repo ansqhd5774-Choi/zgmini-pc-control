@@ -1,6 +1,6 @@
 // Delivers only the sanitized read-only 16-module preimage. No host writes.
 import fs from 'node:fs';
-import {sharedOpsAuthFiles} from './shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2} from './shared-ops-install-approval.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
@@ -9,6 +9,8 @@ import {validIndependentRuntimeManifestPins} from './independent-cas-watchdog-ru
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+const v1='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',v2='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2';
+const authPaths=schema=>schema===v2?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const OWNER='ansqhd5774-Choi';
 const OWNER_ID=327938088;
@@ -21,6 +23,12 @@ const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 function ghRun(args){
  return execFileSync(gh,args,{encoding:'utf8',windowsHide:true,timeout:30000,
   maxBuffer:1000000,env:{...process.env,GH_TOKEN:process.env.GITHUB_TOKEN}});
+}
+export function validTaskProtectionObservation(v){
+ const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+ if(v?.status==='UNAVAILABLE')return exact(v,['status']);
+ if(!exact(v,['status','tasks'])||v.status!=='OBSERVED'||!exact(v.tasks,['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']))return false;
+ return Object.entries(v.tasks).every(([task,t])=>exact(t,['historicalSha256','currentSha256','approvedHistoricalSha256','approvedCurrentSha256'])&&hex(t.historicalSha256)&&hex(t.currentSha256)&&(task==='ZGMINI-PC-Local-Core'?hex(t.approvedHistoricalSha256)&&hex(t.approvedCurrentSha256):t.approvedHistoricalSha256===null&&t.approvedCurrentSha256===null));
 }
 export function validateEvent(event){
  // The prior read-only preflight and workflow job gate already validate the
@@ -38,7 +46,7 @@ export function validateEvent(event){
  let request;try{request=JSON.parse(raw);}catch{fail('REFRESH_PREFLIGHT_REQUEST_INVALID');}
  const hasTarget=Object.hasOwn(request??{},'targetRequestId');
  if(raw!==JSON.stringify(request)||!exact(request,hasTarget?['schema','operation','requestId','targetRequestId']:['schema','operation','requestId'])||
-  request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
+  (![v1,v2].includes(request.schema)||(request.schema===v2&&(hasTarget||request.operation!=='current-bundle-refresh-preimage-readonly')))||
   !['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')||
   (hasTarget&&(request.operation!=='independent-cas-read-only-observation'||
@@ -66,7 +74,7 @@ export function validateResult(result,request,event){
  if(request?.operation==='independent-cas-read-only-observation'){
   const keys=['schema','status','observationOnly','executionAuthorized','installationAuthorized',
    'activeMarkers','controllerInstallLease','files','checks','expectedRunnerName','preflightRequestId','preflightIssueNumber','controllerRecovery',
-   ...(request?.targetRequestId?['targetInstallEvidence']:[]),...(Object.hasOwn(result??{},'watchdogRuntime')?['watchdogRuntime']:[])];
+   ...(request?.targetRequestId?['targetInstallEvidence']:[]),...(Object.hasOwn(result??{},'watchdogRuntime')?['watchdogRuntime']:[]),...(Object.hasOwn(result??{},'taskProtection')?['taskProtection']:[])];
   const markerIds=new Set(independentCasTransitionMarkers.map(x=>x.id));
   const lease=result?.controllerInstallLease;
   const fileSafe=value=>value&&(
@@ -140,7 +148,7 @@ export function validateResult(result,request,event){
     ['PRESENT','ABSENT','UNAVAILABLE'].includes(v.directory)&&
     ['READ','ABSENT','UNAVAILABLE'].includes(v.owner)&&['READ','ABSENT','UNAVAILABLE'].includes(v.marker)&&
     typeof v.ownerMarkerCorrelated==='boolean'&&['ALIVE','DEAD','UNKNOWN'].includes(v.ownerProcess);
-   if(!exact(e,['schema','requestId','journal','snapshot','backup','lease','observationOnly','executionAuthorized','installationAuthorized'])||
+   if(!exact(e,['schema','requestId','journal','snapshot','backup','lease','admission','observationOnly','executionAuthorized','installationAuthorized'])||
     e.schema!=='ZGMINI_TARGET_INSTALL_EVIDENCE_READONLY_V1'||e.requestId!==request.targetRequestId||
     e.observationOnly!==true||e.executionAuthorized!==false||e.installationAuthorized!==false||
     !exact(e.journal,['status','sha256','identityMatched','record'])||!validFileStatus(e.journal)||
@@ -160,10 +168,20 @@ export function validateResult(result,request,event){
     !independentCasFiles.every(p=>Object.hasOwn(e.backup.bundle,p)&&validFileStatus(e.backup.bundle[p])&&
      (e.backup.bundle[p].sha256===undefined||/^[a-f0-9]{64}$/.test(e.backup.bundle[p].sha256))&&
      (e.backup.bundle[p].matchesPreimage===undefined||typeof e.backup.bundle[p].matchesPreimage==='boolean'))||
-    !exact(e.lease,['current','archived'])||!validLease(e.lease.current)||!validLease(e.lease.archived))
+    !exact(e.lease,['current','archived'])||!validLease(e.lease.current)||!validLease(e.lease.archived)||
+    !exact(e.admission,['directory','ownerStatus','ownerSha256','requestId','targetMatches','pidState'])||
+    !['PRESENT','ABSENT','UNAVAILABLE'].includes(e.admission.directory)||
+    !['READ','ABSENT','UNAVAILABLE'].includes(e.admission.ownerStatus)||
+    !(e.admission.ownerSha256===null||/^[a-f0-9]{64}$/.test(e.admission.ownerSha256))||
+    !['ALIVE','DEAD','UNKNOWN'].includes(e.admission.pidState)||
+    !(e.admission.requestId===null?e.admission.targetMatches===null&&e.admission.pidState==='UNKNOWN':
+      /^[a-f0-9-]{36}$/.test(e.admission.requestId)&&e.admission.directory==='PRESENT'&&e.admission.ownerStatus==='READ'&&
+      /^[a-f0-9]{64}$/.test(e.admission.ownerSha256??'')&&e.admission.targetMatches===(e.admission.requestId===request.targetRequestId))||
+    result.expectedRunnerName!=='zgmini-pc-04')
     fail('TARGET_INSTALL_EVIDENCE_INVALID');
   }
   if(!exact(result,keys))fail('READ_ONLY_OBSERVATION_ENVELOPE_SHAPE_INVALID');
+  if(Object.hasOwn(result,'taskProtection')&&(!request.targetRequestId||!validTaskProtectionObservation(result.taskProtection)))fail('READ_ONLY_OBSERVATION_TASK_PROTECTION_INVALID');
   if(Object.hasOwn(result,'watchdogRuntime')){
    const w=result.watchdogRuntime;
    if(!exact(w,['status','nodeVersion','registerHooksAvailable','ownerVerified','installedBytesVerified','installedWatchdogSha256','evidenceScope'])||
@@ -227,31 +245,33 @@ export function validateResult(result,request,event){
   Array.isArray(result.preimageBundleFiles)||Object.keys(result.preimageBundleFiles).length!==prior.length||
   !prior.every(p=>/^[a-f0-9]{64}$/.test(result.preimageBundleFiles[p]??''))||
   !validIndependentRuntimeManifestPins(result.externalRuntimeManifestPins)||
-  (current&&(!validMaintenancePreimage(result.maintenancePreimage,result.externalRuntimeManifestPins)||!validSharedOpsAuthPreimage(result.sharedOpsAuthPreimageFiles))))
+  (current&&(!validMaintenancePreimage(result.maintenancePreimage,result.externalRuntimeManifestPins)||!validSharedOpsAuthPreimage(result.sharedOpsAuthPreimageFiles,request.schema))))
   fail('REFRESH_PREFLIGHT_RESULT_INVALID');
  return result;
 }
-export function validSharedOpsAuthPreimage(pins){
- return !!exact(pins,sharedOpsAuthFiles)&&sharedOpsAuthFiles.every(p=>typeof pins[p]==='string'&&/^[a-f0-9]{64}$/.test(pins[p])||pins[p]===null&&!p.startsWith('controller/'));
+export function validSharedOpsAuthPreimage(pins,schema=v1){
+ const paths=authPaths(schema);
+ return [v1,v2].includes(schema)&&!!exact(pins,paths)&&paths.every(p=>typeof pins[p]==='string'&&/^[a-f0-9]{64}$/.test(pins[p])||pins[p]===null&&!p.startsWith('controller/'));
 }
 export function collectPreflightSourceHashes(checked,readSource){
  const current=checked.mode==='REFRESH_19_TO_19_CAS';
- if(current&&!validSharedOpsAuthPreimage(checked.sharedOpsAuthPreimageFiles))fail('REFRESH_PREFLIGHT_RESULT_INVALID');
- const files=current?[...new Set([...installSourceFiles,...sharedOpsAuthFiles])]:installSourceFiles.filter(p=>!sharedOpsAuthFiles.includes(p));
+ const paths=authPaths(checked.schema);
+ if(current&&!validSharedOpsAuthPreimage(checked.sharedOpsAuthPreimageFiles,checked.schema))fail('REFRESH_PREFLIGHT_RESULT_INVALID');
+ const files=current?[...new Set([...installSourceFiles,...paths])]:installSourceFiles.filter(p=>!sharedOpsAuthFiles.includes(p));
  const hashes=Object.fromEntries(files.map(rel=>{const bytes=readSource(checked.sourceSha,rel);if(!Buffer.isBuffer(bytes))fail('REFRESH_PREFLIGHT_SOURCE_BYTES_INVALID');return [rel,hash(bytes)];}));
- if(current&&sharedOpsAuthFiles.some(p=>p.startsWith('controller/')&&hashes[p]!==checked.sharedOpsAuthPreimageFiles[p]))fail('REFRESH_PREFLIGHT_CONTROLLER_SOURCE_DRIFT');
+ if(current&&paths.some(p=>p.startsWith('controller/')&&hashes[p]!==checked.sharedOpsAuthPreimageFiles[p]))fail('REFRESH_PREFLIGHT_CONTROLLER_SOURCE_DRIFT');
  return hashes;
 }
 // Pure evidence binding for the existing owner approval file; never grants approval.
 export function bindProtectedAuthApprovalEvidence({receipt,approval,expectedPreflightRequestId,expectedPreflightIssueNumber,readSource,validateApproval}={}){
  const deny=()=>fail('REFRESH_APPROVAL_EVIDENCE_INVALID');
- if(receipt?.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||receipt.status!=='PASS'||receipt.mode!=='REFRESH_19_TO_19_CAS'||receipt.executionAuthorized!==false||receipt.installationAuthorized!==false||!expectedPreflightRequestId||receipt.requestId!==expectedPreflightRequestId||!Number.isSafeInteger(expectedPreflightIssueNumber)||expectedPreflightIssueNumber<1||receipt.issueNumber!==expectedPreflightIssueNumber||approval?.mode!==receipt.mode||approval.sourceSha!==receipt.sourceSha||approval.expectedRunnerName!==receipt.runnerName||typeof validateApproval!=='function'||typeof readSource!=='function')deny();
+ if(![v1,v2].includes(receipt?.schema)||receipt.status!=='PASS'||receipt.mode!=='REFRESH_19_TO_19_CAS'||receipt.executionAuthorized!==false||receipt.installationAuthorized!==false||!expectedPreflightRequestId||receipt.requestId!==expectedPreflightRequestId||!Number.isSafeInteger(expectedPreflightIssueNumber)||expectedPreflightIssueNumber<1||receipt.issueNumber!==expectedPreflightIssueNumber||approval?.mode!==receipt.mode||approval.sourceSha!==receipt.sourceSha||approval.expectedRunnerName!==receipt.runnerName||typeof validateApproval!=='function'||typeof readSource!=='function')deny();
  for(const k of ['preimageManifestSha256','preimageSourceSha256','preimageBundleManifestSha256','receiptPathAclSha256','preimageBundleFiles','externalRuntimeManifestPins'])
   if(receipt[k]===undefined||JSON.stringify(approval[k])!==JSON.stringify(receipt[k]))deny();
  const files=collectPreflightSourceHashes(receipt,readSource);
  if(!exact(receipt.sourceFileHashes,Object.keys(files))||!Object.keys(files).every(p=>receipt.sourceFileHashes[p]===files[p]))deny();
  if(approval.files!==undefined&&(!exact(approval.files,Object.keys(files))||!Object.keys(files).every(p=>approval.files[p]===files[p])))deny();
- if(approval.sharedOpsAuthPreimageFiles!==undefined&&(!validSharedOpsAuthPreimage(approval.sharedOpsAuthPreimageFiles)||!sharedOpsAuthFiles.every(p=>approval.sharedOpsAuthPreimageFiles[p]===receipt.sharedOpsAuthPreimageFiles[p])))deny();
+ if(approval.sharedOpsAuthPreimageFiles!==undefined&&(!validSharedOpsAuthPreimage(approval.sharedOpsAuthPreimageFiles,receipt.schema)||!authPaths(receipt.schema).every(p=>approval.sharedOpsAuthPreimageFiles[p]===receipt.sharedOpsAuthPreimageFiles[p])))deny();
  const candidate={...approval,files,sharedOpsAuthPreimageFiles:{...receipt.sharedOpsAuthPreimageFiles}};
  validateApproval(candidate);
  const bytes=Buffer.from(JSON.stringify(candidate,null,2)+'\n','utf8');
@@ -318,10 +338,12 @@ async function main(){
    schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
    requestId:request.requestId,issueNumber:event.issue.number,status:checked.status,
    runnerName:checked.expectedRunnerName,observationOnly:true,
+   runId:process.env.GITHUB_RUN_ID,sourceSha:process.env.GITHUB_SHA,
    activeMarkers:checked.activeMarkers,controllerInstallLease:checked.controllerInstallLease,
    files:checked.files,checks:checked.checks,controllerRecovery:checked.controllerRecovery,
    ...(request.targetRequestId?{targetInstallEvidence:checked.targetInstallEvidence}:{}),
    ...(checked.watchdogRuntime?{watchdogRuntime:checked.watchdogRuntime}:{}),
+   ...(checked.taskProtection?{taskProtection:checked.taskProtection}:{}),
    executionAuthorized:false,installationAuthorized:false
   };
   body=[marker,'Independent operational Runner read-only observation — '+checked.status,
@@ -333,9 +355,9 @@ async function main(){
   const head=execFileSync('git',['rev-parse','HEAD'],{cwd:repoRoot,encoding:'utf8',
    windowsHide:true,timeout:15000}).trim();
   if(head!==checked.sourceSha)fail('REFRESH_PREFLIGHT_SOURCE_HEAD_CHANGED');
-  const sourceFileHashes=collectPreflightSourceHashes(checked,(sha,rel)=>execFileSync('git',['show',sha+':'+rel],{cwd:repoRoot,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024}));
+  const sourceFileHashes=collectPreflightSourceHashes({...checked,schema:request.schema},(sha,rel)=>execFileSync('git',['show',sha+':'+rel],{cwd:repoRoot,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024}));
   safe={
-   schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+   schema:request.schema,
    requestId:request.requestId,issueNumber:event.issue.number,status:'PASS',
    mode:checked.mode,runnerName:checked.expectedRunnerName,sourceSha:checked.sourceSha,
    preimageManifestSha256:checked.preimageManifestSha256,
@@ -351,7 +373,7 @@ async function main(){
   body=[marker,'Independent operational Runner '+checked.mode+' CAS preflight — READ ONLY',
    'This receipt grants no install or Writer authorization.','```json',JSON.stringify(safe,null,2),'```'].join(String.fromCharCode(10));
  }else{
-  safe={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+  safe={schema:request.schema,
    requestId:request.requestId,issueNumber:event.issue.number,status:outcome.status,
    code:outcome.code,...(outcome.activeMarkers?{activeMarkers:outcome.activeMarkers}:{}),...(outcome.controllerInstallLease?{controllerInstallLease:outcome.controllerInstallLease}:{}),preflightJobResult:process.env.PREFLIGHT_JOB_RESULT??'unknown',
    checkoutOutcome:process.env.PREFLIGHT_CHECKOUT_OUTCOME??'unknown',
@@ -394,7 +416,7 @@ export function authenticateApprovalReceipt({issue,comment,run,jobs,requestId,is
  const marker='<!-- independent-cas-refresh-preflight:'+requestId+' -->';
  if(issue?.number!==issueNumber||!owner(issue.user)||issue.title!=='pc-independent-cas-refresh-preimage'||issue.pull_request!=null||!issue.labels?.some(x=>x.name==='pc-maintenance'))deny();
  let request;try{request=JSON.parse(issue.body);}catch{deny();}
- if(!exact(request,['schema','operation','requestId'])||issue.body!==JSON.stringify(request)||request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||request.operation!=='current-bundle-refresh-preimage-readonly'||request.requestId!==requestId)deny();
+ if(!exact(request,['schema','operation','requestId'])||issue.body!==JSON.stringify(request)||![v1,v2].includes(request.schema)||request.operation!=='current-bundle-refresh-preimage-readonly'||request.requestId!==requestId)deny();
  if(comment?.id!==commentId||comment.user?.id!==41898282||comment.user?.login!=='github-actions[bot]'||comment.issue_url!=='https://api.github.com/repos/'+REPO+'/issues/'+issueNumber||comment.created_at!==comment.updated_at||typeof comment.body!=='string'||!comment.body.startsWith(marker+'\n')||hash(Buffer.from(comment.body))!==receiptSha256)deny();
  if(run?.id!==runId||run.repository?.id!==1442936296||run.head_repository?.id!==1442936296||!owner(run.actor)||run.event!=='issues'||run.run_attempt!==1||run.head_branch!=='main'||run.path!=='.github/workflows/pc-independent-cas-refresh-preflight.yml'||run.status!=='completed'||run.conclusion!=='success')deny();
  const started=Date.parse(run.created_at),posted=Date.parse(comment.created_at),ended=Date.parse(run.updated_at),opened=Date.parse(issue.created_at);
@@ -406,7 +428,7 @@ export function authenticateApprovalReceipt({issue,comment,run,jobs,requestId,is
  const blocks=comment.body.match(/\x60\x60\x60json\n([\s\S]*?)\n\x60\x60\x60/g);
  if(blocks?.length!==1)deny();
  let receipt;try{receipt=JSON.parse(blocks[0].slice(8,-4));}catch{deny();}
- if(receipt.sourceSha!==run.head_sha||receipt.requestId!==requestId||receipt.issueNumber!==issueNumber||receipt.runnerName!==readJobs[0].runner_name)deny();
+ if(receipt.schema!==request.schema||receipt.sourceSha!==run.head_sha||receipt.requestId!==requestId||receipt.issueNumber!==issueNumber||receipt.runnerName!==readJobs[0].runner_name)deny();
  return receipt;
 }
 async function runEntry(){

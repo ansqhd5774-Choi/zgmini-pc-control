@@ -3,6 +3,15 @@ on:
   pull_request:
     paths:
       - 'controller/consumption-r5-d1-api-*.mjs'
+      - 'controller/public-readback-*.mjs'
+      - 'controller/core-source-context.mjs'
+      - 'controller/common.mjs'
+      - 'controller/entry.mjs'
+      - 'controller/preimage-manifest-stager.mjs'
+      - 'tools/pc-job-request.mjs'
+      - 'tools/public-pc-job-candidate.mjs'
+      - 'specs/data/public-readback/*.json'
+      - 'tests/public-readback-*.test.mjs'
       - 'controller/operations.mjs'
       - 'config/operations.json'
       - 'tests/consumption-r5-d1-api-*.test.mjs'
@@ -30,3 +39,5 @@ jobs:
           node -e "const c=require('./config/operations.json');const o=c.operations['consumption-r5-d1-api-readback-readonly'];if(o?.grade!=='A'||o.timeoutSeconds!==90||o.resource!=='light')process.exit(1)"
       - name: Run consumption readback unit tests
         run: node --test tests/consumption-r5-d1-api-comparator.test.mjs tests/consumption-r5-d1-api-readback.test.mjs
+      - name: Run declarative public readback and typed return contracts
+        run: node --test tests/public-readback-*.test.mjs tests/required-result-return-contract.test.mjs

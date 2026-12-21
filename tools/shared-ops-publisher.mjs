@@ -1,4 +1,8 @@
 const labels=["저장소 목록 및 접근 경로","최종 갱신 시각","정보 최신성 및 유효 상태","저장소별 최종 Main SHA","최종 운영 Controller SHA","최종 운영 Writer A SHA","최종 운영 Writer B SHA","최종 운영 Core SHA","구성요소별 이전 운영 설치 SHA","Main과 운영 설치 SHA 일치 여부","Main과 운영 설치 SHA의 커밋 계보","운영 미반영 커밋 수","운영 미반영 변경 파일 목록","운영 구성요소별 버전 차이","최신 공통 운영 설치 검증 결과","최신 공통 운영 사후검증 결과","공통 보호 대상 및 보호 상태","공통 운영 구성요소 무결성","공통 운영 구성요소 호환성","진행 중인 공통 설치","진행 중인 공통 복구","공통 설치 및 자원 잠금 상태","공통 시스템 장애","공통 운영 제한 사항","공통 실행 환경 가용 상태","최신 공통 작업 지침 버전 및 경로","최신 공통 운영 정책 버전 및 경로","현재 사용 가능한 공식 Operation","현재 사용 가능한 공통 스킬","공식 실행 및 결과 회수 경로","공통 운영 원장 및 검증 증거 경로"];
+const legacyLabels=labels.slice();
+labels[5]="Writer A 인증 실행 소스 SHA";
+labels[6]="Writer B 인증 실행 소스 SHA";
+labels[8]="Controller·Core 이전 운영 설치 SHA";
 import {createHash} from 'node:crypto';
 const repo='ansqhd5774-Choi/zgmini-pc-control',issue=8074;
 const start='<!-- shared-ops-snapshot:start -->',end='<!-- shared-ops-snapshot:end -->';
@@ -9,15 +13,15 @@ function validate(s){
  const fields={};
  for(let i=1;i<=31;i++){
   const f=s.fields[i];
-  if(!f||!['VALID','STALE','UNKNOWN'].includes(f.status)||(f.status!=='UNKNOWN'&&(!iso(f.observedAt)||f.observedAt>s.generatedAt||typeof f.source!=='string'||!f.source||f.value==null)))throw Error('FIELD_INVALID');
+  if(!f||!['VALID','STALE','UNKNOWN',...([18,19,20].includes(i)?['PARTIAL']:[])].includes(f.status)||(f.status!=='UNKNOWN'&&(!iso(f.observedAt)||f.observedAt>s.generatedAt||typeof f.source!=='string'||!f.source||f.value==null)))throw Error('FIELD_INVALID');
   if(i!==2&&i!==3)fields[i]={status:f.status,value:f.value,source:f.source};
  }
  if(createHash('sha256').update(canonical({status:s.status,fields})).digest('hex')!==s.hash)throw Error('HASH_MISMATCH');
 }
 const escape=x=>JSON.stringify(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\x60/g,'&#96;').replace(/@/g,'&#64;');
-export function renderManagedSnapshot(s){
+export function renderManagedSnapshot(s,legacy=false){
  validate(s);
- return '\n<!-- shared-ops-meta:'+s.hash+':'+s.generatedAt+' -->\n**상태: '+s.status+'**\n\n'+labels.map((label,i)=>{
+ return '\n<!-- shared-ops-meta:'+s.hash+':'+s.generatedAt+' -->\n**상태: '+s.status+'**\n\n'+(legacy?legacyLabels:labels).map((label,i)=>{
  const f=s.fields[i+1];return (i+1)+'. '+label+' — '+f.status+(f.value==null?'':' — '+escape(f.value))+(f.source?' — 출처 '+escape(f.source):'')+(f.observedAt?' — 관측 '+f.observedAt:'');
  }).join('\n')+'\n';
 }
@@ -29,19 +33,20 @@ export function restoreManagedSnapshot(region){
  if(!meta||!status||lines.length!==36)throw Error('RESTORE_FORMAT');
  const decode=x=>JSON.parse(x.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#96;/g,'\x60').replace(/&#64;/g,'@').replace(/&amp;/g,'&'));
  const fields={};
+ const legacy=lines[9]?.startsWith('6. '+legacyLabels[5]+' — ');
  for(let i=1;i<=31;i++){
-  const prefix=i+'. '+labels[i-1]+' — ';
+  const prefix=i+'. '+(legacy?legacyLabels:labels)[i-1]+' — ';
   const line=lines[i+3];
   if(!line?.startsWith(prefix))throw Error('RESTORE_FIELD');
   const tail=line.slice(prefix.length);
   if(tail==='UNKNOWN'){fields[i]={status:'UNKNOWN',value:null,source:null,observedAt:null};continue;}
-  const m=/^(VALID|STALE) — (.+) — 출처 ("(?:[^"\\]|\\.)*") — 관측 ([^ ]+)$/.exec(tail);
+  const m=/^(VALID|STALE|PARTIAL) — (.+) — 출처 ("(?:[^"\\]|\\.)*") — 관측 ([^ ]+)$/.exec(tail);
   if(!m)throw Error('RESTORE_FIELD');
   fields[i]={status:m[1],value:decode(m[2]),source:decode(m[3]),observedAt:m[4]};
  }
  const s={schema:'ZGMINI_SHARED_OPS_SNAPSHOT_V1',generatedAt:meta[2],publishedAt:fields[2].value,status:status[1],fields,hash:meta[1],changed:false};
  validate(s);
- if(fields[2].status!=='VALID'||fields[2].observedAt!==s.publishedAt||fields[3].status!=='VALID'||fields[3].value!==s.status||fields[3].observedAt!==s.generatedAt||renderManagedSnapshot(s)!==region)throw Error('RESTORE_MISMATCH');
+ if(fields[2].status!=='VALID'||fields[2].observedAt!==s.publishedAt||fields[3].status!=='VALID'||fields[3].value!==s.status||fields[3].observedAt!==s.generatedAt||renderManagedSnapshot(s,legacy)!==region)throw Error('RESTORE_MISMATCH');
  return s;
 }
 
@@ -58,8 +63,8 @@ export function createSharedOpsPublisher({transport,serialize,collect}={}){
   const old=m.length?{hash:m[0][1],at:m[0][2]}:null;
   const s=await collect({published:old,previous:old?restoreManagedSnapshot(region):null});validate(s);
   if(old&&s.generatedAt<old.at)return {status:'OLDER_SKIPPED',writes:0};
-  if(old&&s.hash===old.hash)return {status:'UNCHANGED',writes:0};
-  if(old&&s.generatedAt===old.at)throw Error('SAME_TIME_CONFLICT');
+  if(old&&s.hash===old.hash&&!region.includes('6. '+legacyLabels[5]+' — '))return {status:'UNCHANGED',writes:0};
+  if(old&&s.generatedAt===old.at&&s.hash!==old.hash)throw Error('SAME_TIME_CONFLICT');
   if(await read()!==body)throw Error('BODY_CHANGED');
   const notice="**상태: NOT_INITIALIZED — 자동 수집·갱신 기능 미개발. 아래 UNKNOWN은 실제 운영 장애를 의미하지 않는다.**\n\n";
   const prefix=body.slice(0,a);

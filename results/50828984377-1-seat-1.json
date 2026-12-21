@@ -1,0 +1,165 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "0fab93bba1ba2b04b0ac9aeb7f4d9dad1eaaaf89",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "167691c0f761c06987ca8ca1b4bac08e61c8dbbc",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "startedAt": "2026-12-21T15:03:29.729Z",
+  "finishedAt": "2026-12-21T15:03:29.730Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-50828984377-1-seat-1",
+  "requestId": "pc-604955b5-3d90-453d-a925-8c9170748a9a",
+  "operation": "public-market-spec-readback-readonly",
+  "seat": 1,
+  "status": "PASS",
+  "code": "PUBLIC_FIELDS_MATCHED",
+  "result": {
+    "schema": "ZGMINI_PUBLIC_READBACK_RESULT_V1",
+    "status": "PASS",
+    "code": "PUBLIC_FIELDS_MATCHED",
+    "target": "consumption",
+    "specSha256": "836209319bee5c3e5c04f65077f6277a521ca9ab53a9ae9030526992ba3b5cf7",
+    "d1StoredAt": 1797864936837,
+    "apiHttpStatus": 200,
+    "fields": [
+      {
+        "id": "asOfDate",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "2026-12-21"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "2026-12-21"
+        }
+      },
+      {
+        "id": "score",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": 39.552330508474576
+        },
+        "api": {
+          "status": "VALID",
+          "value": 39.552330508474576
+        }
+      },
+      {
+        "id": "status",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "READY"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "READY"
+        }
+      },
+      {
+        "id": "methodologyVersion",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "CONSUMPTION_R65"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "CONSUMPTION_R65"
+        }
+      },
+      {
+        "id": "historyMode",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "STORED_DAILY_R65"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "STORED_DAILY_R65"
+        }
+      },
+      {
+        "id": "observationDate",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "2026-12-21"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "2026-12-21"
+        }
+      },
+      {
+        "id": "updatedAt",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "2026-12-21"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "2026-12-21"
+        }
+      },
+      {
+        "id": "trend",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": {
+            "count": 14,
+            "firstDate": "2026-12-08",
+            "lastDate": "2026-12-21",
+            "sha256": "99779947ee2414de8454ab2e0eeae72d083e1b9a60285a168c753cd47e8f051c"
+          }
+        },
+        "api": {
+          "status": "VALID",
+          "value": {
+            "count": 14,
+            "firstDate": "2026-12-08",
+            "lastDate": "2026-12-21",
+            "sha256": "99779947ee2414de8454ab2e0eeae72d083e1b9a60285a168c753cd47e8f051c"
+          }
+        }
+      }
+    ],
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "0fab93bba1ba2b04b0ac9aeb7f4d9dad1eaaaf89",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "56697460ca03341a2ec436aa379f1b984e287624a87fc2f06b14886a39e445b2",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}

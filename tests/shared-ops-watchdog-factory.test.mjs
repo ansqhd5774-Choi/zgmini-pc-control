@@ -26,4 +26,20 @@ test('Watchdog rejects tampered protected bytes',()=>assert.equal(verifySharedOp
 test('Watchdog rejects protected file drift and symlink',()=>{assert.equal(verifySharedOpsAuthBeforeImport(fixture(),io({drift:true})),false);assert.equal(verifySharedOpsAuthBeforeImport(fixture(),io({link:true})),false)});
 test('Watchdog rejects missing dependency even with recomputed manifest digest',()=>{const f=fixture();f.sharedOpsAuthManifest.files.pop();f.sharedOpsAuthManifestSha256=digest(JSON.stringify(f.sharedOpsAuthManifest));assert.equal(verifySharedOpsAuthBeforeImport(f,io()),false)});
 test('non-installed process cannot create protected factory',async()=>{assert.equal(await loadProtectedSharedOpsAuth(),null);await assert.rejects(createProtectedWatchdogInstallationCollector(),/PROTECTED_SHARED_AUTH_UNVERIFIED/)});
-test('Factory source binds policy to protected generation and both verifier paths',()=>{assert.match(source,/const authorizePublication=e=>guard\(async\(\)=>policy\(e\)\)/);assert.match(source,/createControllerInstallationVerifier\(\{\.\.\.controllerReadback,authorizePublication\}\)/);assert.match(source,/publicRepositories,now,maxAgeMs,authorizePublication\}\)/);assert.match(source,/p\.private===false&&p\.id===REPO_ID/);assert.match(source,/if\(await loadProtectedSharedOpsAuth\(\)!==auth\)throw Error\('SHARED_AUTH_GENERATION_DRIFT'\)/)});
+test('Factory source binds policy to protected generation and both verifier paths',()=>{assert.match(source,/const authorizePublication=e=>guard\(async\(\)=>policy\(e\)\)/);assert.match(source,/createControllerInstallationVerifier\(\{\.\.\.controllerReadback,authorizePublication\}\)/);assert.match(source,/publicRepositories,now,maxAgeMs,authorizePublication,writerExecutionProviders\}\)/);assert.match(source,/p\.private===false&&p\.id===REPO_ID/);assert.match(source,/if\(await loadProtectedSharedOpsAuth\(\)!==auth\)throw Error\('SHARED_AUTH_GENERATION_DRIFT'\)/)});
+
+test('Writer lane reads use the existing protected generation guard without granting installation',()=>{
+ assert.match(source,/writerExecutionProviders\[component\]=input=>guard\(\(\)=>original\(input\)\)/);
+ assert.match(source,/locate:input=>guard\(\(\)=>locate\(input\)\)/);
+ assert.match(source,/createOfficialWriterExecutionReader:\s*publisher\?\.createOfficialWriterExecutionReader/);
+ assert.match(source,/PROTECTED_WRITER_REPOSITORY_POLICY/);
+ assert.match(source,/writerExecutionLocators=\{\}/);
+});
+
+test('protected Watchdog defaults to authenticated latest Writer locator without caller overrides',()=>{
+ assert.match(source,/createOfficialWriterExecutionLocator:\s*publisher\?\.createOfficialWriterExecutionLocator/);
+ assert.match(source,/typeof auth\.createOfficialWriterExecutionLocator==='function'\|\|Object\.keys\(writerExecutionLocators\)\.length/);
+ assert.match(source,/auth\.createOfficialWriterExecutionLocator\(\{reader:writerReader,component\}\)/);
+ assert.match(source,/locate:input=>guard\(\(\)=>locate\(input\)\)/);
+ assert.match(source,/writerExecutionProviders\[component\]=input=>guard\(\(\)=>original\(input\)\)/);
+});

@@ -1504,6 +1504,12 @@ function Show-ZgComponentHealth($Snapshot) {
 # ZGMINI_PROVIDER_HEALTH_6837: independent read-only observation, no provider calls.
 function Convert-ZgProviderTime($Value) {
     try {
+        # ConvertFrom-Json can materialize ISO timestamps as DateTime values.
+        # Keep their explicit timezone; never guess for an unspecified value.
+        if ($Value -is [DateTimeOffset]) { return $Value }
+        if ($Value -is [datetime] -and $Value.Kind -ne [DateTimeKind]::Unspecified) {
+            return [DateTimeOffset]::new($Value)
+        }
         if ($Value -is [int] -or $Value -is [long]) {
             if ($Value -le 0) { return $null }
             return [DateTimeOffset]::FromUnixTimeMilliseconds([long]$Value)
@@ -1566,6 +1572,15 @@ function Get-ZgTransportAlerts {
         return Convert-ZgTransportAlerts $value
     } catch {return Convert-ZgTransportAlerts $null}
 }
+function Convert-ZgProviderPublicResponse($Value,[DateTimeOffset]$Now=[DateTimeOffset]::UtcNow) {
+    # HTTP succeeded; missing/unverified functional evidence is not a query failure.
+    if ($null -eq $Value.functional) {
+        return [pscustomobject]@{Status='PUBLIC_FUNCTIONAL_UNAVAILABLE';Data=$null}
+    }
+    $summary=Convert-ZgFunctionalSummary $Value.functional $Now
+    if (!$summary) { return [pscustomobject]@{Status='PUBLIC_FUNCTIONAL_UNVERIFIED';Data=$null} }
+    return [pscustomobject]@{Status='OK';Data=$summary}
+}
 function Get-ZgProviderPublicState {
     $now=[DateTimeOffset]::UtcNow
     if (!$script:ZgProviderQuery) {
@@ -1577,9 +1592,8 @@ function Get-ZgProviderPublicState {
             try {
                 $raw=$s.Task.GetAwaiter().GetResult()
                 if ($raw.Length -gt 65536) {throw 'RESPONSE_TOO_LARGE'}
-                $summary=Convert-ZgFunctionalSummary (($raw | ConvertFrom-Json -ErrorAction Stop).functional) $now
-                if (!$summary) {throw 'FUNCTIONAL_RESPONSE_UNVERIFIED'}
-                $s.Data=$summary;$s.Status='OK'
+                $result=Convert-ZgProviderPublicResponse ($raw | ConvertFrom-Json -ErrorAction Stop) $now
+                $s.Data=$result.Data;$s.Status=$result.Status
             } catch {$s.Status='MONITOR_QUERY_FAILED';$s.Data=$null}
             finally {$s.Task=$null}
         }

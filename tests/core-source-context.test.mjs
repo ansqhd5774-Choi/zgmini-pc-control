@@ -159,3 +159,19 @@ test('service/task inventory projects only bounded names and states needed for r
  assert.equal(unsafe.returnContract.status,'INCOMPLETE');
  assert.doesNotMatch(JSON.stringify(unsafe),/commandLine|secret|UNKNOWN_STATE/);
 });
+
+test('Native authentication failure preserves two lock observations without release authority',()=>{
+ const task={ok:true,enabled:true,state:3,instances:0,relatedProcesses:0,unknownProcessLines:0};
+ for(const writerLock of [false,true])for(const coreLock of [false,true])for(const failureAt of [0,1,2]){
+  const first={task,taskXmlSha256:h,configSourceSha:a,coreLock,writerLock,observedAtMs:10000,nativeSourceUnverified:failureAt!==1};
+  const second={...first,observedAtMs:11500,nativeSourceUnverified:failureAt!==0};
+  const r=classifySharedResourceSamples(first,second);
+  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.diagnosticCode,'NATIVE_SOURCE_UNVERIFIED');
+  assert.equal(r.sampleCount,2);assert.equal(r.resources['writer-source'].state,'UNVERIFIED');
+  assert.equal(r.resources['writer-source'].writerLockObserved,writerLock);
+  assert.equal(r.resources['writer-source'].coreLockObserved,coreLock);
+  for(const k of ['releaseVerified','runtimeSourceVerified','approvalVerified','ownerReplanAuthorized'])assert.equal(r[k],false);
+  assert.equal(r.operationalWrites,0);
+  assert.equal(classifySharedResourceSamples(first,{...second,observedAtMs:10001}).resources,undefined);
+ }
+});

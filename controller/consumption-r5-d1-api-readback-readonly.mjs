@@ -56,35 +56,27 @@ function approvedCheckout(dataRoot,config,fileSystem){
  return root;
 }
 
-export async function inspectConsumptionR5D1Api(dataRoot,{
- fileSystem=fs,queryFixed=null,fetchFixed=null
-}={}){
+// Internal fixed read capability; caller must establish operation authorization.
+export async function queryFixedMarketCurrent(dataRoot,{fileSystem=fs}={}){
  if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))
-  return unknown('CONSUMPTION_DATA_ROOT_INVALID');
- let row;
- try{
-  if(queryFixed)row=await queryFixed();
-  else{
+  fail('CONSUMPTION_DATA_ROOT_INVALID');
    const read=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','config.json'),
     {fileSystem,verifiedRoot:dataRoot,minBytes:2,maxBytes:131072});
-   if(!read.ok)return unknown('CONSUMPTION_WRITER_CONFIG_MISSING');
+   if(!read.ok)fail('CONSUMPTION_WRITER_CONFIG_MISSING');
    let config;
    try{config=JSON.parse(read.bytes.toString('utf8'));}
-   catch{return unknown('CONSUMPTION_WRITER_CONFIG_INVALID');}
-   if(!configSafe(config))return unknown('CONSUMPTION_WRITER_CONFIG_UNAPPROVED');
+   catch{fail('CONSUMPTION_WRITER_CONFIG_INVALID');}
+   if(!configSafe(config))fail('CONSUMPTION_WRITER_CONFIG_UNAPPROVED');
    const root=approvedCheckout(dataRoot,config,fileSystem);
    const {client,credential}=await import(pathToFileURL(
     path.join(root,'scripts','pc-writer','d1.mjs')).href);
    const remote=client(config,()=>credential(root));
-   row=(await remote.query(config.core,SQL,['current'])).results?.[0]??null;
-  }
- }catch(e){return unknown(
-  typeof e?.code==='string'&&/^CONSUMPTION_[A-Z_]+$/.test(e.code)?
-   e.code:'CONSUMPTION_D1_READ_UNVERIFIED');}
- let apiResponse={httpStatus:null,body:null};
- try{
-  if(fetchFixed)apiResponse=await fetchFixed();
-  else{
+   return (await remote.query(config.core,SQL,['current'])).results?.[0]??null;
+}
+
+// Fixed public GET, bounded serialized response for the common engine.
+export async function fetchFixedMarketPublic(){
+ const apiResponse={httpStatus:null,body:null};
    const response=await fetch(URL,{method:'GET',redirect:'error',
     headers:{accept:'application/json','cache-control':'no-cache'},
     signal:AbortSignal.timeout(12000)});
@@ -98,11 +90,33 @@ export async function inspectConsumptionR5D1Api(dataRoot,{
        const {done,value}=await reader.read();if(done)break;
        size+=value.byteLength;if(size>2_000_000)break;chunks.push(value);
       }
-      if(size<=2_000_000)apiResponse.body=JSON.parse(
-       Buffer.concat(chunks).toString('utf8'));
+      if(size<=2_000_000)apiResponse.body=Buffer.concat(chunks).toString('utf8');
      }finally{await reader.cancel().catch(()=>{});}
     }
    }
+ return apiResponse;
+}
+
+export async function inspectConsumptionR5D1Api(dataRoot,{
+ fileSystem=fs,queryFixed=null,fetchFixed=null
+}={}){
+ if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))
+  return unknown('CONSUMPTION_DATA_ROOT_INVALID');
+ let row;
+ try{
+  if(queryFixed)row=await queryFixed();
+  else{
+   row=await queryFixedMarketCurrent(dataRoot,{fileSystem});
+  }
+ }catch(e){return unknown(
+  typeof e?.code==='string'&&/^CONSUMPTION_[A-Z_]+$/.test(e.code)?
+   e.code:'CONSUMPTION_D1_READ_UNVERIFIED');}
+ let apiResponse={httpStatus:null,body:null};
+ try{
+  if(fetchFixed)apiResponse=await fetchFixed();
+  else{
+   apiResponse=await fetchFixedMarketPublic();
+   if(typeof apiResponse.body==='string')apiResponse.body=JSON.parse(apiResponse.body);
   }
  }catch{apiResponse={httpStatus:null,body:null};}
  return compareConsumptionD1Api({d1Row:row,apiResponse});

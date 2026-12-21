@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "110e86adce18bee425ca4c378f967c5f00169ae5",
+  "targetSha": "f5888217aaa9f37613e7db4562c939fa6505ad73",
+  "sourceMainSha": "119629ea8769043e7e53e1e5c3bad04e8ca28f91",
+  "targetBranch": "codex/8072-writer-lock-selective-install-20261220",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/shared-resource-release-readonly.mjs",
+      "sha256": "b8e36aa89218911a389085306ac8ad7afb85c19b329e1c1f2e512639862f0adf"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/119629ea8769043e7e53e1e5c3bad04e8ca28f91"
+}

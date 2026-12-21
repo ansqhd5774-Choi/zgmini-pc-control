@@ -1,3 +1,8 @@
+## #8074 공통 최신 정보 창구 보호 및 우선 조회 (2026-12-22)
+
+- **[#8074](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8074)**는 31개 공통 운영 상태·버전·자원 정보를 1회 조회하는 **읽기 전용 상시 창구**다. 일반 작업자는 중복 조회 전에 `#8074`를 먼저 참조한다.
+- **임의 수정 금지**: `#8074` 게시자는 운영 PC 단일 읽기 전용 게시기(`tools/shared-ops-pc-local-publisher.mjs`, 예약 작업 `ZGMINI-Shared-Ops-8074`)로 고정된다. 일반 기능·장애 작업자는 자신의 업무 중 누락/`UNKNOWN`이 보이더라도 `tools/shared-ops-*` 또는 `.github/workflows/shared-ops-8074.yml`을 임의로 수정·우회·복제하지 않는다. 변경이 필요하면 보고만 하고 별도 승인된 공통 인프라 작업에서만 수정한다.
+
 ## ZGMINI 기술 사전 및 공통 스킬 라이브러리 (#6869)
 
 **GitHub CLI 설치 확인 증거:** 운영 Windows PC에서 `C:\Program Files\GitHub CLI\gh.exe` / `2.102.0` 실행과 인증된 저장소 조회를 2026-12-17 직접 확인했다. 일반챗의 도구 미제공·다른 환경·PATH·인증 오류를 운영 PC의 `미설치`로 보고하지 않는다. [설치 증거와 환경별 판정 정본](docs/operations/github-cli-environment-evidence.md)을 재사용하고 실제 환경 변경 근거가 없으면 재설치·매 작업 사전점검을 요구하지 않는다.

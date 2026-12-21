@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Public GitHub Issues may be observed on GitHub-hosted CI; never dispatch them
 // to an operating PC or treat GitHub ownership as a B-effect approval.
+import {PUBLIC_READBACK_OPERATION, PUBLIC_READBACK_EXTRA, validPublicReadbackScope} from '../controller/public-readback-request-contract.mjs';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import {CLINE_DEVELOPMENT_CAPABILITIES, validateTargetBranch} from '../controller/cline-development-request-contract.mjs';
@@ -108,6 +109,9 @@ export function assessPublicPcJobCandidate({event,env}={}) {
     /^approvals\/writer-preimage\/[a-z0-9][a-z0-9-]{3,79}\.json$/.test(request.preimageManifestPath)&&
     typeof request.preimageManifestSha256==='string'&&
     /^[0-9a-f]{64}$/.test(request.preimageManifestSha256);
+  const readback=request.operation===PUBLIC_READBACK_OPERATION;
+  const scopedReadback=readback&&issue.title==='pc-job'&&Object.keys(request).length===FIELDS.length+PUBLIC_READBACK_EXTRA.length&&PUBLIC_READBACK_EXTRA.every(k=>Object.hasOwn(request,k))&&validPublicReadbackScope(request);
+  if(readback&&!scopedReadback)return deniedContract('SCOPED_READBACK_SHAPE');
   const development=request.operation===CLINE_DEVELOPMENT_CAPABILITIES.operation;
   const scopedDevelopment=development&&issue.title==='pc-job'&&
     Object.keys(request).length===FIELDS.length+2&&
@@ -122,7 +126,7 @@ export function assessPublicPcJobCandidate({event,env}={}) {
     validateIsolatedVerifyRequest({schema:'ZGMINI_CLINE_ISOLATED_VERIFY_V1',requestId:request.requestId,sourceRepository:request.sourceRepository,sourceSha:request.sourceSha,targetBranch:request.sourceBranch,allowedFiles:request.allowedFiles,testFiles:request.testFiles,proposal:request.proposal}).status==='REQUEST_VALID';
   if(isolated&&!scopedIsolated)return deniedContract('SCOPED_ISOLATED_VERIFY_SHAPE');
   if(development&&!scopedDevelopment)return deniedContract('SCOPED_DEVELOPMENT_SHAPE');
-  if(Object.keys(request).length!==FIELDS.length&&!scopedPreimage&&!scopedDevelopment&&!scopedIsolated)
+  if(Object.keys(request).length!==FIELDS.length&&!scopedPreimage&&!scopedDevelopment&&!scopedIsolated&&!scopedReadback)
     return deniedContract(request.operation==='writer-install-preimage-readonly'?
       'SCOPED_PREIMAGE_SHAPE':'FIELD_COUNT');
   if(request.schema!=='ZGMINI_PC_JOB_V1')return deniedContract('SCHEMA');

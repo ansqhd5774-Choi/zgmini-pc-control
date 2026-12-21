@@ -1,4 +1,4 @@
-import {sharedOpsAuthFiles} from '../tools/shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2} from '../tools/shared-ops-install-approval.mjs';
 import './process-inventory-timeout.test.mjs';
 // The existing independent CAS regression entry includes fixed collection boundary fixtures.
 import './independent-company-identity-effect.test.mjs';
@@ -840,6 +840,18 @@ test('authenticated current 19-module preflight binds exact mode, files and prov
   externalRuntimeManifestPins:pins,maintenancePreimage:{status:'UNVERIFIED'},
   sharedOpsAuthPreimageFiles:Object.fromEntries(sharedOpsAuthFiles.map((p,i)=>[p,i===0?null:'a'.repeat(64)]))};
  assert.equal(validateResult(result,request,x.event),result);
+ const v2={...request,schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2'};
+ const eventV2=structuredClone(x);eventV2.event.issue.body=JSON.stringify(v2);
+ assert.equal(validateRefreshPreflightEvent(eventV2)?.expand,true);
+ assert.equal(validateRefreshPreflightEvent(x)?.expand,undefined);
+ const expanded={...result,sharedOpsAuthPreimageFiles:Object.fromEntries(sharedOpsAuthFilesV2.map(p=>[p,'a'.repeat(64)]))};
+ assert.equal(Object.keys(validateResult(expanded,v2,eventV2.event).sharedOpsAuthPreimageFiles).length,31);
+ assert.equal(Object.keys(validateResult(result,request,x.event).sharedOpsAuthPreimageFiles).length,20);
+ assert.throws(()=>validateResult(expanded,request,x.event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
+ assert.throws(()=>validateResult(result,v2,eventV2.event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
+ const missing={...expanded.sharedOpsAuthPreimageFiles};delete missing[sharedOpsAuthFilesV2.at(-1)];
+ for(const bad of [missing,{...expanded.sharedOpsAuthPreimageFiles,[sharedOpsAuthFilesV2.at(-1)]:'tampered'}])
+  assert.throws(()=>validateResult({...expanded,sharedOpsAuthPreimageFiles:bad},v2,eventV2.event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
  const {sharedOpsAuthPreimageFiles:authPins,...missingAuth}=result;
  for(const bad of [missingAuth,
   {...result,sharedOpsAuthPreimageFiles:Object.fromEntries(Object.entries(authPins).slice(1))},
@@ -908,4 +920,71 @@ test('current refresh maintenance preimage is exact, stable and bounded',async()
  assert.deepEqual(collectMaintenancePreimage({...base,readPins:()=>({maintenance:{...pins.maintenance,sha256:'f'.repeat(64)}})}),{status:'UNVERIFIED'});
  assert.deepEqual(collectMaintenancePreimage({...base,inspect:()=>({...bytes,startupHashVerified:false})}),{status:'UNVERIFIED'});
  assert.deepEqual(collectMaintenancePreimage({...base,readMarkers:()=>{throw Error('denied');}}),{status:'UNVERIFIED'});
+});
+
+import {summarizeAdmissionObservation} from '../tools/independent-cas-install.mjs';
+test('target admission observation distinguishes absent malformed matching and foreign claims without mutation',()=>{
+ const id='12345678-1234-4234-8234-123456789abc';
+ const owner={schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_V1',requestId:id,pid:42,targetSourceSha:'a'.repeat(40),approvalSha256:'b'.repeat(64)};
+ const file=o=>{const bytes=Buffer.from(JSON.stringify(o));return {status:'READ',bytes,sha256:digest(bytes)};};
+ assert.equal(summarizeAdmissionObservation('ABSENT',{status:'ABSENT'},id,()=>{throw Error('unexpected');}).targetMatches,null);
+ assert.equal(summarizeAdmissionObservation('PRESENT',file({}),id,()=>true).requestId,null);
+ assert.equal(summarizeAdmissionObservation('PRESENT',file(owner),id,()=>false).pidState,'DEAD');
+ assert.equal(summarizeAdmissionObservation('PRESENT',file(owner),id,()=>true).targetMatches,true);
+ assert.equal(summarizeAdmissionObservation('PRESENT',file({...owner,requestId:'22345678-1234-4234-8234-123456789abc'}),id,()=>true).targetMatches,false);
+ assert.match(refreshWorkflowSource,/runs-on:.*targetRequestId.*zgmini-seat-04/);
+});
+
+import {verifyApprovedSourceFiles,runtimeReady} from '../tools/independent-cas-install.mjs';
+import {createHash as stabilityHash} from 'node:crypto';
+test('refresh source verification batches tree lookup and rejects source or worktree drift',()=>{
+ const bytes=Buffer.from('source'),blob='a'.repeat(40),sha='b'.repeat(40),rel='tools/example.mjs';
+ const approval={sourceSha:sha,files:{[rel]:stabilityHash('sha256').update(bytes).digest('hex')}};
+ const calls=[];
+ const run=args=>{calls.push(args);if(args[0]==='ls-tree')return Buffer.from('100644 blob '+blob+'\t'+rel+'\0');if(args[0]==='show')return bytes;if(args[0]==='hash-object')return Buffer.from(blob+'\n');throw Error('unexpected');};
+ verifyApprovedSourceFiles(approval,run);
+ assert.equal(calls.length,3);
+ assert.throws(()=>verifyApprovedSourceFiles(approval,args=>args[0]==='show'?Buffer.from('changed'):run(args)),/INSTALL_SOURCE_HASH_MISMATCH/);
+ assert.throws(()=>verifyApprovedSourceFiles(approval,args=>args[0]==='hash-object'?Buffer.from('c'.repeat(40)):run(args)),/INSTALL_SOURCE_HASH_MISMATCH/);
+ assert.throws(()=>verifyApprovedSourceFiles(approval,args=>args[0]==='ls-tree'?Buffer.alloc(0):run(args)),/INSTALL_SOURCE_HASH_MISMATCH/);
+});
+test('runtime readiness preserves freshness, process identity and both standby requirements',()=>{
+ const now=Date.parse('2026-12-20T00:00:00Z'),owner={pid:123},status={pid:123,state:'HEALTHY',standbyReadyCount:2,at:new Date(now-1000).toISOString()};
+ assert.equal(runtimeReady(owner,status,()=>true,now),true);
+ for(const patch of [{pid:124},{state:'DEGRADED'},{standbyReadyCount:1},{at:new Date(now-60000).toISOString()},{at:new Date(now+1).toISOString()}])assert.equal(runtimeReady(owner,{...status,...patch},()=>true,now),false);
+ assert.equal(runtimeReady(owner,status,()=>false,now),false);
+});
+
+ test('current refresh reads only the existing Core approval from Git and rejects invalid scope',async()=>{
+ const {readCurrentRefreshTaskPreimages}=await import('../tools/independent-cas-install.mjs');
+ const {requireCurrentProtection}=await import('../watchdog-b/upgrade.mjs');
+ const core='ZGMINI-PC-Local-Core',korea='ZGMINI-PC-Local-Korea',host='E:/ZGmini/automation/pc-control/host.json';
+ const pins={[core]:{historicalSha256:'a'.repeat(64),currentSha256:'b'.repeat(64)}};
+ const approval={mode:'REFRESH_19_TO_19_CAS',approvedTaskPreimages:pins};
+ const read=a=>readCurrentRefreshTaskPreimages(args=>{assert.deepEqual(args,['show','HEAD:approvals/independent-cas-activations/71380000-0000-4000-8000-202612130001.json']);return Buffer.from(JSON.stringify(a));});
+ assert.deepEqual(read(approval),pins);
+ for(const p of [undefined,{}, {...pins,[korea]:pins[core]}, {[core]:{...pins[core],currentSha256:'bad'}}])assert.throws(()=>read({...approval,approvedTaskPreimages:p}),/INSTALL_TASK_PREIMAGE_INVALID/);
+ const historical={[core]:'a'.repeat(64),[korea]:'c'.repeat(64),[host]:'d'.repeat(64)};
+ const current={...historical,[core]:'b'.repeat(64),'ZGMINI-PC-Iran-Progress-R13':'APPROVED_RETIRED_ABSENT'};
+ assert.equal(requireCurrentProtection({historical,current,approvedTaskPreimages:read(approval)}),true);
+ for(const patch of [{[core]:'e'.repeat(64)},{[korea]:'e'.repeat(64)}])assert.throws(()=>requireCurrentProtection({historical,current:{...current,...patch},approvedTaskPreimages:pins}),/WATCHDOG_B_CORE_KOREA_TASK_DRIFT/);
+ });
+
+test('task protection observation exposes only fixed digests and never grants authority',async()=>{
+ const {observeTaskProtection}=await import('../tools/independent-cas-install.mjs');
+ const {validTaskProtectionObservation}=await import('../tools/independent-cas-refresh-preflight-report.mjs');
+ const core='ZGMINI-PC-Local-Core',korea='ZGMINI-PC-Local-Korea';
+ const historical={[core]:'a'.repeat(64),[korea]:'b'.repeat(64),private:'not returned'};
+ const current={[core]:'c'.repeat(64),[korea]:'d'.repeat(64)};
+ const approved={[core]:{historicalSha256:'a'.repeat(64),currentSha256:'e'.repeat(64)}};
+ const v=observeTaskProtection(historical,current,approved);
+ assert.equal(validTaskProtectionObservation(v),true);
+ assert.equal(v.tasks[core].currentSha256,current[core]);
+ assert.equal(v.tasks[core].approvedCurrentSha256,approved[core].currentSha256);
+ assert.equal(v.tasks[korea].approvedCurrentSha256,null);
+ assert.equal(JSON.stringify(v).includes('not returned'),false);
+ assert.equal(validTaskProtectionObservation({...v,executionAuthorized:true}),false);
+ assert.equal(validTaskProtectionObservation({status:'UNAVAILABLE'}),true);
+ assert.equal(validTaskProtectionObservation({status:'UNAVAILABLE',tasks:v.tasks}),false);
+ assert.throws(()=>observeTaskProtection(historical,{...current,[core]:'bad'},approved),/INSTALL_TASK_PREIMAGE_INVALID/);
 });

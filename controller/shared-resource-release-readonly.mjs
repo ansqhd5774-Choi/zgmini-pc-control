@@ -36,6 +36,15 @@ export function classifySharedResourceSamples(first,second){
  if(second.observedAtMs-first.observedAtMs<1000||
     second.observedAtMs-first.observedAtMs>30000)
   return unknown('SHARED_RESOURCE_SAMPLE_WINDOW_INVALID');
+ // Preserve independent lock observations without treating an unverified
+ // Native selection as Legacy or authorizing a release.
+ if([first,second].some(x=>x.nativeSourceUnverified===true))
+  return {...unknown('SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE'),
+   diagnosticCode:'NATIVE_SOURCE_UNVERIFIED',
+   observedAt:new Date(second.observedAtMs).toISOString(),sampleCount:2,
+   resources:{'writer-source':{state:'UNVERIFIED',
+    writerLockObserved:first.writerLock||second.writerLock,
+    coreLockObserved:first.coreLock||second.coreLock}}};
  const idle=x=>x.task.enabled===true&&x.task.state===3&&
    x.task.instances===0&&x.task.relatedProcesses===0&&
    x.task.unknownProcessLines===0&&x.coreLock===false;
@@ -115,9 +124,10 @@ export function nativeSharedResourceSample({dataRoot,queryTask,
   throw Error('TASK_PROBE_FAILED');
  const task=JSON.parse(observation.stdout.trim());
  const context=sourceContext(dataRoot);
- if(context&&context.mode!=='LEGACY'&&!context.selected)throw Error('NATIVE_SOURCE_UNVERIFIED');
+ const nativeSourceUnverified=!!context&&context.mode!=='LEGACY'&&!context.selected;
  const selected=context?.mode!=='LEGACY'?context?.selected:null;
  return {task,taskXmlSha256:hash(taskXml),configSourceSha:sourceSha,
+   ...(nativeSourceUnverified?{nativeSourceUnverified:true}:{}),
    ...(selected?{nativeSelection:{sourceSha:selected.sourceSha,manifestSha256:selected.manifestSha256,activationId:context.nativeCore.selected.activationId??context.nativeCore.selected.requestId}}:{}),
    coreLock:fixedLockState(path.win32.join(root,'local-cycle.lock')),
    writerLock:fixedLockState(path.win32.join(root,'writer-source-install.lock')),
@@ -133,5 +143,9 @@ export async function inspectSharedResourceReleaseReadonly({dataRoot,queryTask,
   await wait(1500);
   const second=await sample({dataRoot,queryTask,platform});
   return classifySharedResourceSamples(first,second);
- }catch{return unknown('SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE');}
+  }catch(error){
+  const diagnosticCodes=new Set(['WINDOWS_TASK_REQUIRED','DATA_ROOT_UNVERIFIED','WRITER_ROOT_UNVERIFIED','CONFIG_UNVERIFIED','CONFIG_READ_DRIFT','CONFIG_SOURCE_UNVERIFIED','TASK_XML_UNVERIFIED','TASK_PROBE_UNAVAILABLE','TASK_PROBE_FAILED','NATIVE_SOURCE_UNVERIFIED']);
+  return {...unknown('SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE'),
+   diagnosticCode:diagnosticCodes.has(error?.message)?error.message:'UNCLASSIFIED_PROBE_FAILURE'};
+ }
 }

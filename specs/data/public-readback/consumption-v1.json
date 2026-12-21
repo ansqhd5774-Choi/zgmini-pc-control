@@ -1,0 +1,47 @@
+{
+  "schema": "ZGMINI_PUBLIC_READBACK_SPEC_V1",
+  "version": 1,
+  "target": "consumption",
+  "fields": [
+    {
+      "id": "asOfDate",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "score",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "status",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "methodologyVersion",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "historyMode",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "observationDate",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "updatedAt",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "trend",
+      "operator": "ordered-series-digest",
+      "required": true
+    }
+  ]
+}

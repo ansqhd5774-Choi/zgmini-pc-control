@@ -4,6 +4,27 @@ $checks=0
 function Assert-Monitor($Condition,[string]$Message) {
     if (!$Condition) { throw $Message }; $script:checks++
 }
+$providerNow=[DateTimeOffset]::UtcNow
+$providerLine=[pscustomobject]@{normal=1;failed=0;partial=0;unknown=0;total=1}
+$providerBody=[pscustomobject]@{functional=[pscustomobject]@{version=1;source='PC_FUNCTIONAL_PROVIDER_V1';inventoryComplete=$true;observedAt=$providerNow.ToString('o');api=$providerLine;http=$providerLine}}
+$providerResult=Convert-ZgProviderPublicResponse $providerBody $providerNow
+Assert-Monitor ($providerResult.Status -eq 'OK' -and $providerResult.Data.Api.total -eq 1) 'valid public functional evidence remains available'
+$providerDecoded=$providerBody | ConvertTo-Json -Depth 5 | ConvertFrom-Json
+$providerResult=Convert-ZgProviderPublicResponse $providerDecoded $providerNow
+Assert-Monitor ($providerResult.Status -eq 'OK' -and $providerResult.Data.At -eq $providerNow) 'actual JSON timestamp conversion remains compatible with public evidence validation'
+Assert-Monitor ((Convert-ZgProviderTime $providerNow.UtcDateTime) -eq $providerNow) 'UTC DateTime retains the exact instant'
+Assert-Monitor ((Convert-ZgProviderTime $providerNow.LocalDateTime) -eq $providerNow) 'local DateTime retains the exact instant'
+Assert-Monitor ((Convert-ZgProviderTime $providerNow) -eq $providerNow) 'DateTimeOffset retains the explicit offset'
+Assert-Monitor ($null -eq (Convert-ZgProviderTime ([datetime]::SpecifyKind($providerNow.DateTime,[DateTimeKind]::Unspecified)))) 'an unspecified DateTime cannot invent a timezone'
+$providerResult=Convert-ZgProviderPublicResponse ([pscustomobject]@{status='unknown';coverage='UNVERIFIED'}) $providerNow
+Assert-Monitor ($providerResult.Status -eq 'PUBLIC_FUNCTIONAL_UNAVAILABLE' -and $null -eq $providerResult.Data) 'HTTP response without functional inventory is not a transport query failure'
+$providerBody.functional.inventoryComplete=$false
+$providerResult=Convert-ZgProviderPublicResponse $providerBody $providerNow
+Assert-Monitor ($providerResult.Status -eq 'PUBLIC_FUNCTIONAL_UNVERIFIED' -and $null -eq $providerResult.Data) 'unverified inventory never supplies fabricated counts'
+$providerBody.functional.inventoryComplete=$true
+$providerBody.functional.observedAt=$providerNow.AddHours(-3).ToString('o')
+$providerResult=Convert-ZgProviderPublicResponse $providerBody $providerNow
+Assert-Monitor ($providerResult.Status -eq 'PUBLIC_FUNCTIONAL_UNVERIFIED' -and $null -eq $providerResult.Data) 'stale evidence is unavailable without being called transport failure'
 Assert-Monitor ($null -eq (Get-ReportedProgress @{completed=3;total=0})) 'zero total is unknown'
 Assert-Monitor ($null -eq (Get-ReportedProgress @{completed=11;total=10})) 'overrun is not a fabricated percent'
 Assert-Monitor ($null -eq (Get-ReportedProgress @{completed='5';total=10})) 'strings are not counts'

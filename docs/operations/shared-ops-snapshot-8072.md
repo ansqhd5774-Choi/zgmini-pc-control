@@ -14,10 +14,10 @@
 ### 소스 및 운영 버전
 4. 저장소별 최종 Main SHA
 5. 최종 운영 Controller SHA
-6. 최종 운영 Writer A SHA
-7. 최종 운영 Writer B SHA
+6. Writer A 인증 실행 소스 SHA
+7. Writer B 인증 실행 소스 SHA
 8. 최종 운영 Core SHA
-9. 구성요소별 이전 운영 설치 SHA
+9. Controller·Core 이전 운영 설치 SHA
 
 ### 공통 버전 비교 및 계산
 10. Main과 운영 설치 SHA 일치 여부
@@ -74,3 +74,6 @@
 ## 전용 개발 브랜치
 - [codex/shared-ops-snapshot-20261219](https://github.com/ansqhd5774-Choi/zgmini-pc-control/tree/codex/shared-ops-snapshot-20261219) (main 기반 생성)
 - 프로젝트 등록 완료. 소스 구현 및 운영 적용은 별도 단계.
+
+## 사용자 승인 출처 계약 개정 — #8199
+6·7: 인증된 공식 실행 원본에서 lane, executionSha, executionVerified, 관측 시각, 공개 허용 및 증거 SHA256을 검증한다. 설치 SHA 또는 요청 SHA로 대체하지 않는다. 9: Controller와 Core의 현재 설치 인증 및 직전 설치 계보를 모두 요구한다. 10–14: Controller/Core만 비교하며 overlay 등 비교 불가 조건은 유지한다. 이전 명칭의 게시 스냅샷은 해시 검증 후 복원한다. 실제 공급자가 없으면 UNKNOWN을 유지한다.

@@ -4,23 +4,23 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {sharedOpsAuthFiles,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from '../tools/shared-ops-install-approval.mjs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2,planSharedOpsAuthExpansion,verifySharedOpsAuthExpansionRecovery,planSharedOpsAuthInstall,verifySharedOpsAuthRecovery} from '../tools/shared-ops-install-approval.mjs';
 import {backupProtectedAuthFiles,stageCasDestination,rollbackCasDestinations,verifyLateSharedAuthEvidence,selectWatchdogCasTransitionRecovery,executeLateInstallRecovery,activationReady,direct,selectVerifiedWriterSuccessor,validateWriterConfigSuccessor} from '../tools/independent-cas-install.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
-function fixture(t){
+function fixture(t,firstV2=false){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'cas-auth-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const control=path.join(root,'control'),backup=path.join(root,'backup');
  const before={},after={},bytes={};
  const digest=(root,p)=>{try{return hash(fs.readFileSync(path.join(root,p)));}catch(e){if(e.code==='ENOENT')return null;throw e;}};
- for(const [i,p] of sharedOpsAuthFiles.entries()){
+ for(const [i,p] of (firstV2?sharedOpsAuthFilesV2:sharedOpsAuthFiles).entries()){
   const file=path.join(control,p);fs.mkdirSync(path.dirname(file),{recursive:true});
-  const old=Buffer.from('old:'+p);if(i!==0)fs.writeFileSync(file,old);
-  before[p]=i===0?null:hash(old);bytes[p]=i===1||p.startsWith('controller/')?old:Buffer.from('new:'+p);after[p]=hash(bytes[p]);
+  const old=Buffer.from('old:'+p),present=firstV2?p.startsWith('controller/'):i!==0;if(present)fs.writeFileSync(file,old);
+  before[p]=present?hash(old):null;bytes[p]=(!firstV2&&i===1)||p.startsWith('controller/')?old:Buffer.from('new:'+p);after[p]=hash(bytes[p]);
  }
- const approval={files:after,sharedOpsAuthPreimageFiles:before},prior={};
+ const approval={files:after,sharedOpsAuthPreimageFiles:before,...(firstV2?{mode:'REFRESH_19_TO_19_CAS'}:{})},prior={};
  const readAuthDigest=p=>digest(control,p),authBackupDigest=p=>digest(path.join(backup,'shared-auth'),p);
- const authPlan=planSharedOpsAuthInstall({approval,installed:prior,readDigest:readAuthDigest,hash});
- const verifyAuth=phase=>verifySharedOpsAuthRecovery({plan:authPlan,phase,readDigest:readAuthDigest,readBackupDigest:authBackupDigest});
+ const authPlan=(firstV2?planSharedOpsAuthExpansion:planSharedOpsAuthInstall)({approval,installed:prior,readDigest:readAuthDigest,hash});
+ const verifyAuth=phase=>(firstV2?verifySharedOpsAuthExpansionRecovery:verifySharedOpsAuthRecovery)({plan:authPlan,phase,readDigest:readAuthDigest,readBackupDigest:authBackupDigest});
  const written=[],transition={assertOwned(){}};
  backupProtectedAuthFiles({authPlan,readAuthDigest,authBackupDigest,verifyAuth,control,backup});
  const apply=(io=fs)=>{for(const e of authPlan.entries){if(e.action==='KEEP')continue;const file=path.join(control,e.path);stageCasDestination({d:{file,rel:e.path,bytes:bytes[e.path]},tmp:file+'.test.tmp',previousBytes:e.before===null?null:fs.readFileSync(file),transition,written,io});}};
@@ -53,8 +53,8 @@ test('protected auth post-Guardian transition requires released lease, no replay
 });
 
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
-function lateFixture(t){
- const f=fixture(t);f.apply();
+function lateFixture(t,firstV2=false){
+ const f=fixture(t,firstV2);f.apply();
  const id='80720000-8072-4e7c-9a51-202612190502',home=path.join(f.root,'home'),maint=path.join(f.root,'maint'),repo=path.join(f.root,'repo'),control=f.control;
  const backup=home+'/backups/independent-cas-'+id,leaseDir=maint+'/leases/controller-install',archive=backup+'/completed-install-lease';
  const journal=home+'/independent-cas-install-'+id+'.json',resultFile=journal.replace(/\.json$/,'.reconciled.json'),install=home+'/INSTALL.json',script=home+'/runner-watchdog.mjs';
@@ -190,4 +190,69 @@ for(const kind of ['valid','no-match','ambiguous','non-source','non-writer'])tes
   assert.equal(fs.existsSync(x.leaseDir),true);assert.equal(fs.existsSync(x.archive),false);assert.equal(fs.existsSync(x.resultFile),false);assert.equal(x.attest.length,0);
  }
  assert.deepEqual(fs.readFileSync(x.journal),x.original);
+});
+
+test('first V2 real files create 30 and preserve controller',t=>{
+ const f=fixture(t,true);f.apply();assert.equal(f.written.length,30);assert.equal(f.verifyAuth('POSTIMAGE'),true);
+});
+for(const fault of [4,15,30])test('first V2 rename fault '+fault+' restores exact absent preimage',t=>{
+ const f=fixture(t,true);let n=0;
+ const io={...fs,renameSync(...args){if(++n===fault)throw Error('injected V2 rename fault');return fs.renameSync(...args);}};
+ assert.throws(()=>f.apply(io),/injected V2 rename fault/);
+ assert.equal(f.written.length,fault-1);f.rollback();assert.equal(f.verifyAuth('PREIMAGE'),true);
+ for(const e of f.authPlan.entries)assert.equal(fs.existsSync(path.join(f.control,e.path)),e.action==='KEEP');
+});
+
+import {verifyPriorAdmissionAuth} from '../tools/independent-cas-install.mjs';
+for(const firstV2 of [false,true])test('prior admission auth verifies real postimage and rejects drift V2='+firstV2,t=>{
+ const f=fixture(t,firstV2);f.apply();
+ const priorFile=path.join(f.backup,'INSTALL.json');fs.writeFileSync(priorFile,'{}');
+ const approval={...f.approval,preimageManifestSha256:hash('{}')};
+ const installed={sharedOpsAuthManifest:f.authPlan.manifest,sharedOpsAuthManifestSha256:f.authPlan.manifestSha256};
+ const snapshot={sharedOpsAuthPlan:f.authPlan,sharedOpsAuthPreimage:null};
+ const verify=(overrides={})=>verifyPriorAdmissionAuth({approval,installed,snapshot,backup:f.backup,control:f.control,...overrides});
+ assert.equal(verify(),true);
+ assert.equal(verify({snapshot:{...snapshot,sharedOpsAuthPlan:null}}),false);
+ assert.equal(verify({installed:{...installed,sharedOpsAuthManifestSha256:'0'.repeat(64)}}),false);
+ const keep=f.authPlan.entries.find(e=>e.action==='KEEP'),file=path.join(f.backup,'shared-auth',keep.path),old=fs.readFileSync(file);
+ fs.writeFileSync(file,'tampered');assert.equal(verify(),false);fs.writeFileSync(file,old);assert.equal(verify(),true);
+ const live=path.join(f.control,keep.path),liveOld=fs.readFileSync(live);fs.writeFileSync(live,'tampered');assert.equal(verify(),false);fs.writeFileSync(live,liveOld);
+ fs.writeFileSync(priorFile,'{ }');assert.equal(verify(),false);
+});
+
+test('first V2 late recovery archives lease and preserves immutable receipt without replay',async t=>{
+ const x=lateFixture(t,true);
+ assert.equal(x.f.authPlan.entries.filter(e=>e.action==='CREATE').length,30);
+ assert.equal(x.f.authPlan.entries.filter(e=>e.action==='KEEP').length,1);
+ const r=await executeLateInstallRecovery(x.id,null,x.options,x.env);
+ assert.equal(r.status,'PASS');assert.equal(r.installReexecuted,false);assert.equal(r.rotationReexecuted,false);
+ assert.equal(fs.existsSync(x.leaseDir),false);assert.equal(fs.existsSync(x.archive+'/owner.json'),true);
+ assert.deepEqual(fs.readFileSync(x.journal),x.original);
+ const bytes=fs.readFileSync(x.resultFile),count=x.attest.length;
+ assert.deepEqual(await executeLateInstallRecovery(x.id,null,x.options,x.env),r);
+ assert.deepEqual(fs.readFileSync(x.resultFile),bytes);assert.equal(x.attest.length,count);
+});
+for(const target of ['created-live','created-backup','keep-live','keep-backup'])test('first V2 late recovery rejects '+target+' drift before lease move',async t=>{
+ const x=lateFixture(t,true),entry=x.f.authPlan.entries.find(e=>e.action===(target.startsWith('created')?'CREATE':'KEEP'));
+ const file=path.join(target.endsWith('live')?x.control:path.join(x.backup,'shared-auth'),entry.path);
+ fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'tampered');
+ await assert.rejects(executeLateInstallRecovery(x.id,null,x.options,x.env),/INSTALL_RECOVERY_SHARED_AUTH_UNVERIFIED/);
+ assert.equal(fs.existsSync(x.leaseDir),true);assert.equal(fs.existsSync(x.archive),false);assert.equal(fs.existsSync(x.resultFile),false);
+ assert.deepEqual(fs.readFileSync(x.journal),x.original);
+});
+test('first V2 late recovery resumes after postrelease health failure',async t=>{
+ const x=lateFixture(t,true),ready=x.env.activationReady;
+ x.env.activationReady=(s,p,held)=>held&&ready(s,p,held);
+ await assert.rejects(executeLateInstallRecovery(x.id,null,x.options,x.env),/INSTALL_RECOVERY_POSTRELEASE_HEALTH_UNVERIFIED/);
+ assert.equal(fs.existsSync(x.archive+'/owner.json'),true);assert.equal(fs.existsSync(x.resultFile),false);
+ x.env.activationReady=ready;
+ assert.equal((await executeLateInstallRecovery(x.id,null,x.options,x.env)).status,'PASS');
+ assert.deepEqual(fs.readFileSync(x.journal),x.original);
+});
+
+test('first V2 activation postimage verification detects late backup drift',t=>{
+ const f=fixture(t,true);f.apply();assert.equal(f.verifyAuth('POSTIMAGE'),true);
+ const keep=f.authPlan.entries.find(e=>e.action==='KEEP');
+ fs.writeFileSync(path.join(f.backup,'shared-auth',keep.path),'late drift');
+ assert.equal(f.verifyAuth('POSTIMAGE'),false);
 });
