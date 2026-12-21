@@ -1,6 +1,10 @@
 // Pure projection of independently collected local evidence. Not a host reader.
 import {validateRequest,assessResult} from './independent-cas-contract.mjs';
 
+// This operation is registered on the authenticated PC Job lane only.
+// Independent A/B has no approved public-readback registry and fails closed.
+const projectPublicReadbackEvidence=null;
+
 // One technical-evidence contract for PC Job and independent A/B. This is not
 // a projection of raw data, configuration, command lines or exception messages.
 export function publicTechnicalCode(value){
@@ -47,11 +51,16 @@ function projectCoreBindingEvidence(value,pointer,missing){
  }
  return valid?out:undefined;
 }
-export function projectTechnicalEvidence(value){
+export function projectTechnicalEvidence(value,projectPublicReadbackResult=projectPublicReadbackEvidence){
  const missing=[],omitted=[];let nodes=0;
  const walk=(v,key,pointer,depth)=>{
   if(++nodes>100000||depth>40){missing.push(pointer);return undefined;}
   if(privateField(key)){omitted.push(pointer);return undefined;}
+  if(v?.schema==='ZGMINI_PUBLIC_READBACK_RESULT_V1'){
+   const projected=typeof projectPublicReadbackResult==='function'?projectPublicReadbackResult(v):null;
+   if(projected)return projected;
+   missing.push(pointer+'/publicReadback');return undefined;
+  }
   // Only the fixed shared-resource failure verdict may return a bounded diagnostic.
   if(key==='diagnosticCode'){
    if(pointer==='/diagnosticCode'&&value?.status==='STATE_UNKNOWN'&&

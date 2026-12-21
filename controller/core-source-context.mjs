@@ -1,6 +1,7 @@
 // Shared read-only source roles. Callers cannot supply an executable or root.
 // A selected release is not evidence that its process is running.
 import path from 'node:path';
+import {projectPublicReadbackResult as projectPublicReadbackEvidence} from './public-readback-registry.mjs';
 import {readNativeCoreSnapshotSync} from './core-native-readonly.mjs';
 const SHA=/^[a-f0-9]{40}$/;
 const norm=p=>path.win32.normalize(p).toLowerCase();
@@ -99,11 +100,16 @@ function projectCoreBindingEvidence(value,pointer,missing){
  }
  return valid?out:undefined;
 }
-export function projectTechnicalEvidence(value){
+export function projectTechnicalEvidence(value,projectPublicReadbackResult=projectPublicReadbackEvidence){
  const missing=[],omitted=[];let nodes=0;
  const walk=(v,key,pointer,depth)=>{
   if(++nodes>100000||depth>40){missing.push(pointer);return undefined;}
   if(privateField(key)){omitted.push(pointer);return undefined;}
+  if(v?.schema==='ZGMINI_PUBLIC_READBACK_RESULT_V1'){
+   const projected=typeof projectPublicReadbackResult==='function'?projectPublicReadbackResult(v):null;
+   if(projected)return projected;
+   missing.push(pointer+'/publicReadback');return undefined;
+  }
   // Only the fixed shared-resource failure verdict may return a bounded diagnostic.
   if(key==='diagnosticCode'){
    if(pointer==='/diagnosticCode'&&value?.status==='STATE_UNKNOWN'&&
