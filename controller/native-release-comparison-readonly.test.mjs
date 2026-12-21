@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {compareSelectedNativeReleaseReadonly as compare} from './native-release-comparison-readonly.mjs';
+import {collectRemoteInventory} from './native-release-remote-inventory.mjs';
 const sourceSha='a'.repeat(40),manifestSha256='b'.repeat(64),files=[{path:'a.mjs',size:1,sha256:'c'.repeat(64)}];
 const inventorySha256=createHash('sha256').update(JSON.stringify(files)).digest('hex');
 const inventory={status:'PASS',scope:'NATIVE_RELEASE_MANIFEST_ONLY',sourceSha,manifestSha256,files,fileCount:1,inventorySha256};
@@ -14,3 +16,41 @@ test('rejects wrong remote commit',async()=>{const r=await compare({sourceSha,re
 
 test('rejects remote comparison outside selected manifest closure',async()=>{const r=await compare({sourceSha,readSnapshot:snapshot,collect:async()=>({...(await collect({expectedPaths:['a.mjs']})),scopePathsSha256:'0'.repeat(64)})});assert.equal(r.code,'REMOTE_SCOPE_UNVERIFIED');});
 test('passes only selected manifest paths to remote collector',async()=>{let seen=null;const r=await compare({sourceSha,readSnapshot:snapshot,collect:async input=>{seen=input.expectedPaths;return collect(input);}});assert.equal(r.status,'PASS');assert.deepEqual(seen,['a.mjs']);});
+test('#7370 registers core-native-release-comparison-readonly as bounded light A operation',()=>{
+ const policy=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
+ assert.deepEqual(policy.operations['core-native-release-comparison-readonly'],{grade:'A',timeoutSeconds:300,resource:'light'});
+ const ops=fs.readFileSync(new URL('./operations.mjs',import.meta.url),'utf8');
+ assert.equal([...ops.matchAll(/request\.operation\s*===\s*'core-native-release-comparison-readonly'/g)].length,1);
+ const engine=fs.readFileSync(new URL('./engine.mjs',import.meta.url),'utf8');
+ assert.match(engine,/core-native-release-comparison-readonly/);
+});
+test('#7370 collectRemoteInventory preserves sorted order under concurrency and fails closed on corrupt blob',async()=>{
+ const gitSha1=buf=>createHash('sha1').update(Buffer.concat([Buffer.from('blob '+buf.length+'\0'),buf])).digest('hex');
+ const items=[
+  {path:'a.mjs',buf:Buffer.from('alpha'),delay:40},
+  {path:'b.mjs',buf:Buffer.from('bravo'),delay:5},
+  {path:'c.mjs',buf:Buffer.from('charlie'),delay:25},
+  {path:'d.mjs',buf:Buffer.from('delta'),delay:10},
+ ];
+ const bySha=new Map(items.map(i=>[gitSha1(i.buf),i]));
+ const entries=items.map(i=>({path:i.path,type:'blob',mode:'100644',sha:gitSha1(i.buf),size:i.buf.length}));
+ const ok=await collectRemoteInventory({
+  sourceSha,
+  expectedPaths:['d.mjs','a.mjs','c.mjs','b.mjs'],
+  concurrency:4,
+  readCommitTree:async sha=>({sourceSha:sha,truncated:false,entries}),
+  readBlob:async sha=>{const it=bySha.get(sha);await new Promise(r=>setTimeout(r,it.delay));return it.buf;},
+ });
+ assert.equal(ok.complete,true);
+ assert.deepEqual(ok.files.map(f=>f.path),['a.mjs','b.mjs','c.mjs','d.mjs']);
+
+ const bad=await collectRemoteInventory({
+  sourceSha,
+  expectedPaths:['a.mjs','b.mjs'],
+  concurrency:4,
+  readCommitTree:async sha=>({sourceSha:sha,truncated:false,entries:entries.slice(0,2)}),
+  readBlob:async sha=>{const it=bySha.get(sha);return it.path==='b.mjs'?Buffer.from('corrupt'):it.buf;},
+ });
+ assert.equal(bad.complete,false);
+ assert.equal(bad.code,'BLOB_UNVERIFIED');
+});
