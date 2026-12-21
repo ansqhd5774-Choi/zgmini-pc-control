@@ -22,6 +22,7 @@ export function bindPublicReadbackScope(request,eventSha){
  // authenticate these bytes before either entrypoint is loaded.
 export const COMMON_READBACK_SOURCE_FILES=Object.freeze([
  'controller/common.mjs','controller/public-readback-request-contract.mjs',
+ 'controller/public-readback-registry.mjs',
  'controller/core-source-context.mjs','controller/core-native-readonly.mjs',
  'controller/fixed-readonly-bytes.mjs','controller/native-release-inventory-readonly.mjs',
  'controller/cline-development-isolated-verify.mjs',

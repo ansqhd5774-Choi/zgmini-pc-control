@@ -189,7 +189,7 @@ export function publicPcReportProjection(report){
   /^run-[0-9]{1,20}-[0-9]{1,3}-seat-[1-6]$/.test(report.jobId),
   'PUBLIC_REPORT_SCOPE_UNVERIFIED');
  const safe=(value,pattern)=>typeof value==='string'&&pattern.test(value)?value:null;
- const status=['PASS','FAIL','FAILED','BLOCKED','STATE_UNKNOWN','UNKNOWN','RECOVERY_REQUIRED','ROLLED_BACK'].includes(report.status)?
+   const status=report.operation===PUBLIC_READBACK_OPERATION&&report.status==='PARTIAL'?'PARTIAL':['PASS','FAIL','FAILED','BLOCKED','STATE_UNKNOWN','UNKNOWN','RECOVERY_REQUIRED','ROLLED_BACK'].includes(report.status)?
   report.status:'BLOCKED';
  // Share the typed diagnostic/evidence contract with the independent route.
  // Raw configuration, free text and credential-shaped values remain private.

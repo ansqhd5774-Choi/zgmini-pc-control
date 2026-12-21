@@ -51,6 +51,7 @@ export function comparePublicReadback({ specBytes, expectedSha256, d1Row, apiRes
     (r.required && r.status === 'MISSING'));
   const partial = results.some(r => r.status === 'MISSING');
   const out = {
+    schema: 'ZGMINI_PUBLIC_READBACK_RESULT_V1',
     status: failed ? 'FAIL' : partial ? 'PARTIAL' : 'PASS',
     code: failed ? 'PUBLIC_FIELDS_NOT_MATCHED' : partial ? 'PUBLIC_FIELDS_INCOMPLETE' : 'PUBLIC_FIELDS_MATCHED',
     target: spec.target, specSha256: sha256, d1StoredAt: storedAt,

@@ -79,3 +79,41 @@ export function selectPublicReadbackDomain(body, target) {
   const matches = body.domains.filter(d => d?.id === target);
   return matches.length === 1 ? matches[0] : null;
 }
+
+// The same registry governs comparison and the public return boundary.
+// Only typed scalars and a bounded chart digest may cross this boundary.
+export function projectPublicReadbackResult(value) {
+  const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join('|')===keys.slice().sort().join('|');
+  const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+  if(!exact(value,['schema','status','code','target','specSha256','d1StoredAt','apiHttpStatus','fields','providerCalls','d1Writes','operationalWrites'])||
+      value.schema!=='ZGMINI_PUBLIC_READBACK_RESULT_V1'||!Object.hasOwn(registry,value.target)||!hash(value.specSha256)||
+      !Number.isSafeInteger(value.d1StoredAt)||value.d1StoredAt<=0||value.apiHttpStatus!==200||
+      value.providerCalls!==0||value.d1Writes!==0||value.operationalWrites!==0||
+      !Array.isArray(value.fields)||value.fields.length<1||value.fields.length>32)return null;
+  const ids=new Set(),fields=[];
+  const side=(v,field)=>{
+    if(exact(v,['status'])&&['MISSING','INVALID'].includes(v.status))return {status:v.status};
+    if(!exact(v,['status','value'])||v.status!=='VALID')return null;
+    if(field.operator==='ordered-series-digest'){
+      const x=v.value;
+      if(!exact(x,['count','firstDate','lastDate','sha256'])||!Number.isSafeInteger(x.count)||x.count<1||x.count>370||!day(x.firstDate)||!day(x.lastDate)||x.firstDate>x.lastDate||!hash(x.sha256))return null;
+      return {status:'VALID',value:{count:x.count,firstDate:x.firstDate,lastDate:x.lastDate,sha256:x.sha256}};
+    }
+    if(!field.valid(v.value))return null;
+    return {status:'VALID',value:v.value};
+  };
+  for(const row of value.fields){
+    if(!exact(row,['id','required','status','d1','api'])||typeof row.required!=='boolean'||ids.has(row.id))return null;
+    const field=getPublicReadbackField(value.target,row.id);if(!field)return null;ids.add(row.id);
+    const d1=side(row.d1,field),api=side(row.api,field);if(!d1||!api)return null;
+    const status=d1.status==='INVALID'||api.status==='INVALID'?'INVALID':d1.status==='MISSING'||api.status==='MISSING'?'MISSING':JSON.stringify(d1.value)===JSON.stringify(api.value)?'MATCH':'MISMATCH';
+    if(row.status!==status)return null;
+    fields.push({id:row.id,required:row.required,status,d1,api});
+  }
+  const failed=fields.some(f=>['INVALID','MISMATCH'].includes(f.status)||(f.required&&f.status==='MISSING'));
+  const partial=fields.some(f=>f.status==='MISSING');
+  const status=failed?'FAIL':partial?'PARTIAL':'PASS',code=failed?'PUBLIC_FIELDS_NOT_MATCHED':partial?'PUBLIC_FIELDS_INCOMPLETE':'PUBLIC_FIELDS_MATCHED';
+  if(value.status!==status||value.code!==code)return null;
+  const out={schema:value.schema,status,code,target:value.target,specSha256:value.specSha256,d1StoredAt:value.d1StoredAt,apiHttpStatus:200,fields,providerCalls:0,d1Writes:0,operationalWrites:0};
+  return Buffer.byteLength(JSON.stringify(out),'utf8')<=16384?out:null;
+}
