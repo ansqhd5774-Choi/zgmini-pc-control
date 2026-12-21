@@ -1,0 +1,21 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-d2646ad9-c998-439b-a635-81544dbc38c0",
+  "targetControllerSha": "a9351f28e9c82f0fbaed3b169ce1d723c80b777b",
+  "effectSuccessorOf": "pc-update-973b4ed3-d9cf-4e7b-9f36-20400b067832",
+  "effectSuccessorIssueNumber": 8260,
+  "effectSuccessorEvidenceSha256": "7c0b06b0811d383b7b15a8b169773b14ea2b71e5f45bab44e6891c8ff2cca509",
+  "status": "SUCCEEDED",
+  "code": "APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED",
+  "lastPass": "PASS",
+  "firstFail": "NONE",
+  "actualControllerSha": "a9351f28e9c82f0fbaed3b169ce1d723c80b777b",
+  "recoverySha": null,
+  "protectedStateUnchanged": true,
+  "workflowEnabled": true,
+  "supervisorIdleWait": {
+    "retryCount": 0,
+    "elapsedMs": 6358,
+    "observedBusy": false
+  }
+}
