@@ -1,4 +1,6 @@
 import {nativeCoreForDataRoot,readNativeCoreSnapshotSync} from './core-native-readonly.mjs';
+import {compareSelectedNativeReleaseReadonly} from './native-release-comparison-readonly.mjs';
+import {projectComparisonReport} from './native-release-comparison-report.mjs';
 import {inspectCorePublicationFailureReadonly} from './core-publication-failure-readonly.mjs';
 import {coreSourceContextForDataRoot,coreRecordSourceBinding,publicTechnicalCode} from './core-source-context.mjs';
 import {inspectW06FixedReceiptsReadonly} from './w06-fixed-receipt-readonly.mjs';
@@ -927,6 +929,10 @@ export async function runOperation(request,context){
    return evidence&&['PASS','STATE_UNKNOWN'].includes(evidence.status)?evidence:{
     status:'STATE_UNKNOWN',code:'NATIVE_CORE_SELECTED_MANIFEST_PREIMAGE_UNAVAILABLE',
     manifestInventoryVerified:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
+  }
+  if(request.operation==='core-native-release-comparison-readonly'){
+   const comparison=await compareSelectedNativeReleaseReadonly({sourceSha:request.sourceSha,token:process.env.GITHUB_TOKEN||process.env.GH_TOKEN||undefined});
+   return comparison.status==='PASS'?projectComparisonReport(comparison):comparison;
   }
  if(request.operation==='inflation-core-lock-observation-readonly')
   return observeInflationCoreLock({queryTask});

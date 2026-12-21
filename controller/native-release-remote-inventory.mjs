@@ -6,7 +6,7 @@ const pathValid=p=>typeof p==='string'&&p.length>0&&p.length<=1024&&
   !Array.from(s).some(c=>c.charCodeAt(0)<32||'\\:<>"|?*'.includes(c)));
 // Scope comes exclusively from a verified selected release manifest, never arbitrary request input.
 export async function collectRemoteInventory({sourceSha,expectedPaths,readCommitTree,readBlob,
- maxFiles=100000,maxBytes=256*1024*1024}={}){
+ maxFiles=100000,maxBytes=256*1024*1024,concurrency=8}={}){
  const unknown=code=>({complete:false,status:'STATE_UNKNOWN',code});
  if(!SHA.test(sourceSha??'')||!Array.isArray(expectedPaths)||expectedPaths.length<1||
   expectedPaths.length>maxFiles||expectedPaths.some(p=>!pathValid(p))||
@@ -31,16 +31,31 @@ export async function collectRemoteInventory({sourceSha,expectedPaths,readCommit
    total+=e.size;if(total>maxBytes)return unknown('BYTE_BUDGET_EXCEEDED');
    selected.set(e.path,e);
   }
-  const files=[];
+  const matched=[];
   for(const path of scopePaths){
    const e=selected.get(path);
-   if(!e)continue; // Missing path is an explicit missingOnGitHub, never a fabricated hash.
-   const bytes=await readBlob(e.sha);
-   if(!Buffer.isBuffer(bytes)||bytes.length!==e.size||
-    digest('sha1',Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes]))!==e.sha)
-     return unknown('BLOB_UNVERIFIED');
-   files.push({path,size:bytes.length,sha256:digest('sha256',bytes)});
+   if(e)matched.push({path,e}); // Missing path is an explicit missingOnGitHub, never a fabricated hash.
   }
+  const results=new Array(matched.length);
+  let nextIdx=0,failedCode=null;
+  const workerCount=Math.max(1,Math.min(Number.isSafeInteger(concurrency)&&concurrency>0?concurrency:1,matched.length||1));
+  const worker=async()=>{
+   while(!failedCode){
+    const idx=nextIdx++;
+    if(idx>=matched.length)break;
+    const {path,e}=matched[idx];
+    const bytes=await readBlob(e.sha);
+    if(!Buffer.isBuffer(bytes)||bytes.length!==e.size||
+     digest('sha1',Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes]))!==e.sha){
+      failedCode='BLOB_UNVERIFIED';
+      return;
+    }
+    results[idx]={path,size:bytes.length,sha256:digest('sha256',bytes)};
+   }
+  };
+  await Promise.all(Array.from({length:workerCount},()=>worker()));
+  if(failedCode)return unknown(failedCode);
+  const files=results;
   return {complete:true,sourceSha,scope:'NATIVE_RELEASE_MANIFEST_ONLY',scopePathsSha256,
    expectedPathCount:scopePaths.length,fileCount:files.length,
    inventorySha256:digest('sha256',JSON.stringify(files)),files};
