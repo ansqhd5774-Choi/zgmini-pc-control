@@ -197,8 +197,8 @@ export async function processWatchdogLateRecoveryIssue(issue,p){
  }
  return {issueNumber:r.issueNumber,status:'BLOCKED',code:safe({code:result?.code})};
 }
-// Admission only: READY2 remains non-executable until its dedicated durable
-// reconciliation contract is connected. Never route it to --reconcile-auto.
+// Exact READY2 admission: routes exclusively to --reconcile-ready2-auto
+// (POSTRELEASE_READBACK), never to --reconcile-auto or --apply.
 export function matchesReady2RecoveryObservation(r,{original,owner,ownerSha256,checkpoint,snapshotSha256,installedManifestSha256,installed,status,current,ownerAlive,leasesAbsent,stopped,pidsAlive,now}={}){
  const digest=v=>/^[a-f0-9]{64}$/.test(v??'');
  const time=v=>Date.parse(v);
@@ -249,7 +249,7 @@ function observeReady2Recovery(r,watch,original){
    ownerAlive:alive(owner.pid),leasesAbsent:['controller-install','controller-recovery'].every(n=>absent(path.join(maintenance,'leases',n))),
    stopped:!absent(path.join(watch,'PAUSE'))||!absent(path.join(watch,'GUARDIAN_STOP.txt'))||!absent(path.join(control,'DRAIN')),
    pidsAlive:[current.pid,status.standbyPid,status.secondStandbyPid].every(pid=>Number.isSafeInteger(pid)&&pid>0&&alive(pid)===true),now:Date.now()});
-  return eligible?{ready:false,ready2Observed:true,mode:'POSTRELEASE_READBACK'}:{};
+  return eligible?{ready:true,mode:'POSTRELEASE_READBACK'}:{};
  }catch{return {};}
 }
 function observeWatchdogLateRecovery(r){
