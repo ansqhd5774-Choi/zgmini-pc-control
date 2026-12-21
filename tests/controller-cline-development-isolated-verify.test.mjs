@@ -307,3 +307,117 @@ test('E2E validateRequest and runOperation execute cline-development-isolated-ve
     repo.cleanup();
   }
 });
+
+test('empty workspace fetches approved remote branch/SHA without committing or pushing (#8266)', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-cline-iso-rem-'));
+  const bareDir = path.join(root, 'remote.git');
+  const seedDir = path.join(root, 'seed');
+  const emptyWs = path.join(root, 'empty-ws');
+  fs.mkdirSync(emptyWs, { recursive: true });
+  try {
+    const policy = JSON.parse(
+      fs.readFileSync(new URL('../config/operations.json', import.meta.url), 'utf8')
+    );
+    execFileSync('git', ['init', '--bare', '-q', bareDir], { windowsHide: true });
+    fs.mkdirSync(path.join(seedDir, 'lib'), { recursive: true });
+    fs.mkdirSync(path.join(seedDir, 'tests'), { recursive: true });
+    const libContent = 'export function addValue(a, b) {\n  return a - b;\n}\n';
+    const testContent = [
+      "import test from 'node:test';",
+      "import assert from 'node:assert/strict';",
+      "import { addValue } from '../lib/calc.mjs';",
+      "test('addValue sums both numbers', () => { assert.equal(addValue(2, 3), 5); });",
+      ''
+    ].join('\n');
+    fs.writeFileSync(path.join(seedDir, 'lib', 'calc.mjs'), libContent, 'utf8');
+    fs.writeFileSync(path.join(seedDir, 'tests', 'calc.test.mjs'), testContent, 'utf8');
+    execFileSync('git', ['init', '-q'], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['config', 'core.autocrlf', 'false'], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['remote', 'add', 'origin', bareDir], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['add', '.'], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['branch', '-M', 'main'], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['push', '-q', 'origin', 'main'], { cwd: seedDir, windowsHide: true });
+    const mainHead = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: seedDir, encoding: 'utf8', windowsHide: true }).trim();
+
+    execFileSync('git', ['checkout', '-q', '-b', 'codex/remote-verify-r1'], { cwd: seedDir, windowsHide: true });
+    const branchLib = 'export function addValue(a, b) {\n  return a - b; // branch\n}\n';
+    fs.writeFileSync(path.join(seedDir, 'lib', 'calc.mjs'), branchLib, 'utf8');
+    execFileSync('git', ['add', 'lib/calc.mjs'], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['commit', '-q', '-m', 'branch commit'], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['push', '-q', 'origin', 'codex/remote-verify-r1'], { cwd: seedDir, windowsHide: true });
+    const branchHead = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: seedDir, encoding: 'utf8', windowsHide: true }).trim();
+
+    const okReq = validateRequest({
+      schema: 'ZGMINI_PC_JOB_V1',
+      requestId: 'cline-iso-rem-01',
+      chatId: 'chat-iso-rem-01',
+      operation: 'cline-development-isolated-verify',
+      sourceRepository: 'ansqhd5774-Choi/zgmini',
+      sourceBranch: 'codex/remote-verify-r1',
+      sourceSha: branchHead,
+      allowedFiles: ['lib/calc.mjs'],
+      testFiles: ['tests/calc.test.mjs'],
+      proposal: {
+        schema: 'ZGMINI_CLINE_PATCH_V2',
+        requestId: 'cline-iso-rem-01',
+        sourceSha: branchHead,
+        changes: [{
+          path: 'lib/calc.mjs',
+          beforeSha256: sha256(branchLib),
+          edits: [{ oldText: 'return a - b; // branch', newText: 'return a + b;' }]
+        }]
+      }
+    }, policy);
+
+    const okRes = await runOperation(okReq, {
+      workspace: emptyWs,
+      dataRoot: emptyWs,
+      policy,
+      isolatedVerifyOptions: { remoteUrl: bareDir }
+    });
+    assert.equal(okRes.status, 'PASS');
+    assert.equal(okRes.code, 'ISOLATED_APPLY_AND_TEST_PASS');
+    assert.equal(okRes.developmentStages.commitOrPr, 'NOT_EXECUTED');
+    assert.equal(okRes.cleanupVerified, true);
+    assert.equal(okRes.operationalWrites, 0);
+    const remoteBranchAfter = execFileSync('git', ['rev-parse', 'refs/heads/codex/remote-verify-r1'], {
+      cwd: bareDir,
+      encoding: 'utf8',
+      windowsHide: true
+    }).trim();
+    assert.equal(remoteBranchAfter, branchHead);
+
+    // Mismatch: commit not reachable from an unrelated branch must reject with REMOTE_BRANCH_SHA_MISMATCH
+    execFileSync('git', ['checkout', '-q', '--orphan', 'codex/other-branch'], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'orphan'], { cwd: seedDir, windowsHide: true });
+    execFileSync('git', ['push', '-q', 'origin', 'codex/other-branch'], { cwd: seedDir, windowsHide: true });
+
+    const mismatchRes = runIsolatedClineVerify({
+      repoRoot: emptyWs,
+      remoteUrl: bareDir,
+      request: {
+        schema: 'ZGMINI_CLINE_ISOLATED_VERIFY_V1',
+        requestId: 'cline-iso-rem-02',
+        sourceRepository: 'ansqhd5774-Choi/zgmini',
+        sourceSha: mainHead,
+        targetBranch: 'codex/other-branch',
+        allowedFiles: ['lib/calc.mjs'],
+        testFiles: ['tests/calc.test.mjs'],
+        proposal: {
+          schema: 'ZGMINI_CLINE_PATCH_V2',
+          requestId: 'cline-iso-rem-02',
+          sourceSha: mainHead,
+          changes: [{ path: 'lib/calc.mjs', beforeSha256: sha256(libContent), edits: [{ oldText: 'return a - b;', newText: 'return a + b;' }] }]
+        }
+      }
+    });
+    assert.equal(mismatchRes.status, 'REJECTED');
+    assert.equal(mismatchRes.code, 'REMOTE_BRANCH_SHA_MISMATCH');
+    assert.equal(mismatchRes.cleanupVerified, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -387,3 +387,105 @@ test('E2E validateRequest, runOperation, and publicPcReportProjection complete c
     fx.cleanup();
   }
 });
+
+test('empty workspace clones approved remote branch/SHA, pushes only on PASS, and rejects mismatch (#8266)', async () => {
+  const fx = createFixtureWithBareRemote();
+  const emptyWs = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-cline-pub-empty-'));
+  try {
+    execFileSync('git', ['checkout', '-q', '-b', 'codex/remote-pub-r1'], { cwd: fx.repoDir, windowsHide: true });
+    const branchLib = 'export function addValue(a, b) {\n  return a - b; // pub\n}\n';
+    fs.writeFileSync(path.join(fx.repoDir, 'lib', 'calc.mjs'), branchLib, 'utf8');
+    execFileSync('git', ['add', 'lib/calc.mjs'], { cwd: fx.repoDir, windowsHide: true });
+    execFileSync('git', ['commit', '-q', '-m', 'branch base'], { cwd: fx.repoDir, windowsHide: true });
+    execFileSync('git', ['push', '-q', 'origin', 'codex/remote-pub-r1'], { cwd: fx.repoDir, windowsHide: true });
+    const branchHead = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: fx.repoDir, encoding: 'utf8', windowsHide: true }).trim();
+
+    const policy = makePolicy();
+    const requestId = 'cline-pub-rem-01';
+    const validated = validateRequest({
+      schema: 'ZGMINI_PC_JOB_V1',
+      requestId,
+      chatId: 'chat-pub-rem-01',
+      operation: 'cline-development-isolated-publish',
+      sourceRepository: 'ansqhd5774-Choi/zgmini',
+      sourceBranch: 'codex/remote-pub-r1',
+      sourceSha: branchHead,
+      commitMessage: 'fix: publish via empty workspace remote clone',
+      allowedFiles: ['lib/calc.mjs'],
+      testFiles: ['tests/calc.test.mjs'],
+      proposal: {
+        schema: 'ZGMINI_CLINE_PATCH_V2',
+        requestId,
+        sourceSha: branchHead,
+        changes: [{
+          path: 'lib/calc.mjs',
+          beforeSha256: sha256(branchLib),
+          edits: [{ oldText: 'return a - b; // pub', newText: 'return a + b;' }]
+        }]
+      }
+    }, policy);
+
+    const res = await runOperation(validated, {
+      workspace: emptyWs,
+      dataRoot: emptyWs,
+      policy,
+      host: { controllerSourceSha: 'b'.repeat(40), dataRoot: emptyWs },
+      isolatedPublishOptions: { remoteUrl: fx.bareDir }
+    });
+    assert.equal(res.status, 'PASS');
+    assert.equal(res.pushed, true);
+    assert.equal(res.cleanupVerified, true);
+    assert.equal(res.operationalWrites, 0);
+    const remoteAfter = execFileSync('git', ['rev-parse', 'refs/heads/codex/remote-pub-r1'], {
+      cwd: fx.bareDir,
+      encoding: 'utf8',
+      windowsHide: true
+    }).trim();
+    assert.equal(remoteAfter, res.commitSha);
+    assert.notEqual(remoteAfter, branchHead);
+
+    // Mismatch: commit not reachable from orphan branch must reject without pushing
+    execFileSync('git', ['checkout', '-q', '--orphan', 'codex/pub-orphan'], { cwd: fx.repoDir, windowsHide: true });
+    execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'orphan'], { cwd: fx.repoDir, windowsHide: true });
+    execFileSync('git', ['push', '-q', 'origin', 'codex/pub-orphan'], { cwd: fx.repoDir, windowsHide: true });
+    const orphanBefore = execFileSync('git', ['rev-parse', 'refs/heads/codex/pub-orphan'], {
+      cwd: fx.bareDir,
+      encoding: 'utf8',
+      windowsHide: true
+    }).trim();
+
+    const mismatch = runIsolatedClinePublish({
+      repoRoot: emptyWs,
+      remoteUrl: fx.bareDir,
+      request: {
+        schema: ISOLATED_PUBLISH_SCHEMA,
+        requestId: 'cline-pub-rem-02',
+        sourceRepository: 'ansqhd5774-Choi/zgmini',
+        sourceSha: fx.head,
+        targetBranch: 'codex/pub-orphan',
+        commitMessage: 'fix: should reject branch mismatch',
+        allowedFiles: ['lib/calc.mjs'],
+        testFiles: ['tests/calc.test.mjs'],
+        proposal: {
+          schema: 'ZGMINI_CLINE_PATCH_V2',
+          requestId: 'cline-pub-rem-02',
+          sourceSha: fx.head,
+          changes: [{ path: 'lib/calc.mjs', beforeSha256: sha256(fx.libContent), edits: [{ oldText: 'return a - b;', newText: 'return a + b;' }] }]
+        }
+      }
+    });
+    assert.equal(mismatch.status, 'REJECTED');
+    assert.equal(mismatch.code, 'REMOTE_BRANCH_SHA_MISMATCH');
+    assert.equal(mismatch.pushed, false);
+    assert.equal(mismatch.cleanupVerified, true);
+    const orphanAfter = execFileSync('git', ['rev-parse', 'refs/heads/codex/pub-orphan'], {
+      cwd: fx.bareDir,
+      encoding: 'utf8',
+      windowsHide: true
+    }).trim();
+    assert.equal(orphanAfter, orphanBefore);
+  } finally {
+    fs.rmSync(emptyWs, { recursive: true, force: true });
+    fx.cleanup();
+  }
+});
