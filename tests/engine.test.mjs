@@ -242,7 +242,19 @@ test('Core runtime source read is independent of unrelated Scheduler outage',asy
  assert.equal(out.report.protectedStateUnchanged,null);
  assert.ok(['STATE_UNKNOWN','PASS'].includes(out.report.result?.status));
  assert.ok(['CORE_WINDOWS_REQUIRED','CORE_FIXED_PROBE_UNAVAILABLE',
-  'CORE_FIXED_PROBE_EXECUTION_UNAVAILABLE','CORE_RUNTIME_SOURCE_VERIFIED'].includes(out.report.result?.code));
+  'CORE_FIXED_PROBE_EXECUTION_UNAVAILABLE','CORE_RUNTIME_SOURCE_VERIFIED',
+  'CORE_TASK_NOT_RUNNING_AT_SNAPSHOT','CORE_NO_ACTIVE_TASK_ENGINE',
+  'NATIVE_CORE_SOURCE_IDENTITY_UNVERIFIED'].includes(out.report.result?.code),JSON.stringify({status:out.report.result?.status,code:out.report.result?.code}));
+ // Fixed Windows probing observes the real, possibly idle Native runtime even
+ // when this test's dataRoot is isolated. These are existing fail-closed states,
+ // not Scheduler failures or a new authorization/success allowance.
+ if(out.report.result?.code==='NATIVE_CORE_SOURCE_IDENTITY_UNVERIFIED'){
+  assert.equal(out.report.result.status,'STATE_UNKNOWN');
+  assert.equal(out.report.result.runtimeSourceVerified,false);
+  assert.equal(out.report.result.sqliteOpened,false);
+  assert.equal(out.report.result.sourceIdentity?.status,'UNVERIFIED');
+  assert.equal(out.report.result.runtimeProcessEvidence?.status,'PASS');
+ }
  assert.equal(out.report.effectClass,'POLICY_A_MUTATIONS_DISABLED');
  assert.equal(out.report.providerCalls,0);
  assert.equal(out.report.d1Writes,0);
