@@ -182,6 +182,57 @@ function readGhTokenInMemory() {
   }
 }
 
+export function evaluatePostInstallCoreTrigger({ prevCoreSha, nextCoreSha, lastTriggeredSha, taskState }) {
+  const isSha = (s) => typeof s === 'string' && /^[a-f0-9]{40}$/.test(s);
+  if (!isSha(nextCoreSha)) return { shouldStart: false, reason: 'INVALID_NEXT_SHA' };
+  if (!isSha(prevCoreSha)) return { shouldStart: false, reason: 'INITIAL_SEED' };
+  if (prevCoreSha === nextCoreSha) return { shouldStart: false, reason: 'SHA_UNCHANGED' };
+  if (nextCoreSha === lastTriggeredSha) return { shouldStart: false, reason: 'ALREADY_TRIGGERED' };
+  if (taskState !== 'Ready') return { shouldStart: false, reason: 'TASK_NOT_READY' };
+  return { shouldStart: true, reason: 'NEW_CORE_SHA_IDLE' };
+}
+
+function readCoreReleaseSha() {
+  try {
+    const file = 'E:\\ZGmini\\data\\pc-writer\\config.json';
+    if (!fs.existsSync(file)) return null;
+    const raw = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+    const parsed = JSON.parse(raw);
+    const sha = parsed?.coreRelease?.source;
+    return typeof sha === 'string' && /^[a-f0-9]{40}$/.test(sha) ? sha : null;
+  } catch {
+    return null;
+  }
+}
+
+function getCoreTaskState() {
+  try {
+    const out = execFileSync('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      "(Get-ScheduledTask -TaskName 'ZGMINI-PC-Local-Core' -ErrorAction SilentlyContinue).State.ToString()",
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }).trim();
+    return out || null;
+  } catch {
+    return null;
+  }
+}
+
+function startCoreTaskOnce() {
+  try {
+    execFileSync('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      "Start-ScheduledTask -TaskName 'ZGMINI-PC-Local-Core' -ErrorAction Stop",
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function readReceiverStatus() {
   try {
     const file = 'E:\\ZGmini\\automation\\pc-maintenance\\RECEIVER_STATUS.json';
@@ -218,6 +269,12 @@ export async function startWatcher() {
     notModifiedCount: 0,
     changeTriggerCount: 0,
     watchedDirs: [],
+    postInstallCoreTrigger: {
+      lastCoreReleaseSha: readCoreReleaseSha(),
+      lastTriggeredSha: null,
+      lastTriggerAt: null,
+      lastTriggerOutcome: null,
+    },
   };
 
   const persistStatus = () => {
@@ -276,6 +333,33 @@ export async function startWatcher() {
           return;
         }
         if (!isRelevantLocalEvent(target.key, name)) return;
+        if (target.key === 'pc-writer' && path.basename(name).toLowerCase() === 'config.json') {
+          const nextCoreSha = readCoreReleaseSha();
+          const prevCoreSha = state.postInstallCoreTrigger.lastCoreReleaseSha;
+          if (nextCoreSha && nextCoreSha !== prevCoreSha) {
+            const taskState = getCoreTaskState();
+            const decision = evaluatePostInstallCoreTrigger({
+              prevCoreSha,
+              nextCoreSha,
+              lastTriggeredSha: state.postInstallCoreTrigger.lastTriggeredSha,
+              taskState,
+            });
+            state.postInstallCoreTrigger.lastCoreReleaseSha = nextCoreSha;
+            state.postInstallCoreTrigger.lastTriggerAt = new Date().toISOString();
+            if (decision.shouldStart) {
+              const started = startCoreTaskOnce();
+              if (started) {
+                state.postInstallCoreTrigger.lastTriggeredSha = nextCoreSha;
+                state.postInstallCoreTrigger.lastTriggerOutcome = 'STARTED';
+              } else {
+                state.postInstallCoreTrigger.lastTriggerOutcome = 'START_FAILED';
+              }
+            } else {
+              state.postInstallCoreTrigger.lastTriggerOutcome = `SKIPPED_${decision.reason}`;
+            }
+            persistStatus();
+          }
+        }
         recordTrigger(`fs:${target.key}:${name}`);
       });
       w.on('error', () => {});

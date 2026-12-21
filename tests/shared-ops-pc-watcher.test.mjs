@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   isRelevantLocalEvent,
   evaluateGithubRefResponse,
+  evaluatePostInstallCoreTrigger,
   createPublishScheduler,
 } from '../tools/shared-ops-pc-watcher.mjs';
 
@@ -111,4 +112,15 @@ test('createPublishScheduler coalesces rapid triggers and serializes in-flight f
   await new Promise((r) => setTimeout(r, 90));
   assert.equal(calls.length, 2);
   assert.equal(calls[1].reason, 'during-2');
+});
+
+test('evaluatePostInstallCoreTrigger starts once only for new Core SHA when task is Ready', () => {
+  const prev = 'a'.repeat(40);
+  const next = 'b'.repeat(40);
+  assert.deepEqual(evaluatePostInstallCoreTrigger({ prevCoreSha: null, nextCoreSha: next, lastTriggeredSha: null, taskState: 'Ready' }), { shouldStart: false, reason: 'INITIAL_SEED' });
+  assert.deepEqual(evaluatePostInstallCoreTrigger({ prevCoreSha: prev, nextCoreSha: prev, lastTriggeredSha: null, taskState: 'Ready' }), { shouldStart: false, reason: 'SHA_UNCHANGED' });
+  assert.deepEqual(evaluatePostInstallCoreTrigger({ prevCoreSha: prev, nextCoreSha: next, lastTriggeredSha: null, taskState: 'Ready' }), { shouldStart: true, reason: 'NEW_CORE_SHA_IDLE' });
+  assert.deepEqual(evaluatePostInstallCoreTrigger({ prevCoreSha: prev, nextCoreSha: next, lastTriggeredSha: next, taskState: 'Ready' }), { shouldStart: false, reason: 'ALREADY_TRIGGERED' });
+  assert.deepEqual(evaluatePostInstallCoreTrigger({ prevCoreSha: prev, nextCoreSha: next, lastTriggeredSha: null, taskState: 'Running' }), { shouldStart: false, reason: 'TASK_NOT_READY' });
+  assert.deepEqual(evaluatePostInstallCoreTrigger({ prevCoreSha: prev, nextCoreSha: next, lastTriggeredSha: null, taskState: 'Disabled' }), { shouldStart: false, reason: 'TASK_NOT_READY' });
 });

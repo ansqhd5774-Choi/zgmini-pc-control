@@ -3,6 +3,12 @@
 - **[#8074](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8074)**는 31개 공통 운영 상태·버전·자원 정보를 1회 조회하는 **읽기 전용 상시 창구**다. 일반 작업자는 중복 조회 전에 `#8074`를 먼저 참조한다.
 - **임의 수정 금지**: `#8074` 게시자는 운영 PC 단일 읽기 전용 게시기(`tools/shared-ops-pc-local-publisher.mjs`, 예약 작업 `ZGMINI-Shared-Ops-8074`)로 고정된다. 일반 기능·장애 작업자는 자신의 업무 중 누락/`UNKNOWN`이 보이더라도 `tools/shared-ops-*` 또는 `.github/workflows/shared-ops-8074.yml`을 임의로 수정·우회·복제하지 않는다. 변경이 필요하면 보고만 하고 별도 승인된 공통 인프라 작업에서만 수정한다.
 
+## 신규 Native Core 설치 직후 1회 자동 실행 (대기 병목 제거, 2026-12-22)
+
+- **정기 수집 주기는 줄이지 않는다** (`ZGMINI-PC-Local-Core` 등을 5분 주기로 축소 금지 — 실행 시간 10~15분과 충돌해 대규모 병목 유발).
+- **설치 직후 Idle 시 1회 자동 시작**: `tools/shared-ops-pc-watcher.mjs`가 `E:\ZGmini\data\pc-writer\config.json`의 `coreRelease.source` 변경을 감지하고 `ZGMINI-PC-Local-Core`가 `Ready(Idle)`일 때만 딱 1회 `Start-ScheduledTask`를 실행한다(이미 `Running`이면 기존 실행 완료를 기다리며 중복 실행·강제 종료 없음).
+- 작업자는 신규 Core 설치 완료 후 다음 30분~수 시간 예약을 무작정 기다리거나 중복 설치를 요청하지 말고, 현재 실행 중이거나 자동 시작된 **첫 신규 SHA 회차**의 완료(`local-core-completed-last-run.json`) 및 실제 공개 API/화면 결과만 검증한다.
+
 ## ZGMINI 기술 사전 및 공통 스킬 라이브러리 (#6869)
 
 **GitHub CLI 설치 확인 증거:** 운영 Windows PC에서 `C:\Program Files\GitHub CLI\gh.exe` / `2.102.0` 실행과 인증된 저장소 조회를 2026-12-17 직접 확인했다. 일반챗의 도구 미제공·다른 환경·PATH·인증 오류를 운영 PC의 `미설치`로 보고하지 않는다. [설치 증거와 환경별 판정 정본](docs/operations/github-cli-environment-evidence.md)을 재사용하고 실제 환경 변경 근거가 없으면 재설치·매 작업 사전점검을 요구하지 않는다.
