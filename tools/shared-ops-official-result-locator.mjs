@@ -21,7 +21,7 @@ export async function readOfficialPages(get,path,params={}){
 
 export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
  if(typeof reader?.get!=='function'||typeof reader?.snapshotFile!=='function')throw Error('OFFICIAL_LOCATOR_POLICY');
- return async ({repository,snapshot,now,maxAgeMs}={})=>{
+ return async ({repository,snapshot,now,maxAgeMs,queueDiagnostic=false}={})=>{
   if(repository!==repo||!sha(snapshot?.[repo])||!time(now)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1)return null;
   const get=(path,params)=>reader.get(repo,path,params);
   const pages=(path,params)=>readOfficialPages(get,path,params);
@@ -36,12 +36,12 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
    // Enumerate the official maintenance queue, independent of live-state TTL.
    const issues=await pages('issues',{state:'all',labels:'pc-maintenance',sort:'updated',direction:'desc'});
    const installs=[],unresolved=[];
-   const classify=(i,code)=>{onDiagnostic({stage,issueNumber:i.number,code});unresolved.push({number:i.number,upper:Date.parse(i.updated_at??'')});};
+   const classify=(i,code)=>{onDiagnostic({stage,issueNumber:i.number,code});unresolved.push({number:i.number,upper:Date.parse(i.updated_at??''),code});};
    const upper=i=>Date.parse(i.updated_at??'');
    const ordered=issues.filter(i=>!i.pull_request&&i.title==='pc-controller-update').sort((a,b)=>(Number.isFinite(upper(b))?upper(b):Infinity)-(Number.isFinite(upper(a))?upper(a):Infinity));
    let latest=-Infinity;
    for(const i of ordered){
-    if(Number.isFinite(upper(i))&&upper(i)<latest)continue;
+    if(!queueDiagnostic&&Number.isFinite(upper(i))&&upper(i)<latest)continue;
     issueNumber=i.number;stage='maintenance-request';
     let q;try{q=JSON.parse(i.body);}catch{classify(i,'REQUEST_JSON');continue;}
     if(i.user?.id!==owner||!['open','closed'].includes(i.state)||q.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||q.operation!=='controller-update'||q.controlRepository!==repo||!request(q.requestId)||!sha(q.targetControllerSha)){classify(i,'REQUEST_CONTRACT');continue;}
@@ -54,16 +54,17 @@ export function createOfficialResultLocator({reader,onDiagnostic=()=>{}}={}){
     if(at>Date.parse(now))return reject('FUTURE_RECEIPT');
     const path='results/maintenance-'+q.requestId+'.json';
     stage='maintenance-blob';
-    const evidence=await read(path),v=evidence.record;
+    let evidence;try{evidence=await read(path);}catch(e){if(!queueDiagnostic)throw e;classify(i,'RECEIPT_BLOB_UNAVAILABLE');continue;}const v=evidence.record;
     const lines=c.body.split(/\r?\n/);
     const uploads=comments.filter(u=>u.body?.startsWith('<!-- zgmini-pc-maintenance-upload:'+q.requestId+' -->\n'));
     const uploadVerified=lines.includes('REPORT_UPLOAD: VERIFIED')||(lines.includes('REPORT_UPLOAD: REPORT_UPLOAD_PENDING')&&uploads.length===1&&uploads[0].user?.id===owner&&time(uploads[0].created_at)&&Date.parse(uploads[0].created_at)>=at&&Date.parse(uploads[0].created_at)<=Date.parse(now)&&['REPORT_UPLOAD_VERIFIED','RESULT_JSON: '+path,'RESULT_TXT: '+path.replace(/\.json$/,'.txt')].every(line=>uploads[0].body.split(/\r?\n/).includes(line)));
     if(!uploadVerified){classify(i,'UPLOAD_NOT_VERIFIED');continue;}
     if(v.requestId!==q.requestId||v.targetControllerSha!==q.targetControllerSha||!['STATUS: '+v.status,'CODE: '+v.code,'ACTUAL_CONTROLLER_SHA: '+(v.actualControllerSha===null?'UNVERIFIED':v.actualControllerSha),'RESULT_JSON: '+path].every(line=>c.body.split(/\r?\n/).includes(line))){classify(i,'RECEIPT_BLOB_MISMATCH');continue;}
     if(Number.isFinite(upper(i))&&at>upper(i))return reject('RECEIPT_AFTER_ISSUE_BOUND');
-    installs.push({q,evidence,at,observedAt:new Date(at).toISOString()});
+    installs.push({q,evidence,at,observedAt:new Date(at).toISOString(),issueNumber:i.number});
     latest=Math.max(latest,at);
    }
+   if(queueDiagnostic)return {scope:'CONTROLLER_OFFICIAL_QUEUE_DIAGNOSTIC',publicationAllowed:false,complete:true,revision:snapshot[repo],candidateCount:ordered.length,receipts:installs.map(x=>({issueNumber:x.issueNumber,requestId:x.q.requestId,targetSha:x.q.targetControllerSha,status:x.evidence.record.status,evidenceSha256:x.evidence.evidenceSha256})),unresolved:unresolved.map(x=>({issueNumber:x.number,code:x.code}))};
    installs.sort((a,b)=>b.at-a.at);
    if(!installs.length||installs[0].at===installs[1]?.at)return null;
    if(unresolved.some(u=>!Number.isFinite(u.upper)||u.upper>=installs[0].at))return reject('UNRESOLVED_LATEST_BOUND');
