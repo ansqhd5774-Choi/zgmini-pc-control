@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {createOfficialResultLocator,createOfficialCoreResultLocator} from '../tools/shared-ops-official-result-locator.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner=327938088,sha='a'.repeat(40),h='b'.repeat(64),id='pc-update-7033d019-110e-46ad-8ce1-8bee425ca4c3',at='2026-12-19T00:00:00.000Z',now='2026-12-19T00:01:00.000Z';
 const path='results/maintenance-'+id+'.json',postpath='results/123-1-seat-1.json';
-function fixture({pending=false,openCompleted=false,openPost=false,missingPost=false,duplicate=false,reused=false,badBlob=false,truncated=false,old=false,deferred=false,uploadFault=null,blocked=false,historicalBlocked=false,unresolvedAt=false,blobReadFailure=false,postAuthor=41898282,expectPruned=false,issueUpdatedAt=now}={}){
+function fixture({queueDiagnostic=false,pending=false,openCompleted=false,openPost=false,missingPost=false,duplicate=false,reused=false,badBlob=false,truncated=false,old=false,deferred=false,uploadFault=null,blocked=false,historicalBlocked=false,unresolvedAt=false,blobReadFailure=false,postAuthor=41898282,expectPruned=false,issueUpdatedAt=now}={}){
  const user={id:owner},i={id:1,number:1,updated_at:issueUpdatedAt,title:'pc-controller-update',user,state:pending||openCompleted?'open':'closed',body:JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId:id,operation:'controller-update',controlRepository:repo,targetControllerSha:sha})},p={id:2,number:2,title:'PC Update '+id+' postcheck',user,state:openPost?'open':'closed',body:JSON.stringify({schema:'ZGMINI_PC_JOB_V1',requestId:id+'-postcheck',operation:'core-status'})};
  const record={schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId:id,targetControllerSha:sha,actualControllerSha:sha,status:'SUCCEEDED',code:'APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED',lastPass:'PASS',firstFail:'NONE'};
  const c={id:3,user,created_at:at,body:['<!-- zgmini-pc-maintenance-result:'+id+' -->','STATUS: SUCCEEDED','CODE: '+record.code,'ACTUAL_CONTROLLER_SHA: '+sha,'REPORT_UPLOAD: VERIFIED','RESULT_JSON: '+path].join('\n')};
@@ -16,7 +16,7 @@ function fixture({pending=false,openCompleted=false,openPost=false,missingPost=f
  const extra={...i,id:8,number:8,updated_at:unresolvedAt||undefined};
  const reader={async get(r,p){assert.equal(r,repo);if(expectPruned&&p==='issues/8/comments')throw Error('HISTORICAL_DETAIL_READ');return {data:p==='issues'?[i,pIssue(),...(unresolvedAt!==false?[extra]:[])]:p==='issues/8/comments'?[]:p==='issues/1/comments'?(pending?[]:duplicate?[c,{...c,id:5}]:deferred&&uploadFault!=='missing'?[c,upload,...(uploadFault==='duplicate'?[{...upload,id:7}]:[])]:[c]):missingPost?[]:[{id:4,user:{id:postAuthor},body:'<!-- zgmini-pc-result:123:1:1 -->'}],link:truncated?'rel="next"':null};function pIssue(){return {...fixturePost};}},async snapshotFile(s,r,p){if(blobReadFailure)throw Error('GITHUB_HTTP_404');const bytes=Buffer.from(JSON.stringify(p===path?record:post));assert.ok([path,postpath].includes(p));return {bytes,revision:sha,blobSha:badBlob?'0'.repeat(40):createHash('sha1').update(Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes])).digest('hex')};}};
  const fixturePost=p;
- return createOfficialResultLocator({reader})({repository:repo,snapshot:{[repo]:sha},now:old?'2026-12-19T12:00:00.000Z':now,maxAgeMs:300000});
+ return createOfficialResultLocator({reader})({repository:repo,snapshot:{[repo]:sha},now:old?'2026-12-19T12:00:00.000Z':now,maxAgeMs:300000,queueDiagnostic});
 }
 test('official installation and original postcheck',async()=>{const r=await fixture();assert.equal(r.requestId,id);assert.equal(r.postcheckPath,postpath);assert.equal(r.postcheckLatestVerified,true);});
 test('pending, ambiguous, corrupt or truncated evidence fails closed',async()=>{for(const k of ['pending','duplicate','badBlob','truncated'])assert.equal(await fixture({[k]:true}),null,k);});
@@ -99,3 +99,34 @@ for(const fault of ['partialInline','activeMismatch'])test('Core locator rejects
 
 test('open postcheck accepts original authenticated completion',async()=>{const r=await fixture({openCompleted:true,openPost:true});assert.equal(r.postcheckPath,postpath);assert.equal(r.postcheckLatestVerified,true);});
 test('open postcheck without original evidence remains unverified',async()=>{for(const options of [{missingPost:true},{reused:true},{postAuthor:1}]){const r=await fixture({openPost:true,...options});assert.equal(r.requestId,id);assert.equal(r.postcheckPath,undefined);}});
+
+test('queue diagnostic retains older unresolved issue without changing latest result',async()=>{
+ const options={unresolvedAt:'2026-12-18T23:59:00Z'};
+ assert.equal((await fixture(options)).postcheckPath,postpath);
+ const q=await fixture({...options,queueDiagnostic:true});
+ assert.equal(q.candidateCount,2);assert.equal(q.receipts.length,1);
+ assert.deepEqual(q.unresolved,[{issueNumber:8,code:'RECEIPT_CONTRACT'}]);
+ assert.equal(q.publicationAllowed,false);
+});
+test('queue diagnostic retains missing blob and rejects truncated pages',async()=>{
+ const q=await fixture({queueDiagnostic:true,blobReadFailure:true});
+ assert.equal(q.receipts.length,0);assert.equal(q.unresolved[0].code,'RECEIPT_BLOB_UNAVAILABLE');
+ assert.equal(await fixture({queueDiagnostic:true,truncated:true}),null);
+});
+
+import {reconcileOfficialControllerQueue} from '../tools/shared-ops-controller-installation-state.mjs';
+test('queue reconciliation preserves unresolved and local-only evidence without publication',async()=>{
+ const q=await fixture({queueDiagnostic:true,unresolvedAt:'2026-12-18T23:59:00Z'});
+ const context={now,maxAgeMs:300000,snapshot:{[repo]:sha}};
+ const inventory={authenticated:true,publicationAllowed:true,evidenceSha256:h,record:{maintenance:{status:'PASS',observedAtUtc:at,maintenanceFilesVerified:true,installLockReadbackVerified:true,installLockHeld:false,installLockRecoveryRequired:false},controllerLedgerObservation:{schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',complete:false,orphanCount:4,entries:[{issueNumber:1,requestId:id,targetSha:sha,receiverStatus:'RUNNING',executionStatus:'RUNNING'},{issueNumber:9}]}}};
+ const v=reconcileOfficialControllerQueue(q,inventory,context);
+ assert.equal(v.publicationAllowed,false);assert.equal(v.complete,false);assert.equal(v.orphanCount,4);
+ assert.deepEqual(v.localOnlyIssueNumbers,[9]);assert.equal(v.rows.length,2);assert.equal(v.rows[0].identityMatched,true);
+ assert.ok(v.rows.every(x=>x.state==='UNKNOWN'));
+ for(const patch of [{requestId:'wrong'},{targetSha:'0'.repeat(40)}]){
+  const changed={...q,receipts:q.receipts.map(x=>({...x,...patch}))};
+  assert.equal(reconcileOfficialControllerQueue(changed,inventory,context).rows[0].identityMatched,false);
+ }
+ assert.equal(reconcileOfficialControllerQueue({...q,unresolved:[]},inventory,context),null);
+ assert.equal(reconcileOfficialControllerQueue(q,{...inventory,authenticated:false},context),null);
+});

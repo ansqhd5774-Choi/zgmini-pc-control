@@ -109,3 +109,21 @@ export function createObservedControllerInstallationReader({inventoryReader,read
   return {scope:'installation',coverage:'CONTROLLER_LEDGER_ONLY',authenticated:true,publicationAllowed:true,observedAt:e.record.maintenance.observedAtUtc,evidenceSha256:createHash('sha256').update(JSON.stringify([e.evidenceSha256,rows])).digest('hex'),rows};
  };
 }
+
+ // Diagnostic reconciliation only: neither an absent receipt nor an idle lock
+ // proves WAITING, and an orphan cannot be treated as settled by omission.
+export function reconcileOfficialControllerQueue(queue,inventory,{now,maxAgeMs,snapshot}={}){
+ const m=inventory?.record?.maintenance,o=inventory?.record?.controllerLedgerObservation;
+ if(queue?.scope!=='CONTROLLER_OFFICIAL_QUEUE_DIAGNOSTIC'||queue.complete!==true||queue.publicationAllowed!==false||queue.revision!==snapshot?.['ansqhd5774-Choi/zgmini-pc-control']||!sha(queue.revision)||inventory?.authenticated!==true||inventory.publicationAllowed!==true||!hash(inventory.evidenceSha256)||!iso(now)||!iso(m?.observedAtUtc)||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1||Date.parse(m.observedAtUtc)>Date.parse(now)||Date.parse(now)-Date.parse(m.observedAtUtc)>maxAgeMs||m.status!=='PASS'||m.maintenanceFilesVerified!==true||m.installLockReadbackVerified!==true||typeof m.installLockHeld!=='boolean'||typeof m.installLockRecoveryRequired!=='boolean'||o?.schema!=='ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1'||!Array.isArray(o.entries)||!Array.isArray(queue.receipts)||!Array.isArray(queue.unresolved))return null;
+ const ids=new Set(),local=new Map();
+ for(const e of o.entries){if(!Number.isSafeInteger(e.issueNumber)||local.has(e.issueNumber))return null;local.set(e.issueNumber,e);}
+ const rows=[];
+ for(const e of [...queue.receipts,...queue.unresolved]){
+  if(!Number.isSafeInteger(e.issueNumber)||ids.has(e.issueNumber))return null;
+  ids.add(e.issueNumber);
+  const l=local.get(e.issueNumber);
+  rows.push({issueNumber:e.issueNumber,receiptStatus:e.status??null,diagnosticCode:e.code??null,receiverStatus:l?.receiverStatus??null,executionStatus:l?.executionStatus??null,identityMatched:!!l&&e.requestId===l.requestId&&e.targetSha===l.targetSha,state:'UNKNOWN'});
+ }
+ if(ids.size!==queue.candidateCount)return null;
+ return {scope:'CONTROLLER_QUEUE_RECONCILIATION_DIAGNOSTIC',publicationAllowed:false,complete:false,observedAt:m.observedAtUtc,lockHeld:m.installLockHeld,recoveryRequired:m.installLockRecoveryRequired,localComplete:o.complete===true,orphanCount:o.orphanCount??null,localOnlyIssueNumbers:[...local.keys()].filter(n=>!ids.has(n)),rows};
+}
