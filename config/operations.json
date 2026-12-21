@@ -31,6 +31,7 @@
     "ionq-d1-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
     "sec-native-ten-file-preflight-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
     "sec-directory-d1-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "public-market-spec-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
     "consumption-r5-d1-api-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
     "w05-cloudflare-deployment-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
     "w05-cloudflare-build-active-parity-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
