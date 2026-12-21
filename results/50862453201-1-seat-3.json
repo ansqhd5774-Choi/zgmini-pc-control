@@ -1,0 +1,438 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "99208440b1c4547f4850497dfec9d6379f1965e2",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "9a3fac4648cfd203ba94fbe3fb8fdfe882d99c4e",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "startedAt": "2026-12-21T17:51:58.404Z",
+  "finishedAt": "2026-12-21T17:51:58.406Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-50862453201-1-seat-3",
+  "requestId": "pc-2473-native-postinstall-20261222-01",
+  "operation": "process-inventory-readonly",
+  "seat": 3,
+  "status": "PASS",
+  "code": "PROCESS_INVENTORY_COLLECTED",
+  "result": {
+    "status": "PASS",
+    "code": "PROCESS_INVENTORY_COLLECTED",
+    "snapshot": {
+      "totalProcessCount": 856,
+      "selectedProcessCount": 252,
+      "processCounts": [
+        {
+          "name": "cmd.exe",
+          "count": 18
+        },
+        {
+          "name": "conhost.exe",
+          "count": 56
+        },
+        {
+          "name": "gh.exe",
+          "count": 1
+        },
+        {
+          "name": "git.exe",
+          "count": 34
+        },
+        {
+          "name": "node.exe",
+          "count": 22
+        },
+        {
+          "name": "powershell.exe",
+          "count": 106
+        },
+        {
+          "name": "Runner.Listener.exe",
+          "count": 7
+        },
+        {
+          "name": "Runner.Worker.exe",
+          "count": 2
+        },
+        {
+          "name": "wscript.exe",
+          "count": 6
+        }
+      ],
+      "processes": [
+        {
+          "name": "Runner.Listener.exe",
+          "pid": 31700,
+          "ppid": 29692
+        },
+        {
+          "name": "Runner.Listener.exe",
+          "pid": 55900,
+          "ppid": 7048
+        },
+        {
+          "name": "Runner.Listener.exe",
+          "pid": 57336,
+          "ppid": 43508
+        },
+        {
+          "name": "Runner.Listener.exe",
+          "pid": 59664,
+          "ppid": 38208
+        },
+        {
+          "name": "Runner.Listener.exe",
+          "pid": 68472,
+          "ppid": 30420
+        },
+        {
+          "name": "Runner.Listener.exe",
+          "pid": 68544,
+          "ppid": 55744
+        },
+        {
+          "name": "Runner.Listener.exe",
+          "pid": 69160,
+          "ppid": 58028
+        },
+        {
+          "name": "Runner.Worker.exe",
+          "pid": 33160,
+          "ppid": 55900
+        },
+        {
+          "name": "Runner.Worker.exe",
+          "pid": 63528,
+          "ppid": 57336
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 6332,
+          "ppid": 42668
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 7048,
+          "ppid": 40936
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 7820,
+          "ppid": 33524
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 22124,
+          "ppid": 42668
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 28208,
+          "ppid": 56004
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 28236,
+          "ppid": 30684
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 28424,
+          "ppid": 42668
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 30420,
+          "ppid": 40936
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 38208,
+          "ppid": 40936
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 40388,
+          "ppid": 36676
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 43508,
+          "ppid": 40936
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 44516,
+          "ppid": 39688
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 48792,
+          "ppid": 33524
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 50304,
+          "ppid": 46236
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 50788,
+          "ppid": 33524
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 55744,
+          "ppid": 40936
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 55896,
+          "ppid": 33160
+        },
+        {
+          "name": "cmd.exe",
+          "pid": 58028,
+          "ppid": 40936
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 4888,
+          "ppid": 5048
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 8112,
+          "ppid": 38208
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 8428,
+          "ppid": 51804
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 8964,
+          "ppid": 8852
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 9664,
+          "ppid": 9672
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 10156,
+          "ppid": 8984
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 10368,
+          "ppid": 10348
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 10496,
+          "ppid": 50616
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 10512,
+          "ppid": 10480
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 10560,
+          "ppid": 10536
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 10764,
+          "ppid": 10736
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 11436,
+          "ppid": 11400
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 12324,
+          "ppid": 40212
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 14416,
+          "ppid": 30420
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 15388,
+          "ppid": 14272
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 15544,
+          "ppid": 55744
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 25024,
+          "ppid": 42668
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 25696,
+          "ppid": 4832
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 27104,
+          "ppid": 27096
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 29076,
+          "ppid": 32020
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 29864,
+          "ppid": 31700
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 30428,
+          "ppid": 7820
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 30600,
+          "ppid": 44500
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 30776,
+          "ppid": 40468
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 33108,
+          "ppid": 40740
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 33668,
+          "ppid": 61688
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 33816,
+          "ppid": 40388
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 34240,
+          "ppid": 20824
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 36192,
+          "ppid": 6884
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 36800,
+          "ppid": 12476
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 38220,
+          "ppid": 19108
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 39408,
+          "ppid": 43508
+        },
+        {
+          "name": "conhost.exe",
+          "pid": 39456,
+          "ppid": 28200
+        }
+      ],
+      "processListTruncated": true
+    },
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "nativeCore": {
+      "status": "PASS",
+      "code": "NATIVE_CORE_OBSERVED",
+      "mode": "NATIVE",
+      "legacySourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "selected": {
+        "status": "VERIFIED",
+        "sourceSha": "650175c8b4eff10fb7553b069cf274c109e537b4",
+        "manifestSha256": "6fbbf4be3c471f81a90b7daa9146c3a3344b55ff8b34bd87f53c7fa4de2c3dc4",
+        "taskDefinitionSha256": "40684d5c2126924916eeb1720fafd98188cbda69f4537d874771c641eb0448ef",
+        "requestId": "7902ca8b-9d2e-4f1b-93ed-168f06dc26bd",
+        "activationId": "7902ca8b-9d2e-4f1b-93ed-168f06dc26bd"
+      },
+      "active": {
+        "status": "VERIFIED",
+        "verified": true,
+        "sourceSha": "650175c8b4eff10fb7553b069cf274c109e537b4",
+        "manifestSha256": "6fbbf4be3c471f81a90b7daa9146c3a3344b55ff8b34bd87f53c7fa4de2c3dc4",
+        "pid": 30396,
+        "createdAtMs": 1797875408099,
+        "nativeRunId": "b6faa190-e6ac-4f6e-b5bc-0310ba1d62da",
+        "taskOriginVerified": true
+      },
+      "selectedDiffersFromActive": false,
+      "completed": {
+        "status": "VERIFIED",
+        "code": "NATIVE_CORE_COMPLETED_LINEAGE_VERIFIED",
+        "lineageVerified": true,
+        "sourceSha": "650175c8b4eff10fb7553b069cf274c109e537b4",
+        "manifestSha256": "6fbbf4be3c471f81a90b7daa9146c3a3344b55ff8b34bd87f53c7fa4de2c3dc4",
+        "coreCycleId": "190b0039-1b54-479f-bb30-a4dbd0553f94",
+        "nativeRunId": "395a4937-ef2f-44e3-b374-ae5a12d563b2",
+        "pid": 69712,
+        "createdAtMs": 1797873609683,
+        "startedAt": "2026-12-21T17:20:12.867Z",
+        "finalReportAt": "2026-12-21T17:31:46.681Z",
+        "processExitAt": null,
+        "processExitTimeVerified": false,
+        "writerStatus": "VERIFIED",
+        "collectionExit": 0,
+        "publicationExit": 0,
+        "allBusinessDataVerified": true
+      },
+      "policyEnabled": true,
+      "operationalWrites": 0,
+      "providerCalls": 0,
+      "d1Writes": 0,
+      "sqliteOpened": false
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 183,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "99208440b1c4547f4850497dfec9d6379f1965e2",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "de4d8440126c8ca6208cd2bb4174ed908a274f28387554fc6d2303ba5ac3a837",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
