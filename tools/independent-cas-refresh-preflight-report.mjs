@@ -1,13 +1,16 @@
 // Delivers only the sanitized read-only 16-module preimage. No host writes.
 import fs from 'node:fs';
+import {sharedOpsAuthFiles,sharedOpsAuthFilesV2} from './shared-ops-install-approval.mjs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
-import {installSourceFiles,independentCasTransitionMarkers,currentWriterCasFiles} from './independent-cas-install.mjs';
+import {validateInstallApproval,installSourceFiles,independentCasTransitionMarkers,currentWriterCasFiles} from './independent-cas-install.mjs';
 import {validIndependentRuntimeManifestPins} from './independent-cas-watchdog-runtime.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+const v1='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',v2='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V2';
+const authPaths=schema=>schema===v2?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const OWNER='ansqhd5774-Choi';
 const OWNER_ID=327938088;
@@ -20,6 +23,12 @@ const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 function ghRun(args){
  return execFileSync(gh,args,{encoding:'utf8',windowsHide:true,timeout:30000,
   maxBuffer:1000000,env:{...process.env,GH_TOKEN:process.env.GITHUB_TOKEN}});
+}
+export function validTaskProtectionObservation(v){
+ const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+ if(v?.status==='UNAVAILABLE')return exact(v,['status']);
+ if(!exact(v,['status','tasks'])||v.status!=='OBSERVED'||!exact(v.tasks,['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']))return false;
+ return Object.entries(v.tasks).every(([task,t])=>exact(t,['historicalSha256','currentSha256','approvedHistoricalSha256','approvedCurrentSha256'])&&hex(t.historicalSha256)&&hex(t.currentSha256)&&(task==='ZGMINI-PC-Local-Core'?hex(t.approvedHistoricalSha256)&&hex(t.approvedCurrentSha256):t.approvedHistoricalSha256===null&&t.approvedCurrentSha256===null));
 }
 export function validateEvent(event){
  // The prior read-only preflight and workflow job gate already validate the
@@ -37,7 +46,7 @@ export function validateEvent(event){
  let request;try{request=JSON.parse(raw);}catch{fail('REFRESH_PREFLIGHT_REQUEST_INVALID');}
  const hasTarget=Object.hasOwn(request??{},'targetRequestId');
  if(raw!==JSON.stringify(request)||!exact(request,hasTarget?['schema','operation','requestId','targetRequestId']:['schema','operation','requestId'])||
-  request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
+  (![v1,v2].includes(request.schema)||(request.schema===v2&&(hasTarget||request.operation!=='current-bundle-refresh-preimage-readonly')))||
   !['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')||
   (hasTarget&&(request.operation!=='independent-cas-read-only-observation'||
@@ -65,7 +74,7 @@ export function validateResult(result,request,event){
  if(request?.operation==='independent-cas-read-only-observation'){
   const keys=['schema','status','observationOnly','executionAuthorized','installationAuthorized',
    'activeMarkers','controllerInstallLease','files','checks','expectedRunnerName','preflightRequestId','preflightIssueNumber','controllerRecovery',
-   ...(request?.targetRequestId?['targetInstallEvidence']:[])];
+   ...(request?.targetRequestId?['targetInstallEvidence']:[]),...(Object.hasOwn(result??{},'watchdogRuntime')?['watchdogRuntime']:[]),...(Object.hasOwn(result??{},'taskProtection')?['taskProtection']:[])];
   const markerIds=new Set(independentCasTransitionMarkers.map(x=>x.id));
   const lease=result?.controllerInstallLease;
   const fileSafe=value=>value&&(
@@ -139,7 +148,7 @@ export function validateResult(result,request,event){
     ['PRESENT','ABSENT','UNAVAILABLE'].includes(v.directory)&&
     ['READ','ABSENT','UNAVAILABLE'].includes(v.owner)&&['READ','ABSENT','UNAVAILABLE'].includes(v.marker)&&
     typeof v.ownerMarkerCorrelated==='boolean'&&['ALIVE','DEAD','UNKNOWN'].includes(v.ownerProcess);
-   if(!exact(e,['schema','requestId','journal','snapshot','backup','lease','observationOnly','executionAuthorized','installationAuthorized'])||
+   if(!exact(e,['schema','requestId','journal','snapshot','backup','lease','admission','observationOnly','executionAuthorized','installationAuthorized'])||
     e.schema!=='ZGMINI_TARGET_INSTALL_EVIDENCE_READONLY_V1'||e.requestId!==request.targetRequestId||
     e.observationOnly!==true||e.executionAuthorized!==false||e.installationAuthorized!==false||
     !exact(e.journal,['status','sha256','identityMatched','record'])||!validFileStatus(e.journal)||
@@ -159,10 +168,28 @@ export function validateResult(result,request,event){
     !independentCasFiles.every(p=>Object.hasOwn(e.backup.bundle,p)&&validFileStatus(e.backup.bundle[p])&&
      (e.backup.bundle[p].sha256===undefined||/^[a-f0-9]{64}$/.test(e.backup.bundle[p].sha256))&&
      (e.backup.bundle[p].matchesPreimage===undefined||typeof e.backup.bundle[p].matchesPreimage==='boolean'))||
-    !exact(e.lease,['current','archived'])||!validLease(e.lease.current)||!validLease(e.lease.archived))
+    !exact(e.lease,['current','archived'])||!validLease(e.lease.current)||!validLease(e.lease.archived)||
+    !exact(e.admission,['directory','ownerStatus','ownerSha256','requestId','targetMatches','pidState'])||
+    !['PRESENT','ABSENT','UNAVAILABLE'].includes(e.admission.directory)||
+    !['READ','ABSENT','UNAVAILABLE'].includes(e.admission.ownerStatus)||
+    !(e.admission.ownerSha256===null||/^[a-f0-9]{64}$/.test(e.admission.ownerSha256))||
+    !['ALIVE','DEAD','UNKNOWN'].includes(e.admission.pidState)||
+    !(e.admission.requestId===null?e.admission.targetMatches===null&&e.admission.pidState==='UNKNOWN':
+      /^[a-f0-9-]{36}$/.test(e.admission.requestId)&&e.admission.directory==='PRESENT'&&e.admission.ownerStatus==='READ'&&
+      /^[a-f0-9]{64}$/.test(e.admission.ownerSha256??'')&&e.admission.targetMatches===(e.admission.requestId===request.targetRequestId))||
+    result.expectedRunnerName!=='zgmini-pc-04')
     fail('TARGET_INSTALL_EVIDENCE_INVALID');
   }
   if(!exact(result,keys))fail('READ_ONLY_OBSERVATION_ENVELOPE_SHAPE_INVALID');
+  if(Object.hasOwn(result,'taskProtection')&&(!request.targetRequestId||!validTaskProtectionObservation(result.taskProtection)))fail('READ_ONLY_OBSERVATION_TASK_PROTECTION_INVALID');
+  if(Object.hasOwn(result,'watchdogRuntime')){
+   const w=result.watchdogRuntime;
+   if(!exact(w,['status','nodeVersion','registerHooksAvailable','ownerVerified','installedBytesVerified','installedWatchdogSha256','evidenceScope'])||
+    w.evidenceScope!=='FIXED_EXECUTABLE_PROBE_NOT_IN_PROCESS'||
+    !(w.status==='UNKNOWN'?w.nodeVersion===null&&w.registerHooksAvailable===null&&w.ownerVerified===false&&w.installedBytesVerified===false&&w.installedWatchdogSha256===null:
+    ['COMPATIBLE','INCOMPATIBLE'].includes(w.status)&&/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(w.nodeVersion??'')&&w.registerHooksAvailable===(w.status==='COMPATIBLE')&&w.ownerVerified===true&&w.installedBytesVerified===true&&/^[a-f0-9]{64}$/.test(w.installedWatchdogSha256??'')&&w.installedWatchdogSha256===result.files?.watchdog?.sha256))
+    fail('READ_ONLY_OBSERVATION_RUNTIME_INVALID');
+  }
   if(result.schema!=='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'||
    !['COMPLETE','INCOMPLETE'].includes(result.status))
    fail('READ_ONLY_OBSERVATION_IDENTITY_INVALID');
@@ -200,7 +227,7 @@ export function validateResult(result,request,event){
   'preimageBundleManifestSha256','preimageBundleFiles','installedModuleCount','expectedRunnerName',
   'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites','externalRuntimeManifestPins'];
  const current=request?.operation==='current-bundle-refresh-preimage-readonly';
- if(current)keys.push('maintenancePreimage');
+ if(current)keys.push('maintenancePreimage','sharedOpsAuthPreimageFiles');
  const prior=current?independentCasFiles:currentWriterCasFiles;
  const expectedMode=current?'REFRESH_19_TO_19_CAS':'UPGRADE_16_TO_19_CAS_WITH_WRITER_A';
  if(!['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly'].includes(request?.operation)||
@@ -218,9 +245,37 @@ export function validateResult(result,request,event){
   Array.isArray(result.preimageBundleFiles)||Object.keys(result.preimageBundleFiles).length!==prior.length||
   !prior.every(p=>/^[a-f0-9]{64}$/.test(result.preimageBundleFiles[p]??''))||
   !validIndependentRuntimeManifestPins(result.externalRuntimeManifestPins)||
-  (current&&!validMaintenancePreimage(result.maintenancePreimage,result.externalRuntimeManifestPins)))
+  (current&&(!validMaintenancePreimage(result.maintenancePreimage,result.externalRuntimeManifestPins)||!validSharedOpsAuthPreimage(result.sharedOpsAuthPreimageFiles,request.schema))))
   fail('REFRESH_PREFLIGHT_RESULT_INVALID');
  return result;
+}
+export function validSharedOpsAuthPreimage(pins,schema=v1){
+ const paths=authPaths(schema);
+ return [v1,v2].includes(schema)&&!!exact(pins,paths)&&paths.every(p=>typeof pins[p]==='string'&&/^[a-f0-9]{64}$/.test(pins[p])||pins[p]===null&&!p.startsWith('controller/'));
+}
+export function collectPreflightSourceHashes(checked,readSource){
+ const current=checked.mode==='REFRESH_19_TO_19_CAS';
+ const paths=authPaths(checked.schema);
+ if(current&&!validSharedOpsAuthPreimage(checked.sharedOpsAuthPreimageFiles,checked.schema))fail('REFRESH_PREFLIGHT_RESULT_INVALID');
+ const files=current?[...new Set([...installSourceFiles,...paths])]:installSourceFiles.filter(p=>!sharedOpsAuthFiles.includes(p));
+ const hashes=Object.fromEntries(files.map(rel=>{const bytes=readSource(checked.sourceSha,rel);if(!Buffer.isBuffer(bytes))fail('REFRESH_PREFLIGHT_SOURCE_BYTES_INVALID');return [rel,hash(bytes)];}));
+ if(current&&paths.some(p=>p.startsWith('controller/')&&hashes[p]!==checked.sharedOpsAuthPreimageFiles[p]))fail('REFRESH_PREFLIGHT_CONTROLLER_SOURCE_DRIFT');
+ return hashes;
+}
+// Pure evidence binding for the existing owner approval file; never grants approval.
+export function bindProtectedAuthApprovalEvidence({receipt,approval,expectedPreflightRequestId,expectedPreflightIssueNumber,readSource,validateApproval}={}){
+ const deny=()=>fail('REFRESH_APPROVAL_EVIDENCE_INVALID');
+ if(![v1,v2].includes(receipt?.schema)||receipt.status!=='PASS'||receipt.mode!=='REFRESH_19_TO_19_CAS'||receipt.executionAuthorized!==false||receipt.installationAuthorized!==false||!expectedPreflightRequestId||receipt.requestId!==expectedPreflightRequestId||!Number.isSafeInteger(expectedPreflightIssueNumber)||expectedPreflightIssueNumber<1||receipt.issueNumber!==expectedPreflightIssueNumber||approval?.mode!==receipt.mode||approval.sourceSha!==receipt.sourceSha||approval.expectedRunnerName!==receipt.runnerName||typeof validateApproval!=='function'||typeof readSource!=='function')deny();
+ for(const k of ['preimageManifestSha256','preimageSourceSha256','preimageBundleManifestSha256','receiptPathAclSha256','preimageBundleFiles','externalRuntimeManifestPins'])
+  if(receipt[k]===undefined||JSON.stringify(approval[k])!==JSON.stringify(receipt[k]))deny();
+ const files=collectPreflightSourceHashes(receipt,readSource);
+ if(!exact(receipt.sourceFileHashes,Object.keys(files))||!Object.keys(files).every(p=>receipt.sourceFileHashes[p]===files[p]))deny();
+ if(approval.files!==undefined&&(!exact(approval.files,Object.keys(files))||!Object.keys(files).every(p=>approval.files[p]===files[p])))deny();
+ if(approval.sharedOpsAuthPreimageFiles!==undefined&&(!validSharedOpsAuthPreimage(approval.sharedOpsAuthPreimageFiles,receipt.schema)||!authPaths(receipt.schema).every(p=>approval.sharedOpsAuthPreimageFiles[p]===receipt.sharedOpsAuthPreimageFiles[p])))deny();
+ const candidate={...approval,files,sharedOpsAuthPreimageFiles:{...receipt.sharedOpsAuthPreimageFiles}};
+ validateApproval(candidate);
+ const bytes=Buffer.from(JSON.stringify(candidate,null,2)+'\n','utf8');
+ return {candidate,bytes,manifestSha256:hash(bytes),executionAuthorized:false,installationAuthorized:false};
 }
 export function classifyPreflightOutcome({jobResult,checkoutOutcome,preflightOutcome,payload}={}){
  const safeCode=/^[A-Z0-9_]{1,80}$/;
@@ -283,9 +338,12 @@ async function main(){
    schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
    requestId:request.requestId,issueNumber:event.issue.number,status:checked.status,
    runnerName:checked.expectedRunnerName,observationOnly:true,
+   runId:process.env.GITHUB_RUN_ID,sourceSha:process.env.GITHUB_SHA,
    activeMarkers:checked.activeMarkers,controllerInstallLease:checked.controllerInstallLease,
    files:checked.files,checks:checked.checks,controllerRecovery:checked.controllerRecovery,
    ...(request.targetRequestId?{targetInstallEvidence:checked.targetInstallEvidence}:{}),
+   ...(checked.watchdogRuntime?{watchdogRuntime:checked.watchdogRuntime}:{}),
+   ...(checked.taskProtection?{taskProtection:checked.taskProtection}:{}),
    executionAuthorized:false,installationAuthorized:false
   };
   body=[marker,'Independent operational Runner read-only observation — '+checked.status,
@@ -297,14 +355,9 @@ async function main(){
   const head=execFileSync('git',['rev-parse','HEAD'],{cwd:repoRoot,encoding:'utf8',
    windowsHide:true,timeout:15000}).trim();
   if(head!==checked.sourceSha)fail('REFRESH_PREFLIGHT_SOURCE_HEAD_CHANGED');
-  const sourceFileHashes={};
-  for(const rel of installSourceFiles){
-   const bytes=execFileSync('git',['show',checked.sourceSha+':'+rel],{cwd:repoRoot,
-    windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
-   sourceFileHashes[rel]=hash(bytes);
-  }
+  const sourceFileHashes=collectPreflightSourceHashes({...checked,schema:request.schema},(sha,rel)=>execFileSync('git',['show',sha+':'+rel],{cwd:repoRoot,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024}));
   safe={
-   schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+   schema:request.schema,
    requestId:request.requestId,issueNumber:event.issue.number,status:'PASS',
    mode:checked.mode,runnerName:checked.expectedRunnerName,sourceSha:checked.sourceSha,
    preimageManifestSha256:checked.preimageManifestSha256,
@@ -314,13 +367,13 @@ async function main(){
    preimageBundleFiles:checked.preimageBundleFiles,sourceFileHashes,
    installedModuleCount:checked.installedModuleCount,expectedNewModules:checked.expectedNewModules,newModulePresent:false,aclWrites:0,
    externalRuntimeManifestPins:checked.externalRuntimeManifestPins,
-   ...(request.operation==='current-bundle-refresh-preimage-readonly'?{maintenancePreimage:checked.maintenancePreimage}:{}),
+   ...(request.operation==='current-bundle-refresh-preimage-readonly'?{maintenancePreimage:checked.maintenancePreimage,sharedOpsAuthPreimageFiles:checked.sharedOpsAuthPreimageFiles}:{}),
    executionAuthorized:false,installationAuthorized:false
   };
   body=[marker,'Independent operational Runner '+checked.mode+' CAS preflight — READ ONLY',
    'This receipt grants no install or Writer authorization.','```json',JSON.stringify(safe,null,2),'```'].join(String.fromCharCode(10));
  }else{
-  safe={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+  safe={schema:request.schema,
    requestId:request.requestId,issueNumber:event.issue.number,status:outcome.status,
    code:outcome.code,...(outcome.activeMarkers?{activeMarkers:outcome.activeMarkers}:{}),...(outcome.controllerInstallLease?{controllerInstallLease:outcome.controllerInstallLease}:{}),preflightJobResult:process.env.PREFLIGHT_JOB_RESULT??'unknown',
    checkoutOutcome:process.env.PREFLIGHT_CHECKOUT_OUTCOME??'unknown',
@@ -348,5 +401,58 @@ async function main(){
  console.log(JSON.stringify({status:outcome.status==='PASS'?'RECEIPT_POSTED':outcome.status,requestId:request.requestId}));
 }
 
+// Owner-side candidate preparation only. No approval publication or host writes.
+export function prepareApprovalCandidateCommand(args,{readJson,readSource,validateApproval=validateInstallApproval}={}){
+ if(!Array.isArray(args)||args.length!==5||args[0]!=='--prepare-approval-candidate'||typeof readJson!=='function'||typeof readSource!=='function')fail('REFRESH_APPROVAL_COMMAND_INVALID');
+ const [,receiptPath,approvalPath,expectedPreflightRequestId,issue]=args;
+ if(!receiptPath||!approvalPath||! /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(expectedPreflightRequestId)||! /^[1-9][0-9]*$/.test(issue))fail('REFRESH_APPROVAL_COMMAND_INVALID');
+ const receipt=readJson(receiptPath),approval=readJson(approvalPath);
+ return bindProtectedAuthApprovalEvidence({receipt,approval,expectedPreflightRequestId,expectedPreflightIssueNumber:Number(issue),readSource,validateApproval});
+}
+// Authenticate the existing hosted receipt, not a caller-supplied JSON file.
+export function authenticateApprovalReceipt({issue,comment,run,jobs,requestId,issueNumber,commentId,runId,receiptSha256}){
+ const deny=()=>fail('REFRESH_APPROVAL_RECEIPT_UNVERIFIED');
+ const owner=u=>u?.id===OWNER_ID&&u.login===OWNER;
+ const marker='<!-- independent-cas-refresh-preflight:'+requestId+' -->';
+ if(issue?.number!==issueNumber||!owner(issue.user)||issue.title!=='pc-independent-cas-refresh-preimage'||issue.pull_request!=null||!issue.labels?.some(x=>x.name==='pc-maintenance'))deny();
+ let request;try{request=JSON.parse(issue.body);}catch{deny();}
+ if(!exact(request,['schema','operation','requestId'])||issue.body!==JSON.stringify(request)||![v1,v2].includes(request.schema)||request.operation!=='current-bundle-refresh-preimage-readonly'||request.requestId!==requestId)deny();
+ if(comment?.id!==commentId||comment.user?.id!==41898282||comment.user?.login!=='github-actions[bot]'||comment.issue_url!=='https://api.github.com/repos/'+REPO+'/issues/'+issueNumber||comment.created_at!==comment.updated_at||typeof comment.body!=='string'||!comment.body.startsWith(marker+'\n')||hash(Buffer.from(comment.body))!==receiptSha256)deny();
+ if(run?.id!==runId||run.repository?.id!==1442936296||run.head_repository?.id!==1442936296||!owner(run.actor)||run.event!=='issues'||run.run_attempt!==1||run.head_branch!=='main'||run.path!=='.github/workflows/pc-independent-cas-refresh-preflight.yml'||run.status!=='completed'||run.conclusion!=='success')deny();
+ const started=Date.parse(run.created_at),posted=Date.parse(comment.created_at),ended=Date.parse(run.updated_at),opened=Date.parse(issue.created_at);
+ if(![started,posted,ended,opened].every(Number.isFinite)||started<opened||started-opened>300000||posted<started||posted>ended||!Number.isFinite(Date.parse(issue.updated_at))||Date.parse(issue.updated_at)<posted)deny();
+ const readJobs=jobs?.filter(j=>j.name==='refresh-preimage-readonly')??[],deliveryJobs=jobs?.filter(j=>j.name==='deliver-readonly-receipt')??[];
+ if(readJobs.length!==1||deliveryJobs.length!==1||readJobs[0].runner_name!=='zgmini-pc-04'||![...readJobs,...deliveryJobs].every(j=>j.run_id===runId&&j.conclusion==='success'))deny();
+ const delivery=deliveryJobs[0],ds=Date.parse(delivery.started_at),de=Date.parse(delivery.completed_at);
+ if(!Number.isFinite(ds)||!Number.isFinite(de)||posted<ds||posted>de)deny();
+ const blocks=comment.body.match(/\x60\x60\x60json\n([\s\S]*?)\n\x60\x60\x60/g);
+ if(blocks?.length!==1)deny();
+ let receipt;try{receipt=JSON.parse(blocks[0].slice(8,-4));}catch{deny();}
+ if(receipt.schema!==request.schema||receipt.sourceSha!==run.head_sha||receipt.requestId!==requestId||receipt.issueNumber!==issueNumber||receipt.runnerName!==readJobs[0].runner_name)deny();
+ return receipt;
+}
+async function runEntry(){
+ if(process.argv[2]==='--prepare-authenticated-approval-candidate'){
+  const [, , ,approvalPath,requestId,issueRaw,commentRaw,runRaw,receiptSha256]=process.argv;
+  if(process.argv.length!==9||!approvalPath||! /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId)||![issueRaw,commentRaw,runRaw].every(v=>/^[1-9][0-9]*$/.test(v)&&Number.isSafeInteger(Number(v)))||! /^[a-f0-9]{64}$/.test(receiptSha256))fail('REFRESH_APPROVAL_COMMAND_INVALID');
+  const api=rel=>JSON.parse(ghRun(['api','repos/'+REPO+'/'+rel]));
+  const issueNumber=Number(issueRaw),commentId=Number(commentRaw),runId=Number(runRaw);
+  const issue=api('issues/'+issueNumber),comment=api('issues/comments/'+commentId),run=api('actions/runs/'+runId),page=api('actions/runs/'+runId+'/jobs?per_page=100');
+  if(page.total_count!==page.jobs?.length)fail('REFRESH_APPROVAL_RECEIPT_UNVERIFIED');
+  const receipt=authenticateApprovalReceipt({issue,comment,run,jobs:page.jobs,requestId,issueNumber,commentId,runId,receiptSha256});
+  const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+  const out=bindProtectedAuthApprovalEvidence({receipt,approval:read(approvalPath),expectedPreflightRequestId:requestId,expectedPreflightIssueNumber:issueNumber,validateApproval:validateInstallApproval,readSource:(sha,rel)=>execFileSync('git',['show',sha+':'+rel],{cwd:root,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024})});
+  console.log(JSON.stringify({status:'CANDIDATE_PREPARED',receiptAuthenticated:true,commentId,runId,receiptSha256,requestId:out.candidate.requestId,sourceSha:out.candidate.sourceSha,manifestSha256:out.manifestSha256,candidateBase64:out.bytes.toString('base64'),executionAuthorized:false,installationAuthorized:false}));return;
+ }
+ if(process.argv[2]!=='--prepare-approval-candidate')return main();
+ const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+ const out=prepareApprovalCandidateCommand(process.argv.slice(2),{readJson:read,readSource:(sha,rel)=>{
+  if(!/^[a-f0-9]{40}$/.test(sha??''))fail('REFRESH_APPROVAL_SOURCE_INVALID');
+  return execFileSync('git',['show',sha+':'+rel],{cwd:repoRoot,windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
+ }});
+ // stdout is an envelope, not an install approval file. Exact candidate bytes
+ // are carried separately so the owner can review and register them explicitly.
+ console.log(JSON.stringify({status:'CANDIDATE_PREPARED',receiptAuthenticated:false,requestId:out.candidate.requestId,sourceSha:out.candidate.sourceSha,manifestSha256:out.manifestSha256,candidateBase64:out.bytes.toString('base64'),executionAuthorized:false,installationAuthorized:false}));
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))
- main().catch(e=>{console.log(JSON.stringify({status:'BLOCKED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'REFRESH_PREFLIGHT_REPORT_FAILED'}));process.exitCode=1;});
+ runEntry().catch(e=>{console.log(JSON.stringify({status:'BLOCKED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'REFRESH_PREFLIGHT_REPORT_FAILED'}));process.exitCode=1;});

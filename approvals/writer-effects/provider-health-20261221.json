@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "6391a8de5fb01aa9d72b39e526a4143879a8c5c2",
+  "preimageIssueNumber": 8217,
+  "preimageRequestId": "pc-provider-health-preimage-20261221-01",
+  "preimageManifestPath": "approvals/writer-preimage/provider-health-20261221.json",
+  "preimageManifestSha256": "489bada2c34b8579a8785bd68f7f3f4694b5f5ff34352b700d46a17d9f661b0a",
+  "preimageExecutionSha": "cfd62902ca6753d9c9da9a165f44fea93fa4621f",
+  "files": [
+    {
+      "path": "scripts/pc-writer/functional-provider-runtime.mjs",
+      "change": "M",
+      "afterSha256": "eadb6aab63f66180d17783a2979f9f1791c0a3f4d9e9608e9e7291a46b3f07d9"
+    }
+  ]
+}

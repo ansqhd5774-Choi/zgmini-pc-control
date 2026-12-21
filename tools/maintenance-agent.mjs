@@ -250,7 +250,7 @@ function inspectWindowsChildProcess(pid){
   const executable=path.join(systemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
   try{
     const output=execFileSync(executable,['-NoLogo','-NoProfile','-NonInteractive','-Command',script],{
-      cwd:systemRoot,windowsHide:true,shell:false,timeout:5000,maxBuffer:4096,encoding:'utf8',
+      cwd:systemRoot,windowsHide:true,shell:false,timeout:30000,maxBuffer:4096,encoding:'utf8',
       env:safeUpdaterEnv()
     }).trim();
     const started=Date.parse(output);
@@ -292,6 +292,14 @@ const S6_RECOVERY_FAILED_PHASES=new Set([
  "WATCHDOG_RELEASE_OUTCOME_UNVERIFIED","BACKLOG_RECONCILE_ATTEMPT",
  "BACKLOG_RECONCILED"
 ]);
+// Diagnostic only: no raw output, no change to UNKNOWN or replay policy.
+export function parseWatchdogBlockedDiagnostic(error,child){
+ if(error?.code!==1||error.killed===true||error.signal!=null||child?.state!=='EXITED'||child.exitCode!==1||child.signal!=null||
+    typeof error.stdout!=='string'||Buffer.byteLength(error.stdout)>1024)return null;
+ // Exact canonical two-key envelope; reject duplicate keys and arbitrary text.
+ const match=/^\{"status":"BLOCKED","code":"(INSTALL_SHARED_AUTH_RECOVERY_NOT_CONNECTED|INSTALL_ENVIRONMENT_ERROR|INSTALL_RUNTIME_UNVERIFIED|INSTALL_GUARDIAN_UNVERIFIED|INSTALL_SOURCE_HASH_MISMATCH|INSTALL_ACL_PIN_MISMATCH|INSTALL_ACL_UNAVAILABLE|INSTALL_PROTECTION_DRIFT|INSTALL_PREIMAGE_DRIFT|INSTALL_CAS_MISMATCH|INSTALL_EXTERNAL_RUNTIME_PREIMAGE_MISMATCH|INSTALL_SHARED_AUTH_PREIMAGE_INVALID|INSTALL_SHARED_AUTH_READ_DRIFT|INSTALL_SCOPE_MISMATCH|INSTALL_PATH_ALIAS|INSTALL_PARENT_ALIAS|INSTALL_REMOTE_MANIFEST_HASH_MISMATCH|INSTALL_OPERATOR_ONLY|INSTALL_REQUEST_MISMATCH|INSTALL_APPROVAL_INVALID|INSTALL_FILE_SET_INVALID)"\}\r?\n?$/.exec(error.stdout);
+ return match?.[1]??null;
+}
 export function parseS6NonzeroRecoveryReport(error,requestId){
  if(error?.code!==2||error?.killed===true||error?.signal!=null||
    typeof error?.stdout!=="string"||
@@ -451,7 +459,7 @@ export async function prepareWatchdogRefreshRequest(issue,{getJson}={}){
 // The exact target checkout also pins imports outside the 32-file spec.
 export async function verifyWatchdogRefreshCheckout(prepared,checkout,{
  gitRun=args=>execFileSync('git',['-c','core.autocrlf=false',...args],{cwd:checkout,
-  windowsHide:true,timeout:20000,maxBuffer:4*1024*1024,env:safeUpdaterEnv()}),
+  windowsHide:true,timeout:60000,maxBuffer:4*1024*1024,env:safeUpdaterEnv()}),
  loadInstaller=script=>import(pathToFileURL(script).href)
 }={}){
  const deny=()=>{throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_INVALID');};
@@ -483,9 +491,15 @@ export async function verifyWatchdogRefreshCheckout(prepared,checkout,{
  const pinned=gitRun(['show',main+':'+a.manifestPath]);
  if(!Buffer.isBuffer(pinned)||!pinned.equals(bytes))deny();
  const approval=JSON.parse(bytes.toString('utf8')),files=approval?.files;
- if(!files||typeof files!=='object'||Array.isArray(files)||Object.keys(files).length!==32)deny();
+ // Receiver-local allowlists: authenticate the entire set before importing target code.
+ const basePaths=["tools/independent-cas-bundle-verifier.mjs","tools/independent-cas-contract.mjs","tools/independent-cas-installed-bytes.mjs","tools/independent-cas-projection.mjs","tools/independent-cas-operation-router.mjs","tools/independent-cas-operation-executor.mjs","tools/independent-cas-operation-handlers.mjs","tools/independent-cas-watchdog-runtime.mjs","tools/independent-cas-intake.mjs","tools/independent-cas-watchdog-adapter.mjs","tools/independent-cas-receipt-store.mjs","tools/independent-cas-local-observation.mjs","tools/independent-cas-readonly-dispatch.mjs","tools/independent-controller-b-observation.mjs","tools/independent-cas-writer-observation.mjs","tools/independent-writer/writer-install-preimage-readonly.mjs","tools/independent-writer/pc-source-readonly.mjs","tools/independent-writer/fixed-readonly-bytes.mjs","tools/independent-writer/preimage-manifest-contract.mjs","tools/runner-watchdog.mjs","tools/independent-cas-install.mjs","tools/independent-cas-remote-refresh-contract.mjs","watchdog-b/guardian-rotate.vbs","tools/maintenance-lock.mjs","tools/install-runner-watchdog.mjs","watchdog-b/upgrade.mjs","watchdog-b/contract.mjs","watchdog-b/standby-r4-contract.mjs","watchdog-b/standby-r5-contract.mjs","watchdog-b/standby-r6-contract.mjs","tools/independent-cas-refresh-preflight-report.mjs",".github/workflows/pc-independent-cas-refresh-preflight.yml"];
+ const v1Paths=["tools/shared-ops-watchdog-health.mjs","tools/shared-ops-install-approval.mjs","tools/shared-ops-approved-source.mjs","tools/shared-ops-approved-source-readers.mjs","tools/shared-ops-ledger-backed-installation-collector.mjs","tools/shared-ops-official-result-reader.mjs","tools/shared-ops-writer-a-bundle-verifier.mjs","tools/shared-ops-installation-ledger-selector.mjs","tools/shared-ops-installation-result-provider.mjs","tools/shared-ops-retained-result-reader.mjs","tools/shared-ops-independent-receipt-reader.mjs","tools/shared-ops-operation-evidence-reader.mjs","tools/shared-ops-maintenance-result-reader.mjs","tools/shared-ops-general-paged-result-reader.mjs","tools/shared-ops-maintenance-comment-reader.mjs","tools/shared-ops-installation-collector.mjs","tools/monitor-repository-reader.mjs","tools/shared-ops-maintenance-origin.mjs","tools/shared-ops-maintenance-delivery.mjs","controller/report-upload-verified.mjs"];
+ const v2ExtraPaths=["tools/shared-ops-watchdog-publisher.mjs","tools/shared-ops-integrated-collector.mjs","tools/shared-ops-publisher.mjs","tools/shared-ops-official-result-locator.mjs","tools/shared-ops-official-results.mjs","tools/shared-ops-comparison-collector.mjs","tools/shared-ops-resource-collector.mjs","tools/shared-ops-controller-inventory-reader.mjs","tools/shared-ops-controller-inventory-locator.mjs","tools/shared-ops-snapshot.mjs","tools/shared-ops-comparison.mjs"];
+ if(!files||typeof files!=='object'||Array.isArray(files))deny();
+ const expected=v2ExtraPaths.some(p=>Object.hasOwn(files,p))?[...basePaths,...v1Paths,...v2ExtraPaths]:v1Paths.some(p=>Object.hasOwn(files,p))?[...basePaths,...v1Paths]:basePaths;
+ if(Object.keys(files).length!==expected.length||!expected.every(p=>Object.hasOwn(files,p)))deny();
  for(const [rel,digest] of Object.entries(files)){
-  if(!/^(?:tools|watchdog-b|\.github\/workflows)\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.[a-zA-Z0-9]+$/.test(rel)||
+  if(!expected.includes(rel)||
     !/^[a-f0-9]{64}$/.test(digest))deny();
   if(sha256(directBytes(rel))!==digest||sha256(gitRun(['show',source+':'+rel]))!==digest)deny();
  }
@@ -493,7 +507,7 @@ export async function verifyWatchdogRefreshCheckout(prepared,checkout,{
  if(!Object.hasOwn(files,scriptRel))deny();
  const script=path.join(checkout,scriptRel),installer=await loadInstaller(script);
  if(!Array.isArray(installer.installSourceFiles)||installer.installSourceFiles.length!==32||
-   !installer.installSourceFiles.every(rel=>Object.hasOwn(files,rel))||
+   !basePaths.every(rel=>installer.installSourceFiles.includes(rel))||
    typeof installer.validateRemoteRefreshApproval!=='function')deny();
  const binding=installer.validateRemoteRefreshApproval({request:a.installerRequest,
   approval,runnerName:a.runnerName,sourceSha:source});
@@ -520,7 +534,7 @@ export async function createWatchdogRefreshSourceCheckout(prepared,{
  if(fs.existsSync(checkout))throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_REUSED');
  const env={...process.env,GIT_TERMINAL_PROMPT:'0',GIT_CONFIG_COUNT:'1',
   GIT_CONFIG_KEY_0:'core.autocrlf',GIT_CONFIG_VALUE_0:'false'};
- const options={shell:false,windowsHide:true,timeout:120000,maxBuffer:250000,env};
+ const options={shell:false,windowsHide:true,timeout:300000,maxBuffer:250000,env};
  await execFileImpl(ghBinary,['repo','clone',CONTROL_REPOSITORY,checkout,
   '--','--single-branch','--branch','main'],{...options,cwd:tempRoot});
  await execFileImpl('git',['checkout','--detach',source],{...options,cwd:checkout});
@@ -852,6 +866,25 @@ function safeR54SourceInventory(request,from){
   }
   return rows;
 }
+// Identity is descriptive evidence only, never an installation authorization.
+function projectWriterExecutionIdentity(request,identity){
+  if(request.operation!==INDEPENDENT_WRITER_OPERATION||
+     identity?.schema!=='ZGMINI_WRITER_EXECUTION_IDENTITY_V1'||
+     identity.requestId!==request.requestId||identity.effectSha256!==request.writerEffectSha256||
+     !SHA256.test(identity.effectSha256??'')||
+     identity.lane!=='WriterB'||identity.executionRepository!==CONTROL_REPOSITORY||
+     identity.executionRoute!=='INDEPENDENT_MAINTENANCE_RECEIVER'||
+     identity.executionVerified!==true||!isSha(identity.executionSha)||
+     !SHA256.test(identity.installedManifestSha256??'')||
+     typeof identity.observedAt!=='string'||!Number.isFinite(Date.parse(identity.observedAt))||
+     new Date(identity.observedAt).toISOString()!==identity.observedAt)return null;
+  const proof={schema:identity.schema,requestId:identity.requestId,effectSha256:identity.effectSha256,
+    lane:identity.lane,executionRepository:identity.executionRepository,executionRoute:identity.executionRoute,
+    executionVerified:true,executionSha:identity.executionSha,observedAt:identity.observedAt,
+    installedManifestSha256:identity.installedManifestSha256};
+  return sha256(JSON.stringify(proof))===identity.evidenceSha256?
+    {...proof,evidenceSha256:identity.evidenceSha256}:null;
+}
 export function normalizedResult(request,result,code){
   const from=result&&typeof result==="object"?result:{};
   const writer=request.operation===INDEPENDENT_WRITER_OPERATION;
@@ -887,6 +920,7 @@ export function normalizedResult(request,result,code){
     :from.status==="RECOVERY_REQUIRED"?"UNKNOWN"
     :["SUCCEEDED","FAILED","BLOCKED","UNKNOWN"].includes(from.status)
       ?from.status:"UNKNOWN";
+  const writerIdentity=writerSuccess?projectWriterExecutionIdentity(request,from.writerExecutionIdentity):null;
   const inventory=safeR54SourceInventory(request,from);
   // Delivery reconstructs the report from the durable, already normalized
   // request ledger. Preserve only the bounded S6 state across both passes.
@@ -914,6 +948,8 @@ export function normalizedResult(request,result,code){
         from.childProcess.requestId===request.requestId&&from.childProcess.sourceSha===request.targetWatchdogSourceSha&&
         from.childProcess.manifestSha256===request.watchdogManifestSha256?{childProcess:{
           schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
+          requestId:request.requestId,sourceSha:request.targetWatchdogSourceSha,
+          manifestSha256:request.watchdogManifestSha256,
           state:['STARTING','SPAWNED','EXITED','SPAWN_FAILED','EXITED_UNOBSERVED'].includes(from.childProcess.state)?from.childProcess.state:'STARTING',
           pid:Number.isSafeInteger(from.childProcess.pid)&&from.childProcess.pid>0?from.childProcess.pid:null,
           startedAt:typeof from.childProcess.startedAt==='string'&&Number.isFinite(Date.parse(from.childProcess.startedAt))?
@@ -942,6 +978,7 @@ export function normalizedResult(request,result,code){
       ...(!writerSuccess?writerCoreResumeObservationProjection(from):{}),
       ...(!writerSuccess?writerGuardDiagnosticProjection(from,code??from.code):{}),
       ...writerTimingProjection(from),
+      ...(writerIdentity?{writerExecutionIdentity:writerIdentity}:{}),
       automaticRetryAllowed:false}:{}),
     status,code:safeCode(releaseResult?'WRITER_B_RESULT_UNVERIFIED':writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&!writerSuccess?
       'WRITER_B_RESULT_UNVERIFIED':code??from.code??"UNKNOWN_OUTCOME"),
@@ -1028,6 +1065,7 @@ function resultComment(result,uploadStatus=null,revision=0){
       'WRITER_SOURCE_SHA: '+(result.writerSourceSha??'UNVERIFIED'),
       'WRITER_CANDIDATE_SHA: '+(result.writerCandidateSourceSha??'UNVERIFIED'),
       'WRITER_FILE_COUNT: '+(result.writerFileCount??'UNVERIFIED'),
+      ...(result.writerExecutionIdentity?['WRITER_EXECUTION_IDENTITY: '+JSON.stringify(result.writerExecutionIdentity)]:[]),
       ...(result.importDiagnostics?['WRITER_IMPORT_DIAGNOSTICS: '+JSON.stringify(writerImportDiagnosticProjection(result).importDiagnostics)]:[]),
        ...(writerCoreResumeObservationProjection(result).idleObservation?['WRITER_CORE_RESUME_OBSERVATION: '+JSON.stringify(writerCoreResumeObservationProjection(result).idleObservation)]:[]),
       ...(writerGuardDiagnosticProjection(result).guardCheck?['WRITER_GUARD_CHECK: '+writerGuardDiagnosticProjection(result).guardCheck]:[]),
@@ -2072,7 +2110,12 @@ export function createMaintenanceAgent({
           });
         }catch(error){
           entry=loadLedger(raw.requestId)??entry;
-          const child=entry.childProcess??null;
+          let child=entry.childProcess??null;
+          const diagnostic=parseWatchdogBlockedDiagnostic(error,child);
+          if(diagnostic){
+            entry=persistWatchdogChildLifecycle(identity,{...child,errorCode:diagnostic});
+            child=entry.childProcess;
+          }
           if(child?.state==='SPAWN_FAILED'){
             persistResult(entry,toResult({status:'BLOCKED',code:'WATCHDOG_REFRESH_CHILD_SPAWN_FAILED',childProcess:child}));
             return;
@@ -2202,6 +2245,16 @@ export function createMaintenanceAgent({
             originalIssue:await getJson('issues/'+raw.replanFromIssueNumber),
             originalLedger:loadLedger(raw.replanFromRequestId)});
         }
+        // Recheck the exact staged execution closure immediately before invocation.
+        // Failure to collect identity must not alter the existing effect contract.
+        const observeExecutionSource=()=>{
+          try{
+            if(!verifyOrigin())return false;
+            const checked=verifyIndependentWriterCheckout(staged.checkout,installed);
+            return checked.sourceSha===installed.sourceSha&&checked.entry===staged.entry&&verifyOrigin();
+          }catch{return false;}
+        };
+        const executionSourceVerified=observeExecutionSource();
         preparationStage='ADAPTER_EXECUTION';
         const result=await adapter.executeIndependentWriterB({repository,identity,issue:actual,
           controlSha:installed.sourceSha,getIssue:number=>getJson('issues/'+number),
@@ -2210,7 +2263,17 @@ export function createMaintenanceAgent({
             await getJson('contents/'+relative+'?ref='+mainSha),relative),
           stageCandidate:sourceSha=>writerCandidateCheckout({sourceSha,requestId:raw.requestId},{execFileImpl,ghBinary}),
           verifyOrigin,onInstallStart:()=>{invoked=true;}});
-        persistResult(entry,normalizedResult(request,{lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',...result},result?.code));
+        // Never trust an identity supplied by adapter stdout/result.
+        let writerExecutionIdentity=null;
+        if(executionSourceVerified&&observeExecutionSource()){
+          const proof={schema:'ZGMINI_WRITER_EXECUTION_IDENTITY_V1',requestId:request.requestId,
+            effectSha256:request.writerEffectSha256,lane:'WriterB',executionRepository:CONTROL_REPOSITORY,
+            executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER',executionVerified:true,
+            executionSha:installed.sourceSha,observedAt:now(),installedManifestSha256:sha256(installedBytes)};
+          writerExecutionIdentity={...proof,evidenceSha256:sha256(JSON.stringify(proof))};
+        }
+        persistResult(entry,normalizedResult(request,{lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',...result,
+          writerExecutionIdentity},result?.code));
       }catch(error){
         persistResult(entry,normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED',
           lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',

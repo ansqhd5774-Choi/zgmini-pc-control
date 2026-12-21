@@ -5,10 +5,13 @@ on:
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: ['ZGMINI Operating PC Process Inventory Readonly', 'ZGMINI Independent CAS 16-Module Refresh Preflight (Read-only)']
+    types: [completed]
 permissions: {}
 jobs:
   publish:
-    if: github.repository_id == '1442936296' && github.repository_owner_id == '327938088' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || github.actor_id == '327938088')
+    if: github.repository_id == '1442936296' && github.repository_owner_id == '327938088' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || github.actor_id == '327938088') && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'issues' && github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.repository.id == 1442936296 && github.event.workflow_run.actor.id == 327938088 && github.event.workflow_run.triggering_actor.id == 327938088 && (github.event.workflow_run.path == '.github/workflows/pc-process-inventory-readonly.yml' || (github.event.workflow_run.path == '.github/workflows/pc-independent-cas-refresh-preflight.yml' && github.event.workflow_run.display_title == 'pc-independent-cas-refresh-preimage'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -21,13 +24,47 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: main
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '22'
           package-manager-cache: false
       - name: Refresh fixed issue
+        id: refresh
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/shared-ops-publish-entry.mjs
+      - name: Upload comparison evidence 0
+        if: success() && steps.refresh.outputs.evidence0 != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: shared-ops-comparison-${{ steps.refresh.outputs.evidence0 }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/shared-ops-comparison/${{ steps.refresh.outputs.evidence0 }}/comparison-evidence.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload comparison evidence 1
+        if: success() && steps.refresh.outputs.evidence1 != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: shared-ops-comparison-${{ steps.refresh.outputs.evidence1 }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/shared-ops-comparison/${{ steps.refresh.outputs.evidence1 }}/comparison-evidence.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload comparison evidence 2
+        if: success() && steps.refresh.outputs.evidence2 != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: shared-ops-comparison-${{ steps.refresh.outputs.evidence2 }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/shared-ops-comparison/${{ steps.refresh.outputs.evidence2 }}/comparison-evidence.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload comparison evidence 3
+        if: success() && steps.refresh.outputs.evidence3 != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: shared-ops-comparison-${{ steps.refresh.outputs.evidence3 }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/shared-ops-comparison/${{ steps.refresh.outputs.evidence3 }}/comparison-evidence.json
+          if-no-files-found: error
+          retention-days: 30

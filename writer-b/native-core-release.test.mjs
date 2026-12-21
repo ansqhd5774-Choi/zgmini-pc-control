@@ -48,6 +48,21 @@ test('native CRLF canonicalization accepts only the exact existing Git Blob',asy
 test('bootstrap binds original Config, source and exact A file bytes before registration',async()=>{const {assertNativeBootstrapPreimage}=await import('./native-core-release.mjs');const plan={source:'a'.repeat(40),configBeforeSha256:'b'.repeat(64),overlay:[{path:'scripts/pc-writer/x.mjs',change:'M',beforeSha256:'c'.repeat(64)}]},ledger={report:{result:{sourceHead:plan.source,r6Config:{configSha256:plan.configBeforeSha256},scopedPreimage:{files:[{path:plan.overlay[0].path,expectedEffect:'M',exists:true,sha256:'c'.repeat(64)}]}}}};assert.doesNotThrow(()=>assertNativeBootstrapPreimage({mode:'BOOTSTRAP'},plan,ledger));for(const delta of [{source:'d'.repeat(40)},{configBeforeSha256:'d'.repeat(64)},{overlay:[{...plan.overlay[0],beforeSha256:'d'.repeat(64)}]}])assert.throws(()=>assertNativeBootstrapPreimage({mode:'BOOTSTRAP'},{...plan,...delta},ledger),{code:'WRITER_NATIVE_BOOTSTRAP_A_DRIFT_STOP'});});
 
 const taskFixture=(interval='PT5M')=>Buffer.from('<?xml version="1.0"?><Task><Triggers><CalendarTrigger><Repetition><Interval>'+interval+'</Interval><Duration>P1D</Duration></Repetition><StartBoundary>2026-12-09T00:00:00</StartBoundary><Enabled>true</Enabled></CalendarTrigger></Triggers><Principals><Principal><UserId>fixed-owner</UserId></Principal></Principals><Actions><Exec><Command>fixed-launcher</Command><Arguments>fixed</Arguments></Exec></Actions></Task>');
+test('GUI author display metadata and cadence preserve all execution and security values',async()=>{
+ const {sameNativeTaskExceptCadence,bindNativeTaskSnapshot}=await import('./native-core-release.mjs');
+ const {sha256}=await import('./contract.mjs');
+ const info=(interval,author='',separator='\r\n')=>Buffer.from(taskFixture(interval).toString().replace('<Task>','<Task><RegistrationInfo>'+separator+(author?'<Author>'+author+'</Author>'+separator:'')+'<Description>fixed</Description>'+separator+'<SecurityDescriptor>fixed-security</SecurityDescriptor>'+separator+'<URI>fixed-uri</URI>'+separator+'</RegistrationInfo>'));
+ const old=info('PT30M'),current=info('PT1H','gui-display-author','\r\r\n');
+ assert.equal(sameNativeTaskExceptCadence(old,current),true);
+ const binding={taskSha256:sha256(old),leaf:'fixed',afterSha256:'a'.repeat(64)};
+ assert.equal(bindNativeTaskSnapshot({binding,baselineTaskBytes:old,taskBytes:current}).taskSha256,sha256(current));
+ for(const [a,b] of [['fixed-security','changed-security'],['fixed-owner','different-owner'],['fixed-launcher','other-launcher'],['<Arguments>fixed','<Arguments>changed'],['<Description>fixed','<Description>changed'],['fixed-uri','changed-uri']])
+  assert.equal(sameNativeTaskExceptCadence(old,Buffer.from(current.toString().replace(a,b))),false);
+ for(const value of ['<Author>one</Author><Author>two</Author>','<Author><UserId>nested</UserId></Author>','<Unknown>value</Unknown>']){
+  const malformed=Buffer.from(current.toString().replace('<Author>gui-display-author</Author>',value));
+  assert.equal(sameNativeTaskExceptCadence(old,malformed),false);
+ }
+});
 test('Native Task snapshot accepts only cadence drift against the authenticated original bytes',async()=>{
  const {sameNativeTaskExceptCadence,bindNativeTaskSnapshot}=await import('./native-core-release.mjs');
  const {sha256}=await import('./contract.mjs');

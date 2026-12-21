@@ -52,6 +52,13 @@ export function projectTechnicalEvidence(value){
  const walk=(v,key,pointer,depth)=>{
   if(++nodes>100000||depth>40){missing.push(pointer);return undefined;}
   if(privateField(key)){omitted.push(pointer);return undefined;}
+  // Only the fixed shared-resource failure verdict may return a bounded diagnostic.
+  if(key==='diagnosticCode'){
+   if(pointer==='/diagnosticCode'&&value?.status==='STATE_UNKNOWN'&&
+      value?.code==='SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE'&&
+      ["WINDOWS_TASK_REQUIRED","DATA_ROOT_UNVERIFIED","WRITER_ROOT_UNVERIFIED","CONFIG_UNVERIFIED","CONFIG_READ_DRIFT","CONFIG_SOURCE_UNVERIFIED","TASK_XML_UNVERIFIED","TASK_PROBE_UNAVAILABLE","TASK_PROBE_FAILED","NATIVE_SOURCE_UNVERIFIED","UNCLASSIFIED_PROBE_FAILURE"].includes(v))return v;
+   omitted.push(pointer);return undefined;
+  }
   if(v===null)return null;
   if(Array.isArray(v))return v.map((x,i)=>walk(x,key,pointer+'/'+i,depth+1)).filter(x=>x!==undefined);
   if(v&&typeof v==='object'){

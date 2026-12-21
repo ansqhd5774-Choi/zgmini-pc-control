@@ -102,10 +102,35 @@ test('installed CAS bundle must have the exact ordered nine-file schema and matc
 test('watchdog verifies the pinned CAS bundle before dynamically loading CAS modules',()=>{
  const source=fs.readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
  assert.equal(source.includes("import {pollIndependentCasReadOnly} from './independent-cas-watchdog-runtime.mjs';"),false);
- const scope=source.indexOf("installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1'");
- const gate=source.indexOf('verifyIndependentCasBundleBeforeImport(policy)');
- const load=source.indexOf("await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href)");
- assert.ok(scope>=0&&gate>scope&&load>gate);
+ const routes=[
+  ['async readControllerReceipt(candidate){','if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return null;',1],
+  ['const writerCandidate=async()=>{','if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return null;',0],
+  ['async readAuthenticatedCurrentBundle(raw){','if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy)||!verifySharedOpsAuthBeforeImport(installed))return null;',2],
+  ['async readAuthenticatedWriterBundleReceipt(q){','if(sha(stable(entry,4194304))!==installed.sha256||!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return denied();',0],
+  ['async function pollIndependentInstalledRecovery(){',"if(!verifyIndependentCasBundleBeforeImport(policy))code('INSTALLED_RECOVERY_WATCHDOG_BUNDLE_UNVERIFIED');",1],
+  ['async function pollIndependentCas(){','if(!verifyIndependentCasBundleBeforeImport(policy)){',1],
+  ['async function pollIndependentJobs(){','if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return;',1]
+ ];
+ const imports=[...source.matchAll(/await import\(pathToFileURL\(path\.join\(control,\s*'tools\/independent-cas-(?:watchdog-runtime|writer-observation)\.mjs'\)\)\.href\)/g)];
+ assert.equal(imports.length,6,'all fixed CAS dynamic imports must be covered');
+ const starts=routes.map(([marker])=>{const i=source.indexOf(marker);assert.ok(i>=0,marker);assert.equal(source.indexOf(marker,i+marker.length),-1,marker);return i;});
+ const covered=new Set();
+ for(let i=0;i<routes.length;i++){
+  const [marker,gate,count]=routes[i],begin=starts[i],end=starts[i+1]??source.length;
+  const body=source.slice(begin,end),g=body.indexOf(gate);
+  assert.ok(g>=0,marker+' gate missing');
+  const local=imports.filter(m=>m.index>=begin&&m.index<end);
+  assert.equal(local.length,count,marker);
+  if(marker==='const writerCandidate=async()=>{')assert.ok(body.indexOf('auth.readWriterBundleLedgerCandidate({installed})')>g);
+  if(marker==='async readAuthenticatedWriterBundleReceipt(q){')assert.ok(body.indexOf('await loadProtectedSharedOpsAuth()')>g);
+  for(const m of local){assert.ok(m.index>begin+g,marker+' import before gate');covered.add(m.index);}
+  if(marker.includes('pollIndependentCas()')||marker.includes('pollIndependentInstalledRecovery()')){
+   const scope=body.indexOf("installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1'");
+   assert.ok(scope>=0&&scope<g,marker+' scope before gate');
+  }
+  if(marker.includes('pollIndependentCas()'))assert.match(body.slice(g,local[0].index-begin),/executionAuthorized:false[\s\S]*?return;/);
+ }
+ assert.equal(covered.size,imports.length);
 });
 
 const aclPaths=['E:/ZGmini','E:/ZGmini/automation','E:/ZGmini/automation/pc-watchdog','E:/ZGmini/automation/pc-watchdog/independent-cas-receipts'];

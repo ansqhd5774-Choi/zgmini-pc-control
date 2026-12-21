@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 const workflow=readFileSync(new URL('../.github/workflows/shared-ops-8074.yml',import.meta.url),'utf8');
 const entry=new URL('../tools/shared-ops-publish-entry.mjs',import.meta.url).href;
+const entrySource=readFileSync(new URL('../tools/shared-ops-publish-entry.mjs',import.meta.url),'utf8');
 const repo='ansqhd5774-Choi/zgmini-pc-control';
 const env={...process.env,GITHUB_TOKEN:'fixture-only',GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:repo,GITHUB_REPOSITORY_ID:'1442936296',GITHUB_REF:'refs/heads/main',GITHUB_WORKFLOW:'Shared operations snapshot 8074'};
 delete env.NODE_OPTIONS;
@@ -61,4 +62,13 @@ test('entry rejects wrong issue identity without mutation',()=>{
 });
 test('entry publishes body only to fixed issue with readback',()=>{
  const r=run('normal');assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/"status":"PUBLISHED"/);assert.match(r.stdout,/COUNTS=3,1/);
+});
+
+
+test('production scheduled publisher explicitly selects both read-only Writer receipt locators',()=>{
+ assert.match(entrySource,/writerAExecutionLocator:true,writerBExecutionLocator:true/);
+ assert.match(entrySource,/controllerInventoryLocator:true,officialResultLocator:true,coreInventoryLocator:true/);
+ assert.match(entrySource,/createRepositorySnapshotCollector\(/);
+ assert.ok(!entrySource.includes('createProtectedWatchdogInstallationCollector('));
+ assert.match(workflow,/schedule:\n    - cron:/);
 });

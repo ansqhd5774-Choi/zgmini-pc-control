@@ -98,7 +98,7 @@ jobs:
       github.event.issue.pull_request == null &&
       contains(github.event.issue.labels.*.name, 'pc-maintenance') &&
       github.run_attempt == 1
-    runs-on: ${{ contains(github.event.issue.body, '"operation":"current-bundle-refresh-preimage-readonly"') && fromJSON('["self-hosted","Windows","X64","zgmini-pc-control","zgmini-seat-04"]') || fromJSON('["self-hosted","Windows","X64","zgmini-pc-control"]') }}
+    runs-on: ${{ (contains(github.event.issue.body, '"operation":"current-bundle-refresh-preimage-readonly"') || contains(github.event.issue.body, '"targetRequestId":')) && fromJSON('["self-hosted","Windows","X64","zgmini-pc-control","zgmini-seat-04"]') || fromJSON('["self-hosted","Windows","X64","zgmini-pc-control"]') }}
     timeout-minutes: 5
     defaults:
       run:
@@ -273,3 +273,40 @@ jobs:
           PREFLIGHT_CHECKOUT_OUTCOME: ${{ needs.refresh-preimage-readonly.outputs.checkout_outcome }}
           PREFLIGHT_STEP_OUTCOME: ${{ needs.refresh-preimage-readonly.outputs.preflight_outcome }}
         run: node tools/independent-cas-refresh-preflight-report.mjs
+
+  prepare-hosted-approval-candidate:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.repository.private == false &&
+      github.event.action == 'opened' &&
+      github.actor == 'ansqhd5774-Choi' &&
+      github.actor_id == '327938088' &&
+      github.event.sender.id == 327938088 &&
+      github.event.issue.user.id == 327938088 &&
+      github.event.issue.title == 'pc-independent-cas-approval-candidate' &&
+      github.event.issue.pull_request == null &&
+      contains(github.event.issue.labels.*.name, 'pc-maintenance') &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Prepare authenticated candidate and publish digest only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/independent-cas-hosted-approval-candidate.mjs

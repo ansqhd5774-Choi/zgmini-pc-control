@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildSnapshot} from '../tools/shared-ops-snapshot.mjs';
-import {createSharedOpsPublisher,createCollectedSharedOpsPublisher} from '../tools/shared-ops-publisher.mjs';
+import {createSharedOpsPublisher,createCollectedSharedOpsPublisher,renderManagedSnapshot,restoreManagedSnapshot} from '../tools/shared-ops-publisher.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',now='2026-12-19T00:00:00.000Z';
 const initial='prefix\n<!-- shared-ops-snapshot:start -->\n31. 공통 운영 원장 및 검증 증거 경로 — UNKNOWN\n<!-- shared-ops-snapshot:end -->\nsuffix';
 const snapshot=(at=now,value='x')=>buildSnapshot({now:at,maxAgeMs:60000,observations:{1:{verified:true,observedAt:at,source:'test',value}}});
@@ -53,3 +53,5 @@ const withNotice=initial.replace('<!-- shared-ops-snapshot:start -->',notice+'<!
 test('first publication removes exact initialization notice once',async()=>{const f=fixture({body:withNotice});await f.publisher.publish();assert.ok(!f.body().includes(notice));assert.ok(f.body().startsWith('prefix\n<!-- shared-ops-snapshot:start -->'));assert.ok(f.body().endsWith('suffix'));assert.equal((await f.publisher.publish()).status,'UNCHANGED');assert.equal(f.writes(),1);});
 test('failed initial publication preserves notice',async()=>{const f=fixture({body:withNotice,drift:true});await assert.rejects(f.publisher.publish(),/BODY_CHANGED/);assert.equal(f.body(),withNotice);assert.equal(f.writes(),0);});
 test('unrelated initialization text remains untouched',async()=>{const body=withNotice.replace('미개발.','미개발 상태.');const f=fixture({body});await f.publisher.publish();assert.ok(f.body().includes('미개발 상태.'));});
+
+test('legacy labels restore with original hash and migrate once',async()=>{const s=snapshot();const region=renderManagedSnapshot(s,true);assert.deepEqual(restoreManagedSnapshot(region),{...s,changed:false});const body=initial.replace(/\n31\. 공통 운영 원장 및 검증 증거 경로 — UNKNOWN\n/,region);const f=fixture({body,s});assert.equal((await f.publisher.publish()).status,'PUBLISHED');assert.ok(f.body().includes('6. Writer A 인증 실행 소스 SHA'));assert.equal((await f.publisher.publish()).status,'UNCHANGED');assert.equal(f.writes(),1);});
