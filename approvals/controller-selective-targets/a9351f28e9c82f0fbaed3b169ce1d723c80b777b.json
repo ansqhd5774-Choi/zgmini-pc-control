@@ -1,0 +1,47 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "99208440b1c4547f4850497dfec9d6379f1965e2",
+  "targetSha": "a9351f28e9c82f0fbaed3b169ce1d723c80b777b",
+  "sourceMainSha": "0450ae6853e621628401c3bf76e6b54a75c780b8",
+  "targetBranch": "codex/cline-isolated-publish-target-20261222",
+  "customPaths": [
+    "config/operations.json",
+    "controller/cline-development-isolated-publish.mjs",
+    "controller/common.mjs",
+    "controller/core-source-context.mjs",
+    "controller/engine.mjs",
+    "controller/operations.mjs",
+    "controller/public-readback-request-contract.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "07305d059f41ba5dbc1c413ef47138424ce761beceb97f4a70706eccdfd197ff"
+    },
+    {
+      "path": "controller/cline-development-isolated-publish.mjs",
+      "sha256": "6f631fc725cd9b5474fc0e0b49bf75c5e3b22b54b7c9163e360c80c9a6ff99dc"
+    },
+    {
+      "path": "controller/common.mjs",
+      "sha256": "f871312220618948e787d1f996fa01b643fc55cddde2be8063418c30c9731d4f"
+    },
+    {
+      "path": "controller/core-source-context.mjs",
+      "sha256": "0c8810acafe729f4a38f1148d11236eca7f05b4c24218ace553beb4eb802da03"
+    },
+    {
+      "path": "controller/engine.mjs",
+      "sha256": "e70d7a1d12c7627db50ff1772eac5552a895c25d0bd6215df767647323ea33c4"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "90ba92fdfdbac427b4cf9b9d57d9b7b35ab810c231290fe11debc8e7fc67225f"
+    },
+    {
+      "path": "controller/public-readback-request-contract.mjs",
+      "sha256": "8661d12f004657bfe2ff33a56e0d0f2d83b8e7f5e10f221279cb55ace0fe7a10"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/0450ae6853e621628401c3bf76e6b54a75c780b8"
+}
