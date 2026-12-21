@@ -1566,3 +1566,144 @@ test('#6705 legacy and new completion receipts with conflicting activation PID r
  fs.writeFileSync(f.file,JSON.stringify({...f.resume,newPid:103}));
  assert.throws(()=>readRecoveryCompletion(f.file,f.original),/COMPLETION_DRIFT/);
 });
+
+
+import {spawnSync as ready2Spawn} from 'node:child_process';
+import {matchesReady2RecoveryObservation as ready2Matches,readReady2RecoveryReceipt as ready2Read,processWatchdogLateRecoveryIssue as ready2Process} from '../tools/independent-recovery-lane.mjs';
+function ready2CrashFixture(t){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ready2-crash-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const r={requestId:'11111111-2222-4333-8444-555555555555',sourceSha:'a'.repeat(40),manifestSha256:'b'.repeat(64)};
+ const at='2026-12-19T00:00:00Z',original={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:r.requestId,sourceSha:r.sourceSha,status:'STATE_UNKNOWN',stage:'READY2_AND_POSTCHECK_VERIFIED',code:'INSTALL_POSTRELEASE_HEALTH_UNVERIFIED',at};
+ const owner={schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_V1',requestId:r.requestId,targetSourceSha:r.sourceSha,approvalSha256:r.manifestSha256,nonce:r.requestId};
+ const backup=path.join(root,'backups','independent-cas-'+r.requestId),active=path.join(root,'recovery-lane-install','active'),journal=path.join(root,'independent-cas-install-'+r.requestId+'.json');
+ fs.mkdirSync(backup,{recursive:true});fs.mkdirSync(active,{recursive:true});
+ const raw=Buffer.from(JSON.stringify(owner)),jr=Buffer.from(JSON.stringify(original)),cp=Buffer.from(JSON.stringify({at}));
+ fs.writeFileSync(path.join(active,'owner.json'),raw);fs.writeFileSync(journal,jr);fs.writeFileSync(path.join(backup,'POSTCHECK.json'),cp);
+ const proof={schema:'ZGMINI_READY2_RECOVERY_PROOF_V1',requestId:r.requestId,sourceSha:r.sourceSha,approvalSha256:r.manifestSha256,ownerSha256:hash(raw),ownerNonce:owner.nonce,journalSha256:hash(jr),checkpointSha256:hash(cp),mode:'POSTRELEASE_READBACK',at};
+ const run=phase=>{
+  const url=new URL('../tools/independent-cas-install.mjs',import.meta.url).href;
+  const marker=path.join(root,'crash-boundary.json');fs.rmSync(marker,{force:true});
+  const code='import fs from "node:fs";import {publishReady2RecoveryProof as publish,archiveWatchdogCasTransition as archive} from '+JSON.stringify(url)+';const [root,backup,proof,raw,phase,marker]=JSON.parse(process.argv[1]);function stop(point){if(phase!==point)return;const fd=fs.openSync(marker,"wx");try{fs.writeFileSync(fd,JSON.stringify({point,pid:process.pid}));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}process.kill(process.pid,"SIGKILL");throw Error("SIGKILL returned");}stop("before");publish(backup,proof);stop("proof");archive(root,Buffer.from(raw,"base64"));stop("archive");';
+  const result=ready2Spawn(process.execPath,['--input-type=module','-e',code,JSON.stringify([root,backup,proof,raw.toString('base64'),phase,marker])],{encoding:'utf8',timeout:30000});
+  assert.ifError(result.error);
+  if(phase==='finish'){assert.equal(result.status,0,result.stderr);assert.equal(fs.existsSync(marker),false);}
+  else{
+   assert.deepEqual(JSON.parse(fs.readFileSync(marker,'utf8')),{point:phase,pid:result.pid});
+   if(process.platform==='win32'){assert.equal(result.signal,null);assert.equal(result.status,1,result.stderr);}
+   else{assert.equal(result.signal,'SIGKILL',result.stderr);assert.equal(result.status,null);}
+   assert.equal(result.stderr,'','unexpected child exception');
+   assert.throws(()=>process.kill(result.pid,0),{code:'ESRCH'});
+   const archive=path.join(root,'recovery-lane-install','cas-released-'+proof.ownerNonce);
+   assert.equal(fs.existsSync(active),phase!=='archive');
+   assert.equal(fs.existsSync(archive),phase==='archive');
+   assert.deepEqual(fs.readFileSync(path.join(phase==='archive'?archive:active,'owner.json')),raw);
+   const proofFile=path.join(backup,'READY2-RECOVERY','proof.json');
+   assert.equal(fs.existsSync(proofFile),phase!=='before');
+   if(phase!=='before')assert.deepEqual(JSON.parse(fs.readFileSync(proofFile,'utf8')),proof);
+   assert.deepEqual(fs.readFileSync(path.join(backup,'POSTCHECK.json')),cp);
+  }
+  assert.deepEqual(fs.readFileSync(journal),jr);
+ };
+ return {root,r,original,active,backup,run,read:()=>ready2Read(r,root,original)};
+}
+for(const phase of ['before','proof','archive'])test('#7144 process interruption '+phase,t=>{
+ const f=ready2CrashFixture(t);f.run(phase);
+ assert.equal(fs.existsSync(f.active),phase!=='archive');
+ assert.equal(fs.existsSync(path.join(f.backup,'READY2-RECOVERY','proof.json')),phase!=='before');
+ if(phase!=='archive'){assert.equal(f.read(),null);f.run('finish');}
+ assert.equal(f.read().status,'PASS');assert.equal(fs.existsSync(f.active),false);
+ f.run('finish');assert.equal(f.read().status,'PASS');
+});
+test('#7144 delivery failure reuses archived receipt without execution',async t=>{
+ const f=ready2CrashFixture(t);f.run('archive');
+ const issue={number:7144,state:'open',title:'pc-watchdog-current-refresh',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-maintenance'},{name:'pc-independent'}],body:JSON.stringify({...f.r,schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',runnerName:'zgmini-pc-04'})};
+ let posts=0;const ports={observe:()=>({receipt:f.read()}),publish:()=>{if(++posts===1)throw Error('delivery failed');},execute:()=>assert.fail('unexpected execution'),stage:()=>assert.fail('unexpected staging')};
+ await assert.rejects(ready2Process(issue,ports),/delivery failed/);
+ assert.equal((await ready2Process(issue,ports)).reused,true);assert.equal(posts,2);
+});
+test('#7144 archived receipt and replay preserve successor owner',t=>{
+ const f=ready2CrashFixture(t);f.run('archive');fs.mkdirSync(f.active);
+ const successor=Buffer.from('successor owner bytes');fs.writeFileSync(path.join(f.active,'owner.json'),successor);
+ assert.equal(f.read().status,'PASS');f.run('finish');
+ assert.deepEqual(fs.readFileSync(path.join(f.active,'owner.json')),successor);
+});
+test('#7144 matchesReady2RecoveryObservation accepts exact READY2 state and rejects drift',()=>{
+ const r={requestId:'11111111-2222-4333-8444-555555555555',sourceSha:'a'.repeat(40),manifestSha256:'b'.repeat(64)};
+ const ownerSha256='1'.repeat(64),snapshotSha256='2'.repeat(64),installedManifestSha256='3'.repeat(64);
+ const now=Date.parse('2026-12-19T00:01:00Z');
+ const base=()=>({
+  original:{schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:r.requestId,sourceSha:r.sourceSha,status:'STATE_UNKNOWN',stage:'READY2_AND_POSTCHECK_VERIFIED',code:'INSTALL_POSTRELEASE_HEALTH_UNVERIFIED',at:'2026-12-19T00:00:30Z'},
+  owner:{schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_V1',requestId:r.requestId,targetSourceSha:r.sourceSha,approvalSha256:r.manifestSha256,pid:1234,nonce:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',at:'2026-12-19T00:00:10Z'},
+  ownerSha256,
+  checkpoint:{schema:'ZGMINI_WATCHDOG_CAS_POSTCHECK_V1',requestId:r.requestId,sourceSha:r.sourceSha,transitionOwnerSha256:ownerSha256,snapshotSha256,manifestSha256:installedManifestSha256,newPid:2001,newNonce:'nonce-1',at:'2026-12-19T00:00:20Z'},
+  snapshotSha256,
+  installedManifestSha256,
+  installed:{approvedTargetSourceSha:r.sourceSha},
+  status:{pid:2001,state:'HEALTHY',standbyReadyCount:2,standbyRole:'READY',secondStandbyRole:'READY',standbyPid:2002,secondStandbyPid:2003,at:'2026-12-19T00:00:50Z'},
+  current:{pid:2001,nonce:'nonce-1'},
+  ownerAlive:false,
+  leasesAbsent:true,
+  stopped:false,
+  pidsAlive:true,
+  now,
+ });
+ assert.equal(ready2Matches(r,base()),true);
+ const mutations=[
+  o=>{o.ownerAlive=true;},
+  o=>{o.leasesAbsent=false;},
+  o=>{o.stopped=true;},
+  o=>{o.pidsAlive=false;},
+  o=>{o.status.at='2026-12-19T00:00:20Z';},
+  o=>{o.original.stage='NEW_ORIGIN_VERIFIED';},
+  o=>{o.original.code='OTHER';},
+  o=>{o.owner.approvalSha256='0'.repeat(64);},
+  o=>{o.checkpoint.transitionOwnerSha256='0'.repeat(64);},
+  o=>{o.checkpoint.snapshotSha256='0'.repeat(64);},
+  o=>{o.checkpoint.manifestSha256='0'.repeat(64);},
+  o=>{o.installed.approvedTargetSourceSha='c'.repeat(40);},
+  o=>{o.status.state='PAUSED';},
+ ];
+ for(const mutate of mutations){
+  const o=base();mutate(o);
+  assert.equal(ready2Matches(r,o),false);
+ }
+});
+test('#7144 processWatchdogLateRecoveryIssue executes READY2 POSTRELEASE_READBACK and fails closed on drift',async()=>{
+ const r={requestId:'11111111-2222-4333-8444-555555555555',sourceSha:'a'.repeat(40),manifestSha256:'b'.repeat(64)};
+ const issue={number:7144,state:'open',title:'pc-watchdog-current-refresh',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-maintenance'},{name:'pc-independent'}],body:JSON.stringify({...r,schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',runnerName:'zgmini-pc-04'})};
+ const validReceipt={schema:'ZGMINI_READY2_RECOVERY_RECEIPT_V1',requestId:r.requestId,sourceSha:r.sourceSha,approvalSha256:r.manifestSha256,status:'PASS',code:'INSTALL_WATCHDOG_TRANSITION_ARCHIVED',mode:'POSTRELEASE_READBACK',originalStatus:'STATE_UNKNOWN',originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false,transitionArchived:true,at:'2026-12-19T00:00:30Z'};
+ let obsCount=0,executedMode=null,published=null;
+ const res=await ready2Process(issue,{
+  observe:()=>{obsCount++;return obsCount<=2?{ready:true,mode:'POSTRELEASE_READBACK'}:{receipt:validReceipt};},
+  stage:async()=>'/tmp/stage',
+  readIssue:async()=>issue,
+  execute:async(_dir,_req,mode)=>{executedMode=mode;return {status:'PASS'};},
+  publish:async(_req,receipt)=>{published=receipt;},
+ });
+ assert.equal(executedMode,'POSTRELEASE_READBACK');
+ assert.deepEqual(published,validReceipt);
+ assert.deepEqual(res,{issueNumber:7144,status:'PASS',code:'INSTALL_WATCHDOG_TRANSITION_ARCHIVED'});
+
+ let modeObs=0;
+ await assert.rejects(ready2Process(issue,{
+  observe:()=>{modeObs++;return modeObs===1?{ready:true,mode:'POSTRELEASE_READBACK'}:{ready:true,mode:undefined};},
+  stage:async()=>'/tmp/stage',
+  readIssue:async()=>issue,
+  execute:()=>assert.fail('unexpected execute on mode change'),
+  publish:()=>assert.fail('unexpected publish on mode change'),
+ }),/WATCHDOG_LATE_RECOVERY_MODE_CHANGED/);
+
+ const changedIssue={...issue,body:JSON.stringify({...r,runnerName:'zgmini-pc-05',schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh'})};
+ await assert.rejects(ready2Process(issue,{
+  observe:()=>({ready:true,mode:'POSTRELEASE_READBACK'}),
+  stage:async()=>'/tmp/stage',
+  readIssue:async()=>changedIssue,
+  execute:()=>assert.fail('unexpected execute on request change'),
+  publish:()=>assert.fail('unexpected publish on request change'),
+ }),/WATCHDOG_LATE_RECOVERY_REQUEST_CHANGED/);
+
+ const parsed=parseWatchdogLateRecoveryIssue(issue);
+ for(const bad of [{installReexecuted:true},{rotationReexecuted:true},{originalJournalPreserved:false},{transitionArchived:false},{approvalSha256:'0'.repeat(64)}]){
+  assert.equal(verifiedWatchdogLateReceipt(parsed,{...validReceipt,...bad}),false);
+ }
+});
