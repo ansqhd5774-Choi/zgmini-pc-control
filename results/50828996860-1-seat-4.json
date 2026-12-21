@@ -1,0 +1,191 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "0fab93bba1ba2b04b0ac9aeb7f4d9dad1eaaaf89",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "167691c0f761c06987ca8ca1b4bac08e61c8dbbc",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "startedAt": "2026-12-21T15:03:18.693Z",
+  "finishedAt": "2026-12-21T15:03:18.695Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-50828996860-1-seat-4",
+  "requestId": "pc-adc93f5f-bd12-448e-871a-5cd5232a384c",
+  "operation": "public-market-spec-readback-readonly",
+  "seat": 4,
+  "status": "PASS",
+  "code": "PUBLIC_FIELDS_MATCHED",
+  "result": {
+    "schema": "ZGMINI_PUBLIC_READBACK_RESULT_V1",
+    "status": "PASS",
+    "code": "PUBLIC_FIELDS_MATCHED",
+    "target": "employment",
+    "specSha256": "55c4bf81ee43929b94f8256f7beb07d059d152d914310737dc52f7e073e3a0f7",
+    "d1StoredAt": 1797864936837,
+    "apiHttpStatus": 200,
+    "fields": [
+      {
+        "id": "asOfDate",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "2026-12-21"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "2026-12-21"
+        }
+      },
+      {
+        "id": "score",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": 29.496417797888384
+        },
+        "api": {
+          "status": "VALID",
+          "value": 29.496417797888384
+        }
+      },
+      {
+        "id": "status",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "READY"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "READY"
+        }
+      },
+      {
+        "id": "methodologyVersion",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "EMPLOYMENT_R54_STORED_4FACTOR_R1"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "EMPLOYMENT_R54_STORED_4FACTOR_R1"
+        }
+      },
+      {
+        "id": "calculatedAt",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "2026-12-21T14:55:36.837Z"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "2026-12-21T14:55:36.837Z"
+        }
+      },
+      {
+        "id": "trendLastDate",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "2026-12-21"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "2026-12-21"
+        }
+      },
+      {
+        "id": "trendLastScore",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": 29.496417797888384
+        },
+        "api": {
+          "status": "VALID",
+          "value": 29.496417797888384
+        }
+      },
+      {
+        "id": "trendLastKind",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "R54_STORED_CALCULATION_EVENT_R1"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "R54_STORED_CALCULATION_EVENT_R1"
+        }
+      },
+      {
+        "id": "trendLastCalculatedAt",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": "2026-12-21T14:55:36.837Z"
+        },
+        "api": {
+          "status": "VALID",
+          "value": "2026-12-21T14:55:36.837Z"
+        }
+      },
+      {
+        "id": "trend",
+        "required": true,
+        "status": "MATCH",
+        "d1": {
+          "status": "VALID",
+          "value": {
+            "count": 18,
+            "firstDate": "2025-06-01",
+            "lastDate": "2026-12-21",
+            "sha256": "51ec364ed92fd26eaddfb204c9b70d49a1ff3933aae957ed5005c17493786c2d"
+          }
+        },
+        "api": {
+          "status": "VALID",
+          "value": {
+            "count": 18,
+            "firstDate": "2025-06-01",
+            "lastDate": "2026-12-21",
+            "sha256": "51ec364ed92fd26eaddfb204c9b70d49a1ff3933aae957ed5005c17493786c2d"
+          }
+        }
+      }
+    ],
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "0fab93bba1ba2b04b0ac9aeb7f4d9dad1eaaaf89",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "07b68f770606b3311d79d0dfd9ea5317b874d62f5a5965b1b2587f546084a13b",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
