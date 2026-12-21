@@ -160,6 +160,11 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     env.DO_NOT_TRACK='1';
     env.CLINE_TELEMETRY_DISABLED='1';
    }
+   if(request.operation==='cline-development-isolated-publish'){
+    for(const k of ['USERPROFILE','APPDATA','LOCALAPPDATA','HOMEDRIVE','HOMEPATH']){
+     if(typeof process.env[k]==='string')env[k]=process.env[k];
+    }
+   }
    const child=spawn(process.execPath,[worker,input,output],{env,cwd:workspace,windowsHide:true,stdio:'ignore'});let timedOut=false,settled=false,grace;
    const timer=setTimeout(()=>{
     timedOut=true;

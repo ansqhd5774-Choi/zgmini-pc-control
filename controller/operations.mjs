@@ -489,6 +489,26 @@ export async function runOperation(request,context){
    ...(context.isolatedVerifyOptions??{})
   });
  }
+ if(request.operation==='cline-development-isolated-publish'){
+  const {runIsolatedClinePublish}=await import('./cline-development-isolated-publish.mjs');
+  const repoRoot=context.isolatedRepoRoot??workspace;
+  return runIsolatedClinePublish({
+   request:{
+    schema:'ZGMINI_CLINE_ISOLATED_PUBLISH_V1',
+    requestId:request.requestId,
+    sourceRepository:request.sourceRepository,
+    sourceSha:request.sourceSha,
+    targetBranch:request.sourceBranch,
+    commitMessage:request.commitMessage,
+    allowedFiles:request.allowedFiles,
+    testFiles:request.testFiles,
+    proposal:request.proposal
+   },
+   repoRoot,
+   allowRemoteClone:context.isolatedRepoRoot==null&&!fs.existsSync(path.join(workspace,'.git')),
+   ...(context.isolatedPublishOptions??{})
+  });
+ }
  if(request.operation==='cline-development-proposal'){
   const scope=context.approvedDevelopmentScope;
 

@@ -1,6 +1,7 @@
 import {PUBLIC_READBACK_OPERATION, PUBLIC_READBACK_EXTRA, validPublicReadbackScope} from './public-readback-request-contract.mjs';
 import {projectCoreSourcePublicSummary} from './core-source-context.mjs';
 import {validateIsolatedVerifyRequest} from './cline-development-isolated-verify.mjs';
+import {validateIsolatedPublishRequest} from './cline-development-isolated-publish.mjs';
 import {projectTechnicalEvidence,publicTechnicalCode} from './core-source-context.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
@@ -249,6 +250,8 @@ export function validateRequest(request,policy){
  const devScoped=request.operation==='cline-development-proposal';
  const isolatedVerifyExtra=['allowedFiles','testFiles','proposal'];
  const isolatedVerifyScoped=request.operation==='cline-development-isolated-verify';
+ const isolatedPublishExtra=['commitMessage','allowedFiles','testFiles','proposal'];
+ const isolatedPublishScoped=request.operation==='cline-development-isolated-publish';
  const corePublicationScoped=request.operation==='core-publication-failure-readonly'&&
   Object.keys(request).length===keys.length+corePublicationExtra.length&&
   corePublicationExtra.every(k=>Object.hasOwn(request,k));
@@ -267,14 +270,17 @@ export function validateRequest(request,policy){
   &&(!pit0408Private||(pit04&&request.pit04Offset===0))
   &&Object.keys(request).length===keys.length+(scoped?extra.length:0)+(devScoped?devExtra.length:0)
     +(readbackScoped?PUBLIC_READBACK_EXTRA.length:0)+(isolatedVerifyScoped?isolatedVerifyExtra.length:0)
+    +(isolatedPublishScoped?isolatedPublishExtra.length:0)
     +(corePublicationScoped?corePublicationExtra.length:0)
     +(pit04?1:0)+(pit0605?1:0)+(pit0408Private?1:0)
   &&keys.every(k=>Object.hasOwn(request,k))
   &&(!devScoped||devExtra.every(k=>Object.hasOwn(request,k)))
   &&(!isolatedVerifyScoped||isolatedVerifyExtra.every(k=>Object.hasOwn(request,k)))
+  &&(!isolatedPublishScoped||isolatedPublishExtra.every(k=>Object.hasOwn(request,k)))
   &&(!corePublicationScoped||corePublicationExtra.every(k=>Object.hasOwn(request,k)))
   &&Object.keys(request).every(k=>keys.includes(k)||(readbackScoped&&PUBLIC_READBACK_EXTRA.includes(k))||(scoped&&extra.includes(k))||(devScoped&&devExtra.includes(k))
     ||(isolatedVerifyScoped&&isolatedVerifyExtra.includes(k))
+    ||(isolatedPublishScoped&&isolatedPublishExtra.includes(k))
     ||(corePublicationScoped&&corePublicationExtra.includes(k))
     ||(pit04&&k==='pit04Offset')||(pit0605&&k==='pit0605Raw')
     ||(pit0408Private&&k==='pit0408Private')),
@@ -322,6 +328,20 @@ export function validateRequest(request,policy){
    sourceRepository:request.sourceRepository,
    sourceSha:request.sourceSha,
    targetBranch:request.sourceBranch,
+   allowedFiles:request.allowedFiles,
+   testFiles:request.testFiles,
+   proposal:request.proposal
+  });
+  need(v.status==='REQUEST_VALID',v.code);
+ }
+ if(isolatedPublishScoped){
+  const v=validateIsolatedPublishRequest({
+   schema:'ZGMINI_CLINE_ISOLATED_PUBLISH_V1',
+   requestId:request.requestId,
+   sourceRepository:request.sourceRepository,
+   sourceSha:request.sourceSha,
+   targetBranch:request.sourceBranch,
+   commitMessage:request.commitMessage,
    allowedFiles:request.allowedFiles,
    testFiles:request.testFiles,
    proposal:request.proposal
