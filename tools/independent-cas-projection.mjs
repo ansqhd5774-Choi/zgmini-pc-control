@@ -208,6 +208,33 @@ export function projectTechnicalEvidence(value,projectPublicReadbackResult=proje
    if(result.testResult?.executed!==true)missing.push('/testResult/executed');
   }
  }
+ // Only the fixed isolated publish result schema may expose branch push stages and commit SHA.
+ if(value?.schema==='ZGMINI_CLINE_ISOLATED_PUBLISH_RESULT_V1'){
+  const stages={proposal:['VERIFIED','UNVERIFIED'],apply:['VERIFIED_ISOLATED','NOT_EXECUTED'],test:['PASS','FAIL','FAILED','NOT_EXECUTED'],commitOrPr:['BRANCH_PUSHED','PUSH_FAILED','NOT_EXECUTED'],deployment:['NOT_EXECUTED']};
+  const branch=value.targetBranch;
+  if(typeof branch==='string'&&relative(branch)&&branch.length<=160&&!branch.includes('..')&&!branch.endsWith('.lock'))result.targetBranch=branch;
+  else if(branch!==null||value.status==='PASS')missing.push('/targetBranch');
+  if(typeof value.commitSha==='string'&&/^[a-f0-9]{40}$/.test(value.commitSha))result.commitSha=value.commitSha;
+  else if(value.commitSha===null)result.commitSha=null;
+  else missing.push('/commitSha');
+  if(typeof value.pushed==='boolean')result.pushed=value.pushed;
+  else missing.push('/pushed');
+  result.developmentStages={};
+  for(const [k,allowed] of Object.entries(stages)){
+   const v=value.developmentStages?.[k];
+   if(allowed.includes(v))result.developmentStages[k]=v;
+   else missing.push('/developmentStages/'+k);
+  }
+  if(value.status==='PASS'){
+   for(const k of ['requestId','sourceSha','targetBranch','commitSha','pushed','cleanupVerified','operationalWrites','providerCalls','d1Writes'])
+    if(result[k]===undefined||result[k]===null)missing.push('/'+k);
+   if(typeof result.commitSha!=='string'||!/^[a-f0-9]{40}$/.test(result.commitSha))missing.push('/commitSha');
+   if(result.pushed!==true)missing.push('/pushed');
+   if(result.developmentStages.commitOrPr!=='BRANCH_PUSHED')missing.push('/developmentStages/commitOrPr');
+   if(result.testResult?.status!=='PASS')missing.push('/testResult/status');
+   if(result.testResult?.executed!==true)missing.push('/testResult/executed');
+  }
+ }
  if(value?.scopedPreimage){
   const s=value.scopedPreimage;
   if(!/^[a-f0-9]{64}$/.test(s.manifestSha256??''))missing.push('/scopedPreimage/manifestSha256');
