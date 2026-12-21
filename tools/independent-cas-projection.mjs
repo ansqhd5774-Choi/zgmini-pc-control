@@ -219,16 +219,43 @@ export function projectTechnicalEvidence(value,projectPublicReadbackResult=proje
     if(!new RegExp('^[a-f0-9]{'+(k==='nativeSourceSha'?40:64)+'}$').test(f.nativeAfter[k]??''))missing.push('/scopedPreimage/files/'+i+'/nativeAfter/'+k);
   }
  }
+ const transportStatus=missing.length?'INCOMPLETE':'COMPLETE';
+ const genericFailureCodes=new Set(['RESEARCH_FUNCTION_FAILED','RESEARCH_OUTCOME_UNVERIFIED','RESEARCH_PREPARATION_FAILED','RESEARCH_LAUNCH_UNVERIFIED','ERROR','FAILED','UNKNOWN']);
+ const isFailure=['FAIL','FAILED','UNKNOWN','STATE_UNKNOWN','BLOCKED'].includes(value?.status);
+ let diagnosticStatus='NOT_APPLICABLE',diagnosticMissingFields=[],diagnosticMissingReason=null;
+ if(isFailure&&genericFailureCodes.has(value?.code)){
+  const hasConcreteDiagnostic=Boolean(
+   (typeof value?.diagnosticCode==='string'&&value.diagnosticCode.length>0)||
+   (typeof value?.researchSummary?.diagnosticCode==='string'&&value.researchSummary.diagnosticCode.length>0)||
+   (typeof value?.errorClass==='string'&&value.errorClass.length>0)||
+   (typeof value?.researchSummary?.errorClass==='string'&&value.researchSummary.errorClass.length>0)||
+   (value?.childExit&&typeof value.childExit==='object')||
+   (typeof value?.cause?.code==='string'&&value.cause.code.length>0&&value.cause.code!=='UNVERIFIED')
+  );
+  if(!hasConcreteDiagnostic){
+   diagnosticStatus='INCOMPLETE';
+   diagnosticMissingReason='FAILURE_DIAGNOSTIC_MISSING';
+   diagnosticMissingFields=['/diagnosticCode'];
+   if(!(typeof value?.stage==='string'&&value.stage.length>0)&&!(typeof value?.researchSummary?.stage==='string'&&value.researchSummary.stage.length>0))diagnosticMissingFields.push('/stage');
+  }else diagnosticStatus='COMPLETE';
+ }else if(isFailure)diagnosticStatus='COMPLETE';
  return {value:result??null,returnContract:{schema:'ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1',
-  status:missing.length?'INCOMPLETE':'COMPLETE',missingFields:[...new Set(missing)],
-  protectedFieldCount:omitted.length,executionStatusUnchanged:true}};
+  status:transportStatus,transportStatus,diagnosticStatus,diagnosticMissingFields,diagnosticMissingReason,
+  missingFields:[...new Set(missing)],protectedFieldCount:omitted.length,executionStatusUnchanged:true}};
 }
 export function normalizeTechnicalEnvelope(evidence){
  const out=projectTechnicalEvidence(evidence?.value),prior=evidence?.returnContract;
  if(prior?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'&&prior.status==='INCOMPLETE'){
   out.returnContract.status='INCOMPLETE';
+  out.returnContract.transportStatus='INCOMPLETE';
   const fields=Array.isArray(prior.missingFields)?prior.missingFields.filter(x=>typeof x==='string'&&x.length<=512&&/^\/[A-Za-z0-9_.\/-]*$/.test(x)):[];
   out.returnContract.missingFields=[...new Set([...out.returnContract.missingFields,...fields])];
+ }
+ if(prior?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'&&prior.diagnosticStatus==='INCOMPLETE'){
+  out.returnContract.diagnosticStatus='INCOMPLETE';
+  const dFields=Array.isArray(prior.diagnosticMissingFields)?prior.diagnosticMissingFields.filter(x=>typeof x==='string'&&x.length<=512&&/^\/[A-Za-z0-9_.\/-]*$/.test(x)):[];
+  out.returnContract.diagnosticMissingFields=[...new Set([...out.returnContract.diagnosticMissingFields,...dFields])];
+  if(!out.returnContract.diagnosticMissingReason&&typeof prior.diagnosticMissingReason==='string'&&/^[A-Z][A-Z0-9_]{2,79}$/.test(prior.diagnosticMissingReason))out.returnContract.diagnosticMissingReason=prior.diagnosticMissingReason;
  }
  return out;
 }
