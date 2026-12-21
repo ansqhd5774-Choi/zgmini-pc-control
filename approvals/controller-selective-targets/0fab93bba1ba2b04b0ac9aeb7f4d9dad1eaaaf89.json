@@ -1,0 +1,83 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "cfd62902ca6753d9c9da9a165f44fea93fa4621f",
+  "targetSha": "0fab93bba1ba2b04b0ac9aeb7f4d9dad1eaaaf89",
+  "sourceMainSha": "9488c60112bc3c11d8ea103e8fab8f1a0b53fa0c",
+  "targetBranch": "codex/6565-controller-selective-20261221",
+  "customPaths": [
+    "config/operations.json",
+    "controller/core-source-context.mjs",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "4eb7c7ebf07f46440554fc2509bb5d29a987f4d5e01ac7818ba3f2e70f324de5"
+    },
+    {
+      "path": "controller/common.mjs",
+      "sha256": "95dcade0cb9a7d8ad12ac03c905b158366e6f5708ad43788143f6429b97ddd53"
+    },
+    {
+      "path": "controller/consumption-r5-d1-api-readback-readonly.mjs",
+      "sha256": "5031c0a2daacff9286f214cefb25e587537a7d9cf7c8de5767bb5738228d6c88"
+    },
+    {
+      "path": "controller/core-source-context.mjs",
+      "sha256": "b44ccaa754922bb9f63389e41cecabafa71aaf6d0582d467730262a2abf92ffe"
+    },
+    {
+      "path": "controller/engine.mjs",
+      "sha256": "b8e779b56e6c4aef88df1c1edb83c43ea821c7729c45ae74814ebd5eab716070"
+    },
+    {
+      "path": "controller/entry.mjs",
+      "sha256": "26afd2da01c02468f15991995e01ca8f6ea4dec4ecbbc3539162592fa95da482"
+    },
+    {
+      "path": "controller/native-release-inventory-readonly.mjs",
+      "sha256": "05fa2745d3fff1e42f55bb6509b408cc892a78bdbe1a3dace55e110c22cd6bb5"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "a529660cfa687ea047c21e5eb5d43e9b6a67d8b6240a63d4504e51cbbe14500c"
+    },
+    {
+      "path": "controller/preimage-manifest-stager.mjs",
+      "sha256": "d13458378beb49488cb25156b4b985bb9f150f3d3f57c081825b71dd7debe659"
+    },
+    {
+      "path": "controller/public-readback-adapter.mjs",
+      "sha256": "070bad40ae68f901f4bfe23d9fa3ec78a4ac80e47f880b55915341b2c11c9af2"
+    },
+    {
+      "path": "controller/public-readback-engine.mjs",
+      "sha256": "b658644fdb961c9f565ae470d7a18946698fdb511d29a5f48c1fe49c17e0c4df"
+    },
+    {
+      "path": "controller/public-readback-git-blob.mjs",
+      "sha256": "2d839350bd6e79a0d0cf042f249d96a8fce70d9ccabe855de00ccf589050e535"
+    },
+    {
+      "path": "controller/public-readback-registry.mjs",
+      "sha256": "ccadc86a87b70bda29a9fd122c3eee7a8f2b7186c575f29e59b4f414c08d29ca"
+    },
+    {
+      "path": "controller/public-readback-request-contract.mjs",
+      "sha256": "f05b6f43a344d4eaace6bbf9818f49b359952d0de05eda744f8d372af1c9a29e"
+    },
+    {
+      "path": "controller/public-readback-spec-loader.mjs",
+      "sha256": "af7075ab79cbaa09fef8f66500757f14eca26171b6184f0f1d9bf1613a70ea2f"
+    },
+    {
+      "path": "controller/public-readback-spec.mjs",
+      "sha256": "456b70197d0d84232ab5e113e4704812883c5208acb3639a5eedd58cdae8b80d"
+    },
+    {
+      "path": "controller/public-readback-stage.mjs",
+      "sha256": "5393deda73290e6039b2d1f64a189540599cdb36f3222b157d26b3817e0d6f5c"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/9488c60112bc3c11d8ea103e8fab8f1a0b53fa0c"
+}
