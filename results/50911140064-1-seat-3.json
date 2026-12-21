@@ -1,0 +1,26 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "a9351f28e9c82f0fbaed3b169ce1d723c80b777b",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "7e4b9782dc87daeeba071e557d746eb28fa945f0",
+  "sourceBranch": "codex/2307-credit-macro-stress-20261222",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "startedAt": "2026-12-21T22:10:26.519Z",
+  "finishedAt": "2026-12-21T22:10:26.521Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-50911140064-1-seat-3",
+  "requestId": "cline-iso-2307-display-20261222-02",
+  "operation": "cline-development-isolated-verify",
+  "seat": 3,
+  "status": "BLOCKED",
+  "code": "PRIOR_RESULT_INVALID",
+  "lastPass": "REQUEST_RECEIVED",
+  "firstFail": "REQUEST_RECEIVED",
+  "actualExecutionSha": null,
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
