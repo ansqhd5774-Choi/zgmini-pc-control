@@ -26,6 +26,7 @@ export const COMMON_READBACK_SOURCE_FILES=Object.freeze([
  'controller/core-source-context.mjs','controller/core-native-readonly.mjs',
  'controller/fixed-readonly-bytes.mjs','controller/native-release-inventory-readonly.mjs',
  'controller/cline-development-isolated-verify.mjs',
+ 'controller/cline-development-isolated-publish.mjs',
  'controller/cline-development-request-contract.mjs','controller/cline-development-patch-validator.mjs'
 ]);
 export const PUBLIC_READBACK_SOURCE_FILES=Object.freeze([...new Set([
