@@ -474,6 +474,7 @@ export async function runOperation(request,context){
  if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
  if(request.operation==='cline-development-isolated-verify'){
   const {runIsolatedClineVerify}=await import('./cline-development-isolated-verify.mjs');
+  const repoRoot=context.isolatedRepoRoot??workspace;
   return runIsolatedClineVerify({
    request:{
     schema:'ZGMINI_CLINE_ISOLATED_VERIFY_V1',
@@ -485,7 +486,8 @@ export async function runOperation(request,context){
     testFiles:request.testFiles,
     proposal:request.proposal
    },
-   repoRoot:context.isolatedRepoRoot??workspace,
+   repoRoot,
+   allowRemoteClone:context.isolatedRepoRoot==null&&!fs.existsSync(path.join(workspace,'.git')),
    ...(context.isolatedVerifyOptions??{})
   });
  }
