@@ -29,6 +29,7 @@ test('isRelevantLocalEvent matches high-signal files and ignores noisy files', (
   assert.equal(isRelevantLocalEvent('pc-writer', 'config.json'), true);
   assert.equal(isRelevantLocalEvent('pc-writer', 'local-core-completed-last-run.json'), true);
   assert.equal(isRelevantLocalEvent('pc-writer', 'local-cycle.lock'), true);
+  assert.equal(isRelevantLocalEvent('pc-writer', 'quota-ledger-reservation.lock'), false);
   assert.equal(isRelevantLocalEvent('pc-writer', 'cache.db-wal'), false);
 });
 
