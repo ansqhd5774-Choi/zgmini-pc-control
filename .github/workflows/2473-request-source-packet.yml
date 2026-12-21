@@ -1,0 +1,42 @@
+name: Scoped request source packet
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/2473-request-source-packet.yml']
+permissions:
+  contents: read
+jobs:
+  packet:
+    if: github.event.pull_request.head.ref == 'codex/2473-request-source-packet' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 62e1adf6e5cd389a8ba0a3ca6d07f79c3576ba39
+          persist-credentials: false
+      - name: Verify and package pinned Git blobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 62e1adf6e5cd389a8ba0a3ca6d07f79c3576ba39
+          out="$RUNNER_TEMP/request-source-packet"
+          mkdir -p "$out"
+          while read -r expected path; do
+            mkdir -p "$out/$(dirname "$path")"
+            git show "HEAD:$path" > "$out/$path"
+            test "$(git hash-object "$out/$path")" = "$expected"
+          done <<'EOF'
+          87121576c9900ccddff3d6327c4df158889e01d3 tools/maintenance-request.mjs
+          1665793ab181feff9145c4792f6241509c0e99c1 tools/maintenance-contract.mjs
+          14c784e87c2dbe1aed9b5c19b112718184bcdcec tools/source-bundle-register.mjs
+          7d2f6742a1a3d829d4dd97467bea532bd1fe254b ci-approval/source-ci-contract.mjs
+          535c4cfa616f3e5c9a8e6ef18eb536c4d12fb1a7 ci-approval/public-owner-submission-scope.mjs
+          d1c917d1acf1a147592d72fe6412edb027a23338 approvals/controller-updates/99208440b1c4547f4850497dfec9d6379f1965e2.json
+          EOF
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: request-source-packet-2473
+          path: ${{ runner.temp }}/request-source-packet/
+          if-no-files-found: error
+          retention-days: 7
