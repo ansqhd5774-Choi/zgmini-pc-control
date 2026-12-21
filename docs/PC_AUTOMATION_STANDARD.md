@@ -427,3 +427,29 @@ Cline은 담당 GPT가 분석한 제한된 작업을 기존 승인된 GitHub→C
 - `testFiles`는 `tests/*.test.mjs` 최대 16개만 허용하고, 테스트 서브프로세스는 토큰·비밀키를 제거한 환경(`buildSanitizedTestEnv`)에서 실행한다.
 - `core.autocrlf=false` detached 임시 worktree에서만 적용·실행하며 `finally`에서 완전 제거한다(`operationalWrites: 0`, `providerCalls: 0`, `d1Writes: 0`).
 - 기존 직접 개발·시험이 가능한 작업에 본 절차를 강제 Gate로 붙이지 않는다.
+- 테스트 `PASS` 후 개발 브랜치(`codex/*`·`fix/*`·`feat/*`)에 커밋·푸시까지 수행해야 하는 경우 아래 `cline-development-isolated-publish`를 사용한다.
+
+## Cline 격리 적용·테스트·개발 브랜치 커밋/푸시 (cline-development-isolated-publish) — 2026-12-22
+
+운영 Controller `a9351f28`([PR #8258](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8258) / [#8259](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8259) / [#8261](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8261), [#8262 SUCCEEDED](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8262))에 3단계 A급 operation `cline-development-isolated-publish`(`heavy`, `timeoutSeconds: 240`, `minimumFreeMiB: 1536`)가 설치돼 있다.
+
+### 단계별 비교 (혼선 방지)
+
+| 오퍼레이션 | 파일 적용 | `node --test` 실행 | 개발 브랜치 커밋·푸시 | 허용 브랜치 | `deployment` |
+| --- | :---: | :---: | :---: | --- | :---: |
+| `cline-development-proposal` | X | X | X | `codex/*`, `fix/*` | `NOT_EXECUTED` |
+| `cline-development-isolated-verify` | 임시 격리 | O | X | `codex/*`, `fix/*` | `NOT_EXECUTED` |
+| **`cline-development-isolated-publish`** | 임시 격리 | O | **테스트 `PASS` 시에만 O** | `codex/*`, `fix/*`, `feat/*` | `NOT_EXECUTED` |
+
+### 요청 형식 (`ZGMINI_PC_JOB_V1`)
+```json
+{"schema":"ZGMINI_PC_JOB_V1","requestId":"cline-pub-<고유소문자ID>","chatId":"<chatId>","operation":"cline-development-isolated-publish","sourceRepository":"ansqhd5774-Choi/zgmini","sourceBranch":"codex/<branch>","sourceSha":"<40자SHA>","commitMessage":"fix: single-line commit message","allowedFiles":["lib/example.mjs"],"testFiles":["tests/example.test.mjs"],"proposal":{"schema":"ZGMINI_CLINE_PATCH_V2","requestId":"cline-pub-<고유소문자ID>","sourceSha":"<40자SHA>","changes":[{"path":"lib/example.mjs","beforeSha256":"<64자SHA256>","edits":[{"oldText":"...","newText":"..."}]}]}}
+```
+
+### 보호 계약 및 한계
+- `commitMessage`는 개행·제어문자 없는 단일 행 4~200자만 허용한다.
+- `main`/`master`/`refs/*`/`..`/`.git`/`.github`/`.lock`/Windows 예약명은 거부하며, **`--force` push는 절대 사용하지 않는다**(non-fast-forward 시 `ISOLATED_PUSH_FAILED`).
+- 테스트 서브프로세스는 `buildSanitizedTestEnv()`로 토큰·비밀키를 제거한 환경에서 실행하며, **`PASS`일 때만** 커밋·푸시한다(실패·타임아웃 시 `commitSha: null`, `pushed: false`).
+- 임시 detached worktree(또는 명시적 격리 clone)에서만 작업 후 `finally`에서 제거(`cleanupVerified`)한다(`operationalWrites: 0`, `providerCalls: 0`, `d1Writes: 0`).
+- 지정된 `sourceSha` 기준 패치 적용·테스트·커밋·푸시 전용이며, **임의 `git merge`/`rebase` 명령이나 운영 배포·Core 설치는 수행하지 않는다**.
+- 반환 스키마: `ZGMINI_CLINE_ISOLATED_PUBLISH_RESULT_V1` (`commitSha`, `pushed`, `developmentStages.commitOrPr: 'BRANCH_PUSHED' | 'PUSH_FAILED' | 'NOT_EXECUTED'`).

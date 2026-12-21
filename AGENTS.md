@@ -17,9 +17,18 @@
 
 새 스크립트·조회기를 작성하기 전에 해당 업무에 적합한 기존 스킬을 최대 1회 빠르게 찾는다. 적합한 스킬이 없거나 조회할 수 없으면 기존 허용 경로로 본업을 계속한다. PROD_VERIFIED는 해당 증거의 고정 범위에 한정하며 현행 설치 호환성·입력·권한·효과를 구분한다. 과거 실행 ID 재사용·후보 자동 실행·DESIGN_ONLY 레시피 자동 조합·새 승인 Gate는 금지한다. 기존 유효 결과를 재사용하고 실패 단계만 기존 정책에 따라 처리한다. 정상 사용에 별도 실적 등록·보고·모니터링을 요구하지 않는다. 실제 결함이나 개선 필요 사항은 별도 이슈로 접수한다. 색인 등록은 다른 GPT 자동 학습 또는 운영 실행을 의미하지 않는다.
 
+## 2026-12-22 격리 패치 적용·테스트·개발 브랜치 커밋/푸시 (cline-development-isolated-publish)
+
+운영 Controller `a9351f28` ([PR #8258](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8258) / [#8262 SUCCEEDED](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8262))에 `cline-development-isolated-publish`(A급, `heavy`, `240s`, `minimumFreeMiB: 1536`)가 정식 설치됐다.
+
+- **3단계 구분:** `cline-development-proposal`(제안 생성 전용) → `cline-development-isolated-verify`(격리 패치 적용·테스트 검증 전용, 커밋/푸시 없음) → **`cline-development-isolated-publish`**(격리 패치 적용·테스트 **`PASS` 시에만** 개발 브랜치 커밋·푸시).
+- **필수 요청 필드:** `ZGMINI_PC_JOB_V1` 기본 필드 + `commitMessage`(단일 행 4~200자), `allowedFiles`, `testFiles`(`tests/*.test.mjs`, 최대 16개), `proposal`(`ZGMINI_CLINE_PATCH_V1`/`V2`).
+- **안전 계약:** 임시 detached worktree(또는 명시 허용 시 격리 clone)에서만 적용·시크릿 차단 `node --test` 실행 후 `finally`에서 정리한다(`operationalWrites: 0`, `providerCalls: 0`, `d1Writes: 0`). **`codex/*`·`fix/*`·`feat/*` 브랜치만 허용**하며 `main`/`master`/`refs/*`/경로 이탈/`--force` push는 거부한다. 임의 `git merge`/`rebase` 명령은 지원하지 않으며 `deployment`는 `NOT_EXECUTED`다.
+- 반환 스키마 `ZGMINI_CLINE_ISOLATED_PUBLISH_RESULT_V1` (`commitSha`, `pushed`, `developmentStages.commitOrPr: 'BRANCH_PUSHED'`). 상세 규격: [PC_AUTOMATION_STANDARD.md](docs/PC_AUTOMATION_STANDARD.md#cline-격리-적용테스트개발-브랜치-커밋푸시-cline-development-isolated-publish--2026-12-22).
+
 ## 2026-12-17 격리 패치 적용·테스트 검증 (cline-development-isolated-verify)
 
-운영 Controller `8dc976e7` ([#7889 SUCCEEDED](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7889) / [#7890 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7890))에 `cline-development-isolated-verify`(A급, `heavy`, `240s`, `minimumFreeMiB: 1536`)가 정식 설치됐다. 건별 `main` 승인 매니페스트 PR 없이 `pc-job` 요청(`ZGMINI_PC_JOB_V1` + `allowedFiles`, `testFiles`, `proposal` V1/V2)만으로 임시 detached worktree(`core.autocrlf=false`)에 패치를 적용하고 `tests/*.test.mjs` 허용목록만 시크릿 차단 환경에서 실행해 `ISOLATED_APPLY_AND_TEST_PASS` / `ISOLATED_TEST_FAILED` 및 `cleanupVerified`를 반환한다(`operationalWrites: 0`). 기존 `cline-development-proposal`(제안 생성 전용)과 구분하며, `commitOrPr`/`deployment` 완료를 의미하지 않는다. 새 전역 실행 Gate가 아니며 [작업 순서 및 요청 규격 정본](docs/PC_AUTOMATION_STANDARD.md#cline-격리-적용테스트-검증-cline-development-isolated-verify--2026-12-17)을 따른다.
+운영 Controller `8dc976e7` ([#7889 SUCCEEDED](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7889) / [#7890 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/7890))에 `cline-development-isolated-verify`(A급, `heavy`, `240s`, `minimumFreeMiB: 1536`)가 정식 설치됐다. 건별 `main` 승인 매니페스트 PR 없이 `pc-job` 요청(`ZGMINI_PC_JOB_V1` + `allowedFiles`, `testFiles`, `proposal` V1/V2)만으로 임시 detached worktree(`core.autocrlf=false`)에 패치를 적용하고 `tests/*.test.mjs` 허용목록만 시크릿 차단 환경에서 실행해 `ISOLATED_APPLY_AND_TEST_PASS` / `ISOLATED_TEST_FAILED` 및 `cleanupVerified`를 반환한다(`operationalWrites: 0`). 기존 `cline-development-proposal`(제안 생성 전용)과 구분하며, 이 오퍼레이션 자체는 `commitOrPr`/`deployment` 완료를 의미하지 않는다(**테스트 통과 후 개발 브랜치 커밋·푸시는 `cline-development-isolated-publish`를 사용**). 새 전역 실행 Gate가 아니며 [작업 순서 및 요청 규격 정본](docs/PC_AUTOMATION_STANDARD.md#cline-격리-적용테스트-검증-cline-development-isolated-verify--2026-12-17)을 따른다.
 
 ## 2026-12-10 필수 기술 증거 반환
 
