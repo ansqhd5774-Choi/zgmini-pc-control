@@ -65,6 +65,160 @@ const REQUEST_ID_RE = /^[A-Za-z0-9_-]+$/;
 const SHA40_RE = /^[0-9a-f]{40}$/;
 const TEST_FILE_RE = /^tests\/[A-Za-z0-9_./-]+\.test\.mjs$/;
 const WIN_RESERVED_RE = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.[^.]+)*$/i;
+const DEFAULT_WIN_GIT = 'C:\\Program Files\\Git\\cmd\\git.exe';
+
+/** Resolves the pinned Windows Git executable when present, falling back to PATH `git`. */
+export function resolveDefaultGitPath() {
+  if (process.platform === 'win32' && fs.existsSync(DEFAULT_WIN_GIT)) {
+    return DEFAULT_WIN_GIT;
+  }
+  return 'git';
+}
+
+/** Removes an ephemeral isolated worktree or clone directory and reports whether removal succeeded. */
+export function cleanupIsolatedCheckout({
+  tmpDir,
+  usedWorktree = false,
+  repoRoot = null,
+  gitPath = resolveDefaultGitPath(),
+  spawnSyncImpl = spawnSync
+} = {}) {
+  if (!tmpDir) return true;
+  if (usedWorktree && typeof repoRoot === 'string' && repoRoot.trim() && fs.existsSync(repoRoot)) {
+    try {
+      spawnSyncImpl(gitPath, ['-C', repoRoot, 'worktree', 'remove', '--force', tmpDir], {
+        encoding: 'utf8',
+        shell: false,
+        windowsHide: true,
+        timeout: 15000
+      });
+    } catch {}
+    try {
+      spawnSyncImpl(gitPath, ['-C', repoRoot, 'worktree', 'prune'], {
+        encoding: 'utf8',
+        shell: false,
+        windowsHide: true,
+        timeout: 15000
+      });
+    } catch {}
+  }
+  try {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  } catch {}
+  return !fs.existsSync(tmpDir);
+}
+
+/**
+ * Shared isolated source checkout helper for both verify and publish.
+ * Uses a local detached worktree when `sourceSha` exists locally; otherwise, when
+ * `allowRemoteClone` or an explicit `remoteUrl` is supplied, fetches ONLY the exact
+ * approved `refs/heads/<targetBranch>` into a disposable repo and enforces ancestry
+ * binding (`sourceSha` must be reachable from `targetBranch`).
+ */
+export function acquireIsolatedSourceCheckout({
+  repoRoot,
+  sourceRepository,
+  sourceSha,
+  targetBranch,
+  remoteUrl = null,
+  allowRemoteClone = false,
+  gitPath = resolveDefaultGitPath(),
+  spawnSyncImpl = spawnSync,
+  tmpPrefix = 'zgmini-cline-iso-'
+} = {}) {
+  const hasRepoRoot = typeof repoRoot === 'string' && repoRoot.trim() && fs.existsSync(repoRoot);
+  let canUseWorktree = false;
+  if (hasRepoRoot) {
+    const commitCheck = spawnSyncImpl(
+      gitPath,
+      ['-C', repoRoot, 'rev-parse', '--verify', `${sourceSha}^{commit}`],
+      { encoding: 'utf8', shell: false, windowsHide: true, timeout: 15000 }
+    );
+    canUseWorktree = commitCheck.status === 0;
+  }
+
+  const hasExplicitRemote = typeof remoteUrl === 'string' && remoteUrl.trim().length > 0;
+  if (!canUseWorktree && !allowRemoteClone && !hasExplicitRemote) {
+    return {
+      ok: false,
+      code: hasRepoRoot ? 'SOURCE_COMMIT_NOT_FOUND' : 'REPO_ROOT_MISSING',
+      tmpDir: null,
+      usedWorktree: false,
+      cleanupVerified: true
+    };
+  }
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), tmpPrefix));
+
+  if (canUseWorktree) {
+    const addRes = spawnSyncImpl(
+      gitPath,
+      ['-C', repoRoot, '-c', 'core.autocrlf=false', 'worktree', 'add', '--detach', tmpDir, sourceSha],
+      { encoding: 'utf8', shell: false, windowsHide: true, timeout: 30000 }
+    );
+    if (addRes.status !== 0) {
+      const cleanupVerified = cleanupIsolatedCheckout({ tmpDir, usedWorktree: false, repoRoot, gitPath, spawnSyncImpl });
+      return { ok: false, code: 'WORKTREE_CREATE_FAILED', tmpDir: null, usedWorktree: false, cleanupVerified };
+    }
+    return { ok: true, tmpDir, usedWorktree: true, sourceMode: 'LOCAL_WORKTREE' };
+  }
+
+  const cloneUrl = hasExplicitRemote
+    ? remoteUrl.trim()
+    : `https://github.com/${sourceRepository}.git`;
+  const remoteRef = `refs/remotes/origin/${targetBranch}`;
+
+  const failRemote = code => {
+    const cleanupVerified = cleanupIsolatedCheckout({ tmpDir, usedWorktree: false, repoRoot, gitPath, spawnSyncImpl });
+    return { ok: false, code, tmpDir: null, usedWorktree: false, cleanupVerified };
+  };
+
+  const initRes = spawnSyncImpl(
+    gitPath,
+    ['-c', 'core.autocrlf=false', 'init', '-q', tmpDir],
+    { encoding: 'utf8', shell: false, windowsHide: true, timeout: 15000 }
+  );
+  if (initRes.status !== 0) return failRemote('REMOTE_CLONE_FAILED');
+
+  const addRemoteRes = spawnSyncImpl(
+    gitPath,
+    ['-C', tmpDir, 'remote', 'add', 'origin', cloneUrl],
+    { encoding: 'utf8', shell: false, windowsHide: true, timeout: 15000 }
+  );
+  if (addRemoteRes.status !== 0) return failRemote('REMOTE_CLONE_FAILED');
+
+  const fetchRes = spawnSyncImpl(
+    gitPath,
+    ['-C', tmpDir, 'fetch', '--no-tags', 'origin', `refs/heads/${targetBranch}:${remoteRef}`],
+    { encoding: 'utf8', shell: false, windowsHide: true, timeout: 60000 }
+  );
+  if (fetchRes.status !== 0) return failRemote('REMOTE_BRANCH_FETCH_FAILED');
+
+  const ancRes = spawnSyncImpl(
+    gitPath,
+    ['-C', tmpDir, 'merge-base', '--is-ancestor', sourceSha, remoteRef],
+    { encoding: 'utf8', shell: false, windowsHide: true, timeout: 15000 }
+  );
+  if (ancRes.status !== 0) return failRemote('REMOTE_BRANCH_SHA_MISMATCH');
+
+  const checkoutRes = spawnSyncImpl(
+    gitPath,
+    ['-C', tmpDir, '-c', 'core.autocrlf=false', 'checkout', '--detach', sourceSha],
+    { encoding: 'utf8', shell: false, windowsHide: true, timeout: 30000 }
+  );
+  if (checkoutRes.status !== 0) return failRemote('SOURCE_COMMIT_NOT_FOUND');
+
+  const headRes = spawnSyncImpl(
+    gitPath,
+    ['-C', tmpDir, 'rev-parse', 'HEAD'],
+    { encoding: 'utf8', shell: false, windowsHide: true, timeout: 15000 }
+  );
+  if (headRes.status !== 0 || (headRes.stdout ?? '').trim() !== sourceSha) {
+    return failRemote('SOURCE_COMMIT_NOT_FOUND');
+  }
+
+  return { ok: true, tmpDir, usedWorktree: false, sourceMode: 'REMOTE_ISOLATED_CLONE' };
+}
 
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const reject = code => ({ status: 'VERIFY_REJECTED', code });
@@ -246,7 +400,9 @@ function buildResult({
 export function runIsolatedClineVerify({
   request,
   repoRoot,
-  gitPath = 'git',
+  remoteUrl = null,
+  allowRemoteClone = false,
+  gitPath = resolveDefaultGitPath(),
   nodePath = process.execPath,
   spawnSyncImpl = spawnSync,
   timeoutMs = DEFAULT_ISOLATED_TEST_TIMEOUT_MS
@@ -262,52 +418,37 @@ export function runIsolatedClineVerify({
     });
   }
 
-  if (typeof repoRoot !== 'string' || !repoRoot.trim() || !fs.existsSync(repoRoot)) {
-    return buildResult({
-      requestId: request.requestId,
-      sourceSha: request.sourceSha,
-      targetBranch: request.targetBranch,
-      status: 'REJECTED',
-      code: 'REPO_ROOT_MISSING'
-    });
-  }
-
-  const commitCheck = spawnSyncImpl(
-    gitPath,
-    ['-C', repoRoot, 'rev-parse', '--verify', `${request.sourceSha}^{commit}`],
-    { encoding: 'utf8', shell: false, windowsHide: true, timeout: 15000 }
-  );
-  if (commitCheck.status !== 0) {
-    return buildResult({
-      requestId: request.requestId,
-      sourceSha: request.sourceSha,
-      targetBranch: request.targetBranch,
-      status: 'REJECTED',
-      code: 'SOURCE_COMMIT_NOT_FOUND'
-    });
-  }
-
   let tmpDir = null;
+  let usedWorktree = false;
   let cleanupVerified = true;
   let appliedFiles = [];
   let result = null;
 
   try {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-cline-verify-'));
-    const addRes = spawnSyncImpl(
+    const checkout = acquireIsolatedSourceCheckout({
+      repoRoot,
+      sourceRepository: request.sourceRepository,
+      sourceSha: request.sourceSha,
+      targetBranch: request.targetBranch,
+      remoteUrl,
+      allowRemoteClone,
       gitPath,
-      ['-C', repoRoot, '-c', 'core.autocrlf=false', 'worktree', 'add', '--detach', tmpDir, request.sourceSha],
-      { encoding: 'utf8', shell: false, windowsHide: true, timeout: 30000 }
-    );
-    if (addRes.status !== 0) {
+      spawnSyncImpl,
+      tmpPrefix: 'zgmini-cline-verify-'
+    });
+    if (!checkout.ok) {
+      cleanupVerified = checkout.cleanupVerified;
       result = buildResult({
         requestId: request.requestId,
         sourceSha: request.sourceSha,
         targetBranch: request.targetBranch,
         status: 'REJECTED',
-        code: 'WORKTREE_CREATE_FAILED'
+        code: checkout.code,
+        cleanupVerified
       });
     } else {
+      tmpDir = checkout.tmpDir;
+      usedWorktree = checkout.usedWorktree;
       const worktreeReal = fs.realpathSync.native(tmpDir);
       const originalFiles = [];
       for (const relPath of request.allowedFiles) {
@@ -445,26 +586,13 @@ export function runIsolatedClineVerify({
     }
   } finally {
     if (tmpDir) {
-      try {
-        spawnSyncImpl(gitPath, ['-C', repoRoot, 'worktree', 'remove', '--force', tmpDir], {
-          encoding: 'utf8',
-          shell: false,
-          windowsHide: true,
-          timeout: 15000
-        });
-      } catch {}
-      try {
-        fs.rmSync(tmpDir, { recursive: true, force: true });
-      } catch {}
-      try {
-        spawnSyncImpl(gitPath, ['-C', repoRoot, 'worktree', 'prune'], {
-          encoding: 'utf8',
-          shell: false,
-          windowsHide: true,
-          timeout: 15000
-        });
-      } catch {}
-      cleanupVerified = !fs.existsSync(tmpDir);
+      cleanupVerified = cleanupIsolatedCheckout({
+        tmpDir,
+        usedWorktree,
+        repoRoot,
+        gitPath,
+        spawnSyncImpl
+      });
     }
   }
 
