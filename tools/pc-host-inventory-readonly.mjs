@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {randomUUID} from 'node:crypto';
 import {uploadResultPairAtomic} from '../writer-config-b/result-pair-atomic.mjs';
 
 export const REPOSITORY='ansqhd5774-Choi/zgmini-pc-control';
@@ -11,7 +12,14 @@ export const SCHEMA='ZGMINI_PC_HOST_INVENTORY_REQUEST_V1';
 const REQUEST_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ROLES=['operating','handoff'];
 const QUEUE_HOST='DESKTOP-N62L0NG';
-function stop(code){const error=new Error(code);error.code=code;throw error;}
+function stop(code,subcondition){const error=new Error(code);error.code=code;if(subcondition)error.subcondition=subcondition;throw error;}
+export function createHostInventoryRequest({role='operating',requestId=randomUUID(),c2505HistoricalRecoveryReadonly=false,c2094HistoricalStageReadonly=false}={}){
+ if(!ROLES.includes(role))stop('REQUEST_SCOPE_INVALID','REQUEST_ROLE_MISMATCH');
+ if(typeof requestId!=='string'||!REQUEST_ID.test(requestId))stop('REQUEST_ID_INVALID','REQUEST_ID_UUID_REQUIRED');
+ return {schema:SCHEMA,operation:'host-inventory-readonly',requestId,role,
+  ...(c2505HistoricalRecoveryReadonly===true?{c2505HistoricalRecoveryReadonly:true}:{}),
+  ...(c2094HistoricalStageReadonly===true?{c2094HistoricalStageReadonly:true}:{})};
+}
 function clean(s,max=120){return String(s||'').replace(/[^\x20-\x7e]/g,'?').slice(0,max);}
 export function authenticate(event,env,role){
  const privateRepo=event?.repository?.private===true;
@@ -37,13 +45,15 @@ export function authenticate(event,env,role){
   ...(historical2094?['c2094HistoricalStageReadonly']:[])
  ].sort();
  const expectedKeys=['operation','requestId','role','schema',...optionalKeys].sort();
- if(!body || keys!==expectedKeys.join(',') ||
-    (Object.hasOwn(body,'c2505HistoricalRecoveryReadonly')&&!historical2505) ||
-    (Object.hasOwn(body,'c2094HistoricalStageReadonly')&&!historical2094) ||
-    body.schema!==SCHEMA || body.operation!=='host-inventory-readonly' ||
-    body.role!==role) stop('REQUEST_SCOPE_INVALID');
+ if(!body||typeof body!=='object'||Array.isArray(body)) stop('REQUEST_SCOPE_INVALID','REQUEST_FIELDS_INVALID');
+ if((Object.hasOwn(body,'c2505HistoricalRecoveryReadonly')&&!historical2505) ||
+    (Object.hasOwn(body,'c2094HistoricalStageReadonly')&&!historical2094)) stop('REQUEST_SCOPE_INVALID','REQUEST_FLAG_INVALID');
+ if(keys!==expectedKeys.join(',')) stop('REQUEST_SCOPE_INVALID','REQUEST_FIELDS_INVALID');
+ if(body.schema!==SCHEMA) stop('REQUEST_SCOPE_INVALID','REQUEST_SCHEMA_INVALID');
+ if(body.operation!=='host-inventory-readonly') stop('REQUEST_SCOPE_INVALID','REQUEST_OPERATION_INVALID');
+ if(body.role!==role) stop('REQUEST_SCOPE_INVALID','REQUEST_ROLE_MISMATCH');
  if(typeof body.requestId!=='string'||!REQUEST_ID.test(body.requestId))
-  stop('REQUEST_ID_INVALID');
+  stop('REQUEST_ID_INVALID','REQUEST_ID_UUID_REQUIRED');
  if(!/^[1-9][0-9]{0,17}$/.test(env.GITHUB_RUN_ID||'') ||
     !/^[1-9][0-9]{0,4}$/.test(env.GITHUB_RUN_ATTEMPT||'')) stop('RUN_ID_INVALID');
  return {role,requestId:body.requestId,issueNumber:event.issue.number,

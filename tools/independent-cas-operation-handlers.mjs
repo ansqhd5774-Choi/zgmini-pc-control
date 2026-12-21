@@ -176,15 +176,47 @@ export function resolveRetainedResearchInput(receipts,ref){
 // Transfer the entire retained result, without per-analysis field projections.
 // The transport is parent-only; research children never receive GitHub credentials.
 export const privateResearchRepository='ansqhd5774-Choi/zgmini-private-results';
+export const RESEARCH_FAILURE_CODES=Object.freeze(['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND','RESEARCH_RESULT_TOO_LARGE','RESEARCH_INPUT_INVALID','RESEARCH_IMPORT_FAILED','RESEARCH_SERIALIZATION_FAILED','RESEARCH_FUNCTION_FAILED']);
+export const RESEARCH_STAGES=Object.freeze(['IMPORT','EXPORT_CHECK','INPUT_RESOLVE','FUNCTION_EXECUTE','RESULT_SERIALIZE','RESULT_COMMIT','LAUNCH','CHILD_EXIT','UNKNOWN']);
+export const RESEARCH_ERROR_CLASSES=Object.freeze(['Error','TypeError','RangeError','ReferenceError','SyntaxError','URIError','EvalError','AggregateError','NonErrorThrow','NullThrow']);
+const RESEARCH_POSIX_CODES=new Set(['ENOENT','EACCES','EPERM','EISDIR','ENOTDIR','EMFILE','ENOMEM']);
+export function normalizeResearchDiagnosticCode(v){
+ if(typeof v!=='string')return null;
+ if(RESEARCH_ERROR_CLASSES.includes(v)||RESEARCH_POSIX_CODES.has(v))return v;
+ if(/^ERR_[A-Z0-9_]{1,60}$/.test(v)||/^[A-Z][A-Z0-9_]{2,79}$/.test(v))return v;
+ return null;
+}
+export function normalizeResearchSourceLocation(v){
+ if(typeof v!=='string'||v.length===0||v.length>190)return null;
+ if(v.includes('..')||v.includes('\\')||/^[A-Za-z]:/.test(v))return null;
+ return /^[A-Za-z0-9_./-]+(?::[1-9][0-9]{0,6})?$/.test(v)?v:null;
+}
+export function normalizeResearchFailureDiagnostics(raw){
+ const failureCode=RESEARCH_FAILURE_CODES.includes(raw?.failureCode)?raw.failureCode:RESEARCH_FAILURE_CODES.includes(raw?.code)?raw.code:null;
+ const errorClass=RESEARCH_ERROR_CLASSES.includes(raw?.errorClass)?raw.errorClass:null;
+ const diagnosticCode=normalizeResearchDiagnosticCode(raw?.diagnosticCode)??errorClass;
+ const stage=RESEARCH_STAGES.includes(raw?.stage)?raw.stage:null;
+ const sourceLocation=normalizeResearchSourceLocation(raw?.sourceLocation);
+ const diagnosticMissingReason=raw?.status==='COMPLETED'||raw?.completed===true?null:(diagnosticCode?null:'FAILURE_DIAGNOSTIC_MISSING');
+ return {failureCode,diagnosticCode,errorClass,stage,sourceLocation,diagnosticMissingReason};
+}
 export function deliverRetainedResearchResult({receipts,issueNumber,summary,api}){
  const pending={status:'PENDING',code:'PRIVATE_RESEARCH_DELIVERY_PENDING'};
  try{
-  researchNeed(Number.isSafeInteger(issueNumber)&&issueNumber>0&&summary?.completed===true&&/^[a-f0-9]{64}$/.test(summary.resultSha256??''),'RESEARCH_RESULT_ARCHIVE_MISMATCH');
+  researchNeed(Number.isSafeInteger(issueNumber)&&issueNumber>0&&typeof summary?.completed==='boolean'&&/^[a-f0-9]{64}$/.test(summary.resultSha256??''),'RESEARCH_RESULT_ARCHIVE_MISMATCH');
   const root=fs.realpathSync.native(receipts),file=path.join(root,'research-result-'+issueNumber+'.json'),stat=fs.lstatSync(file);
   researchNeed(stat.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1&&stat.size<=32*1024*1024&&path.relative(file,fs.realpathSync.native(file))==='','RESEARCH_RESULT_ARCHIVE_MISMATCH');
   const bytes=fs.readFileSync(file),artifact=JSON.parse(bytes);
-  const verified=resolveRetainedResearchInput(root,{issueNumber,requestId:artifact.requestId,sourceSha:summary.sourceSha,resultSha256:summary.resultSha256});
-  researchNeed(verified===file&&researchHash(bytes)===summary.resultSha256,'RESEARCH_RESULT_ARCHIVE_MISMATCH');
+  if(summary.completed===true){
+   const verified=resolveRetainedResearchInput(root,{issueNumber,requestId:artifact.requestId,sourceSha:summary.sourceSha,resultSha256:summary.resultSha256});
+   researchNeed(verified===file&&researchHash(bytes)===summary.resultSha256,'RESEARCH_RESULT_ARCHIVE_MISMATCH');
+  }else{
+   researchNeed(researchHash(bytes)===summary.resultSha256&&artifact.schema==='ZGMINI_RESEARCH_PRIVATE_RESULT_V1'&&artifact.status==='FAILED'&&artifact.sourceSha===summary.sourceSha&&typeof artifact.requestId==='string','RESEARCH_RESULT_ARCHIVE_MISMATCH');
+   const stateFile=path.join(root,'research-'+artifact.requestId+'.json'),stateStat=fs.lstatSync(stateFile);
+   researchNeed(stateStat.isFile()&&!stateStat.isSymbolicLink()&&stateStat.nlink===1&&stateStat.size<=131072&&path.relative(stateFile,fs.realpathSync.native(stateFile))==='','RESEARCH_RESULT_ARCHIVE_MISMATCH');
+   const state=JSON.parse(fs.readFileSync(stateFile));
+   researchNeed(state.schema==='ZGMINI_RESEARCH_EXECUTION_V1'&&state.issueNumber===issueNumber&&state.requestId===artifact.requestId&&state.sourceSha===summary.sourceSha&&artifact.nonce===state.nonce,'RESEARCH_RESULT_ARCHIVE_MISMATCH');
+  }
   const repo=api('repos/'+privateResearchRepository);
   researchNeed(repo?.id===1483026037&&repo.private===true&&repo.visibility==='private'&&repo.owner?.id===327938088&&repo.full_name===privateResearchRepository&&repo.permissions?.push===true,'PRIVATE_RESEARCH_DESTINATION_UNVERIFIED');
   const relative='research/'+issueNumber+'/'+summary.resultSha256+'.json',endpoint='repos/'+privateResearchRepository+'/contents/'+relative;
@@ -271,14 +303,55 @@ const resolveInput=v=>{
  }
  return resolveArg(v);
 };
+let stage='IMPORT';
+const errorClasses=new Set(['Error','TypeError','RangeError','ReferenceError','SyntaxError','URIError','EvalError','AggregateError']);
+const posixCodes=new Set(['ENOENT','EACCES','EPERM','EISDIR','ENOTDIR','EMFILE','ENOMEM']);
+const safeCode=v=>typeof v==='string'&&(posixCodes.has(v)||/^ERR_[A-Z0-9_]{1,60}$/.test(v)||/^[A-Z][A-Z0-9_]{2,79}$/.test(v))?v:null;
+const extractSourceLocation=error=>{
+ try{
+  if(!error||typeof error.stack!=='string')return null;
+  const sourceBase=path.resolve(path.dirname(requestFile),'source');
+  const sourcePrefix=sourceBase.replace(/\\/g,'/').replace(/\/+$/,'')+'/';
+  for(const line of error.stack.split(/\r?\n/)){
+   const m=line.match(/(file:\/\/\/[^\s():]+|[A-Za-z]:[\\/][^\s():]+|\/[^\s():]+):([1-9][0-9]{0,6})(?::[0-9]+)?/);
+   if(!m)continue;
+   let rawPath=m[1];
+   if(rawPath.startsWith('file://')){try{rawPath=decodeURIComponent(new URL(rawPath).pathname);}catch{continue;}if(/^\/[A-Za-z]:/.test(rawPath))rawPath=rawPath.slice(1);}
+   const norm=path.resolve(rawPath).replace(/\\/g,'/');
+   const matchPrefix=process.platform==='win32'?norm.toLowerCase().startsWith(sourcePrefix.toLowerCase()):norm.startsWith(sourcePrefix);
+   if(!matchPrefix)continue;
+   const rel=norm.slice(sourcePrefix.length);
+   if(!rel||rel.includes('..')||rel.includes('\\')||rel.length>180)continue;
+   const candidate=rel+':'+m[2];
+   if(/^[A-Za-z0-9_./-]+:[1-9][0-9]{0,6}$/.test(candidate))return candidate;
+  }
+ }catch{}
+ return null;
+};
 try{
+ stage='IMPORT';
  const module=await import(pathToFileURL(path.join(path.dirname(requestFile),'source',request.entry)).href);
+ stage='EXPORT_CHECK';
  if(typeof module[request.exportName]!=='function')throw Object.assign(Error('RESEARCH_EXPORT_NOT_FOUND'),{code:'RESEARCH_EXPORT_NOT_FOUND'});
- const value=await module[request.exportName](...request.args.map(resolveInput));
+ stage='INPUT_RESOLVE';
+ const resolvedArgs=request.args.map(resolveInput);
+ stage='FUNCTION_EXECUTE';
+ const value=await module[request.exportName](...resolvedArgs);
+ stage='RESULT_SERIALIZE';
  const encoded=JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'COMPLETED',value});
  if(Buffer.byteLength(encoded)>32*1024*1024)throw Object.assign(Error('RESEARCH_RESULT_TOO_LARGE'),{code:'RESEARCH_RESULT_TOO_LARGE'});
+ stage='RESULT_COMMIT';
  commitResult(encoded);
-}catch(error){commitResult(JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'FAILED',diagnosticCode:['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ERR_MODULE_NOT_FOUND','ERR_UNKNOWN_BUILTIN_MODULE'].includes(error?.code)?error.code:['Error','TypeError','RangeError'].includes(error?.name)?error.name:null,code:['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND'].includes(error?.code)?error.code:'RESEARCH_FUNCTION_FAILED'}));process.exitCode=1;}
+}catch(error){
+ const errorClass=error===null||error===undefined?'NullThrow':typeof error!=='object'?'NonErrorThrow':errorClasses.has(error?.name)?error.name:'Error';
+ const rawCode=error&&typeof error==='object'?safeCode(error.code):null;
+ const diagnosticCode=rawCode??errorClass;
+ const explicitCodes=['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND','RESEARCH_RESULT_TOO_LARGE'];
+ const code=explicitCodes.includes(rawCode)?rawCode:stage==='IMPORT'?'RESEARCH_IMPORT_FAILED':stage==='RESULT_SERIALIZE'?'RESEARCH_SERIALIZATION_FAILED':'RESEARCH_FUNCTION_FAILED';
+ const sourceLocation=error&&typeof error==='object'?extractSourceLocation(error):null;
+ commitResult(JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'FAILED',diagnosticCode,errorClass,stage,code,...(sourceLocation?{sourceLocation}:{})}));
+ process.exitCode=1;
+}
 `;
 // One child is launched per durable claim. Subsequent polls only collect its
 // result, so the Watchdog heartbeat and unrelated operations remain responsive.
@@ -306,7 +379,13 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
     researchNeed(fs.readFileSync(artifact).equals(bytes),'RESEARCH_RESULT_ARCHIVE_MISMATCH');
     const checks=result.status==='COMPLETED'?checkIndependentResearchResult(result.value,r.checks):[];
     const pass=result.status==='COMPLETED'&&checks.every(c=>c.passed);
-    const terminal={status:pass?'PASS':'FAIL',code:pass?'RESEARCH_COMPLETED':result.status==='FAILED'?'RESEARCH_FUNCTION_FAILED':'RESEARCH_RESULT_CHECK_FAILED',researchSummary:{failureCode:result.status==='FAILED'&&['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND','RESEARCH_FUNCTION_FAILED'].includes(result.code)?result.code:null,diagnosticCode:result.status==='FAILED'&&['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ERR_MODULE_NOT_FOUND','ERR_UNKNOWN_BUILTIN_MODULE','Error','TypeError','RangeError'].includes(result.diagnosticCode)?result.diagnosticCode:null,outcome:['CANDIDATE','PARTIAL','INPUTS_MISSING','READY','UNAVAILABLE'].includes(result.value?.status)?result.value.status:null,sourceSha:r.sourceSha,completed:result.status==='COMPLETED',checks,resultSha256:researchHash(bytes),operationalWrites:0,publicationAllowed:false}};
+    const diag=result.status==='FAILED'?normalizeResearchFailureDiagnostics(result):null;
+    const terminal={status:pass?'PASS':'FAIL',code:pass?'RESEARCH_COMPLETED':result.status==='FAILED'?'RESEARCH_FUNCTION_FAILED':'RESEARCH_RESULT_CHECK_FAILED',researchSummary:{failureCode:diag?diag.failureCode:null,diagnosticCode:diag?diag.diagnosticCode:null,...(diag?.errorClass?{errorClass:diag.errorClass}:{}),...(diag?.stage?{stage:diag.stage}:{}),...(diag?.sourceLocation?{sourceLocation:diag.sourceLocation}:{}),...(diag?.diagnosticMissingReason?{diagnosticMissingReason:diag.diagnosticMissingReason}:{}),outcome:['CANDIDATE','PARTIAL','INPUTS_MISSING','READY','UNAVAILABLE'].includes(result.value?.status)?result.value.status:null,sourceSha:r.sourceSha,completed:result.status==='COMPLETED',checks,resultSha256:researchHash(bytes),operationalWrites:0,publicationAllowed:false}};
+    writeResearchState(stateFile,{...state,terminal});return terminal;
+   }
+   if(state.childExit){
+    const launchFailed=Boolean(state.childExit.launchErrorCode);
+    const terminal={status:'FAIL',code:launchFailed?'RESEARCH_LAUNCH_UNVERIFIED':'RESEARCH_FUNCTION_FAILED',childExit:state.childExit};
     writeResearchState(stateFile,{...state,terminal});return terminal;
    }
    if(now()-state.startedAt>(r.timeoutSeconds+30)*1000)return {status:'UNKNOWN',code:'RESEARCH_OUTCOME_UNVERIFIED'};
@@ -361,7 +440,19 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
   at('LAUNCH');executionStarted=null;
   try{const child=launch(node,args,{cwd:workspace,windowsHide:true,detached:false,stdio:'ignore',timeout:r.timeoutSeconds*1000,env:{SystemRoot:process.env.SystemRoot??'',TEMP:workspace,TMP:workspace}});
    executionStarted=Number.isSafeInteger(child.pid)&&child.pid>0?true:null;
-   child.on('error',()=>{});child.unref();writeResearchState(stateFile,{...state,pid:child.pid??null,ownerPid:null});
+   const recordChildExit=({exitCode=null,signal=null,launchErrorCode=null})=>{
+    try{
+     if(!fs.existsSync(stateFile))return;
+     const current=JSON.parse(fs.readFileSync(stateFile,'utf8'));
+     if(current.terminal||current.childExit)return;
+     const safeSignal=typeof signal==='string'&&/^[A-Z0-9_]{1,20}$/.test(signal)?signal:null;
+     const childExit={exitCode:Number.isInteger(exitCode)?exitCode:null,signal:safeSignal,launchErrorCode:publicTechnicalCode(launchErrorCode)??null,stage:'CHILD_EXIT',observedAt:new Date(now()).toISOString()};
+     writeResearchState(stateFile,{...current,childExit});
+    }catch{}
+   };
+   child.on('error',err=>recordChildExit({launchErrorCode:err?.code??'CHILD_LAUNCH_ERROR'}));
+   child.on('exit',(exitCode,exitSignal)=>recordChildExit({exitCode,signal:exitSignal}));
+   child.unref();writeResearchState(stateFile,{...state,pid:child.pid??null,ownerPid:null});
   }catch{return {status:'UNKNOWN',code:'RESEARCH_LAUNCH_UNVERIFIED'};}
   return queued();
  }catch(error){
