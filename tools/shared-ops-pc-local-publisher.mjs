@@ -222,9 +222,15 @@ function checkControllerIntegrity(hostJson) {
 }
 
 function getLatestPostcheckFromGithub() {
-  const res = ghApiJson(`repos/${REPO}/issues?state=all&per_page=10&sort=updated&direction=desc`);
-  if (!res.ok || !Array.isArray(res.data)) return null;
-  const pcIssue = res.data.find((x) => !x.pull_request && /postcheck/i.test(String(x.title || '')));
+  const sRes = ghApiJson(`search/issues?q=repo:${REPO}+is:issue+postcheck+in:title&sort=updated&order=desc&per_page=5`);
+  let pcIssue = sRes.ok && Array.isArray(sRes.data?.items)
+    ? sRes.data.items.find((x) => !x.pull_request && /postcheck/i.test(String(x.title || '')))
+    : null;
+  if (!pcIssue) {
+    const res = ghApiJson(`repos/${REPO}/issues?state=all&per_page=50&sort=updated&direction=desc`);
+    if (!res.ok || !Array.isArray(res.data)) return null;
+    pcIssue = res.data.find((x) => !x.pull_request && /postcheck/i.test(String(x.title || '')));
+  }
   if (!pcIssue) return null;
   const commentsRes = ghApiJson(`repos/${REPO}/issues/${pcIssue.number}/comments?per_page=5`);
   if (!commentsRes.ok || !Array.isArray(commentsRes.data)) return null;
