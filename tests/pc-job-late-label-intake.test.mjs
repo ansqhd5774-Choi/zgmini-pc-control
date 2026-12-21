@@ -324,7 +324,8 @@ test('public A Issue comment heading uses the same projected bytes as JSON/TXT',
 
 test('installed Public A Controller must pass immutable host gate before old PC entry and upload',()=>{
  const target='555f95708984580cd7d5a0fd05a80b718e867710';
- const base='e11ba38a9f03da083b07258a961ee0855c4d3ae9';
+ // Exact blob from e11ba38...; the fixture also works in a shallow checkout.
+ const baselineBlob='3f4aa57e789a163b03324b537a01fed56623a99a';
  const root=fileURLToPath(new URL('../',import.meta.url));
  assert.ok(publicA,'fixed Public A job candidate must exist on this Draft branch');
  const gate=publicA.match(/- name: Verify pinned installed Public A Controller before all host actions\n\s+id: installed_controller\n\s+run: >-\n\s+"E:\\ZGmini\\runtime\\node\.exe" -e "([^"\n]+)"/);
@@ -348,18 +349,23 @@ test('installed Public A Controller must pass immutable host gate before old PC 
  assert.ok(noticeStart>0&&noticeEnd>noticeStart,'isolated hosted notice must precede unchanged private job');
  const withoutNotice=wf.slice(0,noticeStart)+wf.slice(noticeEnd);
  const privateHead=withoutNotice.slice(0,withoutNotice.indexOf('  public-approved-a:'));
- const original=execFileSync('git',['show',base+':.github/workflows/pc-job.yml'],
-  {cwd:root,encoding:'utf8',maxBuffer:1_000_000}).replace(/\r\n/g,'\n');
+ const original=fs.readFileSync(new URL('./fixtures/pc-job-before-public-gate.txt',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(original)+'\0').update(original).digest('hex'),baselineBlob,'frozen workflow baseline must retain its independently verified Git blob identity');
+ const readbackPrivate="if: contains(github.event.issue.body, 'preimageManifestPath') || contains(github.event.issue.body, 'readbackSpecPath')";
+ const readbackPublic="if: steps.installed_controller.outcome == 'success' && (contains(github.event.issue.body, 'preimageManifestPath') || contains(github.event.issue.body, 'developmentManifestPath') || contains(github.event.issue.body, 'readbackSpecPath'))";
+ const readbackCount=wf.split("contains(github.event.issue.body, 'readbackSpecPath')").length-1;
+ assert.ok(readbackCount===0||readbackCount===2,'readback routing is absent or present in both authenticated stagers');
+ if(readbackCount){assert.ok(privateHead.includes(readbackPrivate));assert.ok(publicA.includes(readbackPublic));}
  const correlationLine="run-name: 'ZGMINI PC Job issue #${{ github.event.issue.number }}'\n";
  assert.equal(privateHead.split(correlationLine).length,2,'exactly one fixed numeric issue correlation line');
  const queueGroup='pc-request-${{ github.event.issue.number }}';
  const privateQueue='    concurrency:\n      group: '+queueGroup+'\n      cancel-in-progress: false\n      queue: max\n';
  assert.equal(privateHead.split(privateQueue).length,2,'exactly one private execution queue');
  const oldRootQueue='concurrency:\n  group: '+queueGroup+'\n  cancel-in-progress: false\n';
- const normalizedPrivateHead=privateHead.replace(correlationLine,'').replace(privateQueue,'')
+ const normalizedPrivateHead=privateHead.replace(readbackPrivate,"if: contains(github.event.issue.body, 'preimageManifestPath')").replace(correlationLine,'').replace(privateQueue,'')
   .replace('jobs:\n',oldRootQueue+'jobs:\n');
  assert.equal(normalizedPrivateHead,original.slice(0,original.indexOf('  public-approved-a:')),
-  'legacy Private job and owner admission must remain byte-identical except the verified queue relocation');
+  'legacy Private job and owner admission must remain byte-identical except the verified queue relocation and exact authenticated readback routing');
  const publicTail=wf.slice(wf.indexOf('  # Public issue observation'));
  const originalPublicTail=original.slice(original.indexOf('  # Public issue observation'));
  const expectedPublicTail=originalPublicTail
@@ -430,7 +436,9 @@ test('installed Public A Controller must pass immutable host gate before old PC 
  const stage=scope.slice(scope.indexOf('      - name: Stage approved'),scope.indexOf('      - name: Execute fixed'));
  const execute=scope.slice(scope.indexOf('      - name: Execute fixed'),scope.indexOf('      - name: Upload sanitized'));
  const upload=scope.slice(scope.indexOf('      - name: Upload sanitized'));
- assert.match(stage,/if: steps\.installed_controller\.outcome == 'success' && \(contains\(github\.event\.issue\.body, 'preimageManifestPath'\) \|\| contains\(github\.event\.issue\.body, 'developmentManifestPath'\)\)/);
+ const legacyStage="if: steps.installed_controller.outcome == 'success' && (contains(github.event.issue.body, 'preimageManifestPath') || contains(github.event.issue.body, 'developmentManifestPath'))";
+ const readbackStage=legacyStage.slice(0,-1)+" || contains(github.event.issue.body, 'readbackSpecPath'))";
+ assert.ok(stage.includes(wf.includes("contains(github.event.issue.body, 'readbackSpecPath')")?readbackStage:legacyStage));
  assert.match(execute,/if: steps\.installed_controller\.outcome == 'success'/);
  assert.match(upload,/if: always\(\) && steps\.installed_controller\.outcome == 'success'/);
  assert.ok(scope.indexOf('id: installed_controller')<scope.indexOf('Stage approved'));
