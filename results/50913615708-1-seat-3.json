@@ -1,0 +1,72 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "231819afa831308993ed3d521bf271cec881a669",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "7e4b9782dc87daeeba071e557d746eb28fa945f0",
+  "sourceBranch": "codex/2307-credit-macro-stress-20261222",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-21T22:23:31.164Z",
+  "finishedAt": "2026-12-21T22:24:04.991Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-50913615708-1-seat-3",
+  "requestId": "cline-iso-smoke-8266-01",
+  "operation": "cline-development-isolated-verify",
+  "seat": 3,
+  "status": "PASS",
+  "code": "ISOLATED_APPLY_AND_TEST_PASS",
+  "result": {
+    "schema": "ZGMINI_CLINE_ISOLATED_VERIFY_RESULT_V1",
+    "status": "PASS",
+    "code": "ISOLATED_APPLY_AND_TEST_PASS",
+    "requestId": "cline-iso-smoke-8266-01",
+    "sourceSha": "7e4b9782dc87daeeba071e557d746eb28fa945f0",
+    "appliedFiles": [
+      {
+        "path": "lib/credit-macro-derived.mjs",
+        "beforeSha256": "8f0a8001934a00bf35b052d1e7a7f57d470b711ac078daa0bc480f9aeee5fe4c",
+        "afterSha256": "27b8a94254ae5e399f0bd198f57032fb234851ae157879b611a64e3ff84b01d7"
+      }
+    ],
+    "testResult": {
+      "executed": true,
+      "exitCode": 0,
+      "durationMs": 1708,
+      "failedTests": [],
+      "status": "PASS"
+    },
+    "developmentStages": {
+      "proposal": "VERIFIED",
+      "apply": "VERIFIED_ISOLATED",
+      "test": "PASS",
+      "commitOrPr": "NOT_EXECUTED",
+      "deployment": "NOT_EXECUTED"
+    },
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "cleanupVerified": true,
+    "targetBranch": "codex/2307-credit-macro-stress-20261222"
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 10,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "231819afa831308993ed3d521bf271cec881a669",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "44a0820f7a3efd0c9384d95f8f648464c85e9ee477136c997715516d0f7c7192",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
