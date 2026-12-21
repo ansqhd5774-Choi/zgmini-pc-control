@@ -113,3 +113,20 @@ test('queue diagnostic retains missing blob and rejects truncated pages',async()
  assert.equal(q.receipts.length,0);assert.equal(q.unresolved[0].code,'RECEIPT_BLOB_UNAVAILABLE');
  assert.equal(await fixture({queueDiagnostic:true,truncated:true}),null);
 });
+
+import {reconcileOfficialControllerQueue} from '../tools/shared-ops-controller-installation-state.mjs';
+test('queue reconciliation preserves unresolved and local-only evidence without publication',async()=>{
+ const q=await fixture({queueDiagnostic:true,unresolvedAt:'2026-12-18T23:59:00Z'});
+ const context={now,maxAgeMs:300000,snapshot:{[repo]:sha}};
+ const inventory={authenticated:true,publicationAllowed:true,evidenceSha256:h,record:{maintenance:{status:'PASS',observedAtUtc:at,maintenanceFilesVerified:true,installLockReadbackVerified:true,installLockHeld:false,installLockRecoveryRequired:false},controllerLedgerObservation:{schema:'ZGMINI_CONTROLLER_LEDGER_OBSERVATION_V1',complete:false,orphanCount:4,entries:[{issueNumber:1,requestId:id,targetSha:sha,receiverStatus:'RUNNING',executionStatus:'RUNNING'},{issueNumber:9}]}}};
+ const v=reconcileOfficialControllerQueue(q,inventory,context);
+ assert.equal(v.publicationAllowed,false);assert.equal(v.complete,false);assert.equal(v.orphanCount,4);
+ assert.deepEqual(v.localOnlyIssueNumbers,[9]);assert.equal(v.rows.length,2);assert.equal(v.rows[0].identityMatched,true);
+ assert.ok(v.rows.every(x=>x.state==='UNKNOWN'));
+ for(const patch of [{requestId:'wrong'},{targetSha:'0'.repeat(40)}]){
+  const changed={...q,receipts:q.receipts.map(x=>({...x,...patch}))};
+  assert.equal(reconcileOfficialControllerQueue(changed,inventory,context).rows[0].identityMatched,false);
+ }
+ assert.equal(reconcileOfficialControllerQueue({...q,unresolved:[]},inventory,context),null);
+ assert.equal(reconcileOfficialControllerQueue(q,{...inventory,authenticated:false},context),null);
+});
