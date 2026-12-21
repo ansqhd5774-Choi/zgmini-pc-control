@@ -45,6 +45,7 @@ export function isRelevantLocalEvent(dirKey, filename) {
     case 'pc-maintenance-requests':
       return lower.endsWith('.json');
     case 'pc-writer':
+      if (lower === 'quota-ledger-reservation.lock') return false;
       return lower === 'config.json' || lower === 'local-core-completed-last-run.json' || hasLock;
     default:
       return false;
