@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {bindFscProbe,executeFscProbe,FSC_PROBE_SOURCE} from '../controller/fsc-2535-probe-contract.mjs';
+const input={sourceSha:FSC_PROBE_SOURCE,date:'20261221'};
+test('FSC binds fixed entry and date',()=>assert.deepEqual(bindFscProbe(input).args,['--fsc-probe','20261221']));
+test('FSC rejects arbitrary source and command fields',()=>{for(const x of [{...input,sourceSha:'a'.repeat(40)},{...input,command:'node'},{...input,env:{}},{...input,date:'20260230'}])assert.throws(()=>bindFscProbe(x),/FSC_PROBE_CONTRACT/);});
+test('FSC binds bounded history',()=>assert.deepEqual(bindFscProbe({...input,history:{kind:'bond',idxNm:'fixture',beginBasDt:'20200101',endBasDt:'20261222'}}).args.slice(2),['bond','fixture','20200101','20261222']));
+test('FSC fails closed without approved runner',async()=>assert.rejects(executeFscProbe(input),/FSC_PROBE_RUNNER_NOT_BOUND/));
+test('FSC rejects publication or operational writes',async()=>{for(const result of [{status:'PASS',operationalWrites:1,publicationAllowed:false},{status:'PASS',operationalWrites:0,publicationAllowed:true}])await assert.rejects(executeFscProbe(input,{runVerifiedSource:async()=>result}),/FSC_PROBE_RESULT_REJECTED/);});
+test('FSC accepts isolated result',async()=>{const result={status:'PASS',operationalWrites:0,publicationAllowed:false,result:{publicationAllowed:false}};assert.equal(await executeFscProbe(input,{runVerifiedSource:async spec=>{assert.equal(spec.sourceSha,FSC_PROBE_SOURCE);return result;}}),result);});
