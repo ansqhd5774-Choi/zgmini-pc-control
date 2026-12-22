@@ -6,7 +6,7 @@
   "seats": 6,
   "operations": {
     "ci-controller-b-policy-cas-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
-    "fsc-2535-isolated-probe": {"grade":"A","timeoutSeconds":210,"resource":"light"},
+    "fsc-2535-isolated-probe": {"grade":"A","timeoutSeconds":240,"resource":"heavy","minimumFreeMiB":1536},
     "runner-smoke": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "w06-fixed-receipt-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "controller-operating-audit-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
