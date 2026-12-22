@@ -106,7 +106,8 @@ export function selectPublicReadbackDomain(body, target) {
 export function projectPublicReadbackResult(value) {
   const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join('|')===keys.slice().sort().join('|');
   const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
-  if(!exact(value,['schema','status','code','target','specSha256','d1StoredAt','apiHttpStatus','fields','providerCalls','d1Writes','operationalWrites'])||
+  const regime=value?.target==='marketRegime';
+  if(!exact(value,['schema','status','code','target','specSha256','d1StoredAt','apiHttpStatus','fields','providerCalls','d1Writes','operationalWrites',...(regime?['storageEvidence']:[])])||
       value.schema!=='ZGMINI_PUBLIC_READBACK_RESULT_V1'||!Object.hasOwn(registry,value.target)||!hash(value.specSha256)||
       !Number.isSafeInteger(value.d1StoredAt)||value.d1StoredAt<=0||value.apiHttpStatus!==200||
       value.providerCalls!==0||value.d1Writes!==0||value.operationalWrites!==0||
@@ -133,8 +134,19 @@ export function projectPublicReadbackResult(value) {
   }
   const failed=fields.some(f=>['INVALID','MISMATCH'].includes(f.status)||(f.required&&f.status==='MISSING'));
   const partial=fields.some(f=>f.status==='MISSING');
-  const status=failed?'FAIL':partial?'PARTIAL':'PASS',code=failed?'PUBLIC_FIELDS_NOT_MATCHED':partial?'PUBLIC_FIELDS_INCOMPLETE':'PUBLIC_FIELDS_MATCHED';
+  let storage;
+  if(regime){
+    const e=value.storageEvidence;
+    if(!exact(e,['status','code','storedAt','sqliteSha256','jsonSha256','d1Sha256','providerCalls','d1Writes','operationalWrites'])||
+      e.storedAt!==value.d1StoredAt||e.providerCalls!==0||e.d1Writes!==0||e.operationalWrites!==0||
+      ![e.sqliteSha256,e.jsonSha256,e.d1Sha256].every(hash))return null;
+    const matched=e.sqliteSha256===e.jsonSha256&&e.sqliteSha256===e.d1Sha256;
+    if(e.status!==(matched?'PASS':'FAIL')||e.code!==(matched?'MARKET_STORAGE_MATCHED':'MARKET_STORAGE_HASH_MISMATCH'))return null;
+    storage={...e};
+  }
+  const storageFailed=storage?.status==='FAIL';
+  const status=failed||storageFailed?'FAIL':partial?'PARTIAL':'PASS',code=storageFailed?'MARKET_STORAGE_HASH_MISMATCH':failed?'PUBLIC_FIELDS_NOT_MATCHED':partial?'PUBLIC_FIELDS_INCOMPLETE':'PUBLIC_FIELDS_MATCHED';
   if(value.status!==status||value.code!==code)return null;
-  const out={schema:value.schema,status,code,target:value.target,specSha256:value.specSha256,d1StoredAt:value.d1StoredAt,apiHttpStatus:200,fields,providerCalls:0,d1Writes:0,operationalWrites:0};
+  const out={schema:value.schema,status,code,target:value.target,specSha256:value.specSha256,d1StoredAt:value.d1StoredAt,apiHttpStatus:200,fields,...(regime?{storageEvidence:storage}:{}),providerCalls:0,d1Writes:0,operationalWrites:0};
   return Buffer.byteLength(JSON.stringify(out),'utf8')<=16384?out:null;
 }
