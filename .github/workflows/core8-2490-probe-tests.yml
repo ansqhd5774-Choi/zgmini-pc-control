@@ -1,0 +1,34 @@
+name: Core8 2490 probe tests
+on:
+  pull_request:
+    paths:
+      - 'controller/**'
+      - 'tools/core8-2490-package-source.mjs'
+      - 'config/operations.json'
+      - 'tests/core8-2490-*.test.mjs'
+      - '.github/workflows/core8-2490-probe-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --test tests/core8-2490-*.test.mjs
+      - name: Checkout pinned Core8 source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ansqhd5774-Choi/zgmini
+          ref: d545a9c6ee4f29d93059d8ac0a372c7b2acd2d3f
+          path: core8-pinned-source
+          persist-credentials: false
+      - name: Generate and verify Core8 source manifest
+        run: node tools/core8-2490-package-source.mjs core8-pinned-source "${RUNNER_TEMP}/core8-approved-source"
