@@ -34,8 +34,8 @@ export async function inspectPublicReadback({request,approvedSource,readApproved
   try{after=await readLocal();}catch{return unknown('MARKET_STORAGE_MISSING');}
   const {compareMarketRegimeStorage}=await import('./market-regime-storage-comparator.mjs');
   const storage=compareMarketRegimeStorage(before,row,after);
-  if(storage.status!=='PASS')return unknown(storage.code);
-  return {...result,storageEvidence:storage};
+  if(storage.status==='STATE_UNKNOWN')return unknown(storage.code);
+  return {...result,...(storage.status==='FAIL'?{status:'FAIL',code:storage.code}:{}),storageEvidence:storage};
 }
 
  // Production composition boundary: dataRoot and approval are trusted controller
