@@ -1,5 +1,5 @@
 // Fixed-source, bounded FSC probe contract. No generic command or credential input.
-export const FSC_PROBE_SOURCE='64cc39ec2e310257624646f6de26d7adad7469b7';
+export const FSC_PROBE_SOURCE='29642dccc513997958b76c0730225c481cd47ace';
 export const FSC_PROBE_OPERATION='fsc-2535-isolated-probe';
 const dateOk=s=>{
  if(typeof s!=='string'||!/^\d{8}$/.test(s))return false;
@@ -14,7 +14,7 @@ export function bindFscProbe(input){
   if(!h||Object.keys(h).some(k=>!['kind','idxNm','beginBasDt','endBasDt'].includes(k))||!['stock','bond','derivative'].includes(h.kind)||typeof h.idxNm!=='string'||!h.idxNm.trim()||h.idxNm.length>100||/[\x00-\x1f]/.test(h.idxNm)||!dateOk(h.beginBasDt)||!dateOk(h.endBasDt)||h.beginBasDt>=h.endBasDt)throw Error('FSC_PROBE_CONTRACT');
   args.push(h.kind,h.idxNm,h.beginBasDt,h.endBasDt);
  }
- return {sourceSha:FSC_PROBE_SOURCE,entry:'scripts/pc-writer/collect-local.mjs',args,timeoutSeconds:180,publicationAllowed:false};
+ return {sourceSha:FSC_PROBE_SOURCE,entry:'scripts/pc-writer/fsc-2535-cli.mjs',args,timeoutSeconds:180,publicationAllowed:false};
 }
 // Runner must be supplied by the approved isolated-source execution adapter.
 export async function executeFscProbe(input,{runVerifiedSource}={}){
