@@ -1,0 +1,26 @@
+// Fixed-source, bounded FSC probe contract. No generic command or credential input.
+export const FSC_PROBE_SOURCE='64cc39ec2e310257624646f6de26d7adad7469b7';
+export const FSC_PROBE_OPERATION='fsc-2535-isolated-probe';
+const dateOk=s=>{
+ if(typeof s!=='string'||!/^\d{8}$/.test(s))return false;
+ const d=new Date(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8)+'T00:00:00Z');
+ return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10).replaceAll('-','')===s;
+};
+export function bindFscProbe(input){
+ if(!input||Object.keys(input).some(k=>!['sourceSha','date','history'].includes(k))||input.sourceSha!==FSC_PROBE_SOURCE||!dateOk(input.date))throw Error('FSC_PROBE_CONTRACT');
+ const args=['--fsc-probe',input.date];
+ if(input.history!==undefined){
+  const h=input.history;
+  if(!h||Object.keys(h).some(k=>!['kind','idxNm','beginBasDt','endBasDt'].includes(k))||!['stock','bond','derivative'].includes(h.kind)||typeof h.idxNm!=='string'||!h.idxNm.trim()||h.idxNm.length>100||/[\x00-\x1f]/.test(h.idxNm)||!dateOk(h.beginBasDt)||!dateOk(h.endBasDt)||h.beginBasDt>=h.endBasDt)throw Error('FSC_PROBE_CONTRACT');
+  args.push(h.kind,h.idxNm,h.beginBasDt,h.endBasDt);
+ }
+ return {sourceSha:FSC_PROBE_SOURCE,entry:'scripts/pc-writer/collect-local.mjs',args,timeoutSeconds:180,publicationAllowed:false};
+}
+// Runner must be supplied by the approved isolated-source execution adapter.
+export async function executeFscProbe(input,{runVerifiedSource}={}){
+ const spec=bindFscProbe(input);
+ if(typeof runVerifiedSource!=='function')throw Error('FSC_PROBE_RUNNER_NOT_BOUND');
+ const result=await runVerifiedSource(spec);
+ if(result?.status!=='PASS'||result.operationalWrites!==0||result.publicationAllowed!==false||result.result?.publicationAllowed!==false)throw Error('FSC_PROBE_RESULT_REJECTED');
+ return result;
+}
