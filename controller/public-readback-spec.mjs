@@ -26,7 +26,7 @@ export function validatePublicReadbackSpec(bytes, expectedSha256) {
     return fail('INVALID_SPEC_STRUCTURE');
   if (spec.schema !== 'ZGMINI_PUBLIC_READBACK_SPEC_V1' || spec.version !== 1)
     return fail('INVALID_SPEC_VERSION');
-  if (!['consumption', 'employment'].includes(spec.target))
+  if (!['consumption', 'employment', 'marketRegime'].includes(spec.target))
     return fail('INVALID_TARGET');
   if (!Array.isArray(spec.fields) || spec.fields.length < 1 || spec.fields.length > 32)
     return fail('INVALID_FIELD_COUNT');
