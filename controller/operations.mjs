@@ -1029,6 +1029,10 @@ export async function runOperation(request,context){
  if(request.operation==='earnings-bea-unit-archive-readonly')return inspectBeaUnitArchiveReadonly(dataRoot);
  if(request.operation==='earnings-bea-nipa-capture-readonly')return inspectBeaNipaCaptureReadonly(dataRoot);
  if(request.operation==='w05-wpsfd42-service-readonly')return await runW05ServiceStoredReadonly({request,host,dataRoot,workspace});
+ if(request.operation==='core8-2490-isolated-probe'){
+  const {runApprovedCore8Probe}=await import('./core8-2490-probe-runner.mjs');
+  return await runApprovedCore8Probe({sourceSha:request.sourceSha},{host,workspace});
+ }
  if(request.operation==='employment-r6-candidate-stage-readonly'){
   // Admission already passed; a momentary RAM dip before the R6 worker
   // must use the same bounded policy recheck, not an immediate one-shot denial.
