@@ -1,3 +1,4 @@
+import {bindFscProbe} from './fsc-2535-probe-contract.mjs';
 import {PUBLIC_READBACK_OPERATION, PUBLIC_READBACK_EXTRA, validPublicReadbackScope} from './public-readback-request-contract.mjs';
 import {projectCoreSourcePublicSummary} from './core-source-context.mjs';
 import {validateIsolatedVerifyRequest} from './cline-development-isolated-verify.mjs';
@@ -245,6 +246,8 @@ export function validateRequest(request,policy){
  const extra=['preimageManifestPath','preimageManifestSha256'];
  const devExtra=['developmentManifestPath','developmentManifestSha256'];
  const corePublicationExtra=['coreCycleId','expectedNativeSourceSha'];
+ const fscScoped=request.operation==='fsc-2535-isolated-probe';
+ const fscExtra=fscScoped?['fscDate',...(Object.hasOwn(request,'fscHistory')?['fscHistory']:[])]:[];
  const readbackScoped=request.operation===PUBLIC_READBACK_OPERATION;
  need(!readbackScoped||(validPublicReadbackScope(request)&&request.sourceBranch==='main'),'PUBLIC_READBACK_SCOPE_INVALID');
  const devScoped=request.operation==='cline-development-proposal';
@@ -272,7 +275,7 @@ export function validateRequest(request,policy){
     +(readbackScoped?PUBLIC_READBACK_EXTRA.length:0)+(isolatedVerifyScoped?isolatedVerifyExtra.length:0)
     +(isolatedPublishScoped?isolatedPublishExtra.length:0)
     +(corePublicationScoped?corePublicationExtra.length:0)
-    +(pit04?1:0)+(pit0605?1:0)+(pit0408Private?1:0)
+    +(pit04?1:0)+(pit0605?1:0)+(pit0408Private?1:0)+fscExtra.length
   &&keys.every(k=>Object.hasOwn(request,k))
   &&(!devScoped||devExtra.every(k=>Object.hasOwn(request,k)))
   &&(!isolatedVerifyScoped||isolatedVerifyExtra.every(k=>Object.hasOwn(request,k)))
@@ -283,8 +286,12 @@ export function validateRequest(request,policy){
     ||(isolatedPublishScoped&&isolatedPublishExtra.includes(k))
     ||(corePublicationScoped&&corePublicationExtra.includes(k))
     ||(pit04&&k==='pit04Offset')||(pit0605&&k==='pit0605Raw')
-    ||(pit0408Private&&k==='pit0408Private')),
+    ||(pit0408Private&&k==='pit0408Private')||fscExtra.includes(k)),
   'REQUEST_FIELDS');
+ if(fscScoped){
+  need(request.sourceBranch==='feat/2535-kr-fear-greed-commercial-data-20261222','FSC_SOURCE_BRANCH');
+  bindFscProbe({sourceSha:request.sourceSha,date:request.fscDate,...(Object.hasOwn(request,'fscHistory')?{history:request.fscHistory}:{})});
+ }
  if(corePublicationScoped){
   need(typeof request.coreCycleId==='string'&&
    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.coreCycleId),
