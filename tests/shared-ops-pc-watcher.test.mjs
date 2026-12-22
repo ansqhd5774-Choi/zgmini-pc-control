@@ -4,6 +4,7 @@ import {
   isRelevantLocalEvent,
   evaluateGithubRefResponse,
   evaluatePostInstallCoreTrigger,
+  evaluatePendingCoreTrigger,
   createPublishScheduler,
 } from '../tools/shared-ops-pc-watcher.mjs';
 
@@ -123,4 +124,12 @@ test('evaluatePostInstallCoreTrigger starts once only for new Core SHA when task
   assert.deepEqual(evaluatePostInstallCoreTrigger({ prevCoreSha: prev, nextCoreSha: next, lastTriggeredSha: next, taskState: 'Ready' }), { shouldStart: false, reason: 'ALREADY_TRIGGERED' });
   assert.deepEqual(evaluatePostInstallCoreTrigger({ prevCoreSha: prev, nextCoreSha: next, lastTriggeredSha: null, taskState: 'Running' }), { shouldStart: false, reason: 'TASK_NOT_READY' });
   assert.deepEqual(evaluatePostInstallCoreTrigger({ prevCoreSha: prev, nextCoreSha: next, lastTriggeredSha: null, taskState: 'Disabled' }), { shouldStart: false, reason: 'TASK_NOT_READY' });
+});
+
+test('evaluatePendingCoreTrigger starts deferred Core SHA once when task returns Ready', () => {
+  const pending = 'c'.repeat(40);
+  assert.deepEqual(evaluatePendingCoreTrigger({ pendingCoreSha: null, lastTriggeredSha: null, taskState: 'Ready' }), { shouldStart: false, reason: 'NO_PENDING_SHA' });
+  assert.deepEqual(evaluatePendingCoreTrigger({ pendingCoreSha: pending, lastTriggeredSha: null, taskState: 'Running' }), { shouldStart: false, reason: 'TASK_NOT_READY' });
+  assert.deepEqual(evaluatePendingCoreTrigger({ pendingCoreSha: pending, lastTriggeredSha: null, taskState: 'Ready' }), { shouldStart: true, reason: 'PENDING_CORE_SHA_IDLE' });
+  assert.deepEqual(evaluatePendingCoreTrigger({ pendingCoreSha: pending, lastTriggeredSha: pending, taskState: 'Ready' }), { shouldStart: false, reason: 'ALREADY_TRIGGERED' });
 });

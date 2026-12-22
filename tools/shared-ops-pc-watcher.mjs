@@ -192,6 +192,14 @@ export function evaluatePostInstallCoreTrigger({ prevCoreSha, nextCoreSha, lastT
   return { shouldStart: true, reason: 'NEW_CORE_SHA_IDLE' };
 }
 
+export function evaluatePendingCoreTrigger({ pendingCoreSha, lastTriggeredSha, taskState }) {
+  const isSha = (s) => typeof s === 'string' && /^[a-f0-9]{40}$/.test(s);
+  if (!isSha(pendingCoreSha)) return { shouldStart: false, reason: 'NO_PENDING_SHA' };
+  if (pendingCoreSha === lastTriggeredSha) return { shouldStart: false, reason: 'ALREADY_TRIGGERED' };
+  if (taskState !== 'Ready') return { shouldStart: false, reason: 'TASK_NOT_READY' };
+  return { shouldStart: true, reason: 'PENDING_CORE_SHA_IDLE' };
+}
+
 function readCoreReleaseSha() {
   try {
     const file = 'E:\\ZGmini\\data\\pc-writer\\config.json';
@@ -272,6 +280,7 @@ export async function startWatcher() {
     postInstallCoreTrigger: {
       lastCoreReleaseSha: readCoreReleaseSha(),
       lastTriggeredSha: null,
+      pendingCoreSha: null,
       lastTriggerAt: null,
       lastTriggerOutcome: null,
     },
@@ -318,6 +327,32 @@ export async function startWatcher() {
 
   let lastReceiverStatus = readReceiverStatus();
 
+  const tryStartPendingCore = () => {
+    const pendingSha = state.postInstallCoreTrigger.pendingCoreSha;
+    if (!pendingSha) return;
+    const taskState = getCoreTaskState();
+    const decision = evaluatePendingCoreTrigger({
+      pendingCoreSha: pendingSha,
+      lastTriggeredSha: state.postInstallCoreTrigger.lastTriggeredSha,
+      taskState,
+    });
+    if (decision.shouldStart) {
+      state.postInstallCoreTrigger.lastTriggerAt = new Date().toISOString();
+      const started = startCoreTaskOnce();
+      state.postInstallCoreTrigger.pendingCoreSha = null;
+      if (started) {
+        state.postInstallCoreTrigger.lastTriggeredSha = pendingSha;
+        state.postInstallCoreTrigger.lastTriggerOutcome = 'STARTED_AFTER_IDLE';
+      } else {
+        state.postInstallCoreTrigger.lastTriggerOutcome = 'START_FAILED_AFTER_IDLE';
+      }
+      persistStatus();
+    } else if (decision.reason === 'ALREADY_TRIGGERED' || decision.reason === 'NO_PENDING_SHA') {
+      state.postInstallCoreTrigger.pendingCoreSha = null;
+      persistStatus();
+    }
+  };
+
   for (const target of WATCH_TARGETS) {
     try {
       if (!fs.existsSync(target.dir)) continue;
@@ -347,6 +382,7 @@ export async function startWatcher() {
             state.postInstallCoreTrigger.lastCoreReleaseSha = nextCoreSha;
             state.postInstallCoreTrigger.lastTriggerAt = new Date().toISOString();
             if (decision.shouldStart) {
+              state.postInstallCoreTrigger.pendingCoreSha = null;
               const started = startCoreTaskOnce();
               if (started) {
                 state.postInstallCoreTrigger.lastTriggeredSha = nextCoreSha;
@@ -354,11 +390,20 @@ export async function startWatcher() {
               } else {
                 state.postInstallCoreTrigger.lastTriggerOutcome = 'START_FAILED';
               }
+            } else if (decision.reason === 'TASK_NOT_READY') {
+              state.postInstallCoreTrigger.pendingCoreSha = nextCoreSha;
+              state.postInstallCoreTrigger.lastTriggerOutcome = 'PENDING_TASK_NOT_READY';
             } else {
+              if (nextCoreSha === state.postInstallCoreTrigger.lastTriggeredSha) {
+                state.postInstallCoreTrigger.pendingCoreSha = null;
+              }
               state.postInstallCoreTrigger.lastTriggerOutcome = `SKIPPED_${decision.reason}`;
             }
             persistStatus();
           }
+        }
+        if (target.key === 'pc-writer' && path.basename(name).toLowerCase() === 'local-core-completed-last-run.json') {
+          tryStartPendingCore();
         }
         recordTrigger(`fs:${target.key}:${name}`);
       });
@@ -425,6 +470,7 @@ export async function startWatcher() {
         if (stopped) break;
         await fetchRepoRef(repo);
       }
+      tryStartPendingCore();
       state.lastPollAt = new Date().toISOString();
       persistStatus();
     } finally {
