@@ -1,0 +1,30 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "nativeAfter": {
+        "insertions": [
+          {
+            "anchor": " const storedHistory=await marketOperationalStore(core).readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});",
+            "position": "after",
+            "text": "  // Additive projection from existing final-score snapshots; never alter overall or domains.\n  try{\n   const {projectMarketRegime}=await import('../../lib/market-score/market-regime-2525.mjs');\n   body.marketRegime=projectMarketRegime(storedHistory,body,now);\n  }catch{body.marketRegime={status:'UNAVAILABLE',points:[],current:null};}\n"
+          }
+        ]
+      }
+    },
+    {
+      "path": "lib/market-score/market-regime-2525.mjs",
+      "change": "A"
+    },
+    {
+      "path": "lib/market-score/market-regime-2525-candidate.mjs",
+      "change": "A"
+    }
+  ],
+  "allowOtherPaths": false
+}
