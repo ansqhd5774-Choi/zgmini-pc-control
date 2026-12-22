@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildWatchdogRuntimeMetadata,
   computeContentHash,
   extractMetaHash,
   renderSharedOpsSnapshot,
@@ -63,4 +64,95 @@ test('replaceManagedBlock preserves prefix and suffix verbatim', () => {
   assert.ok(next.startsWith('## Header\n\n<!-- shared-ops-snapshot:start -->'));
   assert.ok(next.endsWith('<!-- shared-ops-snapshot:end -->\n\n## Footer'));
   assert.equal(extractMetaHash(next), r.hash);
+});
+
+const SAMPLE_WD_SHA = '23b0e16fba0dbfec501cde51addb657adb0b65e0';
+const SAMPLE_RECOVERY_SHA = '0f8c6fd3be0dace3b2c27d24b1a761bc9adec55d';
+const SAMPLE_INSTALL_RECOVERY_SHA = '1111111111111111111111111111111111111111';
+const SAMPLE_PIN_SHA = '0d335722bb1d86dafeea886ff951df2236ec5c2b';
+
+test('buildWatchdogRuntimeMetadata flags stale Watchdog started before Controller install', () => {
+  const meta = buildWatchdogRuntimeMetadata({
+    watchdogInstall: {
+      approvedTargetSourceSha: SAMPLE_WD_SHA,
+      upgradedAt: '2026-12-16T06:38:05.132Z',
+      recoveryLane: { sourceSha: SAMPLE_INSTALL_RECOVERY_SHA },
+      externalRuntimeManifestPins: { controller: { sourceSha: SAMPLE_PIN_SHA } },
+    },
+    watchdogStatus: {
+      pid: 28200,
+      state: 'HEALTHY',
+      at: '2026-12-22T15:27:07.365Z',
+      heartbeatAt: '2026-12-22T15:27:06.949Z',
+    },
+    watchdogRecoveryStatus: {
+      sourceSha: SAMPLE_RECOVERY_SHA,
+    },
+    watchdogStartedAt: '2026-12-16T06:38:18.000Z',
+    controllerHostUpdatedAt: '2026-12-22T15:11:01.000Z',
+  });
+
+  assert.deepEqual(meta, {
+    installedSha: SAMPLE_WD_SHA,
+    upgradedAt: '2026-12-16T06:38:05.132Z',
+    recoveryLaneSha: SAMPLE_RECOVERY_SHA,
+    pinnedControllerSha: SAMPLE_PIN_SHA,
+    pid: 28200,
+    state: 'HEALTHY',
+    startedAt: '2026-12-16T06:38:18.000Z',
+    controllerHostUpdatedAt: '2026-12-22T15:11:01.000Z',
+    predatesControllerInstall: true,
+  });
+});
+
+test('buildWatchdogRuntimeMetadata returns false when Watchdog started after Controller install', () => {
+  const meta = buildWatchdogRuntimeMetadata({
+    watchdogInstall: { approvedTargetSourceSha: SAMPLE_WD_SHA },
+    watchdogStatus: { pid: 9001, state: 'HEALTHY' },
+    watchdogStartedAt: '2026-12-22T16:00:00.000Z',
+    controllerHostUpdatedAt: '2026-12-22T15:11:01.000Z',
+  });
+
+  assert.equal(meta.predatesControllerInstall, false);
+  assert.equal(meta.startedAt, '2026-12-22T16:00:00.000Z');
+  assert.equal(meta.controllerHostUpdatedAt, '2026-12-22T15:11:01.000Z');
+});
+
+test('buildWatchdogRuntimeMetadata fails closed to null for missing or malformed inputs', () => {
+  const meta = buildWatchdogRuntimeMetadata({
+    watchdogInstall: {
+      approvedTargetSourceSha: 'not-a-sha',
+      upgradedAt: 'invalid-date',
+      recoveryLane: { sourceSha: 'bad' },
+      externalRuntimeManifestPins: { controller: { sourceSha: '1234' } },
+    },
+    watchdogStatus: { pid: 0, state: '   ' },
+    watchdogRecoveryStatus: { sourceSha: 'also-bad' },
+    watchdogStartedAt: 'nope',
+    controllerHostUpdatedAt: null,
+  });
+
+  assert.deepEqual(meta, {
+    installedSha: null,
+    upgradedAt: null,
+    recoveryLaneSha: null,
+    pinnedControllerSha: null,
+    pid: null,
+    state: null,
+    startedAt: null,
+    controllerHostUpdatedAt: null,
+    predatesControllerInstall: null,
+  });
+});
+
+test('buildWatchdogRuntimeMetadata falls back to INSTALL.json recoveryLane.sourceSha', () => {
+  const meta = buildWatchdogRuntimeMetadata({
+    watchdogInstall: {
+      approvedTargetSourceSha: SAMPLE_WD_SHA,
+      recoveryLane: { sourceSha: SAMPLE_INSTALL_RECOVERY_SHA },
+    },
+    watchdogRecoveryStatus: null,
+  });
+
+  assert.equal(meta.recoveryLaneSha, SAMPLE_INSTALL_RECOVERY_SHA);
 });
