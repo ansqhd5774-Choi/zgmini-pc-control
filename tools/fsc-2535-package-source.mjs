@@ -4,22 +4,34 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {FSC_PROBE_SOURCE as sourceSha} from '../controller/fsc-2535-probe-contract.mjs';
 import {copyApprovedFscSource} from '../controller/fsc-2535-isolated-source.mjs';
+import {stageApprovedSourceBundle,planSourceBundleRegistration,inspectBundleMissingImports,SOURCE_BUNDLE_SCHEMA,SOURCE_BUNDLE_APPROVAL_SCHEMA} from './source-bundle-register.mjs';
 const [checkout,out]=process.argv.slice(2).map(x=>path.resolve(x));
 const git=(...args)=>execFileSync('git',['-C',checkout,...args]);
 if(git('rev-parse','HEAD').toString().trim()!==sourceSha)throw Error('SOURCE_SHA_MISMATCH');
 const branch='feat/2535-kr-fear-greed-commercial-data-20261222',entrypoint='scripts/pc-writer/collect-local.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const files={};let total=0;
-fs.mkdirSync(out);
+const files={},sourceFiles={};let total=0;
+
 for(const record of git('ls-tree','-r','-z',sourceSha).toString().split('\0').filter(Boolean)){
  const [meta,rel]=record.split('\t');if(!(/^(scripts\/pc-writer|worker|lib|config|vendor)\/[A-Za-z0-9_.\/-]+$/.test(rel)||rel==='package.json'))continue;
  if(!/^100(?:644|755) blob /.test(meta))throw Error('SOURCE_NONREGULAR');
  const bytes=git('show',sourceSha+':'+rel);total+=bytes.length;
  if(total>64*1024*1024||Object.keys(files).length>=3000)throw Error('SOURCE_LIMIT');
- const target=path.join(out,'source',rel);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes,{flag:'wx'});files[rel]=hash(bytes);
+ sourceFiles[rel]=bytes;files[rel]=hash(bytes);
 }
-const raw=JSON.stringify({sourceSha,sourceBranch:branch,entrypoint,files},null,2)+'\n';
-fs.writeFileSync(path.join(out,'manifest.json'),raw,{flag:'wx'});
+const raw=JSON.stringify({schema:SOURCE_BUNDLE_SCHEMA,sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha,sourceBranch:branch,entrypoint,files},null,2)+'\n';
+const manifestBytes=Buffer.from(raw);
+const installedControllerSha='231819afa831308993ed3d521bf271cec881a669';
+const hostPath=path.join(path.dirname(out),'fixture-host.json');
+const approval={schema:SOURCE_BUNDLE_APPROVAL_SCHEMA,operation:'pc-source-bundle-register',scope:'HOST_APPROVED_SOURCES_SINGLE_CAS_ONLY',sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha,sourceBranch:branch,entrypoint,sourceManifestSha256:hash(raw),stageBundle:out,hostPath,installedControllerSha};
+try{
+ stageApprovedSourceBundle({manifestBytes,sourceFiles,stageBundle:out});
+ const plan=planSourceBundleRegistration({hostBytes:Buffer.from(JSON.stringify({schema:'ZGMINI_PC_HOST_V1',controllerSourceSha:installedControllerSha,approvedSources:{}})),manifestBytes,approval,stageBundle:out});
+ console.log(JSON.stringify({registrationPlanVerified:true,fileCount:plan.fileCount,manifestSha256:plan.sourceManifestSha256}));
+}catch(error){
+ if(fs.existsSync(path.join(out,'source')))console.log(JSON.stringify({registrationPlanVerified:false,missingImports:inspectBundleMissingImports({sourceRoot:path.join(out,'source'),files:Object.keys(files)}).slice(0,100)}));
+ throw error;
+}
 const workspace=fs.mkdtempSync(path.join(path.dirname(out),'fsc-verify-'));
 try{
  const verified=copyApprovedFscSource({host:{approvedSources:{[sourceSha]:{root:out,branch,entrypoint,manifestSha256:hash(raw)}}},workspace,sourceSha});
