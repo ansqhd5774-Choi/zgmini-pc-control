@@ -26,3 +26,21 @@ jobs:
           cd overlay
           node --test tests/fsc-2535-*.test.mjs
           sha256sum config/operations.json controller/common.mjs controller/fsc-2535-*.mjs controller/operations.mjs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 6478d1de779c1eab4a486fc73c62f91f757a4da2
+          path: receiver
+          persist-credentials: false
+      - name: Reproduce exact receiver validation
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {validateUpdateRequest,prepareControllerUpdateRequest} from './receiver/tools/maintenance-contract.mjs';
+          const request={"schema":"ZGMINI_PC_MAINTENANCE_REQUEST_V1","requestId":"pc-update-25350000-2535-4e7c-9a51-202612220002","chatId":"chat-2535-fsc-controller-install","operation":"controller-update","controlRepository":"ansqhd5774-Choi/zgmini-pc-control","targetControllerSha":"be65b0ea2b102f481e461356ba400a07a1483bd4","approvalManifestSha256":"1dd6af3e06b977d80ac6fe3af534c13b8b74818cf66235239ecb9c0dc109fd2d"};
+          const bytes=readFileSync('approvals/controller-updates/be65b0ea2b102f481e461356ba400a07a1483bd4.json');
+          const options={actor:'ansqhd5774-Choi',installedSha:'231819afa831308993ed3d521bf271cec881a669'};
+          console.log('RAW_SHA256',createHash('sha256').update(bytes).digest('hex'));
+          try {validateUpdateRequest(request,bytes,options);console.log('ORIGINAL_PASS');} catch(e){console.log('ORIGINAL_ERROR',e.message);}
+          try {const fixed=prepareControllerUpdateRequest(bytes,{installedSha:options.installedSha,chatId:request.chatId});validateUpdateRequest(fixed,bytes,options);console.log('PREPARED_PASS',JSON.stringify(fixed));} catch(e){console.log('PREPARED_ERROR',e.message);}
+          NODE
