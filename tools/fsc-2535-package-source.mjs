@@ -8,12 +8,12 @@ import {stageApprovedSourceBundle,planSourceBundleRegistration,inspectBundleMiss
 const [checkout,out]=process.argv.slice(2).map(x=>path.resolve(x));
 const git=(...args)=>execFileSync('git',['-C',checkout,...args]);
 if(git('rev-parse','HEAD').toString().trim()!==sourceSha)throw Error('SOURCE_SHA_MISMATCH');
-const branch='feat/2535-kr-fear-greed-commercial-data-20261222',entrypoint='scripts/pc-writer/collect-local.mjs';
+const branch='feat/2535-kr-fear-greed-commercial-data-20261222',entrypoint='scripts/pc-writer/fsc-2535-cli.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const files={},sourceFiles={};let total=0;
 
 for(const record of git('ls-tree','-r','-z',sourceSha).toString().split('\0').filter(Boolean)){
- const [meta,rel]=record.split('\t');if(!(/^(scripts\/pc-writer|worker|lib|config|vendor)\/[A-Za-z0-9_.\/-]+$/.test(rel)||rel==='package.json'))continue;
+ const [meta,rel]=record.split('\t');if(!['scripts/pc-writer/fsc-2535-cli.mjs','scripts/pc-writer/fsc-2535-probe-local.mjs','scripts/pc-writer/fsc-2535-probe.mjs','scripts/pc-writer/local-env.mjs'].includes(rel))continue;
  if(/\.(?:exe|dll|node|cmd|bat|ps1|sh)$/i.test(rel)||/(^|\/)(?:\.git|\.github)(?:\/|$)/.test(rel)){console.log(JSON.stringify({excludedByBundlePolicy:rel}));continue;}
  if(!/^100(?:644|755) blob /.test(meta))throw Error('SOURCE_NONREGULAR');
  const bytes=git('show',sourceSha+':'+rel);total+=bytes.length;
