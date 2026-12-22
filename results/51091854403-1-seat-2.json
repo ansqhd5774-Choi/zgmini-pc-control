@@ -1,0 +1,277 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "be65b0ea2b102f481e461356ba400a07a1483bd4",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "92f3d439421d3327abfb0983bf5c1ad0f94bb51b",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "cfb66918d64bc9e5fd817eca2e8d7f83d8a5a1811cc1f29646f44ceada2b6d2c",
+  "protectedAfterSha256": "cfb66918d64bc9e5fd817eca2e8d7f83d8a5a1811cc1f29646f44ceada2b6d2c",
+  "startedAt": "2026-12-22T15:10:32.820Z",
+  "finishedAt": "2026-12-22T15:10:40.906Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-51091854403-1-seat-2",
+  "requestId": "pc-update-25350000-2535-4e7c-9a51-202612220004-postcheck",
+  "operation": "core-status",
+  "seat": 2,
+  "status": "PASS",
+  "code": "CORE_READONLY_DIAGNOSIS",
+  "result": {
+    "status": "PASS",
+    "code": "CORE_READONLY_DIAGNOSIS",
+    "core": {
+      "lockPresent": false,
+      "checkpoints": {
+        "local-cycle-last-run.json": {
+          "exists": true,
+          "modifiedAt": "2026-12-22T14:39:29.336Z",
+          "bytes": 2220,
+          "status": "PUBLICATION_NOT_VERIFIED"
+        },
+        "local-collection-last-run.json": {
+          "exists": true,
+          "modifiedAt": "2026-12-22T14:37:08.086Z",
+          "bytes": 3276,
+          "status": "WAITING_PUBLICATION",
+          "employmentR6": {
+            "status": "DISABLED",
+            "code": null,
+            "groups": [],
+            "plannedGroups": []
+          }
+        },
+        "local-writer-last-run.json": {
+          "exists": true,
+          "modifiedAt": "2026-12-22T14:39:29.202Z",
+          "bytes": 7654,
+          "status": "VERIFIED_WITH_GAPS",
+          "employmentR6": {
+            "status": "UNCHANGED",
+            "failureCode": null,
+            "asOfDate": "2026-12-22",
+            "localResultHash": "154b1bb68bbd8828ddc2e980b2a98bb5031afead594e438993709982f344e5ac",
+            "localResultStored": false,
+            "formulaHash": "sha256:04486846cd6063452d1c764116d3a31209f074d23a8764bf5b6ec8467095210e"
+          }
+        }
+      },
+      "taskXmlHashes": {},
+      "approvedSourceSha": "aa29db9f842aa78560638d31cc9e65a0981f0ff5",
+      "nativeCore": {
+        "status": "PASS",
+        "code": "NATIVE_CORE_OBSERVED",
+        "mode": "NATIVE",
+        "legacySourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+        "selected": {
+          "status": "VERIFIED",
+          "sourceSha": "aa29db9f842aa78560638d31cc9e65a0981f0ff5",
+          "manifestSha256": "ab0ec452fabab84989400128874bba4d89e4d0aed22e00672c4107d16ec7b161",
+          "taskDefinitionSha256": "40684d5c2126924916eeb1720fafd98188cbda69f4537d874771c641eb0448ef",
+          "requestId": "17ff094b-5d60-4252-b77a-69ebb02fb9fd",
+          "activationId": "17ff094b-5d60-4252-b77a-69ebb02fb9fd"
+        },
+        "active": {
+          "status": "IDLE",
+          "verified": false,
+          "code": "CORE_TASK_NOT_RUNNING_AT_SNAPSHOT"
+        },
+        "selectedDiffersFromActive": false,
+        "completed": {
+          "status": "VERIFIED",
+          "code": "NATIVE_CORE_COMPLETED_LINEAGE_VERIFIED",
+          "lineageVerified": true,
+          "sourceSha": "aa29db9f842aa78560638d31cc9e65a0981f0ff5",
+          "manifestSha256": "ab0ec452fabab84989400128874bba4d89e4d0aed22e00672c4107d16ec7b161",
+          "coreCycleId": "3aa7445d-e712-4b6b-81f1-c2e0549ce6b0",
+          "nativeRunId": "866ca702-487b-4b92-bdc0-577f3921ce30",
+          "pid": 32884,
+          "createdAtMs": 1797949205413,
+          "startedAt": "2026-12-22T14:20:07.382Z",
+          "finalReportAt": "2026-12-22T14:30:45.162Z",
+          "processExitAt": null,
+          "processExitTimeVerified": false,
+          "writerStatus": "VERIFIED",
+          "collectionExit": 0,
+          "publicationExit": 0,
+          "allBusinessDataVerified": true
+        },
+        "policyEnabled": true,
+        "operationalWrites": 0,
+        "providerCalls": 0,
+        "d1Writes": 0,
+        "sqliteOpened": false
+      },
+      "legacyApprovedSourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "selectedSourceSha": "aa29db9f842aa78560638d31cc9e65a0981f0ff5",
+      "usBreadthR2": {
+        "status": "PASS",
+        "code": "US_R2_PRIVATE_RECEIPTS_INVENTORIED",
+        "source": "FIXED_PC_MARKETPARQUET_PAID_RECEIPTS",
+        "evidenceLevel": "FILE_METADATA_ONLY",
+        "stockDaily": {
+          "state": "INVENTORIED_FILE_METADATA_ONLY",
+          "firstDate": "2023-11-27",
+          "lastDate": "2026-12-21",
+          "latest251FirstDate": "2025-12-22",
+          "selectedRawFilesPresent": 251,
+          "fullHistoryVerified": false,
+          "sourceShaReadbackVerified": false,
+          "calendarContinuityVerified": false
+        },
+        "etfDaily": {
+          "state": "INVENTORIED_FILE_METADATA_ONLY",
+          "firstDate": "2023-11-30",
+          "lastDate": "2026-12-21",
+          "latest251FirstDate": "2025-12-22",
+          "selectedRawFilesPresent": 251,
+          "fullHistoryVerified": false,
+          "sourceShaReadbackVerified": false,
+          "calendarContinuityVerified": false
+        },
+        "privateOutput": {
+          "state": "PRIVATE_FILE_SHA_READBACK_VERIFIED",
+          "lastDate": "2026-12-21",
+          "historyComplete": true,
+          "fileSha256": "6c69b23a85331b73986138a12e82f71937edcf6e810e83a475e3079447108c3b",
+          "sourceReceiptsReadbackVerified": false,
+          "publicD1Verified": false
+        },
+        "nasdaqLastRun": {
+          "state": "RECORDED_SOURCE_MATCHED",
+          "at": "2026-12-22T14:20:37.378Z",
+          "sourceMatchesApproved": true,
+          "backfill": {
+            "status": "DATES_PRESENT_UNVERIFIED",
+            "code": null,
+            "requestedDates": null,
+            "remaining": null
+          },
+          "calculation": {
+            "status": "ETF_FG_EXISTING_DATE_PRESERVED",
+            "code": null,
+            "reason": null,
+            "missingDates": null,
+            "ready": null,
+            "points": null,
+            "d1Writes": 0
+          },
+          "livePublicationVerified": false
+        },
+        "dowLastRun": {
+          "state": "RECORDED_SOURCE_MATCHED",
+          "at": "2026-12-22T14:20:38.010Z",
+          "sourceMatchesApproved": true,
+          "calculation": {
+            "status": "ETF_FG_EXISTING_DATE_PRESERVED",
+            "observationDate": "2026-12-21",
+            "missingDates": null,
+            "ready": null,
+            "points": null,
+            "d1Writes": 0,
+            "providerCalls": 0
+          },
+          "derived": {
+            "state": "NOT_BOUND",
+            "receiptCount": null,
+            "points": null,
+            "firstDate": null,
+            "lastDate": null,
+            "rawSourceReadbackVerified": false,
+            "calendarContinuityVerified": false
+          },
+          "storedCasReadbackRecorded": false,
+          "livePublicationVerified": false
+        },
+        "dowCoreOutcome": {
+          "state": "RECORDED",
+          "at": "2026-12-22T14:39:29.334Z",
+          "calculation": {
+            "status": "SKIPPED_KOREA_LANE",
+            "missingDates": null,
+            "ready": null,
+            "d1Writes": null
+          },
+          "sameRunVerified": false
+        },
+        "providerCalls": 0,
+        "d1Writes": 0,
+        "operationalWrites": 0,
+        "sqliteOpened": false
+      }
+    },
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 27,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "be65b0ea2b102f481e461356ba400a07a1483bd4",
+  "nativeCore": {
+    "status": "PASS",
+    "mode": "NATIVE",
+    "code": "NATIVE_CORE_OBSERVED",
+    "legacySourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+    "selected": {
+      "status": "VERIFIED",
+      "sourceSha": "aa29db9f842aa78560638d31cc9e65a0981f0ff5",
+      "manifestSha256": "ab0ec452fabab84989400128874bba4d89e4d0aed22e00672c4107d16ec7b161",
+      "taskDefinitionSha256": "40684d5c2126924916eeb1720fafd98188cbda69f4537d874771c641eb0448ef",
+      "requestId": "17ff094b-5d60-4252-b77a-69ebb02fb9fd",
+      "activationId": "17ff094b-5d60-4252-b77a-69ebb02fb9fd"
+    },
+    "active": {
+      "status": "IDLE",
+      "verified": false,
+      "sourceSha": null,
+      "manifestSha256": null,
+      "pid": null,
+      "createdAtMs": null,
+      "nativeRunId": null,
+      "taskOriginVerified": false
+    },
+    "selectedDiffersFromActive": false,
+    "completed": {
+      "status": "VERIFIED",
+      "code": "NATIVE_CORE_COMPLETED_LINEAGE_VERIFIED",
+      "lineageVerified": true,
+      "sourceSha": "aa29db9f842aa78560638d31cc9e65a0981f0ff5",
+      "manifestSha256": "ab0ec452fabab84989400128874bba4d89e4d0aed22e00672c4107d16ec7b161",
+      "coreCycleId": "3aa7445d-e712-4b6b-81f1-c2e0549ce6b0",
+      "nativeRunId": "866ca702-487b-4b92-bdc0-577f3921ce30",
+      "pid": 32884,
+      "createdAtMs": 1797949205413,
+      "startedAt": "2026-12-22T14:20:07.382Z",
+      "finalReportAt": "2026-12-22T14:30:45.162Z",
+      "processExitAt": null,
+      "processExitTimeVerified": false,
+      "collectionStatus": "COMPLETE",
+      "writerStatus": "VERIFIED",
+      "cycleStatus": "COMPLETE",
+      "collectionExit": 0,
+      "publicationExit": 0,
+      "allBusinessDataVerified": true
+    },
+    "policyEnabled": true,
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "9722fd60841302114cd21fdcaa0ffb5103781c37bd4d042dc205279f50dc22c9",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
