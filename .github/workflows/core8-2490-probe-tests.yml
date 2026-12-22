@@ -32,3 +32,9 @@ jobs:
           persist-credentials: false
       - name: Generate and verify Core8 source manifest
         run: node tools/core8-2490-package-source.mjs core8-pinned-source "${RUNNER_TEMP}/core8-approved-source"
+
+      - name: Emit verified manifest original
+        run: |
+          sha256sum "${RUNNER_TEMP}/core8-approved-source/manifest.json"
+          base64 -w0 "${RUNNER_TEMP}/core8-approved-source/manifest.json"
+          printf '\\n'
