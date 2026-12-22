@@ -12,7 +12,7 @@ test('FSC runner copies approved source and invokes isolated child with existing
  const workspace=path.join(root,'work'),dataRoot=path.join(root,'data'),approvedRoot=path.join(root,'approved');
  fs.mkdirSync(workspace);fs.mkdirSync(path.join(dataRoot,'pc-writer'),{recursive:true});
  fs.writeFileSync(path.join(dataRoot,'pc-writer','providers.env'),'FSC_FIXTURE=not-a-secret');
- const entrypoint='scripts/pc-writer/collect-local.mjs',branch='feat/2535-kr-fear-greed-commercial-data-20261222',files={};
+ const entrypoint='scripts/pc-writer/fsc-2535-cli.mjs',branch='feat/2535-kr-fear-greed-commercial-data-20261222',files={};
  for(const rel of [entrypoint,'scripts/pc-writer/fsc-2535-probe-local.mjs','scripts/pc-writer/fsc-2535-probe.mjs']){
   const target=path.join(approvedRoot,'source',rel);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,'fixture');files[rel]=hash('fixture');
  }
@@ -35,7 +35,7 @@ test('FSC operation dispatch runs real isolated Node child and reads fixture pro
  const workspace=path.join(root,'work'),dataRoot=path.join(root,'data'),approvedRoot=path.join(root,'approved');
  fs.mkdirSync(workspace);fs.mkdirSync(path.join(dataRoot,'pc-writer'),{recursive:true});
  fs.writeFileSync(path.join(dataRoot,'pc-writer','providers.env'),'FSC_FIXTURE=fixture-only');
- const entrypoint='scripts/pc-writer/collect-local.mjs',branch='feat/2535-kr-fear-greed-commercial-data-20261222',files={};
+ const entrypoint='scripts/pc-writer/fsc-2535-cli.mjs',branch='feat/2535-kr-fear-greed-commercial-data-20261222',files={};
  const code="import fs from 'node:fs';import path from 'node:path';import {parseEnv} from 'node:util';const env=parseEnv(fs.readFileSync(path.join(process.env.ZGMINI_PC_HOME,'providers.env'),'utf8'));if(env.FSC_FIXTURE!=='fixture-only'||process.argv.slice(2).join(' ')!=='--fsc-probe 20261221')throw Error('fixture mismatch');console.log(JSON.stringify({status:'PASS',operationalWrites:0,publicationAllowed:false,result:{publicationAllowed:false}}));";
  for(const rel of [entrypoint,'scripts/pc-writer/fsc-2535-probe-local.mjs','scripts/pc-writer/fsc-2535-probe.mjs']){
   const target=path.join(approvedRoot,'source',rel),bytes=rel===entrypoint?code:'fixture';fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes);files[rel]=hash(bytes);
