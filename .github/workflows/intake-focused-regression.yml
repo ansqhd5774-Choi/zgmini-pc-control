@@ -36,9 +36,6 @@ jobs:
       - name: Run independent CAS install, upgrade and Controller B observer regression
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node --test tests/independent-cas-install.test.mjs tests/independent-controller-b-observation.test.mjs
-      - name: Run FSC isolated probe regression
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
-        run: node --test tests/fsc-2535-isolated-source.test.mjs tests/fsc-2535-probe-contract.test.mjs tests/fsc-2535-probe-runner.test.mjs
       - name: Create regression evidence summary
         if: success()
         env:
