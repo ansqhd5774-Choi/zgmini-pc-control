@@ -10,7 +10,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'fsc-test-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const workspace=path.join(root,'work');fs.mkdirSync(workspace);
- const entrypoint='scripts/pc-writer/collect-local.mjs',branch='feat/2535-kr-fear-greed-commercial-data-20261222';
+ const entrypoint='scripts/pc-writer/fsc-2535-cli.mjs',branch='feat/2535-kr-fear-greed-commercial-data-20261222';
  const files={};
  for(const name of [entrypoint,'scripts/pc-writer/fsc-2535-probe-local.mjs','scripts/pc-writer/fsc-2535-probe.mjs']){
  const p=path.join(root,'source',name);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,'fixture');files[name]=hash('fixture');
