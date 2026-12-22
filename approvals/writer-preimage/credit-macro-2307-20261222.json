@@ -1,0 +1,105 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M",
+      "nativeAfter": {
+        "insertions": [
+          {
+            "anchor": "  let employmentR6Collection={status:'DISABLED',providerRequests:0};",
+            "position": "after",
+            "text": "  let creditMacro={status:'SKIPPED_NON_CORE',providerRequests:0};\n"
+          },
+          {
+            "anchor": "   // Independent calendar failures cannot block market collection/publication.",
+            "position": "before",
+            "text": "   // #2307 supplementary observations, isolated from the existing Credit score.\n   try{\n    const {collectCreditMacro}=await import('./credit-macro-collector.mjs');\n    creditMacro=await collectCreditMacro({db:core,env,fetchImpl:globalThis.fetch});\n   }catch{creditMacro={status:'FAILED_PRESERVE_EXISTING',providerRequests:null};}\n"
+          },
+          {
+            "anchor": "  report.employmentR6Collection=employmentR6Collection;",
+            "position": "after",
+            "text": "  report.creditMacro=creditMacro;\n"
+          }
+        ]
+      }
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "nativeAfter": {
+        "insertions": [
+          {
+            "anchor": "import {prepareLatestStagflation,publishLatestStagflation} from './stagflation-latest-publication.mjs';",
+            "position": "after",
+            "text": "import {prepareCreditMacro,publishCreditMacro} from './credit-macro-publication.mjs';\n"
+          },
+          {
+            "anchor": " report.stagflationLatest={status:stagflationLatest.status,score:stagflationLatest.body?.score??null};",
+            "position": "after",
+            "text": " let creditMacro={prepared:false,status:'PENDING'};\n await attemptOutput(report,'credit-macro-preparation',async()=>{creditMacro=await prepareCreditMacro(core);});\n report.creditMacro={status:creditMacro.status};\n"
+          },
+          {
+            "anchor": "  try{report.stagflationLatest.publication=await publishLatestStagflation(remote,config.core,stagflationLatest);}catch{report.stagflationLatest.publication={status:'UNVERIFIED'};}",
+            "position": "after",
+            "text": "  await attemptOutput(report,'credit-macro-publication',async()=>{report.creditMacro.publication=await publishCreditMacro(remote,config.core,creditMacro);});\n"
+          }
+        ]
+      }
+    },
+    {
+      "path": "worker/market-public-projection-store.mjs",
+      "change": "M",
+      "nativeAfter": {
+        "insertions": [
+          {
+            "anchor": "import {PUBLIC_DISPLAY_MAX_AGE_MS} from './public-display-freshness.mjs';",
+            "position": "after",
+            "text": "import {CREDIT_MACRO_KEY} from '../lib/credit-macro-registry.mjs';\n"
+          },
+          {
+            "anchor": "const KEY_SET=new Set(Object.values(PUBLIC_PROJECTION_KEYS));",
+            "position": "after",
+            "text": "KEY_SET.add(CREDIT_MACRO_KEY);\n"
+          }
+        ]
+      }
+    },
+    {
+      "path": "lib/diagnostic-layer/nyfed-worldbank-adapters.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/credit-macro-registry.mjs",
+      "change": "A"
+    },
+    {
+      "path": "lib/credit-macro-parsers.mjs",
+      "change": "A"
+    },
+    {
+      "path": "lib/credit-macro-derived.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/credit-macro-collector.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/credit-macro-hqm.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/credit-macro-store.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/credit-macro-publication.mjs",
+      "change": "A"
+    }
+  ],
+  "allowOtherPaths": false
+}
