@@ -1,0 +1,37 @@
+{
+  "schema": "ZGMINI_PUBLIC_READBACK_SPEC_V1",
+  "version": 1,
+  "target": "marketRegime",
+  "fields": [
+    {
+      "id": "asOfDate",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "status",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "currentDate",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "displayState",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "provisional",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "points",
+      "operator": "ordered-series-digest",
+      "required": true
+    }
+  ]
+}
