@@ -2,9 +2,9 @@
   "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
   "mode": "ACTIVATE",
   "sourceRepository": "ansqhd5774-Choi/zgmini",
-  "candidateSourceSha": "a295f119a82949692f7d48be3800a1c8d7bbfd71",
-  "preimageIssueNumber": 8277,
-  "preimageRequestId": "22435eb5-ed17-408b-93db-9365616e2d80",
+  "candidateSourceSha": "95ad634f4cb1cd02d890cc3e2f1241918924229c",
+  "preimageIssueNumber": 8280,
+  "preimageRequestId": "5eed3880-3965-4451-97b4-61f05737412b",
   "preimageManifestPath": "approvals/writer-preimage/credit-macro-2307-20261222.json",
   "preimageManifestSha256": "0618eae4ba50cac1a3dc695398abb9ceb2915dce85ccc709eaa198fb1c877b46",
   "preimageExecutionSha": "231819afa831308993ed3d521bf271cec881a669",
@@ -106,7 +106,7 @@
     {
       "path": "scripts/pc-writer/credit-macro-store.mjs",
       "change": "A",
-      "afterSha256": "f5dd8437619c0be6c5bf0655cc87f39bf7c3ffec8e230b781449d66e6f649f48"
+      "afterSha256": "b70ca8137e4d720f535f595f607278aa03d6281a9129d62e07f78ac93724903e"
     },
     {
       "path": "scripts/pc-writer/credit-macro-publication.mjs",
