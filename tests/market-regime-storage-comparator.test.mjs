@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {compareMarketRegimeStorage as compare} from '../controller/market-regime-storage-comparator.mjs';
+const body=JSON.stringify({asOfDate:'2026-12-22',marketRegime:{status:'READY',current:{date:'2026-12-22'}}});
+const current={body,stored_at:1000};
+const local={current,resultHash:createHash('sha256').update(body).digest('hex')};
+test('market storage match',()=>assert.equal(compare(local,current,local).status,'PASS'));
+test('missing storage',()=>assert.equal(compare(null,current,local).status,'STATE_UNKNOWN'));
+test('remote tamper',()=>assert.equal(compare(local,{...current,body:body+' '},local).status,'FAIL'));
+test('concurrent generation',()=>assert.equal(compare(local,current,{...local,current:{...current,stored_at:1001}}).code,'MARKET_STORAGE_GENERATION_CHANGED'));
+test('remote generation mismatch',()=>assert.equal(compare(local,{...current,stored_at:1001},local).code,'MARKET_STORAGE_GENERATION_MISMATCH'));
