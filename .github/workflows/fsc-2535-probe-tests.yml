@@ -1,0 +1,34 @@
+name: FSC 2535 probe tests
+on:
+  pull_request:
+    paths:
+      - 'controller/**'
+      - 'tools/fsc-2535-package-source.mjs'
+      - 'config/operations.json'
+      - 'tests/fsc-2535-*.test.mjs'
+      - '.github/workflows/fsc-2535-probe-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --test tests/fsc-2535-*.test.mjs
+      - name: Checkout pinned FSC source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ansqhd5774-Choi/zgmini
+          ref: 29642dccc513997958b76c0730225c481cd47ace
+          path: fsc-pinned-source
+          persist-credentials: false
+      - name: Generate and verify FSC source manifest
+        run: node tools/fsc-2535-package-source.mjs fsc-pinned-source "${RUNNER_TEMP}/fsc-approved-source"
