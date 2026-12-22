@@ -1,0 +1,19 @@
+{
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-50984909650-1-seat-6",
+  "requestId": null,
+  "operation": null,
+  "seat": null,
+  "status": "BLOCKED",
+  "code": "PREIMAGE_STAGE_OUTPUT_STOP",
+  "lastPass": "EVENT_RECEIVED",
+  "firstFail": "PREIMAGE_STAGE_IMPORT",
+  "actualExecutionSha": null,
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
