@@ -269,7 +269,7 @@ function w01Row(row){
  catch{return null;}
 }
 const w01Same=(a,b)=>Boolean(a&&b&&JSON.stringify(a)===JSON.stringify(b));
-function readW01Local(dataRoot,day,{fileSystem=fs}={}){
+export function readFixedMarketLocal(dataRoot,{fileSystem=fs}={}){
  const filename=path.join(dataRoot,'pc-writer','storage','core.sqlite');
  const root=fileSystem.realpathSync.native(dataRoot),real=fileSystem.realpathSync.native(filename);
  const rel=path.relative(root,real),stat=fileSystem.lstatSync(filename);
@@ -296,6 +296,7 @@ function readW01Local(dataRoot,day,{fileSystem=fs}={}){
   configuredSource:cfg.value?.source??null,
   resultHash:file.ok?hash(file.bytes):null};
 }
+function readW01Local(dataRoot,day,options){return readFixedMarketLocal(dataRoot,options);}
 async function fetchW01Public(fetcher=fetch){
  const res=await fetcher(W01_PUBLIC_URL,{method:'GET',redirect:'error',
   headers:{accept:'application/json','cache-control':'no-cache'},signal:AbortSignal.timeout(12000)});

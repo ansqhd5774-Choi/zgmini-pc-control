@@ -2,7 +2,8 @@
 // eventSha must originate from the existing authenticated Controller event.
 const paths=Object.freeze({
  consumption:'specs/data/public-readback/consumption-v1.json',
- employment:'specs/data/public-readback/employment-v1.json'
+ employment:'specs/data/public-readback/employment-v1.json',
+ marketRegime:'specs/data/public-readback/market-regime-v1.json'
 });
 export const PUBLIC_READBACK_OPERATION='public-market-spec-readback-readonly';
 export const PUBLIC_READBACK_EXTRA=Object.freeze(['readbackTarget','readbackSpecPath','readbackSpecSha256']);
@@ -34,6 +35,10 @@ export const PUBLIC_READBACK_SOURCE_FILES=Object.freeze([...new Set([
  'config/operations.json','controller/preimage-manifest-stager.mjs',
  'controller/public-readback-stage.mjs','controller/public-readback-spec.mjs',
  'controller/public-readback-adapter.mjs','controller/public-readback-spec-loader.mjs',
+ 'controller/market-regime-storage-comparator.mjs','controller/writer-publication-evidence-readonly.mjs',
+ 'controller/market-calendar-er1-dec31-evidence-readonly.mjs',
+ 'controller/company-sec-evidence-projection.mjs','controller/cnn-public-d1-api-readback-readonly.mjs',
+ 'controller/fear-greed-archive-readonly.mjs',
  'controller/public-readback-engine.mjs','controller/public-readback-registry.mjs',
  'controller/consumption-r5-d1-api-readback-readonly.mjs',
  'controller/consumption-r5-d1-api-comparator.mjs','controller/employment-r6-d1-readback-readonly.mjs'
