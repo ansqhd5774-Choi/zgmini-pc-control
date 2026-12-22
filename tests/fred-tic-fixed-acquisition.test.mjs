@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {acquireFredTic,IDS} from '../tools/fred-tic-fixed-acquisition.mjs';
+const apiKey='a'.repeat(32),now=new Date('2026-12-22T00:00:00Z');
+const fixture=(u)=>u.pathname.endsWith('/observations')?{count:60,offset:0,units:'lin',observations:Array.from({length:60},(_,i)=>({date:new Date(Date.UTC(2014,i,1)).toISOString().slice(0,10),value:'100'}))}:{seriess:[{id:u.searchParams.get('series_id'),frequency_short:'M',units:'Millions of Dollars',seasonal_adjustment_short:'NSA'}]};
+test('fixed six requests and original bytes',async()=>{let calls=0;const result=await acquireFredTic({apiKey,now,fetchImpl:async(u,o)=>{calls++;assert.equal(u.hostname,'api.stlouisfed.org');assert.equal(o.redirect,'error');assert.equal(o.method,'GET');assert.ok(IDS.includes(u.searchParams.get('series_id')));return Response.json(fixture(u));}});assert.equal(calls,6);assert.equal(result.providerCalls,6);assert.equal(result.operationalDbWrites,0);assert.equal(result.publicationAllowed,false);assert.equal(Object.keys(result.originals).length,6);assert.equal(result.series[IDS[0]].length,60);assert.ok(!JSON.stringify(result).includes(apiKey));});
+test('missing key blocks before transport',async()=>{await assert.rejects(acquireFredTic({now,fetchImpl:()=>assert.fail()}),/FRED_KEY_INVALID/);});
+test('HTTP failure stops without retry',async()=>{let n=0;await assert.rejects(acquireFredTic({apiKey,now,fetchImpl:async()=>{n++;return new Response('',{status:429});}}),/FRED_RESPONSE_FAILED/);assert.equal(n,1);});
+test('credential in response is rejected',async()=>{await assert.rejects(acquireFredTic({apiKey,now,fetchImpl:async()=>Response.json({key:apiKey})}),/FRED_RESPONSE_FAILED/);});
+test('wrong unit blocks observations',async()=>{await assert.rejects(acquireFredTic({apiKey,now,fetchImpl:async u=>{const x=fixture(u);x.seriess[0].units='Dollars';return Response.json(x);}}),/FRED_METADATA_INVALID/);});
+test('duplicate month blocks batch',async()=>{await assert.rejects(acquireFredTic({apiKey,now,fetchImpl:async u=>{const x=fixture(u);if(x.observations)x.observations[1].date=x.observations[0].date;return Response.json(x);}}),/FRED_DATE_INVALID/);});
