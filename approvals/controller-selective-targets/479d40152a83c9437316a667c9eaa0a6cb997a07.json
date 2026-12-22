@@ -1,0 +1,47 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "231819afa831308993ed3d521bf271cec881a669",
+  "targetSha": "479d40152a83c9437316a667c9eaa0a6cb997a07",
+  "sourceMainSha": "f29e5eab249b3329ef58054cb4a89eea0394c8ce",
+  "targetBranch": "codex/2525-market-regime-readback-singlecommit",
+  "customPaths": [
+    "controller/market-regime-storage-comparator.mjs",
+    "controller/public-readback-adapter.mjs",
+    "controller/public-readback-registry.mjs",
+    "controller/public-readback-request-contract.mjs",
+    "controller/public-readback-spec-loader.mjs",
+    "controller/public-readback-spec.mjs",
+    "controller/writer-publication-evidence-readonly.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/market-regime-storage-comparator.mjs",
+      "sha256": "9b74b8c47c3d1bb76c6c789e0b8caae032be3fb522e678afe4ab458c45e32b92"
+    },
+    {
+      "path": "controller/public-readback-adapter.mjs",
+      "sha256": "0b5212a3dc898cc52fb3ee2949cccad4633668b5d336309ae616df7a284423bb"
+    },
+    {
+      "path": "controller/public-readback-registry.mjs",
+      "sha256": "710411c368dc8e42547962f5c28325c2cb26e4bf0599f57f906bb89e4a7643d9"
+    },
+    {
+      "path": "controller/public-readback-request-contract.mjs",
+      "sha256": "1c31ed844504deae541f1df6f887e2f21b86c351f8f5e2d1dac5dd2aa6ade39a"
+    },
+    {
+      "path": "controller/public-readback-spec-loader.mjs",
+      "sha256": "11d6841ee539e608847ec4f2e768884a4bb87e022c7a6d995cbf56ca129ce309"
+    },
+    {
+      "path": "controller/public-readback-spec.mjs",
+      "sha256": "20acd42e9a47c0621fb6fe99e630ea6e9a9db8a7ec77ac25272103f7c01f4258"
+    },
+    {
+      "path": "controller/writer-publication-evidence-readonly.mjs",
+      "sha256": "cccd164f3f010a2c65fcd73a4198e3bb4c13e2dafb3bf32e1b656746769549c4"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8305"
+}
