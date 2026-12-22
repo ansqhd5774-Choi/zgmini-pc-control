@@ -12,6 +12,10 @@ on:
       - 'tools/public-pc-job-candidate.mjs'
       - 'specs/data/public-readback/*.json'
       - 'tests/public-readback-*.test.mjs'
+      - 'tests/market-regime-*.test.mjs'
+      - 'controller/market-regime-storage-comparator.mjs'
+      - 'controller/writer-publication-evidence-readonly.mjs'
+      - 'tests/writer-publication-evidence-readonly.test.mjs'
       - 'controller/operations.mjs'
       - 'config/operations.json'
       - 'tests/consumption-r5-d1-api-*.test.mjs'
@@ -41,3 +45,7 @@ jobs:
         run: node --test tests/consumption-r5-d1-api-comparator.test.mjs tests/consumption-r5-d1-api-readback.test.mjs
       - name: Run declarative public readback and typed return contracts
         run: node --test tests/public-readback-*.test.mjs tests/required-result-return-contract.test.mjs
+      - name: Run market regime storage and adapter regressions
+        run: node --test tests/market-regime-storage-comparator.test.mjs tests/market-regime-readback-adapter.test.mjs
+      - name: Run existing W01 writer evidence regressions
+        run: node --test tests/writer-publication-evidence-readonly.test.mjs tests/w01-inflation-r2-local-readonly.test.mjs tests/w01-inflation-r2-d1-readback.test.mjs tests/w01-inflation7-writer-ledger-existing-a.test.mjs
