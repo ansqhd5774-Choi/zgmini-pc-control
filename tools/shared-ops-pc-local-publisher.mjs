@@ -12,6 +12,7 @@ const START_MARKER = '<!-- shared-ops-snapshot:start -->';
 const END_MARKER = '<!-- shared-ops-snapshot:end -->';
 const GH_EXE = 'C:\\Program Files\\GitHub CLI\\gh.exe';
 const PC_CONTROL_ROOT = 'E:\\ZGmini\\automation\\pc-control';
+const PC_WATCHDOG_ROOT = 'E:\\ZGmini\\automation\\pc-watchdog';
 const PC_MAINT_ROOT = 'E:\\ZGmini\\automation\\pc-maintenance';
 const PC_WRITER_ROOT = 'E:\\ZGmini\\data\\pc-writer';
 const CORE_RELEASES_ROOT = 'E:\\ZGmini\\projects\\core-releases';
@@ -37,6 +38,64 @@ function readJsonSafe(filePath) {
   } catch {
     return null;
   }
+}
+
+function getFileMtimeIso(filePath) {
+  try {
+    return fs.statSync(filePath).mtime.toISOString();
+  } catch {
+    return null;
+  }
+}
+
+function normalizeIsoTimestamp(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+function normalizeGitSha(value) {
+  return typeof value === 'string' && /^[a-f0-9]{40}$/.test(value) ? value : null;
+}
+
+export function buildWatchdogRuntimeMetadata({
+  watchdogInstall = null,
+  watchdogStatus = null,
+  watchdogRecoveryStatus = null,
+  watchdogStartedAt = null,
+  controllerHostUpdatedAt = null,
+} = {}) {
+  const installedSha = normalizeGitSha(watchdogInstall?.approvedTargetSourceSha);
+  const upgradedAt = normalizeIsoTimestamp(watchdogInstall?.upgradedAt);
+  const recoveryLaneSha =
+    normalizeGitSha(watchdogRecoveryStatus?.sourceSha) ??
+    normalizeGitSha(watchdogInstall?.recoveryLane?.sourceSha);
+  const pinnedControllerSha = normalizeGitSha(
+    watchdogInstall?.externalRuntimeManifestPins?.controller?.sourceSha,
+  );
+  const pid = Number.isInteger(watchdogStatus?.pid) && watchdogStatus.pid > 0 ? watchdogStatus.pid : null;
+  const state =
+    typeof watchdogStatus?.state === 'string' && watchdogStatus.state.trim()
+      ? watchdogStatus.state.trim()
+      : null;
+  const startedAt = normalizeIsoTimestamp(watchdogStartedAt);
+  const normalizedHostUpdatedAt = normalizeIsoTimestamp(controllerHostUpdatedAt);
+  const predatesControllerInstall =
+    startedAt && normalizedHostUpdatedAt
+      ? Date.parse(startedAt) < Date.parse(normalizedHostUpdatedAt)
+      : null;
+
+  return {
+    installedSha,
+    upgradedAt,
+    recoveryLaneSha,
+    pinnedControllerSha,
+    pid,
+    state,
+    startedAt,
+    controllerHostUpdatedAt: normalizedHostUpdatedAt,
+    predatesControllerInstall,
+  };
 }
 
 function ghApiJson(endpoint) {
@@ -341,11 +400,17 @@ export function extractMetaHash(existingBody) {
 }
 
 export async function collectSharedOpsItems({ observedAt = new Date().toISOString() } = {}) {
-  const hostJson = readJsonSafe(path.join(PC_CONTROL_ROOT, 'host.json'));
+  const hostJsonPath = path.join(PC_CONTROL_ROOT, 'host.json');
+  const hostJson = readJsonSafe(hostJsonPath);
+  const controllerHostUpdatedAt = getFileMtimeIso(hostJsonPath);
   const writerCfg = readJsonSafe(path.join(PC_WRITER_ROOT, 'config.json'));
   const coreCompleted = readJsonSafe(path.join(PC_WRITER_ROOT, 'local-core-completed-last-run.json'));
   const receiverStatus = readJsonSafe(path.join(PC_MAINT_ROOT, 'RECEIVER_STATUS.json'));
   const supervisorStatus = readJsonSafe(path.join(PC_CONTROL_ROOT, 'SUPERVISOR_STATUS.json'));
+  const watchdogInstall = readJsonSafe(path.join(PC_WATCHDOG_ROOT, 'INSTALL.json'));
+  const watchdogStatus = readJsonSafe(path.join(PC_WATCHDOG_ROOT, 'STATUS.json'));
+  const watchdogRecoveryStatus = readJsonSafe(path.join(PC_WATCHDOG_ROOT, 'INDEPENDENT_RECOVERY_STATUS.json'));
+  const watchdogPid = Number.isInteger(watchdogStatus?.pid) && watchdogStatus.pid > 0 ? watchdogStatus.pid : 0;
   const opsCfg = readJsonSafe(path.join(PC_CONTROL_ROOT, 'config', 'operations.json'));
 
   const zgMainRes = ghApiJson(`repos/${ZGMINI_REPO}/git/ref/heads/main`);
@@ -376,11 +441,15 @@ export async function collectSharedOpsItems({ observedAt = new Date().toISOStrin
     $runners = @($procs | Where-Object { $_.Name -eq 'Runner.Listener.exe' }).Count
     $activeInstalls = @($procs | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'pc-controller-update|writer-b-source|install-once' }).Count
     $activeRecoveries = @($procs | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'controller-recovery|restore-controller' }).Count
+    $wdPid = ${watchdogPid}
+    $wdProc = if ($wdPid -gt 0) { $procs | Where-Object { $_.ProcessId -eq $wdPid } | Select-Object -First 1 } else { $null }
+    $wdStartedAt = if ($wdProc -and $wdProc.CreationDate) { $wdProc.CreationDate.ToUniversalTime().ToString('o') } else { $null }
     [ordered]@{
       tasks = $tasks
       runnerListeners = $runners
       activeInstalls = $activeInstalls
       activeRecoveries = $activeRecoveries
+      watchdogStartedAt = $wdStartedAt
     } | ConvertTo-Json -Compress -Depth 4
   `);
   const freeRamGB = Math.round((os.freemem() / (1024 ** 3)));
@@ -419,6 +488,13 @@ export async function collectSharedOpsItems({ observedAt = new Date().toISOStrin
   const coreMatch = Boolean(coreSha && zgMainSha && coreSha === zgMainSha);
   const receiverListening = receiverStatus?.status === 'LISTENING';
   const taskList = Array.isArray(psInfo?.tasks) ? psInfo.tasks : [];
+  const watchdogMeta = buildWatchdogRuntimeMetadata({
+    watchdogInstall,
+    watchdogStatus,
+    watchdogRecoveryStatus,
+    watchdogStartedAt: psInfo?.watchdogStartedAt ?? null,
+    controllerHostUpdatedAt,
+  });
 
   const items = [
     {
@@ -536,10 +612,16 @@ export async function collectSharedOpsItems({ observedAt = new Date().toISOStrin
       id: 14,
       title: '운영 구성요소별 버전 차이',
       status: controllerSha && coreSha ? 'VALID' : 'UNKNOWN',
-      source: 'compare:github+pc',
+      source: 'compare:github+pc+watchdog',
       value: {
         Controller: { main: pcMainSha, installed: controllerSha, status: controllerCompare.status },
         Core: { main: zgMainSha, installed: coreSha, status: coreCompare.status },
+        Watchdog: {
+          installed: watchdogMeta.installedSha,
+          upgradedAt: watchdogMeta.upgradedAt,
+          recoveryLaneSha: watchdogMeta.recoveryLaneSha,
+          pinnedControllerSha: watchdogMeta.pinnedControllerSha,
+        },
       },
     },
     {
@@ -585,6 +667,11 @@ export async function collectSharedOpsItems({ observedAt = new Date().toISOStrin
         hostSchema: hostJson?.schema ?? null,
         receiverListening,
         supervisorActive: Boolean(supervisorStatus),
+        watchdogPid: watchdogMeta.pid,
+        watchdogState: watchdogMeta.state,
+        watchdogStartedAt: watchdogMeta.startedAt,
+        controllerHostUpdatedAt: watchdogMeta.controllerHostUpdatedAt,
+        watchdogPredatesControllerInstall: watchdogMeta.predatesControllerInstall,
       },
     },
     {
