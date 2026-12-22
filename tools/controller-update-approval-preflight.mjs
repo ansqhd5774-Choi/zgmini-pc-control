@@ -7,8 +7,10 @@ import {
   controllerImportScanRoots,
   controllerModuleSpecifiers,
   deployableControllerTreePaths,
+  parseExecutionSourceReference,
   validateControllerImportClosure,
   validateControllerOnlyInstallDelta,
+  validateControllerSelectivePin,
 } from './maintenance-contract.mjs';
 
 const SHA1_RE = /^[0-9a-f]{40}$/;
@@ -71,6 +73,9 @@ export function verifyApprovalManifest({
   manifest,
   git,
   gitBuffer,
+  readRepoFile = (rel) => fs.readFileSync(rel, 'utf8'),
+  readPullRequest = null,
+  readPinAtRef = null,
   mainRef = 'refs/remotes/origin/main',
 }) {
   if (!manifest || typeof manifest !== 'object' || manifest.schema !== 'ZGMINI_PC_UPDATE_V1') {
@@ -145,6 +150,50 @@ export function verifyApprovalManifest({
         `Selective targetSha ${manifest.targetSha} parent must equal installedSha ${manifest.installedSha}`,
         { actualParents: parents.slice(1), installedSha: manifest.installedSha }
       );
+    }
+    const pinPath = `approvals/controller-selective-targets/${manifest.targetSha}.json`;
+    let pinRaw;
+    try {
+      pinRaw = readRepoFile(pinPath);
+    } catch {
+      throw fail(
+        'SELECTIVE_PIN_MISSING_IN_PR',
+        `Missing selective pin file: ${pinPath}`
+      );
+    }
+    let pin;
+    try {
+      pin = JSON.parse(String(pinRaw));
+    } catch {
+      throw fail('SELECTIVE_PIN_JSON_INVALID', `Invalid JSON in ${pinPath}`);
+    }
+    validateControllerSelectivePin(manifest, pin);
+    const ref = parseExecutionSourceReference(manifest.approval?.ref);
+    if (!ref) {
+      throw fail('EXECUTION_SOURCE_REFERENCE_INVALID', 'manifest.approval.ref must be a valid zgmini-pc-control PR or commit URL');
+    }
+    if (ref.kind === 'commit') {
+      if (ref.sha !== selective.mainSha) {
+        throw fail(
+          'SELECTIVE_APPROVAL_COMMIT_MISMATCH',
+          `Selective approval.ref commit ${ref.sha} must equal selectiveSource.mainSha ${selective.mainSha}`
+        );
+      }
+    } else if (ref.kind === 'pull_request' && typeof readPullRequest === 'function') {
+      const pr = readPullRequest(ref.number);
+      if (pr?.merged === true && SHA1_RE.test(pr?.merge_commit_sha ?? '')) {
+        const readAt = readPinAtRef ?? ((revision, rel) => JSON.parse(String(git(['show', `${revision}:${rel}`]))));
+        let prPin;
+        try {
+          prPin = readAt(pr.merge_commit_sha, pinPath);
+        } catch {
+          throw fail(
+            'SELECTIVE_PIN_NOT_IN_APPROVAL_PR',
+            `approval.ref PR #${ref.number} (${pr.merge_commit_sha}) does not contain ${pinPath}`
+          );
+        }
+        validateControllerSelectivePin(manifest, prPin);
+      }
     }
   } else {
     try {
@@ -285,7 +334,38 @@ function runCli(argv) {
       if (manifest?.selectiveSource?.mainSha) {
         ensureCommitFetched(repoRoot, git, manifest.selectiveSource.mainSha);
       }
-      const res = verifyApprovalManifest({ manifestPath: relPath, manifest, git, gitBuffer });
+      let currentPrNumber = null;
+      try {
+        if (process.env.GITHUB_EVENT_PATH && fs.existsSync(process.env.GITHUB_EVENT_PATH)) {
+          const ev = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          if (Number.isSafeInteger(ev?.pull_request?.number)) currentPrNumber = ev.pull_request.number;
+        }
+      } catch {}
+      const readPullRequest = (number) => {
+        if (number === currentPrNumber) return null;
+        try {
+          const raw = execFileSync('gh', ['api', `repos/ansqhd5774-Choi/zgmini-pc-control/pulls/${number}`], {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+            timeout: 10000,
+          });
+          return JSON.parse(raw);
+        } catch {
+          return null;
+        }
+      };
+      const res = verifyApprovalManifest({
+        manifestPath: relPath,
+        manifest,
+        git,
+        gitBuffer,
+        readRepoFile: (rel) => fs.readFileSync(path.resolve(repoRoot, rel), 'utf8'),
+        readPullRequest,
+        readPinAtRef: (revision, rel) => {
+          ensureCommitFetched(repoRoot, git, revision);
+          return JSON.parse(String(git(['show', `${revision}:${rel}`])));
+        },
+      });
       results.push({ manifestPath: relPath, ...res });
     } catch (err) {
       hasFailure = true;

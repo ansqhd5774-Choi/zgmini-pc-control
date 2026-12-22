@@ -24,6 +24,10 @@ function makeRepoFixture({
   allowFileHashes,
   manifestPath = `approvals/controller-updates/${TARGET_SHA}.json`,
   manifestOverrides = {},
+  approvalRef = `https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/${MAIN_SHA}`,
+  pinOverride,
+  readPullRequest = null,
+  readPinAtRef = null,
 } = {}) {
   const files = targetFiles;
   const opBytes = Buffer.from(files['controller/operations.mjs'] ?? '', 'utf8');
@@ -36,6 +40,7 @@ function makeRepoFixture({
     installedSha: INSTALLED_SHA,
     targetSha: TARGET_SHA,
     allowFiles,
+    approval: { grade: 'B', scope: 'PC_CONTROL_HEAVY_READONLY_UPDATE', ref: approvalRef },
     controllerOnlyInstall: true,
     selectiveSource: {
       schema: 'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',
@@ -44,6 +49,22 @@ function makeRepoFixture({
       customPaths: ['controller/operations.mjs'],
     },
     ...manifestOverrides,
+  };
+  const pinPath = `approvals/controller-selective-targets/${TARGET_SHA}.json`;
+  const defaultPin = {
+    schema: 'ZGMINI_CONTROLLER_SELECTIVE_PIN_V1',
+    installedSha: manifest.installedSha,
+    targetSha: manifest.targetSha,
+    sourceMainSha: manifest.selectiveSource?.mainSha ?? MAIN_SHA,
+    targetBranch: manifest.selectiveSource?.branch ?? 'codex/test-overlay',
+    customPaths: manifest.selectiveSource?.customPaths ?? ['controller/operations.mjs'],
+    allowFiles: manifest.allowFiles,
+    approvalRef: manifest.approval?.ref ?? approvalRef,
+  };
+  const readRepoFile = (rel) => {
+    if (rel !== pinPath) throw new Error(`Missing repo file ${rel}`);
+    if (pinOverride === null) throw new Error('ENOENT');
+    return JSON.stringify(pinOverride ?? defaultPin);
   };
 
   const git = (args, opts = {}) => {
@@ -75,7 +96,7 @@ function makeRepoFixture({
   };
 
   const gitBuffer = (args) => git(args, { encoding: null });
-  return { manifestPath, manifest, git, gitBuffer, opBytes };
+  return { manifestPath, manifest, git, gitBuffer, readRepoFile, readPullRequest, readPinAtRef, opBytes };
 }
 
 test('valid selective overlay approval manifest passes with complete ESM import closure', () => {
@@ -154,4 +175,25 @@ test('allowFiles exceeding 32 fails with PUBLIC_TREE_EFFECT_FILES_LIMIT_EXCEEDED
     allowFileCount: 33,
     maxAllowFiles: 32,
   });
+});
+
+test('selective manifest missing controller-selective-targets pin fails with SELECTIVE_PIN_MISSING_IN_PR', () => {
+  const fx = makeRepoFixture({ pinOverride: null });
+  assert.throws(() => verifyApprovalManifest(fx), { code: 'SELECTIVE_PIN_MISSING_IN_PR' });
+});
+
+test('selective manifest whose approval.ref PR lacks the pin file fails with SELECTIVE_PIN_NOT_IN_APPROVAL_PR (#8327)', () => {
+  const fx = makeRepoFixture({
+    approvalRef: 'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8324',
+    readPullRequest: () => ({ merged: true, merge_commit_sha: OTHER_SHA }),
+    readPinAtRef: () => { throw new Error('path does not exist'); },
+  });
+  assert.throws(() => verifyApprovalManifest(fx), { code: 'SELECTIVE_PIN_NOT_IN_APPROVAL_PR' });
+});
+
+test('selective manifest with mismatched approval.ref commit fails with SELECTIVE_APPROVAL_COMMIT_MISMATCH', () => {
+  const fx = makeRepoFixture({
+    approvalRef: `https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/${OTHER_SHA}`,
+  });
+  assert.throws(() => verifyApprovalManifest(fx), { code: 'SELECTIVE_APPROVAL_COMMIT_MISMATCH' });
 });
