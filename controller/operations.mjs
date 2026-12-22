@@ -1006,6 +1006,10 @@ export async function runOperation(request,context){
  }
  if(request.operation==='company-universe-sources-readonly')return inspectCompanyUniverseSources(dataRoot);
  if(request.operation==='source-inventory-runtime-readonly')return inspectSourceInventory(dataRoot);
+ if(request.operation==='fsc-2535-isolated-probe'){
+  const {runApprovedFscProbe}=await import('./fsc-2535-probe-runner.mjs');
+  return runApprovedFscProbe({sourceSha:request.sourceSha,date:request.fscDate,...(request.fscHistory===undefined?{}:{history:request.fscHistory})},{host,workspace,dataRoot});
+ }
  if(request.operation==='provider-activity-runtime-readonly')return inspectProviderActivity(dataRoot);
  if(request.operation==='market-calendar-r44-runtime-readonly')return inspectDeltaR44CheckpointEvidence(dataRoot);
  if(request.operation==='market-calendar-r44-input-audit-readonly')return inspectR44ExistingInputAudit(dataRoot);
