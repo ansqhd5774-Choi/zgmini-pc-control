@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "3ec41b9e0e35deedba26065244f33cb3f29877c3",
+  "preimageIssueNumber": 8320,
+  "preimageRequestId": "646e153b-8e86-4331-a4d9-2bf15adc110b",
+  "preimageManifestPath": "approvals/writer-preimage/stored-proofs-pit-fallback-20261222.json",
+  "preimageManifestSha256": "6fa5bb5eecb73686e4422118a2772299a5c25de97690c451e6ff26530c8efae0",
+  "preimageExecutionSha": "231819afa831308993ed3d521bf271cec881a669",
+  "files": [
+    {
+      "path": "scripts/pc-writer/functional-provider-stored-proofs.mjs",
+      "change": "M",
+      "afterSha256": "4ad506195276607f7cf1afa8d8c234f3d5642c1a50a964c1145d33e18688f492"
+    }
+  ]
+}
