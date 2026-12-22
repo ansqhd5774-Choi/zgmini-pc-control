@@ -1,3 +1,8 @@
+## Selective Controller Update `approval.ref` 및 실패 확인 규칙 (2026-12-22)
+
+- `approvals/controller-updates/<targetSha>.json`에서 `selectiveSource`를 사용할 때 `approval.ref`는 반드시 **`.../commit/<selectiveSource.mainSha>`** 또는 **`approvals/controller-selective-targets/<targetSha>.json`이 실제로 포함된 승인 PR**을 가리켜야 한다 (`#8327`처럼 코드 PR만 가리키면 `SELECTIVE_PIN_NOT_IN_APPROVAL_PR`로 차단됨).
+- `pc-controller-update`/`pc-maintenance` 실패 시 이슈에 "정산/진단 회신 요청" 댓글만 남기고 대기하지 않는다(자동 회신 봇 없음). 결과 JSON/TXT와 명시적 실패 코드를 직접 확인하고, 이미 소비된 `targetSha`는 재시도하지 않는다.
+
 ## #8074 공통 최신 정보 창구 보호 및 우선 조회 (2026-12-22)
 
 - **[#8074](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8074)**는 31개 공통 운영 상태·버전·자원 정보를 1회 조회하는 **읽기 전용 상시 창구**다. 일반 작업자는 중복 조회 전에 `#8074`를 먼저 참조한다.
