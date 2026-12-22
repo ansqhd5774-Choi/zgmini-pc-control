@@ -3,7 +3,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {FSC_PROBE_SOURCE} from './fsc-2535-probe-contract.mjs';
 const branch='feat/2535-kr-fear-greed-commercial-data-20261222';
-const entry='scripts/pc-writer/collect-local.mjs';
+const entry='scripts/pc-writer/fsc-2535-cli.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const need=(ok,code)=>{if(!ok)throw Error(code);};
 function regular(root,rel){
