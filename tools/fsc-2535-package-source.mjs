@@ -22,6 +22,7 @@ for(const record of git('ls-tree','-r','-z',sourceSha).toString().split('\0').fi
 }
 const raw=JSON.stringify({schema:SOURCE_BUNDLE_SCHEMA,sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha,sourceBranch:branch,entrypoint,files},null,2)+'\n';
 const manifestBytes=Buffer.from(raw);
+console.log(JSON.stringify({sourceManifest:JSON.parse(raw),manifestSha256:hash(raw)}));
 const installedControllerSha='231819afa831308993ed3d521bf271cec881a669';
 const hostPath=path.join(path.dirname(out),'fixture-host.json');
 const approval={schema:SOURCE_BUNDLE_APPROVAL_SCHEMA,operation:'pc-source-bundle-register',scope:'HOST_APPROVED_SOURCES_SINGLE_CAS_ONLY',sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha,sourceBranch:branch,entrypoint,sourceManifestSha256:hash(raw),stageBundle:out,hostPath,installedControllerSha};
