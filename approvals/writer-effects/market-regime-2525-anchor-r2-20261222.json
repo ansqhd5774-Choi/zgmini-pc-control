@@ -1,0 +1,36 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "145e15aa1792cdd26fe104636393f86e6b521786",
+  "preimageIssueNumber": 8301,
+  "preimageRequestId": "25250000-2525-4e7c-9a51-202612220004",
+  "preimageManifestPath": "approvals/writer-preimage/market-regime-2525-anchor-r2-20261222.json",
+  "preimageManifestSha256": "a6f5ff4008a816bbeb4181f8422d8eccf528b79c84d4d4c7da44cb5e1cd1bb8a",
+  "preimageExecutionSha": "231819afa831308993ed3d521bf271cec881a669",
+  "files": [
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": "88ac62fa679a684b2938ca4719871f41783f5644f329e3faf37a3f6d54af5fe6",
+      "candidateSha256": "2c6a038d63f09c0e11f51ca43eaa153ef3c262b0e8c7c8246a783a167b754b16",
+      "insertions": [
+        {
+          "anchor": " const storedHistory=await marketOperationalStore(core).readScoreHistory({sinceDate:oneYearHistoryStart(now),limit:370});",
+          "position": "after",
+          "text": "  // Additive projection from existing final-score snapshots; never alter overall or domains.\n  try{\n   const {projectMarketRegime}=await import('../../lib/market-score/market-regime-2525.mjs');\n   body.marketRegime=projectMarketRegime(storedHistory,body,now);\n  }catch{body.marketRegime={status:'UNAVAILABLE',points:[],current:null};}\n"
+        }
+      ]
+    },
+    {
+      "path": "lib/market-score/market-regime-2525.mjs",
+      "change": "A",
+      "afterSha256": "3fd3485de60bd6d1781f4963dbc6c3285cbdc9cca1d04b50d834ab1278c17232"
+    },
+    {
+      "path": "lib/market-score/market-regime-2525-candidate.mjs",
+      "change": "A",
+      "afterSha256": "4ca54295649d5ae5ff61d87c6099bbd6a1748c6dee77086188afc179077ca6ac"
+    }
+  ]
+}
