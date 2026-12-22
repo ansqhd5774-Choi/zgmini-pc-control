@@ -14,6 +14,21 @@ const common = {
   score: scalar((b,d) => d.score, score),
 };
 const registry = Object.freeze({
+  marketRegime: Object.freeze({
+    asOfDate: scalar(b => b.asOfDate, day),
+    status: scalar((b,d) => d.status, oneOf('READY')),
+    currentDate: scalar((b,d) => d.current?.date, day),
+    displayState: scalar((b,d) => d.current?.displayState, v => Number.isInteger(v) && v >= 1 && v <= 16),
+    provisional: scalar((b,d) => d.current?.provisional, v => typeof v === 'boolean'),
+    points: Object.freeze({
+      operator: 'ordered-series-digest',
+      read: (b,d) => d.points,
+      valid: (v,b) => Array.isArray(v) && v.length >= 11 && v.length <= 370 &&
+        v.every((p,i) => day(p?.date) && ['leading','lagging','q1','q3'].every(k => score(p[k])) &&
+          p.q1 <= p.q3 && (i === 0 || v[i-1].date < p.date)) &&
+        v.at(-1).date === b.asOfDate,
+    }),
+  }),
   consumption: Object.freeze({
     ...common,
     status: scalar((b,d) => d.status, oneOf('READY','PARTIAL')),
@@ -75,7 +90,13 @@ export function getPublicReadbackField(target, id) {
 }
 export function selectPublicReadbackDomain(body, target) {
   if (!Object.hasOwn(registry,target) || body?.status !== 'SUCCESS' ||
-      !day(body.asOfDate) || !Array.isArray(body.domains)) return null;
+      !day(body.asOfDate)) return null;
+  if (target === 'marketRegime') {
+    const d = body.marketRegime;
+    return d && typeof d === 'object' && !Array.isArray(d) &&
+      d.current?.date === body.asOfDate ? d : null;
+  }
+  if (!Array.isArray(body.domains)) return null;
   const matches = body.domains.filter(d => d?.id === target);
   return matches.length === 1 ? matches[0] : null;
 }
