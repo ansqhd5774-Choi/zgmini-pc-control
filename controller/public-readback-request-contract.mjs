@@ -37,6 +37,8 @@ export const PUBLIC_READBACK_SOURCE_FILES=Object.freeze([...new Set([
  'controller/public-readback-adapter.mjs','controller/public-readback-spec-loader.mjs',
  'controller/market-regime-storage-comparator.mjs','controller/writer-publication-evidence-readonly.mjs',
  'controller/market-calendar-er1-dec31-evidence-readonly.mjs',
+ 'controller/company-sec-evidence-projection.mjs','controller/cnn-public-d1-api-readback-readonly.mjs',
+ 'controller/fear-greed-archive-readonly.mjs',
  'controller/public-readback-engine.mjs','controller/public-readback-registry.mjs',
  'controller/consumption-r5-d1-api-readback-readonly.mjs',
  'controller/consumption-r5-d1-api-comparator.mjs','controller/employment-r6-d1-readback-readonly.mjs'
