@@ -32,7 +32,7 @@
   "approval": {
     "grade": "B",
     "scope": "PC_CONTROL_HEAVY_READONLY_UPDATE",
-    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/7f3ac2ae5eb392d8ff0e803a3620322e090187cf"
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8331"
   },
   "checks": {
     "targetSha": "be65b0ea2b102f481e461356ba400a07a1483bd4",
