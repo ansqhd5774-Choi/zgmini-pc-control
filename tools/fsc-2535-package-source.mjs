@@ -14,6 +14,7 @@ const files={},sourceFiles={};let total=0;
 
 for(const record of git('ls-tree','-r','-z',sourceSha).toString().split('\0').filter(Boolean)){
  const [meta,rel]=record.split('\t');if(!(/^(scripts\/pc-writer|worker|lib|config|vendor)\/[A-Za-z0-9_.\/-]+$/.test(rel)||rel==='package.json'))continue;
+ if(/\.(?:exe|dll|node|cmd|bat|ps1|sh)$/i.test(rel)||/(^|\/)(?:\.git|\.github)(?:\/|$)/.test(rel)){console.log(JSON.stringify({excludedByBundlePolicy:rel}));continue;}
  if(!/^100(?:644|755) blob /.test(meta))throw Error('SOURCE_NONREGULAR');
  const bytes=git('show',sourceSha+':'+rel);total+=bytes.length;
  if(total>64*1024*1024||Object.keys(files).length>=3000)throw Error('SOURCE_LIMIT');
