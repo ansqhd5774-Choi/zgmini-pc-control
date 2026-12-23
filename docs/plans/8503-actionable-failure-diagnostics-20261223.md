@@ -138,3 +138,6 @@ Installed update.mjs blob 83bcbdd393d96bf87d3cf27cef5e7b81f25543bc vs main d2868
 
 ### M4 corrected Main handoff submitted
 Approval d4b7544c32fb35f483b119e3695f3631e96ceb31, target 5c1c8b4da78c84ee459b5404576ae2dcab46850e, manifest SHA256 859bbf8197208ea5736f4a0d5772e6a2d8ee94fa22e66454a5a57498c437b8ac verified from committed and Main bytes. Nine target hashes verified against Main; three changed, six preserved. #8523 submitted with pc-maintenance, request pc-handoff-85030000-1224-4a91-8b22-202612240004. Await actual CAS and handoff receipt. Overall 80%.
+
+### M4 Maintenance handoff PASS
+#8523 official comment independently verified: request pc-handoff-85030000-1224-4a91-8b22-202612240004, target 5c1c8b4da78c84ee459b5404576ae2dcab46850e, PASS / STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED. Prior ancestry rejection resolved. #8525 maintenance-receiver-readonly submitted for post-install source SHA, integrity, receiver health and lock readback. M4 remains open; overall 80% pending remaining components and operational verification.
