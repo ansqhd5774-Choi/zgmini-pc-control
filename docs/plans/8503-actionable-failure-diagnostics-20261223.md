@@ -159,3 +159,6 @@ Main-based branch codex/8503-controller-approval-6cfc0736; pin commit b44403ffdb
 
 ### M4 approval preflight evidence
 PR #8530 head 3ec7baa28b138d7e20ee2fa0df8a8a547fadfea7: four workflows SUCCESS (51378352903, 51378353008, 51378352992, 51378352899). Preflight raw log PASS target 6cfc073616078b61c7bcc25e27aecae35e9f0a27 installed c3a69ae996700325b417a9f4608e8d23d64a9852 checkedFiles 4 checkedModules 125. Candidate static named import/export scan: 13 modules, 39 bindings, zero unresolved. Runtime argument/return compatibility not yet tested on exact candidate. Draft retained; no installation. Overall 80%.
+
+### M4 exact candidate runtime verification
+PR #8530 head 261a27d87d2cd2c5410310916415599a9ee96051 CI 6/6 SUCCESS; preflight run 51379885423. Exact candidate 6cfc0736 module loading PASS, preflight 13/13, 4 file hashes and 125 module closure PASS. Installed baseline c3a69ae9 and candidate both 7 tests, 4 pass/3 fail, identical named failures; BASELINE_REGRESSION_PARITY_PASS 11 log entries (not 11 tests). Existing stage failures retained, no new regression in compared suite. Exact #8506 REQUEST_FIELDS tests 3/3 PASS (bounded names, private/public log, uploaded JSON). Temporary workflow must be restored before approval merge; no operational installation yet. Overall 80%.
