@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {verifyFscReport,recoverFscLedger,createFscDeliveryApi} from '../controller/fsc-2535-private-ledger-recovery.mjs';
+const id='25350000-2535-4e7c-9a51-202612230002';
+const report={requestId:id,operation:'fsc-2535-isolated-probe',requestedSourceSha:'29642dccc513997958b76c0730225c481cd47ace',status:'PASS',operationalWrites:0,d1Writes:0,result:{publicationAllowed:false},startedAt:'2026-12-23T04:37:18.129Z',finishedAt:'2026-12-23T04:37:19.813Z',durationMs:1684};
+const final={...report,finishedAt:'2026-12-23T04:37:19.814Z',durationMs:1685};
+const hash=createHash('sha256').update(JSON.stringify(final)).digest('hex');
+const bytes=r=>Buffer.from(JSON.stringify({report:r}));
+test('normal final timestamp reconstruction',()=>assert.deepEqual(JSON.parse(verifyFscReport(bytes(report),hash)),final));
+test('tampered result rejected',()=>assert.throws(()=>verifyFscReport(bytes({...report,result:{publicationAllowed:false,changed:true}}),hash),/FSC_LEDGER_MISMATCH/));
+test('path escape rejected',async()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'fsc-'));try{fs.mkdirSync(path.join(root,'outside'));fs.symlinkSync(path.join(root,'outside'),path.join(root,'ledger'),'junction');await assert.rejects(recoverFscLedger({root,api:()=>assert.fail()}),/FSC_LEDGER_PATH/);}finally{fs.rmSync(root,{recursive:true,force:true});}});
+test('duplicate delivery reuses identical blob',async()=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'fsc-'));try{fs.mkdirSync(path.join(root,'ledger'));fs.writeFileSync(path.join(root,'ledger',id+'.json'),bytes(report));let remote,puts=0;const api=async(p,o)=>{if(!p.includes('/contents/'))return {id:1483026037,owner:{id:327938088},full_name:'ansqhd5774-Choi/zgmini-private-results',private:true,visibility:'private',permissions:{push:true}};if(o?.method==='PUT'){puts++;const b=Buffer.from(o.body.content,'base64');remote={type:'file',size:b.length,sha:createHash('sha1').update('blob '+b.length+'\\0'.replace('\\0','\0')).update(b).digest('hex')};return remote;}if(!remote)throw Object.assign(Error(),{status:404});return remote;};await recoverFscLedger({root,api,expectedHash:hash});await recoverFscLedger({root,api,expectedHash:hash});assert.equal(puts,1);}finally{fs.rmSync(root,{recursive:true,force:true});}});
+test('client rejects arbitrary endpoint',async()=>await assert.rejects(createFscDeliveryApi(()=>assert.fail())('repos/other'),/FSC_ENDPOINT/));
