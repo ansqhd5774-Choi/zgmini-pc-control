@@ -1,0 +1,36 @@
+name: Core8 selective runtime verification
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0e880de6a37722ebdc57e24eed42e983b575194c
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7bd5fd6867d6394395e4f9a25e1d28bf0817d1bf
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b672c53c12eb50f73cf5e28b98217b6b291717f
+          path: diagnostic
+          persist-credentials: false
+      - run: |
+          set -eu
+          mkdir -p candidate/tests baseline/tests
+          cp diagnostic/tests/core8-2490-diagnostic.test.mjs candidate/tests/
+          for d in candidate baseline; do
+            cp tests/fsc-2535-isolated-source.test.mjs tests/fsc-2535-probe-contract.test.mjs tests/fsc-2535-probe-runner.test.mjs tests/market-regime-2525-annual-d1-readonly.test.mjs "$d/tests/"
+            (cd "$d" && node --test tests/fsc-2535-isolated-source.test.mjs tests/fsc-2535-probe-contract.test.mjs tests/fsc-2535-probe-runner.test.mjs tests/market-regime-2525-annual-d1-readonly.test.mjs)
+          done
+          (cd candidate && node --test tests/core8-2490-diagnostic.test.mjs)
+          (cd candidate && sha256sum controller/core8-2490-{isolated-source,probe-contract,probe-runner}.mjs)
