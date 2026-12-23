@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "da4506e83689a3e7e80e9aa237aee364cac7d138",
+  "targetSha": "e908fa42b9fb858b1d970f75e6199254f66d831b",
+  "sourceMainSha": "d85dfe24599c084f3aadd4ca7ac1226f8e84e01a",
+  "targetBranch": "codex/2535-recovery-selective-da4506e",
+  "customPaths": [
+    "controller/fsc-2535-private-ledger-recovery.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/fsc-2535-private-ledger-recovery.mjs",
+      "sha256": "b6a7840dbb4557b1713d5dceb592f327b74820a48772faaba44a8e0618683bed"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8429"
+}
