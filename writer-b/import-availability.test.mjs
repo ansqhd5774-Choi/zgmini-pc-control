@@ -348,3 +348,17 @@ test('#5871 prepared original references follow fresh digest, not the previous a
  assert.equal(verifyWriterBImportAvailability(args).checkedReferences,1);
  assert.deepEqual(calls,['lib/new.mjs']);
 });
+
+test('#8503 transitive missing import and cycle are bounded',()=>{
+ const afterFiles=new Map([['lib/root.mjs',Buffer.from("import './a.mjs';")]]);
+ const sources=new Map([
+ ['lib/a.mjs',Buffer.from("import './b.mjs';")],
+ ['lib/b.mjs',Buffer.from("import './a.mjs'; import './missing.mjs';")]
+ ]);
+ const seen=[];
+ assert.throws(()=>verifyWriterBImportAvailability({afterFiles,existing:p=>{
+  seen.push(p);return sources.has(p)?{available:true,bytes:sources.get(p)}:{available:false,reason:'NOT_FOUND'};
+ }}),e=>e.code==='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP'&&
+ e.diagnostic.sourcePath==='lib/b.mjs'&&e.diagnostic.dependencyPath==='lib/missing.mjs');
+ assert.deepEqual(seen,['lib/a.mjs','lib/b.mjs','lib/missing.mjs']);
+});
