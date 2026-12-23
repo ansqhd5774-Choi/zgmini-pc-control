@@ -1,5 +1,5 @@
 // Fixed-source, bounded FSC probe contract. No generic command or credential input.
-export const FSC_PROBE_SOURCE='29642dccc513997958b76c0730225c481cd47ace';
+export const FSC_PROBE_SOURCE='5e08151076cd6dab1a7ddc3996172812a5752f8b';
 export const FSC_PROBE_OPERATION='fsc-2535-isolated-probe';
 const dateOk=s=>{
  if(typeof s!=='string'||!/^\d{8}$/.test(s))return false;
