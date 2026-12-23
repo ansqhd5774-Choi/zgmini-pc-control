@@ -250,7 +250,7 @@ test('routing-label missing, offline, busy and unreadable metadata fail closed i
 function watchdogFixture({
  status={at:'2026-11-14T01:00:00.000Z',pid:2026,state:'HEALTHY'},
  receiver={pid:2026,nonce:'test-only'},
- flags=[],otherLeases=[],badStatus=false,symlink=null,
+ flags=[],otherLeases=[],leaseRecords=[],badStatus=false,symlink=null,
  clock=()=>Date.parse('2026-11-14T01:00:15.000Z'),pidAlive=()=>true,
 }={}){
  const home=path.join('fixture','watchdog');
@@ -270,6 +270,12 @@ function watchdogFixture({
  for(const k of flags)docs.set(markerPaths[k],'PRIVATE_MARKER_CONTENT_DO_NOT_RETURN');
  const leases=path.join(ctl,'leases');
  const dirs=new Map([[leases,['supervisor',...otherLeases]]]);
+ for(const {id,record,ledger} of leaseRecords){
+  const dir=path.join(leases,'request-'+id);
+  dirs.set(dir,[]);dirs.set(path.join(ctl,'ledger'),[]);
+  docs.set(path.join(dir,'owner.json'),JSON.stringify(record));
+  if(ledger)docs.set(path.join(ctl,'ledger',id+'.json'),JSON.stringify(ledger));
+ }
  const missing=()=>Object.assign(Error('not found'),{code:'ENOENT'});
  const filesystem={
   lstatSync(p){
@@ -646,4 +652,16 @@ test('routine observation skips integrity without claiming verified health or tr
  assert.equal(summarizeAutomation({...healthy(),maintenanceFilesVerified:true}).integrityState,'VERIFIED');
  assert.equal(summarizeAutomation({...healthy(),controllerFilesVerified:false}).integrityState,'UNVERIFIED');
  assert.equal(summarizeAutomation({...state,installLock:{held:true,recoveryRequired:true}}).blockScope,'SHARED_INSTALL_ONLY');
+});
+
+test('8503 lease terminal correlation requires matching request and finished timestamp',()=>{
+ const id='fixture-request',record={pid:123,nonce:'PRIVATE_FIXTURE',at:'2026-11-14T00:00:00.000Z'};
+ const report={requestId:id,status:'PASS',finishedAt:'2026-11-14T00:01:00.000Z'};
+ const observe=(ledger)=>watchdogFixture({otherLeases:['request-'+id],leaseRecords:[{id,record,ledger}],pidAlive:p=>p!==123}).result.leaseEvidence.entries[0];
+ const ledger={payloadSha:'a'.repeat(64),report};
+ assert.deepEqual(observe(ledger),{identitySha256:createHash('sha256').update('request-'+id).digest('hex'),processAlive:false,terminalMatch:true});
+ assert.equal(observe({...ledger,report:{...report,requestId:'different'}}).terminalMatch,false);
+ assert.equal(observe({...ledger,report:{...report,status:'STATE_UNKNOWN'}}).terminalMatch,false);
+ assert.equal(observe({...ledger,report:{...report,finishedAt:'2026-11-13T00:00:00.000Z'}}).terminalMatch,false);
+ assert.equal(observe(null).terminalMatch,null);
 });

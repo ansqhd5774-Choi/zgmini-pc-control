@@ -5413,3 +5413,9 @@ test('8503 watchdog state and inhibition projection remains bounded',async()=>{
  assert.equal(p.state,'PAUSED');assert.equal(p.blockedCode,null);assert.equal(p.inhibitors.controllerDrain,true);assert.equal(p.inhibitors.watchdogPause,false);assert.equal(p.inhibitors.guardianStop,null);
  assert.equal(projectStandbyReadiness({state:'BLOCKED',blockedCode:'CONTROLLER_TRANSITION_ACTIVE'}).blockedCode,'CONTROLLER_TRANSITION_ACTIVE');
 });
+
+ test('8503 lease projection bounds identity and never exports raw identifiers',async()=>{
+ const {projectStandbyReadiness}=await import('../tools/pc-process-inventory-readonly.mjs');
+ const p=projectStandbyReadiness({leaseEvidence:{count:2,entries:[{identitySha256:'a'.repeat(64),processAlive:false,terminalMatch:true,pid:123,nonce:'secret'},{identitySha256:'raw-name'}]}});
+ assert.deepEqual(p.leaseEvidence,{count:2,entries:[{identitySha256:'a'.repeat(64),processAlive:false,terminalMatch:true}]});
+ });
