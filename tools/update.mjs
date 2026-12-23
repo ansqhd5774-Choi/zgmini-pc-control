@@ -1513,8 +1513,7 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
    if(selective){
     // Only a manifest-pinned branch head is fetched, never an Issue path or
     // arbitrary executable. This is an overlay commit, not the public main SHA.
-    try{git(['fetch','--no-tags','origin',selective.branch]);}
-    catch{throw Object.assign(Error('SELECTIVE_BRANCH_FETCH_FAILED'),{code:'SELECTIVE_BRANCH_FETCH_FAILED'});}
+    git(['fetch','--no-tags','origin',selective.branch]);
     need(git(['rev-parse','FETCH_HEAD']).trim()===manifest.targetSha,
      'SELECTIVE_TARGET_BRANCH_DRIFT');
    }
@@ -1590,14 +1589,8 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
    plannedFiles=deployed;
    verifyControllerExecutionSource(manifest,{
     isAncestor:(before,after)=>{try{return git(['merge-base','--is-ancestor',before,after]).trim()==='';}catch{return false;}},
-    readPullRequest:number=>{try{return github('pulls/'+number);}catch(e){throw Object.assign(Error('APPROVAL_PR_FETCH_FAILED'),{code:typeof e?.code==='string'&&/^[A-Z][A-Z0-9_]{1,90}$/.test(e.code)?e.code:'APPROVAL_PR_FETCH_FAILED'});}},
-    readPin:(revision,pinPath)=>{
-     let raw;
-     try{raw=git(['show',revision+':'+pinPath]);}
-     catch{throw Object.assign(Error('SELECTIVE_PIN_NOT_IN_APPROVAL_PR'),{code:'SELECTIVE_PIN_NOT_IN_APPROVAL_PR'});}
-     try{return JSON.parse(raw);}
-     catch{throw Object.assign(Error('SELECTIVE_PIN_JSON_INVALID'),{code:'SELECTIVE_PIN_JSON_INVALID'});}
-    },
+    readPullRequest:number=>github('pulls/'+number),
+    readPin:(revision,pinPath)=>JSON.parse(git(['show',revision+':'+pinPath])),
    });
    protectedBefore=protectedSnapshot();
   },
