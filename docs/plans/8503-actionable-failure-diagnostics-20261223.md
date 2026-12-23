@@ -37,10 +37,10 @@
 - [x] M0: 이슈(`#8503`)·전용 브랜치·작업 계획서 등록
 - [x] M1: 2순위 구현 및 단위 테스트 통과
 - [x] M2: 3순위 구현 및 단위 테스트 통과
-- [ ] M3: PR 전체 CI PASS → `main` 병합
+- [x] M3: PR 전체 CI PASS → `main` 병합
 - [ ] M4: Maintenance / Controller 별도 설치 후 실제 `BLOCKED` 회신 Readback 검증 및 종결
 
-**진행률: 60% (M0–M2)**
+**진행률: 80% (M0–M3 최초 소스 병합 완료; 후속 Watchdog 수정 CI 및 M4 미완료)**
 
 M1 source CI evidence: `71ca4c622eabace0ece88345a4fdd4d62d1fb97d`, PR #8506, 8/8 workflows PASS; native source review run 51354517620, Ubuntu 596 and Windows 596+13 tests, zero failures. Operational installation/readback remains M4.
 
@@ -62,3 +62,11 @@ M2 source CI evidence: `9af2e624570da06b89404374fcaf00598def2d55`, PR #8506, 12/
 - Approval preflight HEAD `261a27d87d2cd2c5410310916415599a9ee96051`: 6/6 workflows PASS; run 51379885423.
 - Baseline `c3a69ae996700325b417a9f4608e8d23d64a9852` vs candidate `6cfc073616078b61c7bcc25e27aecae35e9f0a27`: BASELINE_REGRESSION_PARITY_PASS 11; same three pre-existing authentication/credential tests fail on both. REQUEST_FIELDS exact merged diagnostic tests 3/3 PASS. No additional regression detected in compared suite.
 - M3/M4 completion not advanced by this preflight alone; approval registration, installation and actual readback remain to be verified. Recorded progress remains 60% pending full milestone evidence.
+
+## 2026-12-24 진행 갱신
+- M3: PR #8506 최초 소스 병합 SHA 5c1c8b4da78c84ee459b5404576ae2dcab46850e. 후속 Watchdog 보완은 별도 PR #8547 검증 필요.
+- Controller 승인 #8530 병합 및 #8535 설치 SUCCEEDED; actualControllerSha 6cfc073616078b61c7bcc25e27aecae35e9f0a27; #8074 167/167 일치, 보호 상태 유지.
+- Maintenance #8522 BLOCKED: HANDOFF_SOURCE_ISOLATED_ANCESTRY_DENIED. 미설치.
+- #8541 REQUEST_FIELDS 차단 확인, 공식 응답 상세 필드 누락. Watchdog adapter/terminal/public projection 누락 보완 b8eb4fb73b68177255af822ac8c95e37f24877fc; 회귀시험 3종 추가 f31671122840f10dbc0db3fb54735a2fe95557ac.
+- #8547 마지막 확인 OPEN, mergeable=false, CI 0건. 충돌 원인 및 시험 결과 미확정. 병합/Watchdog 설치 미실행.
+- 다음: Main 충돌 해소, CI 및 3종 시험 검증, 후속 PR 병합, Watchdog 승인 설치, Maintenance ancestry 해결 및 실제 응답 검증. M4 미완료, 80% 유지.
