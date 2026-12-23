@@ -366,7 +366,7 @@ export function projectPrivateWriterImportEvidence(value){
  if(v?.code!==code||!(value.code===code||projectWriterPreparationDiagnostics(value).preparationDiagnostics?.[3].codes.includes(code)))return {};
  const reasons=['NOT_FOUND','SYMLINK','NOT_FILE','SIZE','OUTSIDE_ROOT','READ_ERROR','UNAVAILABLE_OR_UNSAFE'];
  const relative=p=>typeof p==='string'&&p.length<=180&&/^(?:scripts\/pc-writer|lib|worker)\/[A-Za-z0-9_./-]+$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
- const entry=d=>d?.sourceKind==='APPROVED_AFTER'&&relative(d.sourcePath)&&relative(d.dependencyPath)&&reasons.includes(d.reason)?
+ const entry=d=>['APPROVED_AFTER','VERIFIED_EXISTING'].includes(d?.sourceKind)&&relative(d.sourcePath)&&relative(d.dependencyPath)&&reasons.includes(d.reason)?
   {sourceKind:d.sourceKind,sourcePath:d.sourcePath,dependencyPath:d.dependencyPath,reason:d.reason}:null;
  const diagnostic=entry(v.diagnostic);if(!diagnostic)return {};
  const result={code,diagnostic};
