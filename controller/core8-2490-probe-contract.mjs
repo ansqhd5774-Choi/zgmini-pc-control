@@ -1,4 +1,4 @@
-export const CORE8_PROBE_SOURCE='33c6770f617d5c9ab5c74e71b93f44f3de98298e';
+export const CORE8_PROBE_SOURCE='cb0435e798d6c0a7bb70a148eea8b93e04164040';
 export const CORE8_PROBE_OPERATION='core8-2490-isolated-probe';
 export function bindCore8Probe(input){
  if(!input||Object.keys(input).length!==1||input.sourceSha!==CORE8_PROBE_SOURCE)throw Object.assign(Error('CORE8_PROBE_CONTRACT'),{code:'CORE8_PROBE_CONTRACT'});
