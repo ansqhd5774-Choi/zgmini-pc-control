@@ -7,6 +7,7 @@ import {
   controllerImportScanRoots,
   controllerModuleSpecifiers,
   deployableControllerTreePaths,
+  manifestFingerprint,
   parseExecutionSourceReference,
   prepareControllerUpdateRequest,
   validateControllerImportClosure,
@@ -16,6 +17,81 @@ import {
 
 const SHA1_RE = /^[0-9a-f]{40}$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
+const PURPOSE_SCOPE_MAP = Object.freeze({
+  'fear-greed-archive-status': 'FEAR_GREED_ARCHIVE_READONLY',
+  'employment-r6-readonly-adapter': 'EMPLOYMENT_R6_READONLY_RUNNER',
+  'pc-controller-safety-fix': 'PC_CONTROL_CONTROLLER_UPDATE',
+  'pc-controller-maintenance': 'PC_CONTROL_CONTROLLER_UPDATE',
+  'pc-controller-heavy-readonly': 'PC_CONTROL_HEAVY_READONLY_UPDATE',
+  'pc-controller-moderate-readonly': 'PC_CONTROL_MODERATE_READONLY_UPDATE',
+});
+
+function buildManifestContractDiagnostic(code, manifest) {
+  switch (code) {
+    case 'UPDATE_PURPOSE_NOT_ALLOWED': {
+      const actualPurpose = manifest?.purpose ?? null;
+      const allowedPurposes = Object.keys(PURPOSE_SCOPE_MAP);
+      return {
+        message: `Manifest purpose "${actualPurpose}" is not allowed (allowed: ${allowedPurposes.join(', ')})`,
+        details: { actualPurpose, allowedPurposes },
+      };
+    }
+    case 'UPDATE_EXECUTION_SPEC_INVALID': {
+      const purpose = manifest?.purpose ?? null;
+      const expectedScope = PURPOSE_SCOPE_MAP[purpose] ?? null;
+      const actualScope = manifest?.approval?.scope ?? null;
+      const actualGrade = manifest?.approval?.grade ?? null;
+      const approvalRefValid = Boolean(parseExecutionSourceReference(manifest?.approval?.ref));
+      return {
+        message: `Manifest execution spec invalid for purpose="${purpose}": expected grade="B", scope="${expectedScope}", valid approval.ref; got grade="${actualGrade}", scope="${actualScope}", approvalRefValid=${approvalRefValid}`,
+        details: { purpose, expectedGrade: 'B', actualGrade, expectedScope, actualScope, approvalRefValid },
+      };
+    }
+    case 'UPDATE_TARGET_CHECKS_NOT_VERIFIED': {
+      let expectedManifestSha256 = null;
+      try {
+        expectedManifestSha256 = manifestFingerprint(manifest?.allowFiles).sha256;
+      } catch {
+        expectedManifestSha256 = null;
+      }
+      const details = {
+        expectedStatus: 'PASS',
+        actualStatus: manifest?.checks?.status ?? null,
+        expectedTargetSha: manifest?.targetSha ?? null,
+        actualTargetSha: manifest?.checks?.targetSha ?? null,
+        expectedManifestSha256,
+        actualManifestSha256: manifest?.checks?.manifestSha256 ?? null,
+      };
+      return {
+        message: `Manifest checks mismatch: expected status="PASS", targetSha="${details.expectedTargetSha}", manifestSha256="${details.expectedManifestSha256}"; got status="${details.actualStatus}", targetSha="${details.actualTargetSha}", manifestSha256="${details.actualManifestSha256}"`,
+        details,
+      };
+    }
+    case 'UPDATE_ROLLBACK_NOT_VERIFIED': {
+      const details = {
+        expectedStrategy: 'VERSIONED_SNAPSHOT',
+        actualStrategy: manifest?.backup?.strategy ?? null,
+        expectedRollbackKind: 'RESTORE_INSTALLED_SHA',
+        actualRollbackKind: manifest?.backup?.rollback?.kind ?? null,
+        expectedRollbackSha: manifest?.installedSha ?? null,
+        actualRollbackSha: manifest?.backup?.rollback?.sha ?? null,
+      };
+      return {
+        message: `Manifest rollback mismatch: expected strategy="VERSIONED_SNAPSHOT", kind="RESTORE_INSTALLED_SHA", sha="${details.expectedRollbackSha}"; got strategy="${details.actualStrategy}", kind="${details.actualRollbackKind}", sha="${details.actualRollbackSha}"`,
+        details,
+      };
+    }
+    case 'UPDATE_POST_OPERATION_NOT_ALLOWED': {
+      const actualPostOperation = manifest?.postOperation ?? null;
+      return {
+        message: `Manifest postOperation "${actualPostOperation}" is not allowed`,
+        details: { actualPostOperation },
+      };
+    }
+    default:
+      return { message: code, details: null };
+  }
+}
 
 function fail(code, message, extra = {}) {
   return Object.assign(new Error(message || code), { code, ...extra });
@@ -116,7 +192,8 @@ export function verifyApprovalManifest({
     });
   } catch (err) {
     const code = err?.code || err?.message || 'APPROVAL_MANIFEST_CONTRACT_INVALID';
-    throw fail(code, err?.message || code);
+    const diag = buildManifestContractDiagnostic(code, manifest);
+    throw fail(code, diag.message, diag.details ? { details: diag.details } : {});
   }
 
   const readBytes = gitBuffer || ((args) => git(args, { encoding: null }));
@@ -387,6 +464,7 @@ function runCli(argv) {
         ...(err?.missingImports ? { missingImports: err.missingImports } : {}),
         ...(err?.filePath ? { filePath: err.filePath, expectedSha: err.expectedSha, actualSha: err.actualSha } : {}),
         ...(err?.actualParents ? { actualParents: err.actualParents, installedSha: err.installedSha } : {}),
+        ...(err?.details ? { details: err.details } : {}),
       });
     }
   }

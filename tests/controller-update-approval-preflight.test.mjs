@@ -222,7 +222,22 @@ test('mismatched purpose and approval.scope fails with UPDATE_EXECUTION_SPEC_INV
       },
     },
   });
-  assert.throws(() => verifyApprovalManifest(fx), { code: 'UPDATE_EXECUTION_SPEC_INVALID' });
+  assert.throws(
+    () => verifyApprovalManifest(fx),
+    (err) => {
+      assert.equal(err.code, 'UPDATE_EXECUTION_SPEC_INVALID');
+      assert.deepEqual(err.details, {
+        purpose: 'pc-controller-heavy-readonly',
+        expectedGrade: 'B',
+        actualGrade: 'B',
+        expectedScope: 'PC_CONTROL_HEAVY_READONLY_UPDATE',
+        actualScope: 'PC_CONTROL_CONTROLLER_UPDATE',
+        approvalRefValid: true,
+      });
+      assert.match(err.message, /PC_CONTROL_HEAVY_READONLY_UPDATE/);
+      return true;
+    }
+  );
 });
 
 test('mismatched checks.manifestSha256 fails with UPDATE_TARGET_CHECKS_NOT_VERIFIED', () => {
@@ -231,7 +246,18 @@ test('mismatched checks.manifestSha256 fails with UPDATE_TARGET_CHECKS_NOT_VERIF
       checks: { targetSha: TARGET_SHA, status: 'PASS', manifestSha256: '0'.repeat(64) },
     },
   });
-  assert.throws(() => verifyApprovalManifest(fx), { code: 'UPDATE_TARGET_CHECKS_NOT_VERIFIED' });
+  const expectedSha = manifestFingerprint(fx.manifest.allowFiles).sha256;
+  assert.throws(
+    () => verifyApprovalManifest(fx),
+    (err) => {
+      assert.equal(err.code, 'UPDATE_TARGET_CHECKS_NOT_VERIFIED');
+      assert.equal(err.details.expectedManifestSha256, expectedSha);
+      assert.equal(err.details.actualManifestSha256, '0'.repeat(64));
+      assert.equal(err.details.expectedTargetSha, TARGET_SHA);
+      assert.equal(err.details.actualTargetSha, TARGET_SHA);
+      return true;
+    }
+  );
 });
 
 test('mismatched backup.rollback.sha fails with UPDATE_ROLLBACK_NOT_VERIFIED', () => {
@@ -243,7 +269,15 @@ test('mismatched backup.rollback.sha fails with UPDATE_ROLLBACK_NOT_VERIFIED', (
       },
     },
   });
-  assert.throws(() => verifyApprovalManifest(fx), { code: 'UPDATE_ROLLBACK_NOT_VERIFIED' });
+  assert.throws(
+    () => verifyApprovalManifest(fx),
+    (err) => {
+      assert.equal(err.code, 'UPDATE_ROLLBACK_NOT_VERIFIED');
+      assert.equal(err.details.expectedRollbackSha, INSTALLED_SHA);
+      assert.equal(err.details.actualRollbackSha, OTHER_SHA);
+      return true;
+    }
+  );
 });
 
 test('disallowed postOperation fails with UPDATE_POST_OPERATION_NOT_ALLOWED', () => {
@@ -252,5 +286,12 @@ test('disallowed postOperation fails with UPDATE_POST_OPERATION_NOT_ALLOWED', ()
       postOperation: 'not-a-real-op',
     },
   });
-  assert.throws(() => verifyApprovalManifest(fx), { code: 'UPDATE_POST_OPERATION_NOT_ALLOWED' });
+  assert.throws(
+    () => verifyApprovalManifest(fx),
+    (err) => {
+      assert.equal(err.code, 'UPDATE_POST_OPERATION_NOT_ALLOWED');
+      assert.deepEqual(err.details, { actualPostOperation: 'not-a-real-op' });
+      return true;
+    }
+  );
 });
