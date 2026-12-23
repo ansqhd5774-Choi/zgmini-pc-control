@@ -34,6 +34,8 @@ on:
       - 'tests/controller-cline-development-route.test.mjs'
       - 'tests/core-status-collection-readonly.test.mjs'
       - 'controller/core-publication-failure-readonly.mjs'
+      - 'controller/market-regime-2525-annual-d1-readonly.mjs'
+      - 'tests/market-regime-2525-annual-d1-readonly.test.mjs'
       - 'config/operations.json'
       - 'controller/earnings-qfr-snapshot-readonly.mjs'
       - 'tests/earnings-qfr-snapshot-readonly.test.mjs'
@@ -108,3 +110,5 @@ jobs:
         run: node --test tests/core-publication-failure-readonly.test.mjs
       - name: Run fixed QFR SQLite and D1 snapshot read-only tests
         run: node --test tests/earnings-qfr-snapshot-readonly.test.mjs
+      - name: Run annual market regime D1 read-only tests
+        run: node --test tests/market-regime-2525-annual-d1-readonly.test.mjs
