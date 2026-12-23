@@ -150,11 +150,11 @@ const safeDiagnosticPath=value=>typeof value==='string'&&value.length>=1&&
 export function safeWriterBImportDiagnostic(error){
  if(error?.code!=='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP')return null;
  const d=error?.diagnostic;
- if(!d||d.sourceKind!=='APPROVED_AFTER'||
+ if(!d||!['APPROVED_AFTER','VERIFIED_EXISTING'].includes(d.sourceKind)||
   !safeDiagnosticPath(d.sourcePath)||
   !safeDiagnosticPath(d.dependencyPath)||
   !DIAGNOSTIC_REASONS.has(d.reason))return null;
- return {sourceKind:'APPROVED_AFTER',sourcePath:d.sourcePath,
+ return {sourceKind:d.sourceKind,sourcePath:d.sourcePath,
   dependencyPath:d.dependencyPath,reason:d.reason};
 }
 export function safeWriterBImportDiagnosticBatch(error){
@@ -290,7 +290,7 @@ export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(
    }
    totalMissing++;
    if(missing.length<MAX_IMPORT_DIAGNOSTICS)missing.push({
-    sourceKind:'APPROVED_AFTER',sourcePath:file,dependencyPath:ref,
+    sourceKind:'VERIFIED_EXISTING',sourcePath:file,dependencyPath:ref,
     reason:DIAGNOSTIC_REASONS.has(availability?.reason)?availability.reason:'UNAVAILABLE_OR_UNSAFE',
    });
   }
