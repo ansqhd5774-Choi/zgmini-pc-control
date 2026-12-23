@@ -1039,6 +1039,13 @@ const r6FileIdentity=file=>{const s=fs.statSync(file,{bigint:true});
  return {realpath:fs.realpathSync(file),dev:String(s.dev),ino:String(s.ino),
   size:String(s.size),mtimeNs:String(s.mtimeNs)};
 };
+export function reconnectApiBudget(now,deadline){return Math.max(0,Math.min(60000,deadline-now));}
+export function isTransientReconnectApiError(error){
+ if(error?.code==='ETIMEDOUT')return true;
+ const stderr=typeof error?.stderr==='string'?error.stderr:Buffer.isBuffer(error?.stderr)?error.stderr.toString('utf8'):'';
+ if(/HTTP\s+(?:401|403|404)\b/i.test(stderr))return false;
+ return /HTTP\s+(?:502|503|504)\b/i.test(stderr)||/\b(?:ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b|connection reset by peer|TLS handshake timeout/i.test(stderr);
+}
 export function reconnectState({now,deadline,matched,online}){
  return matched&&online?'PASS':now<deadline?'WAIT':'TIMEOUT';
 }
@@ -1378,24 +1385,38 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
  const stageRoot=path.join(backupRoot,'stage');
  const snapshotRoot=path.join(backupRoot,'snapshot');
  let plannedFiles=[],protectedBefore,prevalidationBaseline,oldOwner,pausedByUs=false,postIssueNumber,reconnectStartedAt=0;
- const apiRunners=()=>requireCompleteRunnerInventory(github('actions/runners?per_page=100'));
+ const apiRunners=(timeoutMs=60000)=>requireCompleteRunnerInventory(github('actions/runners?per_page=100','GET',undefined,timeoutMs));
  const runnersCorrect=rows=>dedicatedPcRunnerRows(rows)!==null;
  const available=rows=>dedicatedPcRunnerRows(rows,{requireOnline:true,requireIdle:true})!==null;
  const waitForReconnect=async(pid,sourceSha,code)=>{
   const deadline=Date.now()+600000;
   let stable=0;
+  const phase=code==='ROLLBACK_RECONNECT_FAILED'?'rollback':code==='RUNNER_RECONNECT_OUTCOME_UNKNOWN'?'postcheck':'switch';
+  const record=(state,details={})=>writeJson(path.join(maintenanceRoot,'reconnect',request.requestId+'.'+phase+'.json'),{at:new Date().toISOString(),state,supervisorPid:pid,sourceSha,deadline:new Date(deadline).toISOString(),...details});
+  const timeout=()=>{record('TIMEOUT');throw Object.assign(Error(code),{code});};
   for(;;){
+   const budget=reconnectApiBudget(Date.now(),deadline);
+   if(!budget)timeout();
    const status=fs.existsSync(path.join(controlRoot,'SUPERVISOR_STATUS.json'))?json(path.join(controlRoot,'SUPERVISOR_STATUS.json')):null;
-   const rows=apiRunners();
+   let rows;
+   try{rows=apiRunners(budget);}catch(error){
+    if(!isTransientReconnectApiError(error)){record('FAILED',{diagnosticCode:'RUNNER_API_NONTRANSIENT'});throw error;}
+    stable=0;
+    record('WAIT',{diagnosticCode:'RUNNER_API_TRANSIENT'});
+    if(Date.now()>=deadline)timeout();
+    await wait(Math.min(3000,Math.max(0,deadline-Date.now())));
+    continue;
+   }
    const listeners=freshListenerCount(controlRoot,reconnectStartedAt);
    const matched=status?.pid===pid&&status.sourceSha===sourceSha&&Date.now()-Date.parse(status.at)<45000&&status.children?.length===6&&listeners===6;
    const seats=dedicatedPcRunnerRows(rows);
    const online=seats!==null&&seats.every(x=>x.status==='online');
+   if(Date.now()>=deadline)timeout();
    const state=reconnectState({now:Date.now(),deadline,matched,online});
-   writeJson(path.join(maintenanceRoot,'reconnect',request.requestId+'.json'),{at:new Date().toISOString(),state,supervisorPid:pid,sourceSha,freshListeners:listeners,onlineCount:seats?.filter(x=>x.status==='online').length??0,deadline:new Date(deadline).toISOString()});
+   record(state,{freshListeners:listeners,onlineCount:seats?.filter(x=>x.status==='online').length??0});
    if(state==='PASS'){if(++stable>=2)return;}else stable=0;
-   if(state==='TIMEOUT')throw Object.assign(Error(code),{code});
-   await wait(3000);
+   if(state==='TIMEOUT')timeout();
+   await wait(Math.min(3000,Math.max(0,deadline-Date.now())));
   }
  };
  const result={request,ports:{

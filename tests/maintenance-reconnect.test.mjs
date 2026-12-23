@@ -1,5 +1,5 @@
 import test from'node:test';import assert from'node:assert/strict';
-import{reconnectState,freshListenerCount}from'../tools/update.mjs';
+import{reconnectState,freshListenerCount,isTransientReconnectApiError,reconnectApiBudget}from'../tools/update.mjs';
 import{cooperativeStopRequested}from'../tools/maintenance-agent.mjs';
 import fs from'node:fs';import os from'node:os';import path from'node:path';
 test('server session expiry remains WAIT after one minute, bounded at ten minutes',()=>{
@@ -30,4 +30,15 @@ test('API Online cannot substitute for six fresh listener connections',()=>{
  fs.appendFileSync(file,'A session for this runner already exists.\n');assert.equal(freshListenerCount(root,now),5);
  fs.appendFileSync(file,'Runner reconnected.\n');assert.equal(freshListenerCount(root,now),6);
  assert.equal(freshListenerCount(root,now+10000),0);
+});
+
+test('only explicitly transient runner API failures may retry',()=>{
+ for(const error of [{code:'ETIMEDOUT'},{stderr:'HTTP 503'},{stderr:Buffer.from('HTTP 502')},{stderr:'HTTP 504'},{stderr:'connection reset by peer'},{stderr:'TLS handshake timeout'}])assert.equal(isTransientReconnectApiError(error),true);
+ for(const error of [{stderr:'HTTP 401'},{stderr:'HTTP 403'},{stderr:'HTTP 404'},{stderr:'HTTP 403 connection reset by peer'},Object.assign(new Error('RUNNER_SET_DRIFT'),{code:'RUNNER_SET_DRIFT'}),new SyntaxError('invalid JSON'),{stderr:'HTTP 409'}])assert.equal(isTransientReconnectApiError(error),false);
+});
+test('reconnect API timeout is capped by remaining ten minute budget',()=>{
+ assert.equal(reconnectApiBudget(0,600000),60000);
+ assert.equal(reconnectApiBudget(599999,600000),1);
+ assert.equal(reconnectApiBudget(600000,600000),0);
+ assert.equal(reconnectApiBudget(600001,600000),0);
 });
