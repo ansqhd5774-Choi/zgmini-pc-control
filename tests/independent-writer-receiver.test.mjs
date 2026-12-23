@@ -647,3 +647,16 @@ test('#8503 verified existing diagnostic is bounded and redacted',()=>{
   code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:bad
  }}),{});
 });
+
+test('#8503 blocked SHA comparison exposes only verified SHA values',()=>{
+ const r={...request,writerEffectSha256:H,targetControllerSha:null};
+ const code='UPDATE_INSTALLED_SOURCE_DRIFT';
+ const actual='a'.repeat(40),manifest='b'.repeat(40);
+ const result=normalizedResult(r,{status:'BLOCKED',actualControllerSha:actual,manifestInstalledSha:manifest},code);
+ assert.equal(result.actualControllerSha,actual);
+ assert.equal(result.manifestInstalledSha,manifest);
+ const unavailable=normalizedResult(r,{status:'BLOCKED',actualControllerSha:'SECRET',manifestInstalledSha:'E:/PRIVATE'},code);
+ assert.equal(unavailable.actualControllerSha,null);
+ assert.equal(unavailable.manifestInstalledSha,null);
+ assert.ok(!JSON.stringify(unavailable).includes('SECRET'));
+});
