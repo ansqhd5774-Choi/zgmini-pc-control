@@ -1,0 +1,36 @@
+name: Core8 exact approval contract
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 23b0e16fba0dbfec501cde51addb657adb0b65e0
+          path: installed
+          persist-credentials: false
+      - run: |
+          node --test installed/tests/controller-heavy-only-install.test.mjs
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          import {validateUpdateRequest} from './installed/tools/maintenance-contract.mjs';
+          import {validateUpdateRequest as currentValidate} from './tools/maintenance-contract.mjs';
+          const bytes=readFileSync('approvals/controller-updates/0e880de6a37722ebdc57e24eed42e983b575194c.json');
+          const m=JSON.parse(bytes);
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          const req=b=>({schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId:'pc-update-24900000-2490-4e7c-9a51-202612230007',chatId:'chat-24900000-2490-4e7c-9a51-202612230007',operation:'controller-update',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',targetControllerSha:m.targetSha,approvalManifestSha256:hash(b)});
+          const opts={actor:'ansqhd5774-Choi',installedSha:m.installedSha};
+          for(const validate of [validateUpdateRequest,currentValidate]){
+            validate(req(bytes),bytes,opts);
+            const bad=Buffer.from(JSON.stringify({...m,approval:{...m.approval,scope:'PC_CONTROL_CONTROLLER_UPDATE'}}));
+            assert.throws(()=>validate(req(bad),bad,opts));
+          }
+          console.log('EXACT_MANIFEST_PASS',hash(bytes));
+          JS
