@@ -1,0 +1,63 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "be65b0ea2b102f481e461356ba400a07a1483bd4",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "2ad367805acf97485cd09b142c8c09766498c8fd",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-23T04:29:55.849Z",
+  "finishedAt": "2026-12-23T04:29:57.823Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-51247409407-1-seat-2",
+  "requestId": "pc-2525-cloudflare-active-2ad3678-20261223-01",
+  "operation": "w05-cloudflare-deployment-readonly",
+  "seat": 2,
+  "status": "PASS",
+  "code": "CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED",
+    "activeVersions": [
+      {}
+    ],
+    "deploymentIdentityVerified": true,
+    "domainVerified": true,
+    "expectedBuildVersionActive": false,
+    "sourceShaVerified": false,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "sqliteOpened": false,
+    "deployedAt": "2026-12-23T04:21:06.573742Z",
+    "observedAt": "2026-12-23T04:29:57.789Z"
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 9,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "be65b0ea2b102f481e461356ba400a07a1483bd4",
+  "cloudflareDeployment": {
+    "activeDeployment": "VERIFIED",
+    "domainBinding": "VERIFIED",
+    "pinnedHistoricalBuildVersion": "NOT_ACTIVE",
+    "currentMainSourceMatch": "UNKNOWN",
+    "cloudflareSourceShaAttested": false
+  },
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "93c6bfad268a18bbc4fa746078f400af47497c7be5efc275a9a1b35fef2c6210",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
