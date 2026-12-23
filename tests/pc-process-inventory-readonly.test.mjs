@@ -5390,3 +5390,13 @@ test('Growth public D1/API probe is a distinct fixed operating A scope',()=>{
  assert.equal(authenticateProcess(legacy,env,'operating').w01PublicV2Readonly,true);
  assert.equal(authenticateProcess(legacy,env,'operating').growthPublicV2Readonly,undefined);
 });
+
+ test('8503 standby projection preserves unknown and bounded readiness',async()=>{
+ const {projectStandbyReadiness}=await import('../tools/pc-process-inventory-readonly.mjs');
+ assert.equal(projectStandbyReadiness(null).standbyReadyCount,null);
+ const out=projectStandbyReadiness({fresh:true,processAlive:true,receiverPidMatches:true,standbyRole:'READY',secondStandbyRole:'READY',standbyReadyCount:2,standbyPairReadyAtObservation:true,standbyPid:123,nonce:'secret'});
+ assert.equal(out.standbyReadyCount,2);assert.equal(out.standbyPairReadyAtObservation,true);
+ assert.equal(Object.hasOwn(out,'standbyPid'),false);assert.equal(Object.hasOwn(out,'nonce'),false);
+ assert.equal(projectStandbyReadiness({standbyReadyCount:3,standbyRole:'invalid'}).standbyReadyCount,null);
+ assert.equal(projectStandbyReadiness({standbyReadyCount:0}).standbyReadyCount,0);
+ });
