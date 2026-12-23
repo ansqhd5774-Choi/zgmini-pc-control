@@ -11,7 +11,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 1f9f23003522fa99f8a42223da96b53a66ffd0e3
+          ref: 23b0e16fba0dbfec501cde51addb657adb0b65e0
           path: installed
           persist-credentials: false
       - run: |
