@@ -1,0 +1,50 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "25250000-2525-4e7c-9a51-202612230035",
+  "targetControllerSha": null,
+  "writerEffectSha256": "852e499bd57609280686aa03fddb31e8b2f04c39cf05a50dfe92830a1b338923",
+  "writerStatus": null,
+  "writerManifestSha256": null,
+  "writerSourceSha": null,
+  "writerCandidateSourceSha": null,
+  "writerFileCount": null,
+  "importDiagnostics": {
+    "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+    "diagnostic": {
+      "sourceKind": "APPROVED_AFTER",
+      "sourcePath": "lib/market-score/market-regime-2525.mjs",
+      "dependencyPath": "lib/economic-ready-calendar-display-r1.mjs",
+      "reason": "NOT_FOUND"
+    },
+    "diagnostics": [
+      {
+        "sourceKind": "APPROVED_AFTER",
+        "sourcePath": "lib/market-score/market-regime-2525.mjs",
+        "dependencyPath": "lib/economic-ready-calendar-display-r1.mjs",
+        "reason": "NOT_FOUND"
+      },
+      {
+        "sourceKind": "APPROVED_AFTER",
+        "sourcePath": "lib/market-score/market-regime-2525.mjs",
+        "dependencyPath": "lib/economic-credit-calendar-display-r1.mjs",
+        "reason": "NOT_FOUND"
+      },
+      {
+        "sourceKind": "APPROVED_AFTER",
+        "sourcePath": "lib/market-score/market-regime-2525.mjs",
+        "dependencyPath": "lib/consumption-accepted-display-window.mjs",
+        "reason": "NOT_FOUND"
+      }
+    ],
+    "diagnosticsOmitted": 0
+  },
+  "automaticRetryAllowed": false,
+  "status": "BLOCKED",
+  "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+  "lastPass": "REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED",
+  "firstFail": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
