@@ -32,3 +32,18 @@ test('Core8 operation dispatch executes actual child in temporary environment',a
  assert.deepEqual(await runOperation(request,{host,workspace,dataRoot,policy}),result);
  assert.deepEqual(fs.readdirSync(dataRoot),[]);
 });
+
+test('Core8 child diagnostics preserve exact HTTP and stage codes without leaking stderr',async t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'core8-diagnostic-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const approvedRoot=path.join(root,'approved'),files={};
+ for(const rel of [entrypoint,'scripts/pc-writer/fund-flow-core8-isolated-probe.mjs','scripts/pc-writer/fund-flow-core8-provider.mjs']){
+ const target=path.join(approvedRoot,'source',rel);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,'fixture');files[rel]=hash('fixture');
+ }
+ const raw=JSON.stringify({sourceSha,sourceBranch:branch,entrypoint,files});fs.writeFileSync(path.join(approvedRoot,'manifest.json'),raw);
+ const host={approvedSources:{[sourceSha]:{root:approvedRoot,branch,entrypoint,manifestSha256:hash(raw)}}};
+ const {runApprovedCore8Probe}=await import('../controller/core8-2490-probe-runner.mjs');
+ for(const [i,[stderr,expected]] of [['CORE8_PROVIDER_HTTP_503\n','CORE8_PROVIDER_HTTP_503'],['CORE8_SQLITE_INIT_FAILED','CORE8_SQLITE_INIT_FAILED'],['CORE8_PROVIDER_HTTP_503 token=fixture-secret','CORE8_CHILD_FAILED'],['token=fixture-secret','CORE8_CHILD_FAILED'],['CORE8_PROVIDER_HTTP_200','CORE8_CHILD_FAILED']].entries()){
+ const workspace=path.join(root,'work-'+i);fs.mkdirSync(workspace);
+ await assert.rejects(runApprovedCore8Probe({sourceSha},{host,workspace,exec:async()=>{throw Object.assign(new Error('fixture-secret'),{stderr});}}),e=>e.code===expected&&e.message===expected&&!String(e.stack).includes('fixture-secret'));
+ }
+});
