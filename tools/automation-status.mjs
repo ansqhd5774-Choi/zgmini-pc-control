@@ -153,7 +153,7 @@ export function inspectWatchdogReadOnly({filesystem=fs,watchdogHome=watchdogRoot
  const receiverPidMatches=pid===null||ownerPid===null?null:pid===ownerPid;
  const standbyPredicates=hasTwoSlotRecord?{
   watchdogHealthy:state==='HEALTHY',statusFresh:fresh===true,
-  watchdogAlive:processAlive===true,ownerMatches:receiverPidMatches===true,
+  watchdogAlive:processAlive===true,receiverIdentityMatches:receiverPidMatches===true,
   firstRoleReady:firstRole==='READY',secondRoleReady:secondRole==='READY',
   countReady:readyCount===2,firstPidValid:firstPid!==null,secondPidValid:secondPid!==null,
   distinctStandbyPids:firstPid!==null&&secondPid!==null&&firstPid!==secondPid,
