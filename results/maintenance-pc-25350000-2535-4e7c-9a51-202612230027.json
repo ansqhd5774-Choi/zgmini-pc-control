@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-25350000-2535-4e7c-9a51-202612230027",
+  "targetControllerSha": "b75ebe5dcaf752d503bc8ae17e4a14cbdefee7a3",
+  "status": "SUCCEEDED",
+  "code": "BUNDLE_REGISTERED",
+  "lastPass": "HOST_CAS_READBACK",
+  "firstFail": "NONE",
+  "actualControllerSha": "b75ebe5dcaf752d503bc8ae17e4a14cbdefee7a3",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
