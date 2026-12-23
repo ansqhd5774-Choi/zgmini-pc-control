@@ -1257,6 +1257,9 @@ export function projectStandbyReadiness(raw){
  return {state:['HEALTHY','PAUSED','BLOCKED','BLOCKED_LIVE_OR_UNKNOWN','RECOVER','RECOVERING','STARTING','STOPPED','IDLE'].includes(raw?.state)?raw.state:null,
   blockedCode:typeof raw?.blockedCode==='string'&&/^[A-Z_]{1,64}$/.test(raw.blockedCode)?raw.blockedCode:null,
   inhibitors:Object.fromEntries(['guardianStop','watchdogPause','controllerDrain','controllerInstallLease','otherControllerLeases'].map(key=>[key,flag(raw?.[key])])),
+  leaseEvidence:raw?.leaseEvidence&&Number.isSafeInteger(raw.leaseEvidence.count)&&raw.leaseEvidence.count>=0&&Array.isArray(raw.leaseEvidence.entries)?{
+   count:raw.leaseEvidence.count,entries:raw.leaseEvidence.entries.slice(0,32).filter(e=>typeof e?.identitySha256==='string'&&/^[a-f0-9]{64}$/.test(e.identitySha256)).map(e=>({identitySha256:e.identitySha256,processAlive:flag(e.processAlive),terminalMatch:null}))
+  }:null,
   fresh:flag(raw?.fresh),processAlive:flag(raw?.processAlive),
   receiverPidMatches:flag(raw?.receiverPidMatches),
   standbyRole:role(raw?.standbyRole),secondStandbyRole:role(raw?.secondStandbyRole),
