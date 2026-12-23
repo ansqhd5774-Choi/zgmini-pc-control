@@ -57,3 +57,8 @@ M2 source CI evidence: `9af2e624570da06b89404374fcaf00598def2d55`, PR #8506, 12/
 3. 보안 규칙: 시크릿·스택·절대 호스트 경로·필드 값 노출 금지.
 4. 단위 테스트 추가·통과 → PR 전체 CI PASS → main 병합. (운영 Maintenance/Controller 설치는 별도 승인 단계로 분리 기록.)
 ```
+
+## Controller selective candidate verification
+- Approval preflight HEAD `261a27d87d2cd2c5410310916415599a9ee96051`: 6/6 workflows PASS; run 51379885423.
+- Baseline `c3a69ae996700325b417a9f4608e8d23d64a9852` vs candidate `6cfc073616078b61c7bcc25e27aecae35e9f0a27`: BASELINE_REGRESSION_PARITY_PASS 11; same three pre-existing authentication/credential tests fail on both. REQUEST_FIELDS exact merged diagnostic tests 3/3 PASS. No additional regression detected in compared suite.
+- M3/M4 completion not advanced by this preflight alone; approval registration, installation and actual readback remain to be verified. Recorded progress remains 60% pending full milestone evidence.
