@@ -17,16 +17,27 @@ jobs:
           ref: 7293f8f182bd5eee752799a0d00a82618a60cad4
           path: candidate
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7c4fc35155df6772a6c24e9fd34fc47ec55a4221
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 6e1e26aa82568a880e0070f758db270869e73881
+          path: approved-tests
+          persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '24'
       - name: Verify candidate
         run: |
           cp tests/core8-2490-*.test.mjs candidate/tests/
-          find tests -type f -iname '*fsc*test.mjs' -print | tee /tmp/fsc-tests
-          test -s /tmp/fsc-tests
-          while IFS= read -r file; do mkdir -p "candidate/$(dirname "$file")"; cp "$file" "candidate/$file"; done < /tmp/fsc-tests
+          file=tests/fsc-2535-private-ledger-recovery.test.mjs
+          cp "approved-tests/$file" "baseline/$file"
+          cp "approved-tests/$file" "candidate/$file"
+          (cd baseline && node --test "$file")
           cd candidate
           node --test tests/core8-2490-*.test.mjs
-          while IFS= read -r file; do node --test "$file" || exit 1; done < /tmp/fsc-tests
+          node --test tests/fsc-2535-private-ledger-recovery.test.mjs
           sha256sum config/operations.json controller/common.mjs controller/operations.mjs controller/core8-2490-*.mjs
