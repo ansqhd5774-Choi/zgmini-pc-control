@@ -1,0 +1,41 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "7c4fc35155df6772a6c24e9fd34fc47ec55a4221",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "29642dccc513997958b76c0730225c481cd47ace",
+  "sourceBranch": "feat/2535-kr-fear-greed-commercial-data-20261222",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "startedAt": "2026-12-23T05:54:46.922Z",
+  "finishedAt": "2026-12-23T05:54:46.923Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-51260521807-1-seat-3",
+  "requestId": "25350000-2535-4e7c-9a51-202612230006",
+  "operation": "fsc-2535-private-ledger-recovery",
+  "seat": 3,
+  "status": "FAIL",
+  "code": "FSC_DELIVERY_PENDING",
+  "result": {
+    "status": "FAIL",
+    "code": "FSC_DELIVERY_PENDING"
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "7c4fc35155df6772a6c24e9fd34fc47ec55a4221",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "7f8382d8c7e32c48bd9c0312c6a7e09223a61d8ed1b2bb635e6a74267de5b639",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
