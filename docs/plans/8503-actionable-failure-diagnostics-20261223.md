@@ -37,14 +37,39 @@
 - [x] M0: 이슈(`#8503`)·전용 브랜치·작업 계획서 등록
 - [x] M1: 2순위 구현 및 단위 테스트 통과
 - [x] M2: 3순위 구현 및 단위 테스트 통과
-- [ ] M3: PR 전체 CI PASS → `main` 병합
+- [x] M3: PR 전체 CI PASS → `main` 병합
 - [ ] M4: Maintenance / Controller 별도 설치 후 실제 `BLOCKED` 회신 Readback 검증 및 종결
 
-**진행률: 60% (M0–M2)**
+**진행률: 80% (M0–M3)**
 
 M1 source CI evidence: `71ca4c622eabace0ece88345a4fdd4d62d1fb97d`, PR #8506, 8/8 workflows PASS; native source review run 51354517620, Ubuntu 596 and Windows 596+13 tests, zero failures. Operational installation/readback remains M4.
 
 M2 source CI evidence: `9af2e624570da06b89404374fcaf00598def2d55`, PR #8506, 12/12 workflows PASS; Independent CAS run 51358285541, Linux and Windows uploaded JSON diagnostic regression PASS. Final log regression also PASS on both platforms at `42b6d3b`. Actual Issue delivery and operational installation remain M4.
+
+M3 evidence: PR #8506 merged at `5c1c8b4da78c84ee459b5404576ae2dcab46850e`; exact premerge HEAD `1fbbd43c987a6c2dc9b6fd38a892ddffd8938eff` CI 12/12 PASS. Git compare shows no changes to any of the 16 PR paths after HEAD; 22 unrelated paths differ.
+
+## M4 설치 준비 명세 (승인 전 초안)
+
+공통 고정 소스: `5c1c8b4da78c84ee459b5404576ae2dcab46850e`. 아래는 변경 범위이며 실행 가능한 승인 Manifest가 아니다.
+
+### Maintenance 별도 설치
+- tools/maintenance-agent.mjs
+- tools/maintenance-contract.mjs
+- tools/independent-cas-watchdog-runtime.mjs
+- tools/independent-recovery-lane.mjs
+- writer-b/import-availability.mjs
+- writer-b/native-core-release.mjs
+- writer-b/windows-adapter.mjs
+
+실제 설치 소유권 및 의존성에 따라 Maintenance/Watchdog/Writer 배치를 기존 승인 계약에서 확정한다. 설치 전 현재 SHA, 파일별 BEFORE/AFTER SHA256, 보호 상태, 실행 잠금 및 롤백 계약 확인. 성공 후 BLOCKED actualControllerSha, drift 비교값, 전이 누락 목록 및 omitted 검증.
+
+### Controller 별도 설치
+- controller/common.mjs
+- controller/engine.mjs
+- controller/entry.mjs
+- controller/worker.mjs
+
+기존 승인 Controller 설치 계약으로 현재 설치 SHA 및 파일 해시를 대조하고 별도 승인 요청을 작성한다. 성공 후 REQUEST_FIELDS 누락/거부 필드명, 게시 JSON 보존 및 민감정보 차단 검증. 테스트·문서는 운영 설치 대상에서 제외한다. 운영 직접 쓰기 금지. 두 설치의 영수증과 실제 readback 확보 전 M4 미완료.
 
 ## 5. 작업 지시문
 ```text
