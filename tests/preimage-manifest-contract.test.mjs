@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {COMMON_READBACK_SOURCE_FILES} from '../controller/public-readback-request-contract.mjs';
-import {validateRequest} from '../controller/common.mjs';
+import {validateRequest,publicJobLogEnvelope} from '../controller/common.mjs';
 import {validatePreimageApproval,readStagedPreimageScope,preimageStageFile,
  stagedPayload,isSafePreimagePath,blockedPayload} from '../controller/preimage-manifest-contract.mjs';
 import {stagePreimageManifest,verifyInstalledStageSource,preimageStageLogStatus} from '../controller/preimage-manifest-stager.mjs';
@@ -200,4 +200,18 @@ test('REQUEST_FIELDS diagnostics are bounded and never include field values',()=
   assert.equal(e.code,'REQUEST_FIELDS');assert.deepEqual(e.missingFields,['chatId']);assert.deepEqual(e.rejectedFields,['unexpected']);assert.ok(!JSON.stringify(e).includes('PRIVATE_VALUE'));return true;
  });
  assert.throws(()=>validateRequest({...base,...Object.fromEntries(Array.from({length:40},(_,i)=>['extra'+i,1]))},policy),e=>e.code==='REQUEST_FIELDS'&&e.rejectedFields.length===32);
+});
+
+test('REQUEST_FIELDS final log preserves safe private diagnostics and public redaction',()=>{
+ const report={status:'BLOCKED',code:'REQUEST_FIELDS',missingFields:['chatId','apiToken','chatId'],rejectedFields:['unexpected','bad-name','x'.repeat(49),{value:'PRIVATE_VALUE'},...Array.from({length:40},(_,i)=>'z'+i)]};
+ const result=JSON.parse(JSON.stringify(publicJobLogEnvelope(report,true)));
+ assert.deepEqual(result.missingFields,['chatId']);
+ assert.equal(result.rejectedFields.length,32);
+ assert.ok(result.rejectedFields.includes('unexpected'));
+ assert.ok(!JSON.stringify(result).includes('PRIVATE_VALUE'));
+ assert.ok(!JSON.stringify(result).includes('apiToken'));
+ const publicResult=publicJobLogEnvelope(report,false);
+ assert.equal(publicResult.code,'REQUEST_FIELDS');
+ assert.equal(Object.hasOwn(publicResult,'missingFields'),false);
+ assert.equal(Object.hasOwn(publicResult,'rejectedFields'),false);
 });
