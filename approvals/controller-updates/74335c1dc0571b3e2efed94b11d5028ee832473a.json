@@ -32,7 +32,7 @@
   "controllerOnlyInstall": true,
   "selectiveSource": {
     "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
-    "branch": "fix/2490-core8-selective-be5ccab-20261223",
+    "branch": "codex/2490-core8-selective-be5ccab-20261223",
     "mainSha": "d4fd910a8ddd6a9d7d80b5716973c493b5265dc9",
     "customPaths": [
       "controller/common.mjs"
