@@ -988,6 +988,7 @@ export function normalizedResult(request,result,code){
       request.operation===R54_B_OPERATION&&status==='BLOCKED'?(code??from.code):'NONE')),
     actualControllerSha:isSha(from.actualControllerSha??from.actualInstalledSha)
       ?(from.actualControllerSha??from.actualInstalledSha):null,
+    ...(status==='BLOCKED'&&(code??from.code)==='UPDATE_INSTALLED_SOURCE_DRIFT'?{manifestInstalledSha:isSha(from.manifestInstalledSha)?from.manifestInstalledSha:null}:{}),
     recoverySha:isSha(from.recoverySha)?from.recoverySha:null,
     // Missing postcheck evidence is UNKNOWN, not observed protection drift.
     protectedStateUnchanged:typeof from.protectedStateUnchanged==='boolean'
@@ -1053,6 +1054,8 @@ function resultComment(result,uploadStatus=null,revision=0){
     `CODE: ${result.code}`,
     `LAST_PASS: ${result.lastPass}`,
     `FIRST_FAIL: ${result.firstFail}`,
+    ...(result.status==='BLOCKED'?[`OBSERVED_CONTROLLER_SHA: ${result.actualControllerSha??"null"}`]:[]),
+    ...(result.code==='UPDATE_INSTALLED_SOURCE_DRIFT'?[`MANIFEST_INSTALLED_SHA: ${result.manifestInstalledSha??"null"}`]:[]),
     ...(result.effectSuccessorOf?[
       `CONTINUATION_OF: ${result.effectSuccessorOf}`,
       `ORIGINAL_ISSUE: ${result.effectSuccessorIssueNumber}`,
@@ -1302,8 +1305,26 @@ export function createMaintenanceAgent({
       }
     }
   }
+  async function observeBlockedControllerSha(entry,operation){
+    // Persist the read-only observation before constructing the report bytes.
+    if(entry.result?.status==="BLOCKED"&&!isSha(entry.result.actualControllerSha)&&
+       entry.result.controllerShaObservationAttempted!==true){
+      let actualControllerSha=null;
+      try{
+        const observed=await updaterStatus(entry.requestId,operation);
+        if(!observed?.installedReadbackCode){
+          const sha=installedShaFromStatus(observed);
+          if(isSha(sha))actualControllerSha=sha;
+        }
+      }catch{/* Unavailable readback is explicitly null. */}
+      entry={...entry,result:{...entry.result,actualControllerSha,controllerShaObservationAttempted:true}};
+    }
+    return entry;
+  }
   async function deliverReports(entry,operation){
     if(["VERIFIED","REPORT_UPLOAD_BLOCKED"].includes(entry.reportUploadStatus))return entry;
+    const observedEntry=await observeBlockedControllerSha(entry,operation);
+    if(observedEntry!==entry){entry=observedEntry;persistLedger(entry);}
     let lease=null,code="REPORT_UPLOAD_PENDING",status="REPORT_UPLOAD_PENDING";
     try{
       lease=await acquireUploadLease();
@@ -2275,12 +2296,14 @@ export function createMaintenanceAgent({
         persistResult(entry,normalizedResult(request,{lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',...result,
           writerExecutionIdentity},result?.code));
       }catch(error){
-        persistResult(entry,normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED',
+        const blockedResult=normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED',
           lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',
           ...writerImportDiagnosticProjection(error),...(!invoked?writerGuardDiagnosticProjection(error):{})},
           invoked?'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY':
            /^WRITER_(?:B|NATIVE)_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??'')?
-            (error.code??error.message):`WRITER_B_PREP_${preparationStage}_STOP`));
+            (error.code??error.message):`WRITER_B_PREP_${preparationStage}_STOP`);
+        const observed=await observeBlockedControllerSha({...entry,result:blockedResult},request.operation);
+        persistResult(entry,observed.result);
       }
     }).catch(()=>{/* Preserve the existing durable claim; never replay. */})
       .finally(()=>{if(writerWorker===worker)writerWorker=null;});
@@ -2459,7 +2482,12 @@ export function createMaintenanceAgent({
       const code=safeCode(error?.code??error?.message);
       const blocked=claim(request,issue,fingerprint,bodyDigest);
       if(!blocked.created)return {status:"BLOCKED",code:"DUPLICATE_REQUEST_SUPPRESSED"};
-      const result=normalizedResult(request,{status:"BLOCKED",firstFail:code},code);
+      let observed=preflight;
+      if(!observed){try{observed=await updaterStatus(request.requestId,request.operation);}catch{/* Readback unavailable. */}}
+      let actualControllerSha=null,manifestInstalledSha=null;
+      try{if(!observed?.installedReadbackCode)actualControllerSha=installedShaFromStatus(observed);}catch{/* No verified SHA. */}
+      if(code==="UPDATE_INSTALLED_SOURCE_DRIFT"){try{manifestInstalledSha=JSON.parse(approvedBytes.toString("utf8")).installedSha;}catch{/* No verified manifest SHA. */}}
+      const result=normalizedResult(request,{status:"BLOCKED",firstFail:code,actualControllerSha,manifestInstalledSha},code);
       const stored=await deliverReports(persistResult(blocked.entry,result),request.operation);
       await commentOnceAndRecord(stored);
       return {status:"BLOCKED",code,reportUploadStatus:stored.reportUploadStatus,

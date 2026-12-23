@@ -357,6 +357,11 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   }else{
 report.status='BLOCKED';const baseCode=errorCode(error);report.code=baseCode==='INTERNAL_EXECUTION_ERROR'&&error instanceof SyntaxError
     ?preflightOperation==='REQUEST_LEDGER'?'REQUEST_LEDGER_PARSE_FAILED':preflightOperation==='CORE_STATE_READ'?'CORE_CONFIG_PARSE_FAILED':baseCode:baseCode;
+   if(report.code==='REQUEST_FIELDS'){
+    const safe=names=>Array.isArray(names)?[...new Set(names.filter(k=>typeof k==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(k)&&!/secret|token|password|credential|authorization|api.?key/i.test(k)))].sort().slice(0,32):[];
+    report.missingFields=safe(error.missingFields);
+    report.rejectedFields=safe(error.rejectedFields);
+   }
    // A protected POSTCHECK drift is the failing stage, not the successful worker.
    report.firstFail=preflightOperation==='POSTCHECK'&&report.code==='PROTECTED_STATE_DRIFT_OBSERVED'
     ?'PROTECTED_STATE_POSTCHECK':report.lastPass;

@@ -332,6 +332,14 @@ test('Writer B real Receiver worker captures uncoded CONTROL_STAGE failure witho
   await new Promise(resolve=>setImmediate(resolve));
  }
  assert.equal(ledger?.status,'BLOCKED');
+ // Wait for the common report path to persist the failed read-only SHA observation.
+ for(let i=0;i<100&&!ledger?.result?.controllerShaObservationAttempted;i++){
+  await new Promise(resolve=>setImmediate(resolve));
+  ledger=agent.loadLedger(request.requestId);
+ }
+ assert.equal(ledger.result.controllerShaObservationAttempted,true);
+ assert.equal(ledger.result.actualControllerSha,null);
+ assert.ok(!JSON.stringify(ledger.result).includes('unexpected effect'));
  assert.equal(ledger.result.code,'WRITER_B_PREP_CONTROL_STAGE_STOP');
  assert.equal(ledger.result.firstFail,'WRITER_B_PREP_CONTROL_STAGE_STOP');
  assert.equal(ledger.result.automaticRetryAllowed,false);
@@ -626,4 +634,40 @@ test('Writer B real Receiver worker captures uncoded ACCEPT_REQUEST progress rec
  assert.equal(ledger.result.automaticRetryAllowed,false);
  assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_ACCEPT_REQUEST'),false);
  assert.equal(checkoutCalls,0);
+});
+
+test('#8503 verified existing diagnostic is bounded and redacted',()=>{
+ const diagnostics=Array.from({length:8},(_,i)=>({
+  sourceKind:'VERIFIED_EXISTING',sourcePath:'lib/'+ 'a'.repeat(160)+i+'.mjs',
+  dependencyPath:'lib/'+ 'b'.repeat(160)+i+'.mjs',reason:'NOT_FOUND',
+  secret:'NEVER_FORWARD_8503',absolutePath:'E:/PRIVATE/key.json'
+ }));
+ const projected=writerImportDiagnosticProjection({importDiagnostics:{
+  code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:diagnostics[0],diagnostics,diagnosticsOmitted:3
+ }});
+ assert.equal(projected.importDiagnostics.diagnostics.length,8);
+ assert.equal(projected.importDiagnostics.diagnosticsOmitted,3);
+ const json=JSON.stringify(projected);
+ assert.ok(Buffer.byteLength(json)<8192);
+ const result=normalizedResult({...request,writerEffectSha256:H,targetControllerSha:null},{status:'BLOCKED',...projected},projected.importDiagnostics.code);
+ assert.equal(result.importDiagnostics.diagnostics.length,8);
+ assert.ok(Buffer.byteLength(JSON.stringify(result))<8192);
+ assert.ok(!json.includes('NEVER_FORWARD_8503')&&!json.includes('E:/PRIVATE'));
+ const bad={...diagnostics[0],dependencyPath:'E:/PRIVATE/key.json'};
+ assert.deepEqual(writerImportDiagnosticProjection({importDiagnostics:{
+  code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:bad
+ }}),{});
+});
+
+test('#8503 blocked SHA comparison exposes only verified SHA values',()=>{
+ const r={...request,writerEffectSha256:H,targetControllerSha:null};
+ const code='UPDATE_INSTALLED_SOURCE_DRIFT';
+ const actual='a'.repeat(40),manifest='b'.repeat(40);
+ const result=normalizedResult(r,{status:'BLOCKED',actualControllerSha:actual,manifestInstalledSha:manifest},code);
+ assert.equal(result.actualControllerSha,actual);
+ assert.equal(result.manifestInstalledSha,manifest);
+ const unavailable=normalizedResult(r,{status:'BLOCKED',actualControllerSha:'SECRET',manifestInstalledSha:'E:/PRIVATE'},code);
+ assert.equal(unavailable.actualControllerSha,null);
+ assert.equal(unavailable.manifestInstalledSha,null);
+ assert.ok(!JSON.stringify(unavailable).includes('SECRET'));
 });

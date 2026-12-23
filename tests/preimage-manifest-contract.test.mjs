@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {COMMON_READBACK_SOURCE_FILES} from '../controller/public-readback-request-contract.mjs';
-import {validateRequest} from '../controller/common.mjs';
+import {validateRequest,publicJobLogEnvelope,publicPcReportProjection} from '../controller/common.mjs';
 import {validatePreimageApproval,readStagedPreimageScope,preimageStageFile,
  stagedPayload,isSafePreimagePath,blockedPayload} from '../controller/preimage-manifest-contract.mjs';
 import {stagePreimageManifest,verifyInstalledStageSource,preimageStageLogStatus} from '../controller/preimage-manifest-stager.mjs';
@@ -192,4 +192,38 @@ test('preimage stage logs preserve READY versus BLOCKED without disclosing paylo
  assert.equal(preimageStageLogStatus({status:'BLOCKED',code:'PREIMAGE_STAGE_FETCH_STOP'}),'PREIMAGE_SCOPE_STAGE_BLOCKED');
  assert.equal(preimageStageLogStatus(null),'PREIMAGE_SCOPE_STAGE_NOT_STAGED');
  assert.equal(preimageStageLogStatus({status:'OTHER',token:'private'}),'PREIMAGE_SCOPE_STAGE_NOT_STAGED');
+});
+
+test('REQUEST_FIELDS diagnostics are bounded and never include field values',()=>{
+ const {chatId,...missing}=base;
+ assert.throws(()=>validateRequest({...missing,unexpected:'PRIVATE_VALUE',apiToken:'PRIVATE_VALUE','bad-name':1,['x'.repeat(49)]:1},policy),e=>{
+  assert.equal(e.code,'REQUEST_FIELDS');assert.deepEqual(e.missingFields,['chatId']);assert.deepEqual(e.rejectedFields,['unexpected']);assert.ok(!JSON.stringify(e).includes('PRIVATE_VALUE'));return true;
+ });
+ assert.throws(()=>validateRequest({...base,...Object.fromEntries(Array.from({length:40},(_,i)=>['extra'+i,1]))},policy),e=>e.code==='REQUEST_FIELDS'&&e.rejectedFields.length===32);
+});
+
+test('REQUEST_FIELDS final log preserves safe private diagnostics and public redaction',()=>{
+ const report={status:'BLOCKED',code:'REQUEST_FIELDS',missingFields:['chatId','apiToken','chatId'],rejectedFields:['unexpected','bad-name','x'.repeat(49),{value:'PRIVATE_VALUE'},...Array.from({length:40},(_,i)=>'z'+i)]};
+ const result=JSON.parse(JSON.stringify(publicJobLogEnvelope(report,true)));
+ assert.deepEqual(result.missingFields,['chatId']);
+ assert.equal(result.rejectedFields.length,32);
+ assert.ok(result.rejectedFields.includes('unexpected'));
+ assert.ok(!JSON.stringify(result).includes('PRIVATE_VALUE'));
+ assert.ok(!JSON.stringify(result).includes('apiToken'));
+ const publicResult=publicJobLogEnvelope(report,false);
+ assert.equal(publicResult.code,'REQUEST_FIELDS');
+ assert.equal(Object.hasOwn(publicResult,'missingFields'),false);
+ assert.equal(Object.hasOwn(publicResult,'rejectedFields'),false);
+});
+
+test('REQUEST_FIELDS uploaded JSON preserves only bounded safe field names',async()=>{
+ const {renderCompleteReport}=await import('../controller/report-upload-verified.mjs');
+ const report={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-123-1-seat-1',status:'BLOCKED',code:'REQUEST_FIELDS',missingFields:['chatId'],rejectedFields:['unexpected','apiToken','bad-name'],raw:'PRIVATE_VALUE'};
+ const projected=publicPcReportProjection(report);
+ const rendered=renderCompleteReport(projected,65536);
+ const published=JSON.parse(rendered.json);
+ assert.deepEqual(published.missingFields,['chatId']);
+ assert.deepEqual(published.rejectedFields,['unexpected']);
+ assert.ok(!rendered.json.includes('PRIVATE_VALUE'));
+ assert.ok(!rendered.json.includes('apiToken'));
 });
