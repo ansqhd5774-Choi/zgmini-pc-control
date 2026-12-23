@@ -627,3 +627,23 @@ test('Writer B real Receiver worker captures uncoded ACCEPT_REQUEST progress rec
  assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_ACCEPT_REQUEST'),false);
  assert.equal(checkoutCalls,0);
 });
+
+test('#8503 verified existing diagnostic is bounded and redacted',()=>{
+ const diagnostics=Array.from({length:8},(_,i)=>({
+  sourceKind:'VERIFIED_EXISTING',sourcePath:'lib/'+ 'a'.repeat(160)+i+'.mjs',
+  dependencyPath:'lib/'+ 'b'.repeat(160)+i+'.mjs',reason:'NOT_FOUND',
+  secret:'NEVER_FORWARD_8503',absolutePath:'E:/PRIVATE/key.json'
+ }));
+ const projected=writerImportDiagnosticProjection({importDiagnostics:{
+  code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:diagnostics[0],diagnostics,diagnosticsOmitted:3
+ }});
+ assert.equal(projected.importDiagnostics.diagnostics.length,8);
+ assert.equal(projected.importDiagnostics.diagnosticsOmitted,3);
+ const json=JSON.stringify(projected);
+ assert.ok(Buffer.byteLength(json)<8192);
+ assert.ok(!json.includes('NEVER_FORWARD_8503')&&!json.includes('E:/PRIVATE'));
+ const bad={...diagnostics[0],dependencyPath:'E:/PRIVATE/key.json'};
+ assert.deepEqual(writerImportDiagnosticProjection({importDiagnostics:{
+  code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:bad
+ }}),{});
+});
