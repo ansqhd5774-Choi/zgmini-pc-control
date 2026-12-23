@@ -16,13 +16,15 @@ test('rejects wrong remote commit',async()=>{const r=await compare({sourceSha,re
 
 test('rejects remote comparison outside selected manifest closure',async()=>{const r=await compare({sourceSha,readSnapshot:snapshot,collect:async()=>({...(await collect({expectedPaths:['a.mjs']})),scopePathsSha256:'0'.repeat(64)})});assert.equal(r.code,'REMOTE_SCOPE_UNVERIFIED');});
 test('passes only selected manifest paths to remote collector',async()=>{let seen=null;const r=await compare({sourceSha,readSnapshot:snapshot,collect:async input=>{seen=input.expectedPaths;return collect(input);}});assert.equal(r.status,'PASS');assert.deepEqual(seen,['a.mjs']);});
-test('#7370 registers core-native-release-comparison-readonly as bounded light A operation',()=>{
+test('#7370 registers core-native-release-comparison-readonly as bounded heavy A operation',()=>{
  const policy=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
- assert.deepEqual(policy.operations['core-native-release-comparison-readonly'],{grade:'A',timeoutSeconds:300,resource:'light'});
+ assert.deepEqual(policy.operations['core-native-release-comparison-readonly'],{grade:'A',timeoutSeconds:240,resource:'heavy',minimumFreeMiB:1536});
  const ops=fs.readFileSync(new URL('./operations.mjs',import.meta.url),'utf8');
  assert.equal([...ops.matchAll(/request\.operation\s*===\s*'core-native-release-comparison-readonly'/g)].length,1);
  const engine=fs.readFileSync(new URL('./engine.mjs',import.meta.url),'utf8');
- assert.match(engine,/core-native-release-comparison-readonly/);
+ assert.doesNotMatch(engine,/core-native-release-comparison-readonly/);
+ assert.match(engine,/resource==='heavy'/);
+ assert.match(engine,/RESOURCE_LEASE/);
 });
 test('#7370 collectRemoteInventory preserves sorted order under concurrency and fails closed on corrupt blob',async()=>{
  const gitSha1=buf=>createHash('sha1').update(Buffer.concat([Buffer.from('blob '+buf.length+'\0'),buf])).digest('hex');
