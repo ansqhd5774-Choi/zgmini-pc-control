@@ -8,6 +8,7 @@ import {
   controllerModuleSpecifiers,
   deployableControllerTreePaths,
   parseExecutionSourceReference,
+  prepareControllerUpdateRequest,
   validateControllerImportClosure,
   validateControllerOnlyInstallDelta,
   validateControllerSelectivePin,
@@ -107,6 +108,15 @@ export function verifyApprovalManifest({
       `Manifest filename must match ${expectedFilename}`,
       { expectedFilename }
     );
+  }
+
+  try {
+    prepareControllerUpdateRequest(Buffer.from(JSON.stringify(manifest), 'utf8'), {
+      installedSha: manifest.installedSha,
+    });
+  } catch (err) {
+    const code = err?.code || err?.message || 'APPROVAL_MANIFEST_CONTRACT_INVALID';
+    throw fail(code, err?.message || code);
   }
 
   const readBytes = gitBuffer || ((args) => git(args, { encoding: null }));

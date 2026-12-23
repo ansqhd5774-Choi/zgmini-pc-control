@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { verifyApprovalManifest } from '../tools/controller-update-approval-preflight.mjs';
+import { manifestFingerprint } from '../tools/maintenance-contract.mjs';
 
 const sha256 = (text) => createHash('sha256').update(Buffer.from(text, 'utf8')).digest('hex');
 
@@ -35,12 +36,24 @@ function makeRepoFixture({
     { path: 'controller/operations.mjs', sha256: sha256(files['controller/operations.mjs'] ?? '') },
   ];
 
+  const checksManifestSha = allowFiles.length <= 32
+    ? manifestFingerprint(allowFiles).sha256
+    : 'a'.repeat(64);
   const manifest = {
     schema: 'ZGMINI_PC_UPDATE_V1',
     installedSha: INSTALLED_SHA,
     targetSha: TARGET_SHA,
     allowFiles,
+    purpose: 'pc-controller-heavy-readonly',
     approval: { grade: 'B', scope: 'PC_CONTROL_HEAVY_READONLY_UPDATE', ref: approvalRef },
+    checks: { targetSha: TARGET_SHA, status: 'PASS', manifestSha256: checksManifestSha },
+    backup: {
+      strategy: 'VERSIONED_SNAPSHOT',
+      rollback: { kind: 'RESTORE_INSTALLED_SHA', sha: INSTALLED_SHA },
+    },
+    postOperation: 'core-status',
+    postSourceBranch: 'main',
+    postSourceSha: MAIN_SHA,
     controllerOnlyInstall: true,
     selectiveSource: {
       schema: 'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',
@@ -196,4 +209,48 @@ test('selective manifest with mismatched approval.ref commit fails with SELECTIV
     approvalRef: `https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/${OTHER_SHA}`,
   });
   assert.throws(() => verifyApprovalManifest(fx), { code: 'SELECTIVE_APPROVAL_COMMIT_MISMATCH' });
+});
+
+test('mismatched purpose and approval.scope fails with UPDATE_EXECUTION_SPEC_INVALID (#8375)', () => {
+  const fx = makeRepoFixture({
+    manifestOverrides: {
+      purpose: 'pc-controller-heavy-readonly',
+      approval: {
+        grade: 'B',
+        scope: 'PC_CONTROL_CONTROLLER_UPDATE',
+        ref: `https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/${MAIN_SHA}`,
+      },
+    },
+  });
+  assert.throws(() => verifyApprovalManifest(fx), { code: 'UPDATE_EXECUTION_SPEC_INVALID' });
+});
+
+test('mismatched checks.manifestSha256 fails with UPDATE_TARGET_CHECKS_NOT_VERIFIED', () => {
+  const fx = makeRepoFixture({
+    manifestOverrides: {
+      checks: { targetSha: TARGET_SHA, status: 'PASS', manifestSha256: '0'.repeat(64) },
+    },
+  });
+  assert.throws(() => verifyApprovalManifest(fx), { code: 'UPDATE_TARGET_CHECKS_NOT_VERIFIED' });
+});
+
+test('mismatched backup.rollback.sha fails with UPDATE_ROLLBACK_NOT_VERIFIED', () => {
+  const fx = makeRepoFixture({
+    manifestOverrides: {
+      backup: {
+        strategy: 'VERSIONED_SNAPSHOT',
+        rollback: { kind: 'RESTORE_INSTALLED_SHA', sha: OTHER_SHA },
+      },
+    },
+  });
+  assert.throws(() => verifyApprovalManifest(fx), { code: 'UPDATE_ROLLBACK_NOT_VERIFIED' });
+});
+
+test('disallowed postOperation fails with UPDATE_POST_OPERATION_NOT_ALLOWED', () => {
+  const fx = makeRepoFixture({
+    manifestOverrides: {
+      postOperation: 'not-a-real-op',
+    },
+  });
+  assert.throws(() => verifyApprovalManifest(fx), { code: 'UPDATE_POST_OPERATION_NOT_ALLOWED' });
 });
