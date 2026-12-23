@@ -109,12 +109,24 @@ export function inspectWatchdogReadOnly({filesystem=fs,watchdogHome=watchdogRoot
   controllerDrain:present(path.join(controllerHome,'DRAIN'),'CONTROLLER_DRAIN_UNVERIFIED'),
   controllerInstallLease:present(path.join(maintenanceHome,'leases','controller-install'),'CONTROLLER_INSTALL_LEASE_UNVERIFIED'),
  };
- let otherControllerLeases=null;
+ let otherControllerLeases=null,leaseEvidence=null;
  try{
   const leaseRoot=path.join(controllerHome,'leases'),st=filesystem.lstatSync(leaseRoot);
   if(!st.isDirectory()||st.isSymbolicLink())throw Error('LEASE_DIRECTORY_UNVERIFIED');
-  otherControllerLeases=filesystem.readdirSync(leaseRoot).some(x=>
-   x!=='supervisor'&&!x.startsWith('supervisor.dead-'));
+  const names=filesystem.readdirSync(leaseRoot).filter(x=>x!=='supervisor'&&!x.startsWith('supervisor.dead-')).sort();
+  otherControllerLeases=names.length>0;
+  leaseEvidence={count:names.length,entries:names.slice(0,32).map(name=>{
+   const entry={identitySha256:hash(name),processAlive:null,terminalMatch:null};
+   try{
+    const dir=path.join(leaseRoot,name),ds=filesystem.lstatSync(dir);
+    if(!ds.isDirectory()||ds.isSymbolicLink())return entry;
+    const record=fixedJson(path.join(dir,'owner.json'),'LEASE_RECORD_UNVERIFIED',4096);
+    if(Number.isSafeInteger(record?.pid)&&record.pid>0){
+     const alive=pidAlive(record.pid);entry.processAlive=typeof alive==='boolean'?alive:null;
+    }
+   }catch{}
+   return entry;
+  })};
  }catch{diagnostics.push('OTHER_CONTROLLER_LEASES_UNVERIFIED');}
  const state=WATCHDOG_STATES.has(stateFile?.state)?stateFile.state:null;
  const blockedCode=state==='BLOCKED'&&typeof stateFile?.code==='string'&&
@@ -169,7 +181,7 @@ export function inspectWatchdogReadOnly({filesystem=fs,watchdogHome=watchdogRoot
   guardianStop:flags.guardianStop,watchdogPause:flags.watchdogPause,
   controllerDrain:flags.controllerDrain,
   controllerInstallLease:flags.controllerInstallLease,
-  otherControllerLeases,inhibitors,diagnostics,
+  otherControllerLeases,leaseEvidence,inhibitors,diagnostics,
   ...(firstRole!==null?{standbyRole:firstRole,standbyPid:firstPid}:{}),
   ...(hasTwoSlotRecord?{
    secondStandbyRole:secondRole,secondStandbyPid:secondPid,
