@@ -1039,6 +1039,12 @@ const r6FileIdentity=file=>{const s=fs.statSync(file,{bigint:true});
  return {realpath:fs.realpathSync(file),dev:String(s.dev),ino:String(s.ino),
   size:String(s.size),mtimeNs:String(s.mtimeNs)};
 };
+export function isTransientReconnectApiError(error){
+ if(error?.code==='ETIMEDOUT')return true;
+ const stderr=typeof error?.stderr==='string'?error.stderr:Buffer.isBuffer(error?.stderr)?error.stderr.toString('utf8'):'';
+ if(/HTTP\s+(?:401|403|404)\b/i.test(stderr))return false;
+ return /HTTP\s+(?:502|503|504)\b/i.test(stderr)||/\b(?:ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b|connection reset by peer|TLS handshake timeout/i.test(stderr);
+}
 export function reconnectState({now,deadline,matched,online}){
  return matched&&online?'PASS':now<deadline?'WAIT':'TIMEOUT';
 }
@@ -1386,7 +1392,14 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
   let stable=0;
   for(;;){
    const status=fs.existsSync(path.join(controlRoot,'SUPERVISOR_STATUS.json'))?json(path.join(controlRoot,'SUPERVISOR_STATUS.json')):null;
-   const rows=apiRunners();
+   let rows;
+   try{rows=apiRunners();}catch(error){
+    if(!isTransientReconnectApiError(error))throw error;
+    stable=0;
+    if(Date.now()>=deadline)throw Object.assign(Error(code),{code});
+    await wait(Math.min(3000,Math.max(0,deadline-Date.now())));
+    continue;
+   }
    const listeners=freshListenerCount(controlRoot,reconnectStartedAt);
    const matched=status?.pid===pid&&status.sourceSha===sourceSha&&Date.now()-Date.parse(status.at)<45000&&status.children?.length===6&&listeners===6;
    const seats=dedicatedPcRunnerRows(rows);
