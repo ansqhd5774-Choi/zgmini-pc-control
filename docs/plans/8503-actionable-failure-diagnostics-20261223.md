@@ -141,3 +141,6 @@ Approval d4b7544c32fb35f483b119e3695f3631e96ceb31, target 5c1c8b4da78c84ee459b54
 
 ### M4 Maintenance handoff PASS
 #8523 official comment independently verified: request pc-handoff-85030000-1224-4a91-8b22-202612240004, target 5c1c8b4da78c84ee459b5404576ae2dcab46850e, PASS / STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED. Prior ancestry rejection resolved. #8525 maintenance-receiver-readonly submitted for post-install source SHA, integrity, receiver health and lock readback. M4 remains open; overall 80% pending remaining components and operational verification.
+
+### M4 post-handoff readback correction
+#8525 skipped: workflow literal contains '"role":"operating"' does not match pretty JSON. Corrected compact request #8526. #8074 15:39:39Z reports 31/31 VALID, receiver LISTENING, watchdog HEALTHY, supervisor active, Controller 167/167, no active installs/recoveries; does not establish Maintenance source SHA. Four Controller target files compared to installed c3a69ae9: no added or removed direct import specifiers; transitive closure and imported export compatibility pending. Overall 80%.
