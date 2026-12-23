@@ -1305,8 +1305,7 @@ export function createMaintenanceAgent({
       }
     }
   }
-  async function deliverReports(entry,operation){
-    if(["VERIFIED","REPORT_UPLOAD_BLOCKED"].includes(entry.reportUploadStatus))return entry;
+  async function observeBlockedControllerSha(entry,operation){
     // Persist the read-only observation before constructing the report bytes.
     if(entry.result?.status==="BLOCKED"&&!isSha(entry.result.actualControllerSha)&&
        entry.result.controllerShaObservationAttempted!==true){
@@ -1319,8 +1318,13 @@ export function createMaintenanceAgent({
         }
       }catch{/* Unavailable readback is explicitly null. */}
       entry={...entry,result:{...entry.result,actualControllerSha,controllerShaObservationAttempted:true}};
-      persistLedger(entry);
     }
+    return entry;
+  }
+  async function deliverReports(entry,operation){
+    if(["VERIFIED","REPORT_UPLOAD_BLOCKED"].includes(entry.reportUploadStatus))return entry;
+    const observedEntry=await observeBlockedControllerSha(entry,operation);
+    if(observedEntry!==entry){entry=observedEntry;persistLedger(entry);}
     let lease=null,code="REPORT_UPLOAD_PENDING",status="REPORT_UPLOAD_PENDING";
     try{
       lease=await acquireUploadLease();
@@ -2292,12 +2296,14 @@ export function createMaintenanceAgent({
         persistResult(entry,normalizedResult(request,{lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',...result,
           writerExecutionIdentity},result?.code));
       }catch(error){
-        persistResult(entry,normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED',
+        const blockedResult=normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED',
           lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',
           ...writerImportDiagnosticProjection(error),...(!invoked?writerGuardDiagnosticProjection(error):{})},
           invoked?'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY':
            /^WRITER_(?:B|NATIVE)_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??'')?
-            (error.code??error.message):`WRITER_B_PREP_${preparationStage}_STOP`));
+            (error.code??error.message):`WRITER_B_PREP_${preparationStage}_STOP`);
+        const observed=await observeBlockedControllerSha({...entry,result:blockedResult},request.operation);
+        persistResult(entry,observed.result);
       }
     }).catch(()=>{/* Preserve the existing durable claim; never replay. */})
       .finally(()=>{if(writerWorker===worker)writerWorker=null;});
