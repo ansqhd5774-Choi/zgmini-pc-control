@@ -1,0 +1,42 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "1f9f23003522fa99f8a42223da96b53a66ffd0e3",
+  "targetSha": "7bd5fd6867d6394395e4f9a25e1d28bf0817d1bf",
+  "sourceMainSha": "d0900477b9494686355f922c4a8993d18841f0c6",
+  "targetBranch": "codex/2490-core8-selective-1f9f2300",
+  "customPaths": [
+    "config/operations.json",
+    "controller/common.mjs",
+    "controller/core8-2490-isolated-source.mjs",
+    "controller/core8-2490-probe-contract.mjs",
+    "controller/core8-2490-probe-runner.mjs",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "9a1d43e405a4adae9090b73d7b962edc471a0dc941881defc3f0cdf5a1df459e"
+    },
+    {
+      "path": "controller/common.mjs",
+      "sha256": "0e395369808beb5a74984f2c5a8b75ccc9491a1b6e5a36c15e008266c5a798a6"
+    },
+    {
+      "path": "controller/core8-2490-isolated-source.mjs",
+      "sha256": "4e574c2b6fbe8751dd9e865f1e416a8ecce18b9cec5086783a63deb9e0910d52"
+    },
+    {
+      "path": "controller/core8-2490-probe-contract.mjs",
+      "sha256": "0938417e9dc8544abb7d037d6373c348acd032c4d4d370d03435c68f54eada85"
+    },
+    {
+      "path": "controller/core8-2490-probe-runner.mjs",
+      "sha256": "81fe05d6b6b498936ec2d8552bfb39e3103aaf3b7e14102c41f41b9f777ad42c"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "2fc4b90489d1a8db8324e11af4aa514447840b0a41de0d54551641400f5de44e"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8373"
+}
