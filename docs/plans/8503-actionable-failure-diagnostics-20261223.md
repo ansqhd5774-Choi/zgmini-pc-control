@@ -170,3 +170,9 @@ PR #8530 final HEAD c217a541507a6b38cca9b1b681461f277c2e4c09 CI 4/4 PASS; merged
 - #8541 REQUEST_FIELDS 상세 필드 누락: adapter/terminal/public projection 보완 b8eb4fb73b68177255af822ac8c95e37f24877fc; 회귀시험 3종 f31671122840f10dbc0db3fb54735a2fe95557ac.
 - #8522 과거 실패는 #8523/#8526 성공으로 해소. Maintenance 재설치 금지. Controller #8535 및 #8074 167/167 증거 보존.
 - 후속 Watchdog CI, 병합, 승인 설치 및 실제 상세 응답 검증 필요. M4 미완료, 80% 유지.
+
+### M4 Watchdog preflight status — 2026-12-24 KST
+- #8584 read-only observation PASS, Watchdog HEALTHY, standby 14/14, no other Controller leases; result publication b88ec5c9. No lease settlement performed.
+- #8585 FAILED INSTALL_ENVIRONMENT_ERROR, run 51428949742; Owner identified absent legacy Local-Korea scheduled task and reported restoring it disabled. #8586 diagnostic-only PR CI 5/5 PASS, merged 681f75171251797dab8186015285fd7334a1b67e.
+- New request #8587 (85030000-1224-4a91-8b22-202612240017) FAILED WATCHDOG_B_CORE_KOREA_TASK_DRIFT per supplied terminal receipt. No retry or installation authorization. Existing approval pins Core only; exact historical/current task digests must be observed before any reviewed approval change. Preserve disabled Korea task and historical protection snapshot; no CAS or scheduler query bypass.
+- Maintenance and Controller prior installation evidence retained. Watchdog/Recovery installation and actual diagnostic verification outstanding. M4 remains unchecked; overall 80%, not 100%.
