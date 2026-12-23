@@ -1258,7 +1258,11 @@ export function projectStandbyReadiness(raw){
   receiverPidMatches:flag(raw?.receiverPidMatches),
   standbyRole:role(raw?.standbyRole),secondStandbyRole:role(raw?.secondStandbyRole),
   standbyReadyCount:Number.isInteger(raw?.standbyReadyCount)&&raw.standbyReadyCount>=0&&raw.standbyReadyCount<=2?raw.standbyReadyCount:null,
-  standbyPairReadyAtObservation:flag(raw?.standbyPairReadyAtObservation)};
+  standbyPairReadyAtObservation:flag(raw?.standbyPairReadyAtObservation),
+  standbyPredicates:Object.fromEntries(['watchdogHealthy','statusFresh','watchdogAlive','receiverIdentityMatches',
+   'firstRoleReady','secondRoleReady','countReady','firstPidValid','secondPidValid',
+   'distinctStandbyPids','firstNotActive','secondNotActive','firstAlive','secondAlive']
+   .map(key=>[key,flag(raw?.standbyPredicates?.[key])]))};
 }
 export function sanitizeMaintenanceStatus(raw){
  const diagnostics=Array.isArray(raw?.diagnostics)?raw.diagnostics:[];
