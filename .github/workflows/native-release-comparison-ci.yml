@@ -14,7 +14,23 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: d446f40b6d9d364774fff933b50362a6dfdb4a1a
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f83638368c1765ec145d5e7a2f322ec53cfb0a94
+          path: ci-fixtures
+          persist-credentials: false
+      - name: Supply missing reviewed test fixtures only
+        shell: pwsh
+        run: |
+          $names = @('inventory-compare','comparison-chunks','github-adapter','inventory-readonly')
+          foreach ($name in $names) {
+            $file = "controller/native-release-$name.test.mjs"
+            if (Test-Path $file) { throw "Unexpected existing fixture: $file" }
+            Copy-Item "ci-fixtures/$file" $file
+          }
+          if ((git rev-parse HEAD) -ne 'd446f40b6d9d364774fff933b50362a6dfdb4a1a') { throw 'Candidate SHA mismatch' }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '22'
