@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
-          ref: 4effb416ba590078fe46ffcad2935676520e9e97
+          ref: 8760dca18ca7ce143f62776fd41c445290736c5c
           path: fsc-pinned-source
           persist-credentials: false
       - name: Generate and verify FSC source manifest
