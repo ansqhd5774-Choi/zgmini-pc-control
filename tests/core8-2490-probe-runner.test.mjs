@@ -12,7 +12,9 @@ const request={schema:'ZGMINI_PC_JOB_V1',requestId:'core8-fixture-01',chatId:'co
 const policy={sourceRepository:request.sourceRepository,operations:{[request.operation]:{grade:'A',resource:'light',timeoutSeconds:210}},mutationsEnabled:false};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 test('Core8 request binds exact source and rejects extra arguments',()=>{
+ assert.equal(sourceSha,'33c6770f617d5c9ab5c74e71b93f44f3de98298e');
  assert.deepEqual(validateRequest(request,policy),request);
+ assert.throws(()=>validateRequest({...request,sourceSha:'d545a9c6ee4f29d93059d8ac0a372c7b2acd2d3f'},policy),/CORE8_PROBE_CONTRACT/);
  assert.throws(()=>validateRequest({...request,sourceSha:'a'.repeat(40)},policy),/CORE8_PROBE_CONTRACT/);
  assert.throws(()=>validateRequest({...request,sourceBranch:'main'},policy),/CORE8_PROBE_CONTRACT/);
  assert.throws(()=>validateRequest({...request,args:['other']},policy),/REQUEST_FIELDS/);
