@@ -160,7 +160,7 @@ function existingImportProbe(source){
     try{real=fs.realpathSync.native(file).toLowerCase();}
     catch{return {available:false,reason:'READ_ERROR'};}
     if(!real.startsWith(sourceReal))return {available:false,reason:'OUTSIDE_ROOT'};
-    return true;
+    try{return {available:true,bytes:rawSafe(file,source)};}catch{return {available:false,reason:'READ_ERROR'};}
  };
 }
 function readCandidateSnapshot(m,candidateRoot,preparedReferences=null){
