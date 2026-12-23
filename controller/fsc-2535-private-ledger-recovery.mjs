@@ -21,12 +21,15 @@ export function verifyFscReport(bytes, expectedHash=expected){
  if(!verified)throw coded('FSC_LEDGER_MISMATCH');
  return Buffer.from(JSON.stringify(verified));
 }
-export async function recoverFscLedger({root,api,expectedHash=expected}){
+export function readVerifiedFscLedger(root,expectedHash=expected){
  const ledger=path.join(root,'ledger');
  try{if(!path.isAbsolute(root)||fs.lstatSync(ledger).isSymbolicLink()||path.relative(ledger,fs.realpathSync.native(ledger))!=='')throw coded('FSC_LEDGER_PATH');}catch{throw coded('FSC_LEDGER_PATH');}
  const read=readFixedReadonlyBytes(path.join(ledger,id+'.json'),{verifiedRoot:ledger,maxBytes:1024*1024});
  if(!read.ok)throw coded('FSC_LEDGER_READ');
- const bytes=verifyFscReport(read.bytes,expectedHash);
+ return verifyFscReport(read.bytes,expectedHash);
+}
+export async function recoverFscLedger({root,api,expectedHash=expected}){
+ const bytes=readVerifiedFscLedger(root,expectedHash);
  const destination=await api('repos/'+repo);
  if(destination?.id!==1483026037||destination.owner?.id!==327938088||destination.full_name!==repo||destination.private!==true||destination.visibility!=='private'||destination.permissions?.push!==true)throw coded('FSC_DESTINATION');
  const relative='fsc-recovery/'+id+'/'+expectedHash+'.json';
@@ -48,7 +51,13 @@ export function createFscDeliveryApi(run=execFileSync){
   const method=options.method??'GET';
   if((endpoint!==base&&endpoint!==artifact)||!['GET','PUT'].includes(method)||method==='PUT'&&(endpoint!==artifact||Object.hasOwn(options.body??{},'sha')))throw coded('FSC_ENDPOINT');
   const args=['api',endpoint,...(method==='PUT'?['--method','PUT','--input','-']:['-H','Accept: application/vnd.github.object+json'])];
-  try{return JSON.parse(run('C:/Program Files/GitHub CLI/gh.exe',args,{encoding:'utf8',windowsHide:true,stdio:['pipe','pipe','pipe'],timeout:20000,maxBuffer:2*1024*1024,...(method==='PUT'?{input:JSON.stringify(options.body)}:{})}));}
-  catch(e){if(/\(HTTP 404\)/.test(String(e.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});throw coded('FSC_DELIVERY_PENDING');}
+  let raw;
+  try{raw=run('C:/Program Files/GitHub CLI/gh.exe',args,{encoding:'utf8',windowsHide:true,stdio:['pipe','pipe','pipe'],timeout:20000,maxBuffer:2*1024*1024,...(method==='PUT'?{input:JSON.stringify(options.body)}:{})});}
+  catch(e){if(/\(HTTP 404\)/.test(String(e.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});const stderr=String(e.stderr??'');
+   if(/HTTP 401|not logged|authentication|gh auth login/i.test(stderr))throw coded('FSC_DELIVERY_AUTH');
+   if(/HTTP 403/i.test(stderr))throw coded('FSC_DELIVERY_PERMISSION');
+   if(e.code==='ENOENT')throw coded('FSC_DELIVERY_EXECUTABLE');
+   throw coded('FSC_DELIVERY_PENDING');}
+  try{return JSON.parse(raw);}catch{throw coded('FSC_DELIVERY_JSON');}
  };
 }
