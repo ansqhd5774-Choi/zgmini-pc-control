@@ -988,3 +988,12 @@ test('task protection observation exposes only fixed digests and never grants au
  assert.equal(validTaskProtectionObservation({status:'UNAVAILABLE',tasks:v.tasks}),false);
  assert.throws(()=>observeTaskProtection(historical,{...current,[core]:'bad'},approved),/INSTALL_TASK_PREIMAGE_INVALID/);
 });
+
+test('8503 preflight stage maps native errors without exposing command output',async()=>{
+ const {preflightStage}=await import('../tools/independent-cas-install.mjs');
+ for(const code of ['INSTALL_GUARDIAN_PROBE_FAILED','INSTALL_PROTECTION_QUERY_FAILED','INSTALL_TASK_PREIMAGE_READ_FAILED','INSTALL_BUNDLE_PREIMAGE_READ_FAILED']){
+  assert.throws(()=>preflightStage(code,()=>{throw Object.assign(Error('private command output'),{status:1});}),e=>e.code===code&&e.message===code);
+ }
+ assert.throws(()=>preflightStage('INSTALL_PROTECTION_QUERY_FAILED',()=>{throw Object.assign(Error('known'),{code:'WATCHDOG_IRAN_TASK_REAPPEARED'});}),{code:'WATCHDOG_IRAN_TASK_REAPPEARED'});
+ assert.equal(preflightStage('INSTALL_PROTECTION_QUERY_FAILED',()=>42),42);
+});
