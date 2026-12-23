@@ -129,3 +129,6 @@ Installed 6478d1de779c1eab4a486fc73c62f91f757a4da2 vs merged 5c1c8b4da78c84ee459
 
 ### M4 Maintenance approved handoff submitted
 Selective target `9c679e54985eabec254fe35c43ab73a905a18331`; PR #8521 CI 7/7 PASS, no merge. All nine candidate SHA256 verified; approval commit `2dfe2bb1cdc46de1895ddc09937ce51e25c2ad6d`, manifest SHA256 `5b54c12893a7f7bd93a822d182c9ca809ab7247f218548d2f8c29279efd9a574`. #8522 submitted with pc-maintenance label, request pc-handoff-85030000-1224-4a91-8b22-202612240003. Await execution CAS, official receipt and installed readback. Overall 80%.
+
+### M4 #8522 terminal BLOCKED
+Official comment confirms HANDOFF_SOURCE_ISOLATED_ANCESTRY_DENIED. Installed Watchdog 23b0e16f `verifyHandoffIsolatedSource` requires checkout branch main and `git merge-base --is-ancestor targetSha HEAD`, then exact approved file bytes in checkout. Unmerged selective candidate 9c679e54 violates ancestry. Do not retry or bypass; do not merge stale update.mjs into main. Resolve using main-compatible approved target and review extra update.mjs delta, or existing supported selective contract if applicable. No successful installation; 80%.
