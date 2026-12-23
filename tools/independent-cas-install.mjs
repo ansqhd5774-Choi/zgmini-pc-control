@@ -81,6 +81,12 @@ export function collectSharedOpsAuthPreimage(root,installed,readDigest=rel=>read
  need(authFiles.every(rel=>readDigest(rel)===pins[rel]),'INSTALL_SHARED_AUTH_READ_DRIFT');
  return pins;
 }
+export function preflightStage(code,run){
+ try{return run();}catch(error){
+  if(typeof error?.code==='string'&&/^(INSTALL|WATCHDOG|OBSERVATION)_[A-Z0-9_]+$/.test(error.code))throw error;
+  fail(code);
+ }
+}
 function witness(mode,pid){
  const out=execFileSync('C:/Windows/System32/cscript.exe',['//Nologo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),mode,String(pid)],{encoding:'utf8',windowsHide:true,timeout:60000});
  need(out.trim()==={PROBE:'WATCHDOG_ROTATION_VERIFIED',ATTEST:'WATCHDOG_RUNTIME_ATTESTED',ACTIVATE:'WATCHDOG_ROTATION_SIGNALLED'}[mode],'INSTALL_GUARDIAN_UNVERIFIED');
@@ -205,8 +211,8 @@ function ready(approvedTaskPreimages){
  need(m.scope==='RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1'&&m.standby?.mode==='ACTIVE_1_STANDBY_2'&&m.standby.approved===true,'INSTALL_SCOPE_MISMATCH');
  need(hash(fs.readFileSync(startup))===m.startupSha256,'INSTALL_PREIMAGE_DRIFT');
  need(runtimeReady(owner,status),'INSTALL_RUNTIME_UNVERIFIED');
- witness('PROBE',owner.pid);
- const protectedState=protection();requireCurrentProtection({historical:load(home+'/PROTECTION_BEFORE.json'),current:protectedState,approvedTaskPreimages});
+ preflightStage('INSTALL_GUARDIAN_PROBE_FAILED',()=>witness('PROBE',owner.pid));
+ const protectedState=preflightStage('INSTALL_PROTECTION_QUERY_FAILED',()=>protection());requireCurrentProtection({historical:load(home+'/PROTECTION_BEFORE.json'),current:protectedState,approvedTaskPreimages});
  return {m,owner,protectedState,...preimageDigests};
 }
 // Historical preimages are immutable inventories, not slices of the next release.
@@ -1440,8 +1446,8 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   const refresh=args[0]==='--prepare-writer-refresh',current=args[0]==='--prepare-current-refresh';
   const files=current?independentCasFiles:refresh?currentWriterCasFiles:writer?priorWriterCasFiles:legacyIndependentCasFiles;
   if(current)await waitForRuntimeReady();
-  const approvedTaskPreimages=current?readCurrentRefreshTaskPreimages():undefined;
-  const state=current?ready(approvedTaskPreimages):refresh?readRefreshPreimage():ready(),preimage=readInstalledBundlePreimage(state.m,files);
+  const approvedTaskPreimages=current?preflightStage('INSTALL_TASK_PREIMAGE_READ_FAILED',()=>readCurrentRefreshTaskPreimages()):undefined;
+  const state=current?ready(approvedTaskPreimages):refresh?readRefreshPreimage():ready(),preimage=preflightStage('INSTALL_BUNDLE_PREIMAGE_READ_FAILED',()=>readInstalledBundlePreimage(state.m,files));
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED'&&acl.sha256===state.m.independentCasPolicy.receiptPathAclSha256,'INSTALL_ACL_PIN_MISMATCH');
   if(refresh||current){
    const finalState=readRefreshPreimage();
