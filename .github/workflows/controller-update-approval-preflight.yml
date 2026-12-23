@@ -26,19 +26,3 @@ jobs:
         run: node --test tests/controller-update-approval-preflight.test.mjs
       - name: Verify changed controller-update approval manifests
         run: node tools/controller-update-approval-preflight.mjs --changed "origin/${{ github.base_ref }}"
-
-      - name: Test exact selective Controller candidate
-        run: |
-          git fetch --no-tags origin codex/8503-controller-atomic-c3a69ae9
-          git worktree add --detach "$RUNNER_TEMP/controller-8503" 6cfc073616078b61c7bcc25e27aecae35e9f0a27
-          cd "$RUNNER_TEMP/controller-8503"
-          test "$(git rev-parse HEAD)" = "6cfc073616078b61c7bcc25e27aecae35e9f0a27"
-          node --input-type=module -e "await import('./controller/common.mjs'); await import('./controller/engine.mjs'); await import('./controller/operations.mjs')"
-          git worktree add --detach "$RUNNER_TEMP/controller-8503-base" c3a69ae996700325b417a9f4608e8d23d64a9852
-          for tree in "$RUNNER_TEMP/controller-8503-base" "$RUNNER_TEMP/controller-8503"; do
-            (cd "$tree"; git rev-parse HEAD; node --test tests/preimage-manifest-contract.test.mjs tests/independent-cas-engine-authority.test.mjs) > "$tree.log" 2>&1 || true
-            cat "$tree.log"
-          done
-          git show 5c1c8b4da78c84ee459b5404576ae2dcab46850e:tests/preimage-manifest-contract.test.mjs > tests/8503-request-fields-verification.test.mjs
-          node --test --test-name-pattern='REQUEST_FIELDS' tests/8503-request-fields-verification.test.mjs
-          node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const normalize=p=>fs.readFileSync(p,'utf8').split('\n').filter(l=>/^[✔✖] /.test(l)).map(l=>l.replace(/ \\([\\d.]+ms\\)$/,'')).sort(); const a=normalize(process.env.RUNNER_TEMP+'/controller-8503-base.log'),b=normalize(process.env.RUNNER_TEMP+'/controller-8503.log'); assert.ok(a.length>0); assert.deepEqual(b,a); console.log('BASELINE_REGRESSION_PARITY_PASS',a.length)"
