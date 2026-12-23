@@ -1,0 +1,19 @@
+<!-- zgmini-pc-maintenance-result:25250000-2525-4e7c-9a51-202612230035 -->
+ZGMINI PC maintenance result (out-of-band)
+REQUEST_ID: 25250000-2525-4e7c-9a51-202612230035
+STATUS: BLOCKED
+CODE: WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP
+LAST_PASS: REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED
+FIRST_FAIL: WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP
+EXECUTION_ROUTE: INDEPENDENT_MAINTENANCE_RECEIVER
+WRITER_EFFECT_SHA256: 852e499bd57609280686aa03fddb31e8b2f04c39cf05a50dfe92830a1b338923
+WRITER_STATUS: UNVERIFIED
+WRITER_MANIFEST_SHA256: UNVERIFIED
+WRITER_SOURCE_SHA: UNVERIFIED
+WRITER_CANDIDATE_SHA: UNVERIFIED
+WRITER_FILE_COUNT: UNVERIFIED
+WRITER_IMPORT_DIAGNOSTICS: {"code":"WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP","diagnostic":{"sourceKind":"APPROVED_AFTER","sourcePath":"lib/market-score/market-regime-2525.mjs","dependencyPath":"lib/economic-ready-calendar-display-r1.mjs","reason":"NOT_FOUND"},"diagnostics":[{"sourceKind":"APPROVED_AFTER","sourcePath":"lib/market-score/market-regime-2525.mjs","dependencyPath":"lib/economic-ready-calendar-display-r1.mjs","reason":"NOT_FOUND"},{"sourceKind":"APPROVED_AFTER","sourcePath":"lib/market-score/market-regime-2525.mjs","dependencyPath":"lib/economic-credit-calendar-display-r1.mjs","reason":"NOT_FOUND"},{"sourceKind":"APPROVED_AFTER","sourcePath":"lib/market-score/market-regime-2525.mjs","dependencyPath":"lib/consumption-accepted-display-window.mjs","reason":"NOT_FOUND"}],"diagnosticsOmitted":0}
+AUTOMATIC_RETRY_ALLOWED: false
+RECOVERY_SHA: NONE
+PROTECTED_STATE_UNCHANGED: UNVERIFIED
+WORKFLOW_ENABLED: UNVERIFIED
