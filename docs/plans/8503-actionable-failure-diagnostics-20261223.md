@@ -82,3 +82,10 @@ M3 evidence: PR #8506 merged at `5c1c8b4da78c84ee459b5404576ae2dcab46850e`; exac
 3. 보안 규칙: 시크릿·스택·절대 호스트 경로·필드 값 노출 금지.
 4. 단위 테스트 추가·통과 → PR 전체 CI PASS → main 병합. (운영 Maintenance/Controller 설치는 별도 승인 단계로 분리 기록.)
 ```
+
+### M4 실제 사전 관측 — #8515
+- 운영 Controller: `c3a69ae996700325b417a9f4608e8d23d64a9852`.
+- [독립 A 영수증 #8515](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8515): 전체 STATE_UNKNOWN (watchdogReady=false, standbyPairReady=false), controllerFileEvidence VERIFIED, 기술 증거 COMPLETE, operationalWrites=0.
+- `controller/common.mjs` BEFORE `6966c54c6b636de3f1a872b3a13ffae39c21c4da65792810778954fdb7e5d678` AFTER `e14d8695d54abdd0e31f8989ccf9e3055235396498f8b78fa870031e580e3394`.
+- `controller/engine.mjs` BEFORE `9c1b4c071b9fc1c762624360c690725fb83f54342980867b9ac7eb414ef85516` AFTER `b8f3b4a27bbd1cfb2660a7c5bea84385e4c527938b22fb39a4e44573aefc570d`.
+- 두 파일 actual/pin 일치. BEFORE 2/11, AFTER 11/11 (merge 5c1c8b4da78c84ee459b5404576ae2dcab46850e). 잔여 설치 소유권 및 실측 해시 미확정. M4 미완료, 전체 80% 유지.
