@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/market-regime-2525-overlay-verification.yml'
-      - 'approvals/controller-updates/cecff59e96215685ee66369a847e90a79735b964.json'
+      - 'approvals/controller-updates/1f9f23003522fa99f8a42223da96b53a66ffd0e3.json'
 permissions:
   contents: read
 jobs:
@@ -20,20 +20,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 2
-          ref: cecff59e96215685ee66369a847e90a79735b964
+          ref: 1f9f23003522fa99f8a42223da96b53a66ffd0e3
           path: overlay
           persist-credentials: false
       - run: |
           cp tests/market-regime-2525-annual-d1-readonly.test.mjs overlay/tests/
           cd overlay
-          test "$(git rev-parse HEAD)" = cecff59e96215685ee66369a847e90a79735b964
+          test "$(git rev-parse HEAD)" = 1f9f23003522fa99f8a42223da96b53a66ffd0e3
           node --check controller/operations.mjs
           node --test tests/market-regime-2525-annual-d1-readonly.test.mjs
           grep -F "import {inspectMarketRegimeAnnualD1}" controller/operations.mjs
           grep -F "return await inspectMarketRegimeAnnualD1(dataRoot)" controller/operations.mjs
           sha256sum -c <<'EOF'
           fff0a7bec367849a2e683a2f694c4ba40d6e126ded4f3f8ead445cc82e145635  config/operations.json
-          96a2073515d94b234622d6d127b37f6aac638aa6c6c12d2fc1244ba89f795c01  controller/operations.mjs
+          85352b8f62cebec88f114a0d8a4fa294f290b1cba27206c10513823738e86631  controller/operations.mjs
           52774bcbcb6096131c4a351d68331b85364d50519f07769b628c8e9115005c78  controller/market-regime-2525-annual-d1-readonly.mjs
           EOF
       - run: |
@@ -44,8 +44,8 @@ jobs:
           import {readFileSync} from 'node:fs';
           import {manifestFingerprint,validateControllerConfigTransition,controllerAdmissionForPurpose} from './tools/maintenance-contract.mjs';
           import assert from 'node:assert/strict';
-          const files=[{"path":"config/operations.json","sha256":"fff0a7bec367849a2e683a2f694c4ba40d6e126ded4f3f8ead445cc82e145635"},{"path":"controller/market-regime-2525-annual-d1-readonly.mjs","sha256":"52774bcbcb6096131c4a351d68331b85364d50519f07769b628c8e9115005c78"},{"path":"controller/operations.mjs","sha256":"96a2073515d94b234622d6d127b37f6aac638aa6c6c12d2fc1244ba89f795c01"}];
-          assert.equal(manifestFingerprint(files).sha256,'28d7f6ee5c0c68349dd62fe061fb8e620e0679210581e1da6cd72237d5fd4aa5');
+          const files=[{"path":"config/operations.json","sha256":"fff0a7bec367849a2e683a2f694c4ba40d6e126ded4f3f8ead445cc82e145635"},{"path":"controller/market-regime-2525-annual-d1-readonly.mjs","sha256":"52774bcbcb6096131c4a351d68331b85364d50519f07769b628c8e9115005c78"},{"path":"controller/operations.mjs","sha256":"85352b8f62cebec88f114a0d8a4fa294f290b1cba27206c10513823738e86631"}];
+          assert.equal(manifestFingerprint(files).sha256,'f286540251ebc795fa9c9903679946f615dcefa16db626c53b19bfb167ca8783');
           const previous=JSON.parse(execFileSync('git',['show','HEAD^:config/operations.json'],{encoding:'utf8'}));
           const next=JSON.parse(readFileSync('config/operations.json','utf8'));
           assert.equal(validateControllerConfigTransition(previous,next,controllerAdmissionForPurpose('pc-controller-heavy-readonly')),true);
