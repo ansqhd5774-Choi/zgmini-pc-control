@@ -42,7 +42,9 @@ function main(){
  if(blocks?.length!==1)deny();
  const p=JSON.parse(blocks[0].slice(8,-4));
  const old=JSON.parse(run('git',['show',q.sourceSha+':approvals/independent-cas-activations/71380000-0000-4000-8000-202612130001.json']));
- const input=buildCandidateInput(p,old,q);
+ const taskApproval=JSON.parse(run('git',['show',q.sourceSha+':approvals/independent-cas-task-preimages/8503-20261224.json']));
+ if(taskApproval.mode!==old.mode)deny();
+ const input=buildCandidateInput(p,{...old,approvedTaskPreimages:taskApproval.approvedTaskPreimages},q);
  const dir=fs.mkdtempSync(path.join(process.env.RUNNER_TEMP,'candidate-'));
  try{
   const file=path.join(dir,'input.json');

@@ -31,7 +31,7 @@ const need=(x,c)=>{if(!x)fail(c);};
 const git=(args)=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4*1024*1024});
 const source=(sha,rel)=>git(['show',sha+':'+rel]);
 export function readCurrentRefreshTaskPreimages(runGit=git){
- const approval=JSON.parse(runGit(['show','HEAD:approvals/independent-cas-activations/71380000-0000-4000-8000-202612130001.json']).toString('utf8'));
+ const approval=JSON.parse(runGit(['show','HEAD:approvals/independent-cas-task-preimages/8503-20261224.json']).toString('utf8'));
  const pins=approval.approvedTaskPreimages,t=pins?.['ZGMINI-PC-Local-Core'];
  need(approval.mode==='REFRESH_19_TO_19_CAS'&&pins&&Object.keys(pins).length===1&&t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>/^[a-f0-9]{64}$/.test(t[k]??'')),'INSTALL_TASK_PREIMAGE_INVALID');
  return pins;
