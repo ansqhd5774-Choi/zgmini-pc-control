@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_SOURCE_BUNDLE_MANIFEST_V1",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceSha": "4effb416ba590078fe46ffcad2935676520e9e97",
+  "sourceBranch": "feat/2535-kr-fear-greed-commercial-data-20261222",
+  "entrypoint": "scripts/pc-writer/fsc-2535-cli.mjs",
+  "files": {
+    "scripts/pc-writer/fsc-2535-cli.mjs": "5a3f00cbebe1fc36a03a0d49dff95a45ea80d268fe6c922ff20dd009ad64401a",
+    "scripts/pc-writer/fsc-2535-probe-local.mjs": "e319229d531b7b4154452b74525d84d8e3e35893b72baa260c63e786d2db224a",
+    "scripts/pc-writer/fsc-2535-probe.mjs": "e0bc7a08fa953297358de1644da1b70bb5b2d47dbc90455c4dbc07ddaac372b5",
+    "scripts/pc-writer/local-env.mjs": "c291b76ac14dcd07d6ccbfe9289e803956656c024880e1edf912f0070aa4feba"
+  }
+}
