@@ -1,0 +1,73 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "a0553d8af0a36190af3c129c07f4c704de70e632",
+  "preimageIssueNumber": 8432,
+  "preimageRequestId": "pc-2525-reference-preimage-20261223-01",
+  "preimageManifestPath": "approvals/writer-preimage/market-regime-2525-reference-20261223.json",
+  "preimageManifestSha256": "da9fbd272b63d92871839ab7e502a9c6da68334854f99edadf48d9671e05bfa7",
+  "preimageExecutionSha": "da4506e83689a3e7e80e9aa237aee364cac7d138",
+  "files": [
+    {
+      "path": "lib/market-score/market-regime-2525.mjs",
+      "change": "M",
+      "afterSha256": "aea448f142ea859b93b2b50c04e2e918c0dff3c01a9ab1912aa03db27f52720a"
+    },
+    {
+      "path": "lib/economic-ready-calendar-display-r1.mjs",
+      "change": "A",
+      "afterSha256": "10ec32b7c85549dd5d9d65ee89f36d4a41ef4b946471241ed8756a063eb277bc"
+    },
+    {
+      "path": "lib/economic-credit-calendar-display-r1.mjs",
+      "change": "A",
+      "afterSha256": "aa92b30b8707c490aeaec642026bbb6c04bfaf1bae413cc0e89206e42fb6e835"
+    },
+    {
+      "path": "lib/consumption-accepted-display-window.mjs",
+      "change": "A",
+      "afterSha256": "4c17c0d4897ac78e21a186a3e6524a1f8fa122ebe08163d3322369aa0ac094bb"
+    },
+    {
+      "path": "lib/economic-liquidity-stored-display-r4.mjs",
+      "change": "A",
+      "afterSha256": "6cb3c89da637e0355a5df89f6f19942a643972ef67a3a69c57480b989695346c"
+    },
+    {
+      "path": "lib/economic-fund-flow-stored-display-r4.mjs",
+      "change": "A",
+      "afterSha256": "2245e5df4ca6f52de26c1f82b112b28cc9dd2babc07b835c64ff7e5d07dc43d6"
+    },
+    {
+      "path": "lib/calendar-score-display-window-r1.mjs",
+      "change": "A",
+      "afterSha256": "a8888e32bcdf7b03728fd35bd712eeabadbb88b311a9c563e8a75b353ee76965"
+    },
+    {
+      "path": "lib/economic-credit-stored-display-r4.mjs",
+      "change": "A",
+      "afterSha256": "e67af7c184b8af368052b1721002790fbfa001309a8b8902659db0f6b69595d7"
+    },
+    {
+      "path": "lib/chart-time-window-r1.mjs",
+      "change": "A",
+      "afterSha256": "c90236948d754093cbd865dc973f42470cb8982d03a61bc252c1ceb64252021b"
+    },
+    {
+      "path": "lib/market-score/composite-model-r1.mjs",
+      "change": "M",
+      "afterSha256": "3ccae9760f188f7300f8afe5bb92d161f249b4b10ff090ff125c8543ecf1785a"
+    },
+    {
+      "path": "lib/market-score/credit-r2.mjs",
+      "change": "M",
+      "afterSha256": "91fbb868319ebc1c5fb3b5aa89cfb22442bb5bd79e14e975108a19648a4aefe9"
+    },
+    {
+      "path": "lib/market-score/consumption-r5.mjs",
+      "change": "M",
+      "afterSha256": "33b6c636fa2e383115450d0491dd00bb634f4ea46b83ac4c694953f7981ec79d"
+    }
+  ]
+}
