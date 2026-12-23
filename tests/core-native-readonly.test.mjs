@@ -36,3 +36,16 @@ test('Native readonly accepts approved GUI Author metadata but preserves authent
   assert.throws(()=>check(Buffer.from(taskBytes.toString().replace(a,b))),/NATIVE_CORE_TASK_NON_CADENCE_DRIFT/);
  }
 });
+
+ test('Native binding mismatch reports only three comparison booleans and remains fail closed',()=>{
+ const H=b=>createHash('sha256').update(b).digest('hex');
+ const taskBytes=Buffer.from('task'),leafBytes=Buffer.from('leaf');
+ const original={leaf:'private-path',afterSha256:H(leafBytes),taskSha256:H(taskBytes)};
+ for(const [field,value,key] of [['leaf','other-private-path','launcherLeafMatches'],['afterSha256','a'.repeat(64),'launcherDigestMatches'],['taskSha256','b'.repeat(64),'selectedTaskDigestMatches']]){
+  assert.throws(()=>assertNativeTaskBinding({original,selected:{...original,[field]:value},taskBytes,leafBytes}),e=>{
+   assert.equal(e.code,'NATIVE_CORE_SELECTED_TASK_BINDING_CHANGED');
+   assert.deepEqual(e.bindingComparison,{launcherLeafMatches:true,launcherDigestMatches:true,selectedTaskDigestMatches:true,[key]:false});
+   assert.equal(JSON.stringify(e.bindingComparison).includes('private-path'),false);return true;
+  });
+ }
+ });
