@@ -105,6 +105,18 @@ export function projectTechnicalEvidence(value,projectPublicReadbackResult=proje
  const walk=(v,key,pointer,depth)=>{
   if(++nodes>100000||depth>40){missing.push(pointer);return undefined;}
   if(privateField(key)){omitted.push(pointer);return undefined;}
+  // Only fixed Core/Korea scheduler hashes; never expose XML or arbitrary task names.
+  if(pointer==='/core/taskXmlHashes'){
+   if(!v||typeof v!=='object'||Array.isArray(v)){missing.push(pointer);return undefined;}
+   const out={};
+   for(const name of ['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']){
+    const hash=v[name];
+    if(Object.hasOwn(v,name)&&typeof hash==='string'&&/^[a-f0-9]{64}$/.test(hash))out[name]=hash;
+    else missing.push(pointer+'/'+name);
+   }
+   for(const name of Object.keys(v))if(!Object.hasOwn(out,name))omitted.push(pointer);
+   return out;
+  }
   if(v?.schema==='ZGMINI_PUBLIC_READBACK_RESULT_V1'){
    const projected=typeof projectPublicReadbackResult==='function'?projectPublicReadbackResult(v):null;
    if(projected)return projected;
