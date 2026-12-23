@@ -13,6 +13,18 @@ export function core8ChildCode(e){
  if(safe.has(code)||/^CORE8_PROVIDER_HTTP_[45][0-9]{2}$/.test(code))return code;
  return e?.killed?'CORE8_CHILD_TIMEOUT':'CORE8_CHILD_FAILED';
 }
+export function core8FailureEvidence(code,value){
+ const ids=['SOFR','SRF','REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P'];
+ const i=ids.indexOf(value?.seriesId);
+ if(i<0||value.provider!==(i<2?'NY_FED':'OFR')||!Number.isInteger(value.httpStatus)||!/^CORE8_PROVIDER_HTTP_[45][0-9]{2}$/.test(code)||code!=='CORE8_PROVIDER_HTTP_'+value.httpStatus||value.providerCalls!==i+1)return null;
+ return {provider:value.provider,seriesId:value.seriesId,httpStatus:value.httpStatus,providerCalls:value.providerCalls};
+}
+export function core8ChildFailure(e){
+ const code=core8ChildCode(e);
+ let evidence=null;
+ try{const lines=String(e?.stderr??'').trim().split(/\r?\n/);const raw=lines.at(-2);if(raw&&raw.length<=512)evidence=core8FailureEvidence(code,JSON.parse(raw));}catch{}
+ return Object.assign(fail(code),{providerFailure:evidence});
+}
 export async function runApprovedCore8Probe(input,{host,workspace,exec=run}){
  return executeCore8Probe(input,{runVerifiedSource:async spec=>{
   const source=copyApprovedCore8Source({host,workspace,sourceSha:spec.sourceSha});
@@ -21,7 +33,7 @@ export async function runApprovedCore8Probe(input,{host,workspace,exec=run}){
   for(const k of ['SystemRoot','ComSpec'])if(process.env[k])env[k]=process.env[k];
   let output;
   try{output=await exec(process.execPath,[source.entrypoint,...spec.args],{cwd:source.sourceRoot,env,timeout:spec.timeoutSeconds*1000,maxBuffer:1024*1024,windowsHide:true});}
-  catch(e){throw fail(core8ChildCode(e));}
+  catch(e){throw core8ChildFailure(e);}
   try{return JSON.parse(output.stdout);}catch{throw fail('CORE8_CHILD_RESULT_INVALID');}
  }});
 }
