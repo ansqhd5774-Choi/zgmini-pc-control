@@ -229,6 +229,10 @@ export function publicPcReportProjection(report){
   seat:Number.isSafeInteger(report.seat)&&report.seat>=1&&report.seat<=6?
    report.seat:null,
   status,code,
+  ...(report.code==='REQUEST_FIELDS'?{
+   missingFields:publicJobLogEnvelope(report,true).missingFields,
+   rejectedFields:publicJobLogEnvelope(report,true).rejectedFields
+  }:{}),
   ...(evidence?{result:evidence.value,returnContract:evidence.returnContract}:{}),
   ...Object.fromEntries(['lastPass','firstFail'].filter(k=>report[k]===null||publicTechnicalCode(report[k])).map(k=>[k,report[k]])),
   actualExecutionSha:safe(report.actualExecutionSha,/^[a-f0-9]{40}$/),
@@ -270,7 +274,7 @@ export function validateRequest(request,policy){
   Object.hasOwn(request,'pit0605Raw');
  const pit0408Private=request.operation==='employment-r6-candidate-stage-readonly'&&
   Object.hasOwn(request,'pit0408Private');
- need(!(pit04&&pit0605)&&!(pit0605&&pit0408Private)
+ if(!(!(pit04&&pit0605)&&!(pit0605&&pit0408Private)
   &&(!pit0408Private||(pit04&&request.pit04Offset===0))
   &&Object.keys(request).length===keys.length+(scoped?extra.length:0)+(devScoped?devExtra.length:0)
     +(readbackScoped?PUBLIC_READBACK_EXTRA.length:0)+(isolatedVerifyScoped?isolatedVerifyExtra.length:0)
@@ -287,8 +291,19 @@ export function validateRequest(request,policy){
     ||(isolatedPublishScoped&&isolatedPublishExtra.includes(k))
     ||(corePublicationScoped&&corePublicationExtra.includes(k))
     ||(pit04&&k==='pit04Offset')||(pit0605&&k==='pit0605Raw')
-    ||(pit0408Private&&k==='pit0408Private')||fscExtra.includes(k)),
-  'REQUEST_FIELDS');
+    ||(pit0408Private&&k==='pit0408Private')||fscExtra.includes(k)))){
+  const allowed=[...keys,...(scoped?extra:[]),...(devScoped?devExtra:[]),
+   ...(readbackScoped?PUBLIC_READBACK_EXTRA:[]),...(isolatedVerifyScoped?isolatedVerifyExtra:[]),
+   ...(isolatedPublishScoped?isolatedPublishExtra:[]),...(corePublicationScoped?corePublicationExtra:[]),
+   ...(pit04?['pit04Offset']:[]),...(pit0605?['pit0605Raw']:[]),
+   ...(pit0408Private?['pit0408Private']:[]),...fscExtra];
+  const safeNames=names=>[...new Set(names)].filter(k=>/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(k)&&
+   !/secret|token|password|credential|authorization|api.?key/i.test(k)).sort().slice(0,32);
+  throw Object.assign(new Error('REQUEST_FIELDS'),{code:'REQUEST_FIELDS',
+   missingFields:safeNames(allowed.filter(k=>!Object.hasOwn(request,k))),
+   rejectedFields:safeNames(Object.keys(request).filter(k=>!allowed.includes(k)))});
+ }
+
  if(fscScoped){
   need(request.sourceBranch==='feat/2535-kr-fear-greed-commercial-data-20261222','FSC_SOURCE_BRANCH');
   bindFscProbe({sourceSha:request.sourceSha,date:request.fscDate,...(Object.hasOwn(request,'fscHistory')?{history:request.fscHistory}:{})});
@@ -444,7 +459,11 @@ const PUBLIC_SAFE_ENTRY_STAGES=new Set([
  'RESULT_POINTER_WRITE','RESULT_LOG_PROJECTION'
 ]);
 export function publicJobLogEnvelope(report,repositoryPrivate){
- if(repositoryPrivate===true)return report;
+ if(repositoryPrivate===true){
+  if(report?.code!=='REQUEST_FIELDS')return report;
+  const safe=names=>Array.isArray(names)?[...new Set(names.filter(k=>typeof k==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(k)&&!/secret|token|password|credential|authorization|api.?key/i.test(k)))].sort().slice(0,32):[];
+  return {...report,missingFields:safe(report.missingFields),rejectedFields:safe(report.rejectedFields)};
+ }
  const status=['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(report?.status)
    ?report.status:'BLOCKED';
  const code=PUBLIC_SAFE_ENTRY_CODES.has(report?.code)?report.code:'PUBLIC_LOCAL_RESULT_REDACTED';
