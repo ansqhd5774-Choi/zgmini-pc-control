@@ -156,3 +156,6 @@ Branch codex/8503-controller-selective-c3a69ae9 based on installed c3a69ae996700
 
 ### M4 Controller approval preflight PR #8530
 Main-based branch codex/8503-controller-approval-6cfc0736; pin commit b44403ffdbff95bd592b7c2e6e439a29fb2672fe; approval commit/head 3ec7baa28b138d7e20ee2fa0df8a8a547fadfea7. Manifest fingerprint 80b9a778312ea7abd0e91ccb35ce7e176c54075f910bf45d7f1ba2154b71700e. Draft PR #8530 changes two approval files only. PASS field is preflight input, not verified CI outcome. Do not merge or install until preflight and function compatibility evidence verified. Overall 80%.
+
+### M4 approval preflight evidence
+PR #8530 head 3ec7baa28b138d7e20ee2fa0df8a8a547fadfea7: four workflows SUCCESS (51378352903, 51378353008, 51378352992, 51378352899). Preflight raw log PASS target 6cfc073616078b61c7bcc25e27aecae35e9f0a27 installed c3a69ae996700325b417a9f4608e8d23d64a9852 checkedFiles 4 checkedModules 125. Candidate static named import/export scan: 13 modules, 39 bindings, zero unresolved. Runtime argument/return compatibility not yet tested on exact candidate. Draft retained; no installation. Overall 80%.
