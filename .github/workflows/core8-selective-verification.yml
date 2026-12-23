@@ -9,20 +9,20 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: 7293f8f182bd5eee752799a0d00a82618a60cad4
           path: candidate
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '24'
       - name: Verify candidate
         run: |
           cp tests/core8-2490-*.test.mjs candidate/tests/
           cd candidate
-          node --test tests/core8-2490-*.test.mjs
+          node --test tests/core8-2490-*.test.mjs tests/*fsc*test.mjs
           sha256sum config/operations.json controller/common.mjs controller/operations.mjs controller/core8-2490-*.mjs
