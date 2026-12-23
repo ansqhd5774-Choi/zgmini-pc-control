@@ -117,3 +117,6 @@ Target source: 5c1c8b4da78c84ee459b5404576ae2dcab46850e (PR #8506 exact-head CI 
 | Writer B | writer-b/native-core-release.mjs | 82895e1e6ae2f8ded31c739ed5d04427d6528a0598c916e790ef3a5fc8f8a5d0 |
 | Writer B | writer-b/windows-adapter.mjs | ea28501fbc1f0266cf1694681a03ef798a3802a7efddaafc732fc6f68c886844 |
 Approval gates: current installed identity, applicable approval manifest, exact preimage CAS, import closure, versioned backup and rollback, protected state unchanged, post-install readback. Controller selective update; Maintenance handoff; Watchdog independent update; Recovery lane separate update; Writer B authenticated source closure/pin verification. No approval or execution authorized by this draft. M4 remains incomplete, overall 80%. Next: use existing maintenance preparation contract to obtain current identity and CAS evidence rather than historical probe.
+
+### M4 current receiver observation
+#4938 historical probe discontinued. #8520 submitted using existing `maintenance-receiver-readonly` selector, request 85030000-1224-4a91-8b22-202612240002. Source `projectMaintenanceReceiverReadonly` returns current maintenanceSourceSha, maintenanceFilesVerified and lock evidence; no individual file hashes. Await actual receipt before matching approval and executing CAS. No installation authorized; progress 80%.
