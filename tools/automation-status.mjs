@@ -124,6 +124,19 @@ export function inspectWatchdogReadOnly({filesystem=fs,watchdogHome=watchdogRoot
     if(Number.isSafeInteger(record?.pid)&&record.pid>0){
      const alive=pidAlive(record.pid);entry.processAlive=typeof alive==='boolean'?alive:null;
     }
+    const id=/^request-([A-Za-z0-9_-]{1,128})$/.exec(name)?.[1];
+    if(id&&record&&Number.isFinite(Date.parse(record.at))){
+     const ledgerRoot=path.join(controllerHome,'ledger'),ls=filesystem.lstatSync(ledgerRoot);
+     if(ls.isDirectory()&&!ls.isSymbolicLink()){
+      const ledger=fixedJson(path.join(ledgerRoot,id+'.json'),'LEASE_LEDGER_UNVERIFIED',1048576);
+      if(ledger){
+       const report=ledger.report;
+       entry.terminalMatch=report?.requestId===id&&/^[a-f0-9]{64}$/.test(ledger.payloadSha??'')&&
+        ['PASS','FAIL','BLOCKED'].includes(report.status)&&Number.isFinite(Date.parse(report.finishedAt))&&
+        Date.parse(report.finishedAt)>=Date.parse(record.at);
+      }
+     }
+    }
    }catch{}
    return entry;
   })};
