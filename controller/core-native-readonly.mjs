@@ -110,7 +110,13 @@ export function assertNativeTaskBinding({original,selected,baselineTaskBytes,tas
  need(original&&HASH.test(original.taskSha256??'')&&HASH.test(original.afterSha256??'')&&typeof original.leaf==='string','NATIVE_CORE_TASK_BINDING_INVALID');
  need(digest(leafBytes)===original.afterSha256,'NATIVE_CORE_LAUNCHER_LEAF_CHANGED');
  const current=digest(taskBytes);
- if(selected)need(selected.leaf===original.leaf&&selected.afterSha256===original.afterSha256&&selected.taskSha256===current,'NATIVE_CORE_SELECTED_TASK_BINDING_CHANGED');
+ if(selected){
+  const bindingComparison={launcherLeafMatches:selected.leaf===original.leaf,launcherDigestMatches:selected.afterSha256===original.afterSha256,selectedTaskDigestMatches:selected.taskSha256===current};
+  if(!Object.values(bindingComparison).every(Boolean)){
+   const e=Object.assign(new Error('NATIVE_CORE_SELECTED_TASK_BINDING_CHANGED'),{code:'NATIVE_CORE_SELECTED_TASK_BINDING_CHANGED',bindingComparison});
+   throw e;
+  }
+ }
  if(current===original.taskSha256)return;
  need(selected&&Buffer.isBuffer(baselineTaskBytes)&&digest(baselineTaskBytes)===original.taskSha256,'NATIVE_CORE_TASK_BASELINE_UNVERIFIED');
  const mask=raw=>{
@@ -182,7 +188,7 @@ export async function inspectNativeCoreReadonly({includeInventory=false}={}){
   need(digest(bytes(ENTRY,128*1024))===digest(entry),'NATIVE_CORE_KERNEL_CHANGED_DURING_READ');need(bytes(im.launcherBinding.leaf,131072).equals(leafBytes),'NATIVE_CORE_LAUNCHER_LEAF_CHANGED');need(queryTask().equals(taskBytes),'NATIVE_CORE_TASK_CHANGED_DURING_READ');if(baselineTaskBytes)need(bytes(HOME+'/writer-b-install-once/'+install.requestId+'/task.original.xml',131072).equals(baselineTaskBytes),'NATIVE_CORE_TASK_BASELINE_CHANGED_DURING_READ');
   need(bytes(HOME+'/config.json',65536).equals(configBytes),'NATIVE_CORE_CONFIG_CHANGED_DURING_READ');const afterLock=optional(HOME+'/local-cycle.lock',8192);need((!lockBytes&&!afterLock)||lockBytes&&afterLock&&lockBytes.equals(afterLock),'NATIVE_CORE_OWNER_CHANGED_DURING_READ');if(completedBytes)need(bytes(HOME+'/local-core-completed-last-run.json',2_000_000).equals(completedBytes),'NATIVE_CORE_COMPLETED_CHANGED_DURING_READ');
   return {nativeCore:{status:active.status==='UNVERIFIED'?'STATE_UNKNOWN':'PASS',code:active.status==='UNVERIFIED'?'NATIVE_CORE_ACTIVE_UNVERIFIED':'NATIVE_CORE_OBSERVED',mode:cfg.coreRelease?'NATIVE':'LEGACY_WITH_NATIVE_HISTORY',legacySourceSha:SHA.test(cfg.source??'')?cfg.source:null,selected:selected?{status:'VERIFIED',sourceSha:selected.sourceSha,manifestSha256:selected.manifestSha256,taskDefinitionSha256:selected.taskDefinitionSha256,requestId:cfg.coreRelease.requestId,activationId:cfg.coreRelease.activationId}:null,active,selectedDiffersFromActive:!!selected&&active.verified&&selected.sourceSha!==active.sourceSha,completed:completedResult,policyEnabled:cfg.enabled===true,...effects},identities,selectedManifestPreimage,...(includeInventory?{selectedReleaseInventory:selectedReleaseInventory??unavailable('NATIVE_CORE_SELECTED_INVENTORY_UNAVAILABLE')}:{})};
- }catch(e){return {nativeCore:unavailable(/^NATIVE_CORE_[A-Z0-9_]+$/.test(e.code??'')?e.code:'NATIVE_CORE_OBSERVATION_UNAVAILABLE'),identities:{}};}
+ }catch(e){const nativeCore=unavailable(/^NATIVE_CORE_[A-Z0-9_]+$/.test(e.code??'')?e.code:'NATIVE_CORE_OBSERVATION_UNAVAILABLE');if(e.code==='NATIVE_CORE_SELECTED_TASK_BINDING_CHANGED'&&e.bindingComparison){const b=e.bindingComparison;nativeCore.bindingComparison={launcherLeafMatches:b.launcherLeafMatches===true,launcherDigestMatches:b.launcherDigestMatches===true,selectedTaskDigestMatches:b.selectedTaskDigestMatches===true};}return {nativeCore,identities:{}};}
 }
 export function readNativeCoreSnapshotSync({includeInventory=false}={}){
  try{const env={...process.env};for(const k of Object.keys(env))if(k.startsWith('GIT_')||['NODE_OPTIONS','NODE_PATH'].includes(k))delete env[k];env.PATH='C:\\Program Files\\Git\\cmd;C:\\Windows\\System32;C:\\Windows\\System32\\WindowsPowerShell\\v1.0;E:\\ZGmini\\runtime';const r=spawnSync(NODE,[own,includeInventory?'--snapshot-inventory':'--snapshot'],{windowsHide:true,encoding:'utf8',timeout:35000,maxBuffer:includeInventory?18*1024*1024:2*1024*1024,env,stdio:['ignore','pipe','ignore']});need(r.status===0&&!r.error,'NATIVE_CORE_READER_UNAVAILABLE');return JSON.parse(r.stdout);}catch(e){return {nativeCore:unavailable(e.code??'NATIVE_CORE_READER_UNAVAILABLE'),identities:{}};}
