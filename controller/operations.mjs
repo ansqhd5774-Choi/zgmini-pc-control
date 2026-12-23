@@ -1,3 +1,4 @@
+import {inspectMarketRegimeAnnualD1} from './market-regime-2525-annual-d1-readonly.mjs';
 import {nativeCoreForDataRoot,readNativeCoreSnapshotSync} from './core-native-readonly.mjs';
 import {inspectCorePublicationFailureReadonly} from './core-publication-failure-readonly.mjs';
 import {coreSourceContextForDataRoot,coreRecordSourceBinding,publicTechnicalCode} from './core-source-context.mjs';
@@ -731,6 +732,7 @@ export async function runOperation(request,context){
  if(request.operation==='controller-s6-4069-journal-readonly')return inspectS64069ReconciliationReadonly();
  if(request.operation==='runner-smoke')return {status:'PASS',code:'RUNNER_COMMAND_EXECUTED',seat:context.seat,resource:{totalMiB:Math.floor(os.totalmem()/1048576),freeMiB:Math.floor(os.freemem()/1048576)},execution: 'CMD_TO_PINNED_NODE',providerCalls:0,d1Writes:0};
  if(request.operation==='core-publication-failure-readonly')return inspectCorePublicationFailureReadonly(dataRoot,{request});
+ if(request.operation==='market-regime-2525-annual-d1-readonly')return await inspectMarketRegimeAnnualD1(dataRoot);
  if(request.operation==='core-status'){
   // Only the fixed engine's missing pre-snapshot activates this scope. The
   // outer result must remain STATE_UNKNOWN; local Core evidence is still useful.
