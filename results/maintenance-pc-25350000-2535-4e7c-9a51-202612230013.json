@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-25350000-2535-4e7c-9a51-202612230013",
+  "targetControllerSha": "26c1332060e8a19ddcf76ce490870aa93b31141c",
+  "status": "BLOCKED",
+  "code": "BUNDLE_B_APPROVAL_CONTRACT_INVALID",
+  "lastPass": "NONE",
+  "firstFail": "BUNDLE_B_APPROVAL_CONTRACT_INVALID",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
