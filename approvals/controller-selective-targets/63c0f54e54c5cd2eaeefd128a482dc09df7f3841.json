@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "7bd5fd6867d6394395e4f9a25e1d28bf0817d1bf",
+  "targetSha": "63c0f54e54c5cd2eaeefd128a482dc09df7f3841",
+  "sourceMainSha": "13899f40d3596631640e6390204b0bc7d3e766bb",
+  "targetBranch": "codex/2535-fsc-selective-7bd5fd6",
+  "customPaths": [
+    "controller/fsc-2535-probe-contract.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/fsc-2535-probe-contract.mjs",
+      "sha256": "17f37ee84ec78141913b42124659ccbb23331d5a808c787b8e8459f77a88a581"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8396"
+}
