@@ -18,11 +18,11 @@ jobs:
           package-manager-cache: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 7c4fc35155df6772a6c24e9fd34fc47ec55a4221
+          ref: 3960c2e6ad1c5b2f255114af37f2b0037ac8e1df
           path: overlay
           persist-credentials: false
       - run: |
           cp tests/fsc-2535-*.test.mjs overlay/tests/
           cd overlay
           node --test tests/fsc-2535-*.test.mjs
-          sha256sum config/operations.json controller/common.mjs controller/fsc-2535-*.mjs controller/operations.mjs
+          sha256sum controller/engine.mjs config/operations.json controller/common.mjs controller/fsc-2535-*.mjs controller/operations.mjs
