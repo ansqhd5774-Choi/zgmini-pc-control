@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-25250000-2525-4e7c-9a51-202612240010",
+  "targetControllerSha": "7d70e3aee429b08d478cfedd2d5f5a4234c5ccf3",
+  "status": "FAILED",
+  "code": "UPDATE_RECONNECT_FAILED",
+  "lastPass": "ROLLED_BACK",
+  "firstFail": "SWITCHED",
+  "actualControllerSha": "6cfc073616078b61c7bcc25e27aecae35e9f0a27",
+  "recoverySha": "6cfc073616078b61c7bcc25e27aecae35e9f0a27",
+  "protectedStateUnchanged": true,
+  "workflowEnabled": true,
+  "originalFailureCode": "UPDATE_RECONNECT_FAILED",
+  "rollbackFailureCode": null
+}
