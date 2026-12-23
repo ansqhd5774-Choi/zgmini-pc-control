@@ -1,3 +1,4 @@
+import {CORE8_PROBE_SOURCE} from './core8-2490-probe-contract.mjs';
 import {bindFscProbe} from './fsc-2535-probe-contract.mjs';
 import {PUBLIC_READBACK_OPERATION, PUBLIC_READBACK_EXTRA, validPublicReadbackScope} from './public-readback-request-contract.mjs';
 import {projectCoreSourcePublicSummary} from './core-source-context.mjs';
@@ -362,7 +363,7 @@ export function validateRequest(request,policy){
  need(request.sourceRepository===policy.sourceRepository,'SOURCE_REPOSITORY');
  need(typeof request.sourceBranch==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,159}$/.test(request.sourceBranch)&&!request.sourceBranch.includes('..')&&!request.sourceBranch.endsWith('.lock'),'SOURCE_BRANCH');
  if(request.operation==='core8-2490-isolated-probe'){
-  need(request.sourceBranch==='feat/2490-us-fund-flows-core8-20261222'&&request.sourceSha==='d545a9c6ee4f29d93059d8ac0a372c7b2acd2d3f','CORE8_PROBE_CONTRACT');
+  need(request.sourceBranch==='feat/2490-us-fund-flows-core8-20261222'&&request.sourceSha===CORE8_PROBE_SOURCE,'CORE8_PROBE_CONTRACT');
  }
  need(/^[a-f0-9]{40}$/.test(request.sourceSha),'SOURCE_SHA');return request;
 }
