@@ -5403,6 +5403,6 @@ test('Growth public D1/API probe is a distinct fixed operating A scope',()=>{
 
 test('8503 standby predicate projection preserves false and unknown without raw identifiers',async()=>{
  const {projectStandbyReadiness}=await import('../tools/pc-process-inventory-readonly.mjs');
- const p=projectStandbyReadiness({standbyPredicates:{firstAlive:false,secondAlive:true,firstPidValid:true,nonce:'secret',ownerMatches:'true'}}).standbyPredicates;
- assert.equal(p.firstAlive,false);assert.equal(p.secondAlive,true);assert.equal(p.ownerMatches,null);assert.equal(p.watchdogHealthy,null);assert.equal(Object.hasOwn(p,'nonce'),false);
+ const p=projectStandbyReadiness({standbyPredicates:{firstAlive:false,secondAlive:true,firstPidValid:true,nonce:'secret',receiverIdentityMatches:'true'}}).standbyPredicates;
+ assert.equal(p.firstAlive,false);assert.equal(p.secondAlive,true);assert.equal(p.receiverIdentityMatches,null);assert.equal(p.watchdogHealthy,null);assert.equal(Object.hasOwn(p,'nonce'),false);
 });
