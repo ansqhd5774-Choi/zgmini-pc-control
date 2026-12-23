@@ -193,3 +193,11 @@ test('preimage stage logs preserve READY versus BLOCKED without disclosing paylo
  assert.equal(preimageStageLogStatus(null),'PREIMAGE_SCOPE_STAGE_NOT_STAGED');
  assert.equal(preimageStageLogStatus({status:'OTHER',token:'private'}),'PREIMAGE_SCOPE_STAGE_NOT_STAGED');
 });
+
+test('REQUEST_FIELDS diagnostics are bounded and never include field values',()=>{
+ const {chatId,...missing}=base;
+ assert.throws(()=>validateRequest({...missing,unexpected:'PRIVATE_VALUE',apiToken:'PRIVATE_VALUE','bad-name':1,['x'.repeat(49)]:1},policy),e=>{
+  assert.equal(e.code,'REQUEST_FIELDS');assert.deepEqual(e.missingFields,['chatId']);assert.deepEqual(e.rejectedFields,['unexpected']);assert.ok(!JSON.stringify(e).includes('PRIVATE_VALUE'));return true;
+ });
+ assert.throws(()=>validateRequest({...base,...Object.fromEntries(Array.from({length:40},(_,i)=>['extra'+i,1]))},policy),e=>e.code==='REQUEST_FIELDS'&&e.rejectedFields.length===32);
+});
