@@ -16,7 +16,7 @@ export async function runApprovedCore8Probe(input,{host,workspace,exec=run}){
   try{output=await exec(process.execPath,[source.entrypoint,...spec.args],{cwd:source.sourceRoot,env,timeout:spec.timeoutSeconds*1000,maxBuffer:1024*1024,windowsHide:true});}
   catch(e){const diagnostic=typeof e?.stderr==='string'?e.stderr.trim():'';
    const safe=new Set(['CORE8_QUOTA_INIT_FAILED','CORE8_SQLITE_INIT_FAILED','CORE8_COLLECTION_FAILED','CORE8_SQLITE_READ_FAILED','CORE8_SQLITE_REOPEN_FAILED','CORE8_SERIES_VALIDATION_FAILED']);
-   const code=e?.killed?'CORE8_CHILD_TIMEOUT':e?.code==='ENOENT'?'CORE8_CHILD_SPAWN_FAILED':safe.has(diagnostic)?diagnostic:'CORE8_CHILD_FAILED';throw Object.assign(new Error(code),{code});}
+   const code=e?.killed?'CORE8_CHILD_TIMEOUT':e?.code==='ENOENT'?'CORE8_CHILD_SPAWN_FAILED':(safe.has(diagnostic)||/^CORE8_PROVIDER_HTTP_[45][0-9]{2}$/.test(diagnostic))?diagnostic:'CORE8_CHILD_FAILED';throw Object.assign(new Error(code),{code});}
   try{return JSON.parse(output.stdout);}catch{throw Object.assign(new Error('CORE8_CHILD_RESULT_INVALID'),{code:'CORE8_CHILD_RESULT_INVALID'});}
  }});
 }
