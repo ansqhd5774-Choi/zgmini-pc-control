@@ -1,0 +1,62 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "e908fa42b9fb858b1d970f75e6199254f66d831b",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "5e08151076cd6dab1a7ddc3996172812a5752f8b",
+  "sourceBranch": "feat/2535-kr-fear-greed-commercial-data-20261222",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-23T09:49:51.771Z",
+  "finishedAt": "2026-12-23T09:49:55.526Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-51302084972-1-seat-2",
+  "requestId": "25350000-2535-4e7c-9a51-202612230026",
+  "operation": "fsc-2535-private-ledger-recovery",
+  "seat": 2,
+  "status": "PASS",
+  "code": "FSC_PRIVATE_DELIVERY_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "repository": "ansqhd5774-Choi/zgmini-private-results",
+    "path": "fsc-recovery/25350000-2535-4e7c-9a51-202612230024/a24d45e49734fced22647cb327913ed4d90219cc752820e2e178fa18d034528b.json",
+    "sha256": "a24d45e49734fced22647cb327913ed4d90219cc752820e2e178fa18d034528b",
+    "blobSha": "a21a7688b46f7f9b35717a92244a90b9764f1f2d",
+    "bytes": 22666,
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "code": "FSC_PRIVATE_DELIVERY_VERIFIED",
+    "privateDelivery": {
+      "status": "DELIVERED",
+      "repository": "ansqhd5774-Choi/zgmini-private-results",
+      "path": "fsc-recovery/25350000-2535-4e7c-9a51-202612230024/a24d45e49734fced22647cb327913ed4d90219cc752820e2e178fa18d034528b.json",
+      "sha256": "a24d45e49734fced22647cb327913ed4d90219cc752820e2e178fa18d034528b",
+      "blobSha": "a21a7688b46f7f9b35717a92244a90b9764f1f2d",
+      "bytes": 22666,
+      "operationalWrites": 0,
+      "providerCalls": 0,
+      "d1Writes": 0
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "e908fa42b9fb858b1d970f75e6199254f66d831b",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "f81511e239f2dadbdce04bd50389f48c23d744da0116fd24e92f9737b03e861b",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
