@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ce33f66b5ff3595ae97a08b06c4e20af8e9d0626
+          ref: d5b3a7da7d6d337b14b3a303f850ac49d91e0b00
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -36,7 +36,7 @@ jobs:
             Copy-Item "ci-fixtures/$file" $file
           }
           Copy-Item "heavy-test-fixture/controller/native-release-comparison-readonly.test.mjs" "controller/native-release-comparison-readonly.test.mjs" -Force
-          if ((git rev-parse HEAD) -ne 'ce33f66b5ff3595ae97a08b06c4e20af8e9d0626') { throw 'Candidate SHA mismatch' }
+          if ((git rev-parse HEAD) -ne 'd5b3a7da7d6d337b14b3a303f850ac49d91e0b00') { throw 'Candidate SHA mismatch' }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '22'
