@@ -29,9 +29,10 @@ jobs:
         run: |
           test "$(git -C candidate rev-parse HEAD)" = 63c0f54e54c5cd2eaeefd128a482dc09df7f3841
           echo '17f37ee84ec78141913b42124659ccbb23331d5a808c787b8e8459f77a88a581  candidate/controller/fsc-2535-probe-contract.mjs' | sha256sum -c -
-          cp -a tests candidate/tests
-          cp -a tools candidate/tools
+          cp -a tests/. candidate/tests/
+          cp -a tools/. candidate/tools/
           cd candidate
+          ls tests/fsc-2535-*.test.mjs
           node --test tests/fsc-2535-*.test.mjs
       - name: Checkout pinned FSC source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
