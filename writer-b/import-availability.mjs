@@ -213,6 +213,15 @@ export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(
  const missing=[];let totalMissing=0;
  // Snapshot-local cache only: every new verification rereads operational state.
  const availabilityByPath=new Map();
+ // Follow only verified local module bytes supplied by the operational probe.
+ const visited=new Set();
+ const pending=[];
+ const enqueue=(file,bytes)=>{
+  if(!safeDiagnosticPath(file)||visited.has(file.toLowerCase())||
+     !/\.(?:mjs|cjs|js|mts|cts|ts)$/i.test(file))return;
+  visited.add(file.toLowerCase());
+  pending.push({file,bytes});
+ };
  const approved=new Set([...afterFiles.keys()].map(s=>s.toLowerCase()));
  for(const [file,bytes] of afterFiles){
   // An approved test fixture is not imported by the Core runtime; do not
@@ -252,12 +261,37 @@ export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(
     availabilityByPath.set(ref,availability);
    }
    if(availability===true)continue;
+   if(availability?.available===true&&Buffer.isBuffer(availability.bytes)){
+    enqueue(ref,availability.bytes);continue;
+   }
    const reason=availability&&typeof availability==='object'?
     availability.reason:'UNAVAILABLE_OR_UNSAFE';
    totalMissing++;
    if(missing.length<MAX_IMPORT_DIAGNOSTICS)missing.push({
     sourceKind:'APPROVED_AFTER',sourcePath:file,dependencyPath:ref,
     reason:DIAGNOSTIC_REASONS.has(reason)?reason:'UNAVAILABLE_OR_UNSAFE',
+   });
+  }
+ }
+ for(let i=0;i<pending.length;i++){
+  const {file,bytes}=pending[i];
+  for(const ref of relativeModuleReferences(file,bytes)){
+   inspected++;
+   need(inspected<=1024,'WRITER_B_IMPORT_REFERENCE_LIMIT_STOP');
+   if(approved.has(ref.toLowerCase()))continue;
+   let availability=availabilityByPath.get(ref);
+   if(!availabilityByPath.has(ref)){
+    try{availability=existing(ref);}catch{availability={available:false,reason:'READ_ERROR'};}
+    availabilityByPath.set(ref,availability);
+   }
+   if(availability===true)continue;
+   if(availability?.available===true&&Buffer.isBuffer(availability.bytes)){
+    enqueue(ref,availability.bytes);continue;
+   }
+   totalMissing++;
+   if(missing.length<MAX_IMPORT_DIAGNOSTICS)missing.push({
+    sourceKind:'APPROVED_AFTER',sourcePath:file,dependencyPath:ref,
+    reason:DIAGNOSTIC_REASONS.has(availability?.reason)?availability.reason:'UNAVAILABLE_OR_UNSAFE',
    });
   }
  }
