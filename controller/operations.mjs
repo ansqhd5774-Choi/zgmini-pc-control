@@ -829,6 +829,10 @@ export async function runOperation(request,context){
   readVerifiedFscLedger('E:/ZGmini/automation/pc-control');
   return {status:'PASS',code:'FSC_LEDGER_VERIFIED',operationalWrites:0,providerCalls:0,d1Writes:0};
  }
+ if(request.operation==='core8-2490-isolated-probe'){
+  const {runApprovedCore8Probe}=await import('./core8-2490-probe-runner.mjs');
+  return await runApprovedCore8Probe({sourceSha:request.sourceSha},{host,workspace});
+ }
  if(request.operation==='fsc-2535-isolated-probe'){
   const {runApprovedFscProbe}=await import('./fsc-2535-probe-runner.mjs');
   return runApprovedFscProbe({sourceSha:request.sourceSha,date:request.fscDate,...(request.fscHistory===undefined?{}:{history:request.fscHistory})},{host,workspace,dataRoot});
