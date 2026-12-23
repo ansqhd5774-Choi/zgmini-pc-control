@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c111b9e0054f16ad2d1aa24992f81efd601c6966
+          ref: c68179c55a29db6d6f83b7e6a1b94eb03f62c455
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -30,7 +30,7 @@ jobs:
             if (Test-Path $file) { throw "Unexpected existing fixture: $file" }
             Copy-Item "ci-fixtures/$file" $file
           }
-          if ((git rev-parse HEAD) -ne 'c111b9e0054f16ad2d1aa24992f81efd601c6966') { throw 'Candidate SHA mismatch' }
+          if ((git rev-parse HEAD) -ne 'c68179c55a29db6d6f83b7e6a1b94eb03f62c455') { throw 'Candidate SHA mismatch' }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '22'
