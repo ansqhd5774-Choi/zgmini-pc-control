@@ -89,3 +89,12 @@ M3 evidence: PR #8506 merged at `5c1c8b4da78c84ee459b5404576ae2dcab46850e`; exac
 - `controller/common.mjs` BEFORE `6966c54c6b636de3f1a872b3a13ffae39c21c4da65792810778954fdb7e5d678` AFTER `e14d8695d54abdd0e31f8989ccf9e3055235396498f8b78fa870031e580e3394`.
 - `controller/engine.mjs` BEFORE `9c1b4c071b9fc1c762624360c690725fb83f54342980867b9ac7eb414ef85516` AFTER `b8f3b4a27bbd1cfb2660a7c5bea84385e4c527938b22fb39a4e44573aefc570d`.
 - 두 파일 actual/pin 일치. BEFORE 2/11, AFTER 11/11 (merge 5c1c8b4da78c84ee459b5404576ae2dcab46850e). 잔여 설치 소유권 및 실측 해시 미확정. M4 미완료, 전체 80% 유지.
+
+
+### M4 구성요소별 배치 정정 (승인 전)
+- Controller 고정 설치 4개: common, engine, entry, worker. #8515 actual 2개 확보.
+- Maintenance 고정 설치 2개: maintenance-agent, maintenance-contract. 현재 SHA 확인 요청 #8518 (`w04-4938-maintenance-status-readonly`), 결과 대기. 기존 23e4b9d4 및 후속 d7a81e31 승인값은 실측 전 확정 금지.
+- Watchdog 고정 설치 1개: independent-cas-watchdog-runtime.mjs. 운영 등록 SHA 23b0e16f, 승인 files SHA256 `8bbca0bbb64828d9c081df883a7a88f74e886c0f503116215e42a5f4a8b5a35d` (a2dd4455-f95c-4ff7-a406-e165c13382df). 실행 CAS 필요.
+- Recovery Lane 고정 설치 1개: independent-recovery-lane.mjs. 운영 등록 SHA 0f8c6fd3, 승인 files SHA256 `93398b717a3d2f9f8b9b15e63126041ce73e09e8a95d9ab72fdd54b0491ee456`. 실행 CAS 필요.
+- Writer B 의존성 3개: import-availability, native-core-release, windows-adapter. maintenance-contract independentWriterExecutionFiles 목록에 포함. Recovery prepareWriter는 인증된 Main detached checkout에서 실행하므로 준비 경로 별도 고정 설치 제외. 실제 B 실행은 설치 Receiver source pin으로 인증되는 closure이며 해당 pin 갱신 필요 여부 별도 확인. 세 파일을 Maintenance 고정 7개에 임의 추가하지 않는다.
+- 기존 M4 초안의 Maintenance 7개 일괄 분류를 위 분류로 대체한다. 아직 실행 승인 명세 아님. 전체 80%, 실제 BEFORE 2/11, AFTER 11/11.
