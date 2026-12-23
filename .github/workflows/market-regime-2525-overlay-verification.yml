@@ -1,0 +1,37 @@
+name: Market regime 2525 overlay installation verification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/market-regime-2525-overlay-verification.yml'
+      - 'approvals/controller-updates/bd5ef11f4914b271547998284470a2a3466c79db.json'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: bd5ef11f4914b271547998284470a2a3466c79db
+          path: overlay
+          persist-credentials: false
+      - run: |
+          cp tests/market-regime-2525-annual-d1-readonly.test.mjs overlay/tests/
+          cd overlay
+          test "$(git rev-parse HEAD)" = bd5ef11f4914b271547998284470a2a3466c79db
+          node --check controller/operations.mjs
+          node --test tests/market-regime-2525-annual-d1-readonly.test.mjs
+          grep -F "import {inspectMarketRegimeAnnualD1}" controller/operations.mjs
+          grep -F "return await inspectMarketRegimeAnnualD1(dataRoot)" controller/operations.mjs
+          sha256sum -c <<'EOF'
+          9ec7b61732f9c7f751f8aa044ad224fe8031fee261b9d1bc2b7d566618344bbc  config/operations.json
+          96a2073515d94b234622d6d127b37f6aac638aa6c6c12d2fc1244ba89f795c01  controller/operations.mjs
+          52774bcbcb6096131c4a351d68331b85364d50519f07769b628c8e9115005c78  controller/market-regime-2525-annual-d1-readonly.mjs
+          EOF
