@@ -1,0 +1,28 @@
+name: Core8 selective installation verification
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/core8-selective-verification.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7293f8f182bd5eee752799a0d00a82618a60cad4
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify candidate
+        run: |
+          cp tests/core8-2490-*.test.mjs candidate/tests/
+          cd candidate
+          node --test tests/core8-2490-*.test.mjs
+          sha256sum config/operations.json controller/common.mjs controller/operations.mjs controller/core8-2490-*.mjs
