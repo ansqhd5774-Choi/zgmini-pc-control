@@ -150,3 +150,6 @@ Approval d4b7544c32fb35f483b119e3695f3631e96ceb31, target 5c1c8b4da78c84ee459b54
 
 ### M4 Controller selective candidate
 Branch codex/8503-controller-selective-c3a69ae9 based on installed c3a69ae996700325b417a9f4608e8d23d64a9852; head f0c2b7e5c0ab587b15bb285b3edb533596fbbca6. Four target Git blobs match #8506 merge source. Direct imports unchanged; transitive compatibility and CI pending. Candidate not approved or installed. Overall 80%.
+
+### M4 atomic selective target correction
+#8527 verification-only PR has no CI runs and is nonmergeable. Existing approval preflight requires target's sole direct parent equal installedSha; four sequential commits f0c2b7e5 are ineligible. Created atomic candidate 6cfc073616078b61c7bcc25e27aecae35e9f0a27 on codex/8503-controller-atomic-c3a69ae9, parent c3a69ae996700325b417a9f4608e8d23d64a9852, exact four previously SHA256-verified blobs, compare ahead 1 behind 0 and four paths only. Existing approval preflight checks transitive ESM closure via approval PR. CI and function compatibility pending; no approval or installation. Overall 80%.
