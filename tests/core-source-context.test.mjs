@@ -175,3 +175,19 @@ test('Native authentication failure preserves two lock observations without rele
   assert.equal(classifySharedResourceSamples(first,{...second,observedAtMs:10001}).resources,undefined);
  }
 });
+
+
+test('core-status preserves only fixed scheduler SHA256 evidence',()=>{
+ const hashes={'ZGMINI-PC-Local-Core':'a'.repeat(64),'ZGMINI-PC-Local-Korea':'b'.repeat(64)};
+ const report={schema:'ZGMINI_PC_RESULT_V1',operation:'core-status',status:'PASS',code:'CORE_READONLY_DIAGNOSIS',result:{core:{taskXmlHashes:{...hashes,'ZGMINI-PC-Other':'c'.repeat(64),token:'DO_NOT_PUBLISH'}}}};
+ const out=publicPcReportProjection(report);
+ assert.deepEqual(out.result.core.taskXmlHashes,hashes);
+ assert.equal(out.returnContract.status,'COMPLETE');
+ assert.doesNotMatch(JSON.stringify(out),/DO_NOT_PUBLISH|ZGMINI-PC-Other/);
+ for(const bad of [null,true,{},'a'.repeat(40),'A'.repeat(64),'<Task/>','a'.repeat(65)]){
+  const invalid=publicPcReportProjection({...report,result:{core:{taskXmlHashes:{...hashes,'ZGMINI-PC-Local-Core':bad}}}});
+  assert.equal(invalid.returnContract.status,'INCOMPLETE');
+  assert.equal(Object.hasOwn(invalid.result.core.taskXmlHashes,'ZGMINI-PC-Local-Core'),false);
+  assert.equal(invalid.result.core.taskXmlHashes['ZGMINI-PC-Local-Korea'],hashes['ZGMINI-PC-Local-Korea']);
+ }
+});
