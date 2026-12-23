@@ -1,0 +1,18 @@
+{
+  "mode": "REFRESH_19_TO_19_CAS",
+  "approvedTaskPreimages": {
+    "ZGMINI-PC-Local-Core": {
+      "historicalSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028",
+      "currentSha256": "63f0e6e508e8e809de76208b4d80e17b08a037ca390bb15220303bfdd0c9667d"
+    }
+  },
+  "evidence": {
+    "priorApproval": "71380000-0000-4000-8000-202612130001",
+    "installationIssue": 8504,
+    "observationIssue": 8568,
+    "activationRequestId": "25250000-2525-4e7c-9a51-202612230037",
+    "sourceSha": "0e7628bfabceeb99b9a827ccb926ff739be34c9c",
+    "observationRunId": "51410919251",
+    "installationAuthorized": false
+  }
+}
