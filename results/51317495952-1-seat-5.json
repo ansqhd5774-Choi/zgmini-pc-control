@@ -1,0 +1,67 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "3cc0aa66e1568510deaff67b7d0d23adae521828",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "cb0435e798d6c0a7bb70a148eea8b93e04164040",
+  "sourceBranch": "feat/2490-us-fund-flows-core8-20261222",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "startedAt": "2026-12-23T11:10:42.580Z",
+  "finishedAt": "2026-12-23T11:10:42.581Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-51317495952-1-seat-5",
+  "requestId": "24900000-2490-4e7c-9a51-202612230018",
+  "operation": "core8-2490-isolated-probe",
+  "seat": 5,
+  "status": "PASS",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "result": {
+    "status": "PASS",
+    "operationalWrites": 0,
+    "publicationAllowed": false,
+    "result": {
+      "publicationAllowed": false,
+      "sqliteReopened": true,
+      "series": {
+        "SOFR": {
+          "count": 1245
+        },
+        "SRF": {
+          "count": 1216
+        },
+        "REPO-DVP_OV_LE30-P": {
+          "count": 908
+        },
+        "REPO-DVP_OV_G30-P": {
+          "count": 1245
+        }
+      },
+      "receipts": [
+        {},
+        {},
+        {},
+        {}
+      ],
+      "batchSha256": "23698c382e6d932dac253e920dd4be91df48807cf9c081614efc9441d3346f35"
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 16,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "3cc0aa66e1568510deaff67b7d0d23adae521828",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "616f725016f318cea3f277ced74a2f5a67318843049fc0841710101247b145f9",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
