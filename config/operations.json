@@ -78,6 +78,12 @@
       "timeoutSeconds": 60,
       "resource": "light"
     },
+    "core-native-release-comparison-readonly": {
+      "grade": "A",
+      "timeoutSeconds": 240,
+      "resource": "heavy",
+      "minimumFreeMiB": 1536
+    },
     "core-native-release-preimage-readonly": {
       "grade": "A",
       "timeoutSeconds": 60,
