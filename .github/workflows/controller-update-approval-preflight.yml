@@ -26,3 +26,12 @@ jobs:
         run: node --test tests/controller-update-approval-preflight.test.mjs
       - name: Verify changed controller-update approval manifests
         run: node tools/controller-update-approval-preflight.mjs --changed "origin/${{ github.base_ref }}"
+
+      - name: Test exact selective Controller candidate
+        run: |
+          git fetch --no-tags origin codex/8503-controller-atomic-c3a69ae9
+          git worktree add --detach "$RUNNER_TEMP/controller-8503" 6cfc073616078b61c7bcc25e27aecae35e9f0a27
+          cd "$RUNNER_TEMP/controller-8503"
+          test "$(git rev-parse HEAD)" = "6cfc073616078b61c7bcc25e27aecae35e9f0a27"
+          node --input-type=module -e "await import('./controller/common.mjs'); await import('./controller/engine.mjs'); await import('./controller/operations.mjs')"
+          node --test tests/preimage-manifest-contract.test.mjs tests/independent-cas-engine-authority.test.mjs
