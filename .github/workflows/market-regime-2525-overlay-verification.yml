@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/market-regime-2525-overlay-verification.yml'
-      - 'approvals/controller-updates/550d20dc1c8f2303c74a1900dd1cb4f5635b4b29.json'
+      - 'approvals/controller-updates/4ca463a3aac6b261eed1b09cd4d1f0e2d3139e55.json'
 permissions:
   contents: read
 jobs:
@@ -19,13 +19,13 @@ jobs:
           package-manager-cache: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 550d20dc1c8f2303c74a1900dd1cb4f5635b4b29
+          ref: 4ca463a3aac6b261eed1b09cd4d1f0e2d3139e55
           path: overlay
           persist-credentials: false
       - run: |
           cp tests/market-regime-2525-annual-d1-readonly.test.mjs overlay/tests/
           cd overlay
-          test "$(git rev-parse HEAD)" = 550d20dc1c8f2303c74a1900dd1cb4f5635b4b29
+          test "$(git rev-parse HEAD)" = 4ca463a3aac6b261eed1b09cd4d1f0e2d3139e55
           node --check controller/operations.mjs
           node --test tests/market-regime-2525-annual-d1-readonly.test.mjs
           grep -F "import {inspectMarketRegimeAnnualD1}" controller/operations.mjs
