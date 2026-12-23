@@ -1,16 +1,21 @@
 name: ZGMINI Issue Label Title Guard
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   issues:
     types: [opened, edited, labeled]
 permissions:
   contents: read
-  issues: write
 concurrency:
-  group: issue-label-title-guard-${{ github.event.issue.number }}
+  group: issue-label-title-guard-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
 jobs:
   guard:
+    permissions:
+      contents: read
+      issues: write
     if: >-
+      github.event_name == 'issues' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.repository.id == 1442936296 &&
       github.event.repository.owner.id == 327938088 &&
@@ -34,3 +39,19 @@ jobs:
       - run: node shared-resource/issue-label-title-guard-report.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+  regression:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --test tests/issue-label-title-guard.test.mjs shared-resource/issue-admission-inflation.test.mjs
