@@ -98,6 +98,45 @@ export function buildWatchdogRuntimeMetadata({
   };
 }
 
+function sanitizeIssuePairs(list) {
+  if (!Array.isArray(list)) return [];
+  const SAFE_KEY = /^[A-Za-z0-9_.-]{1,64}$/;
+  const out = [];
+  for (const entry of list) {
+    if (out.length >= 12) break;
+    const id = typeof entry?.id === 'string' && SAFE_KEY.test(entry.id) ? entry.id : null;
+    const reason = typeof entry?.reason === 'string' && SAFE_KEY.test(entry.reason) ? entry.reason : null;
+    if (id && reason) out.push({ id, reason });
+  }
+  return out;
+}
+
+export function buildCorePublicationSummary({ coreCompleted = null, writerLastRun = null } = {}) {
+  const lastCompletedAt = normalizeIsoTimestamp(coreCompleted?.at);
+  const collectionStatus =
+    typeof coreCompleted?.collectionStatus === 'string' && coreCompleted.collectionStatus.trim()
+      ? coreCompleted.collectionStatus.trim()
+      : null;
+  const publicationExit = Number.isInteger(coreCompleted?.publicationExit)
+    ? coreCompleted.publicationExit
+    : null;
+  const marketStatus =
+    typeof writerLastRun?.market?.status === 'string' && writerLastRun.market.status.trim()
+      ? writerLastRun.market.status.trim()
+      : null;
+  const marketValidationIssues = sanitizeIssuePairs(writerLastRun?.marketValidation?.issues);
+  const marketFailures = sanitizeIssuePairs(writerLastRun?.failures);
+
+  return {
+    lastCompletedAt,
+    collectionStatus,
+    publicationExit,
+    marketStatus,
+    marketValidationIssues,
+    marketFailures,
+  };
+}
+
 function ghApiJson(endpoint) {
   try {
     const out = execFileSync(GH_EXE, ['api', '-X', 'GET', endpoint], {
@@ -405,6 +444,8 @@ export async function collectSharedOpsItems({ observedAt = new Date().toISOStrin
   const controllerHostUpdatedAt = getFileMtimeIso(hostJsonPath);
   const writerCfg = readJsonSafe(path.join(PC_WRITER_ROOT, 'config.json'));
   const coreCompleted = readJsonSafe(path.join(PC_WRITER_ROOT, 'local-core-completed-last-run.json'));
+  const writerLastRun = readJsonSafe(path.join(PC_WRITER_ROOT, 'local-writer-last-run.json'));
+  const corePubSummary = buildCorePublicationSummary({ coreCompleted, writerLastRun });
   const receiverStatus = readJsonSafe(path.join(PC_MAINT_ROOT, 'RECEIVER_STATUS.json'));
   const supervisorStatus = readJsonSafe(path.join(PC_CONTROL_ROOT, 'SUPERVISOR_STATUS.json'));
   const watchdogInstall = readJsonSafe(path.join(PC_WATCHDOG_ROOT, 'INSTALL.json'));
@@ -557,12 +598,18 @@ export async function collectSharedOpsItems({ observedAt = new Date().toISOStrin
       id: 8,
       title: '최종 운영 Core SHA',
       status: coreSha ? 'VALID' : 'UNKNOWN',
-      source: 'pc:config.json+local-core-completed-last-run.json',
+      source: 'pc:config.json+local-core-completed-last-run.json+local-writer-last-run.json',
       value: {
         repository: ZGMINI_REPO,
         coreReleaseSha: coreSha,
         lastCompletedCheckoutSha: coreCompleted?.coreCheckoutSourceSha ?? null,
         lastCompletedStatus: coreCompleted?.status ?? null,
+        lastCompletedAt: corePubSummary.lastCompletedAt,
+        collectionStatus: corePubSummary.collectionStatus,
+        publicationExit: corePubSummary.publicationExit,
+        marketStatus: corePubSummary.marketStatus,
+        marketValidationIssues: corePubSummary.marketValidationIssues,
+        marketFailures: corePubSummary.marketFailures,
       },
     },
     {

@@ -1,0 +1,50 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "25250000-2525-4e7c-9a51-202612240003",
+  "targetControllerSha": null,
+  "writerEffectSha256": "efa03dbf5e0003b96a3e8e062bcf289819d7df7123657ea23e2644a9ae513abd",
+  "writerStatus": null,
+  "writerManifestSha256": null,
+  "writerSourceSha": null,
+  "writerCandidateSourceSha": null,
+  "writerFileCount": null,
+  "importDiagnostics": {
+    "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+    "diagnostic": {
+      "sourceKind": "APPROVED_AFTER",
+      "sourcePath": "scripts/pc-writer/run-local.mjs",
+      "dependencyPath": "scripts/pc-writer/growth-r2-saved-factor-history.mjs",
+      "reason": "NOT_FOUND"
+    },
+    "diagnostics": [
+      {
+        "sourceKind": "APPROVED_AFTER",
+        "sourcePath": "scripts/pc-writer/run-local.mjs",
+        "dependencyPath": "scripts/pc-writer/growth-r2-saved-factor-history.mjs",
+        "reason": "NOT_FOUND"
+      },
+      {
+        "sourceKind": "APPROVED_AFTER",
+        "sourcePath": "scripts/pc-writer/run-local.mjs",
+        "dependencyPath": "scripts/pc-writer/composite-history-selection.mjs",
+        "reason": "NOT_FOUND"
+      },
+      {
+        "sourceKind": "APPROVED_AFTER",
+        "sourcePath": "scripts/pc-writer/run-local.mjs",
+        "dependencyPath": "lib/score-history/d05-final-score-local-readback-r1.mjs",
+        "reason": "NOT_FOUND"
+      }
+    ],
+    "diagnosticsOmitted": 0
+  },
+  "automaticRetryAllowed": false,
+  "status": "BLOCKED",
+  "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+  "lastPass": "REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED",
+  "firstFail": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}

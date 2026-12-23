@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildCorePublicationSummary,
   buildWatchdogRuntimeMetadata,
   computeContentHash,
   extractMetaHash,
@@ -155,4 +156,77 @@ test('buildWatchdogRuntimeMetadata falls back to INSTALL.json recoveryLane.sourc
   });
 
   assert.equal(meta.recoveryLaneSha, SAMPLE_INSTALL_RECOVERY_SHA);
+});
+
+test('buildCorePublicationSummary exposes publicationExit and sanitized market issues', () => {
+  const summary = buildCorePublicationSummary({
+    coreCompleted: {
+      at: '2026-12-23T14:18:54.561Z',
+      collectionStatus: 'PARTIAL',
+      publicationExit: 1,
+    },
+    writerLastRun: {
+      market: { status: 'PREVIOUS_RELEASE_PRESERVED' },
+      marketValidation: {
+        issues: [
+          { id: 'credit', reason: 'NOT_READY' },
+          { id: 'liquidity', reason: 'NOT_READY' },
+          { id: 'bad id with spaces', reason: 'IGNORED' },
+        ],
+      },
+      failures: [{ id: 'market', reason: 'MARKET_REQUIRED_SCORE_MISSING' }],
+    },
+  });
+
+  assert.deepEqual(summary, {
+    lastCompletedAt: '2026-12-23T14:18:54.561Z',
+    collectionStatus: 'PARTIAL',
+    publicationExit: 1,
+    marketStatus: 'PREVIOUS_RELEASE_PRESERVED',
+    marketValidationIssues: [
+      { id: 'credit', reason: 'NOT_READY' },
+      { id: 'liquidity', reason: 'NOT_READY' },
+    ],
+    marketFailures: [{ id: 'market', reason: 'MARKET_REQUIRED_SCORE_MISSING' }],
+  });
+});
+
+test('buildCorePublicationSummary reports clean COMPLETE publication with empty arrays', () => {
+  const summary = buildCorePublicationSummary({
+    coreCompleted: {
+      at: '2026-12-23T15:35:00.000Z',
+      collectionStatus: 'COMPLETE',
+      publicationExit: 0,
+    },
+    writerLastRun: {
+      market: { status: 'VERIFIED' },
+      marketValidation: { issues: [] },
+      failures: [],
+    },
+  });
+
+  assert.deepEqual(summary, {
+    lastCompletedAt: '2026-12-23T15:35:00.000Z',
+    collectionStatus: 'COMPLETE',
+    publicationExit: 0,
+    marketStatus: 'VERIFIED',
+    marketValidationIssues: [],
+    marketFailures: [],
+  });
+});
+
+test('buildCorePublicationSummary fails closed to null and empty arrays on missing inputs', () => {
+  const summary = buildCorePublicationSummary({
+    coreCompleted: { at: 'bad-date', collectionStatus: '  ', publicationExit: '1' },
+    writerLastRun: null,
+  });
+
+  assert.deepEqual(summary, {
+    lastCompletedAt: null,
+    collectionStatus: null,
+    publicationExit: null,
+    marketStatus: null,
+    marketValidationIssues: [],
+    marketFailures: [],
+  });
 });
