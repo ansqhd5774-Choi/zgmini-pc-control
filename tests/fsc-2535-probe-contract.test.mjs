@@ -8,3 +8,7 @@ test('FSC binds bounded history',()=>assert.deepEqual(bindFscProbe({...input,his
 test('FSC fails closed without approved runner',async()=>assert.rejects(executeFscProbe(input),/FSC_PROBE_RUNNER_NOT_BOUND/));
 test('FSC rejects publication or operational writes',async()=>{for(const result of [{status:'PASS',operationalWrites:1,publicationAllowed:false},{status:'PASS',operationalWrites:0,publicationAllowed:true}])await assert.rejects(executeFscProbe(input,{runVerifiedSource:async()=>result}),/FSC_PROBE_RESULT_REJECTED/);});
 test('FSC accepts isolated result',async()=>{const result={status:'PASS',operationalWrites:0,publicationAllowed:false,result:{publicationAllowed:false}};assert.equal(await executeFscProbe(input,{runVerifiedSource:async spec=>{assert.equal(spec.sourceSha,FSC_PROBE_SOURCE);return result;}}),result);});
+
+const extended={kind:'extended',idxNm:'equities-options',beginBasDt:'20261201',endBasDt:'20261222'};
+test('FSC extended binds fixed registered source and mode',()=>assert.deepEqual(bindFscProbe({...input,history:extended}).args,['--fsc-probe','20261221','extended','equities-options','20261201','20261222']));
+test('FSC extended rejects arbitrary mode and excessive range',()=>{for(const history of [{...extended,idxNm:'other'},{...extended,beginBasDt:'20260101'},{...extended,endBasDt:'20260230'}])assert.throws(()=>bindFscProbe({...input,history}),/FSC_PROBE_CONTRACT/);});
