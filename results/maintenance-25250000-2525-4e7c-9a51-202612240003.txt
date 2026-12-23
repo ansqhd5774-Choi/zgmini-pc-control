@@ -1,0 +1,20 @@
+<!-- zgmini-pc-maintenance-result:25250000-2525-4e7c-9a51-202612240003 -->
+ZGMINI PC maintenance result (out-of-band)
+REQUEST_ID: 25250000-2525-4e7c-9a51-202612240003
+STATUS: BLOCKED
+CODE: WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP
+LAST_PASS: REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED
+FIRST_FAIL: WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP
+OBSERVED_CONTROLLER_SHA: null
+EXECUTION_ROUTE: INDEPENDENT_MAINTENANCE_RECEIVER
+WRITER_EFFECT_SHA256: efa03dbf5e0003b96a3e8e062bcf289819d7df7123657ea23e2644a9ae513abd
+WRITER_STATUS: UNVERIFIED
+WRITER_MANIFEST_SHA256: UNVERIFIED
+WRITER_SOURCE_SHA: UNVERIFIED
+WRITER_CANDIDATE_SHA: UNVERIFIED
+WRITER_FILE_COUNT: UNVERIFIED
+WRITER_IMPORT_DIAGNOSTICS: {"code":"WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP","diagnostic":{"sourceKind":"APPROVED_AFTER","sourcePath":"scripts/pc-writer/run-local.mjs","dependencyPath":"scripts/pc-writer/growth-r2-saved-factor-history.mjs","reason":"NOT_FOUND"},"diagnostics":[{"sourceKind":"APPROVED_AFTER","sourcePath":"scripts/pc-writer/run-local.mjs","dependencyPath":"scripts/pc-writer/growth-r2-saved-factor-history.mjs","reason":"NOT_FOUND"},{"sourceKind":"APPROVED_AFTER","sourcePath":"scripts/pc-writer/run-local.mjs","dependencyPath":"scripts/pc-writer/composite-history-selection.mjs","reason":"NOT_FOUND"},{"sourceKind":"APPROVED_AFTER","sourcePath":"scripts/pc-writer/run-local.mjs","dependencyPath":"lib/score-history/d05-final-score-local-readback-r1.mjs","reason":"NOT_FOUND"}],"diagnosticsOmitted":0}
+AUTOMATIC_RETRY_ALLOWED: false
+RECOVERY_SHA: NONE
+PROTECTED_STATE_UNCHANGED: UNVERIFIED
+WORKFLOW_ENABLED: UNVERIFIED
