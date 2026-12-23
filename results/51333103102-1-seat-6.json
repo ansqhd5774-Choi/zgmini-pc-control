@@ -1,0 +1,43 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "6f79e3d023cd84653ad9766abd9cf59b6ecb2b9d",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "a5bc4c10affd614883acf794e29fcac4350682e4",
+  "sourceBranch": "feat/2490-us-fund-flows-core8-20261222",
+  "exitCode": 1,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-23T12:32:57.178Z",
+  "finishedAt": "2026-12-23T12:35:57.620Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-51333103102-1-seat-6",
+  "requestId": "24900000-2490-4e7c-9a51-202612230021",
+  "operation": "core8-2490-isolated-probe",
+  "seat": 6,
+  "status": "FAIL",
+  "code": "CORE8_CHILD_TIMEOUT",
+  "result": {
+    "status": "FAIL",
+    "code": "CORE8_CHILD_TIMEOUT"
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "6f79e3d023cd84653ad9766abd9cf59b6ecb2b9d",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "e25d1cc30e57907fa794a95830a8718bc991338647ecfeda6c84be22c3f65081",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
