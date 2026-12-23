@@ -151,12 +151,19 @@ export function inspectWatchdogReadOnly({filesystem=fs,watchdogHome=watchdogRoot
    Object.hasOwn(stateFile,key));
  const processAlive=pid===null?null:pidAlive(pid);
  const receiverPidMatches=pid===null||ownerPid===null?null:pid===ownerPid;
- const standbyPairReadyAtObservation=!hasTwoSlotRecord?null:
-  state==='HEALTHY'&&fresh===true&&processAlive===true&&
-  receiverPidMatches===true&&firstRole==='READY'&&secondRole==='READY'&&
-  readyCount===2&&firstPid!==null&&secondPid!==null&&
-  firstPid!==secondPid&&firstPid!==pid&&secondPid!==pid&&
-  pidAlive(firstPid)===true&&pidAlive(secondPid)===true;
+ const standbyPredicates=hasTwoSlotRecord?{
+  watchdogHealthy:state==='HEALTHY',statusFresh:fresh===true,
+  watchdogAlive:processAlive===true,ownerMatches:receiverPidMatches===true,
+  firstRoleReady:firstRole==='READY',secondRoleReady:secondRole==='READY',
+  countReady:readyCount===2,firstPidValid:firstPid!==null,secondPidValid:secondPid!==null,
+  distinctStandbyPids:firstPid!==null&&secondPid!==null&&firstPid!==secondPid,
+  firstNotActive:firstPid!==null&&pid!==null&&firstPid!==pid,
+  secondNotActive:secondPid!==null&&pid!==null&&secondPid!==pid,
+  firstAlive:firstPid===null?null:pidAlive(firstPid)===true,
+  secondAlive:secondPid===null?null:pidAlive(secondPid)===true
+ }:null;
+ const standbyPairReadyAtObservation=standbyPredicates===null?null:
+  Object.values(standbyPredicates).every(value=>value===true);
  return {evidenceScope:'READONLY_WATCHDOG_MARKERS_NOT_RECOVERY_AUTHORIZATION',
   observedAt:at,state,blockedCode,fresh,processAlive,receiverPidMatches,
   guardianStop:flags.guardianStop,watchdogPause:flags.watchdogPause,
@@ -166,7 +173,7 @@ export function inspectWatchdogReadOnly({filesystem=fs,watchdogHome=watchdogRoot
   ...(firstRole!==null?{standbyRole:firstRole,standbyPid:firstPid}:{}),
   ...(hasTwoSlotRecord?{
    secondStandbyRole:secondRole,secondStandbyPid:secondPid,
-   standbyReadyCount:readyCount,standbyPairReadyAtObservation
+   standbyReadyCount:readyCount,standbyPairReadyAtObservation,standbyPredicates
   }:{} )};
 }
 
