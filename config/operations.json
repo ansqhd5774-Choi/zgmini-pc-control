@@ -462,6 +462,12 @@
       "timeoutSeconds": 240,
       "resource": "heavy",
       "minimumFreeMiB": 1536
+    },
+    "core8-2490-isolated-probe": {
+      "grade": "A",
+      "timeoutSeconds": 240,
+      "resource": "heavy",
+      "minimumFreeMiB": 1536
     }
   },
   "mutationsEnabled": false,
