@@ -165,3 +165,8 @@ PR #8530 head 261a27d87d2cd2c5410310916415599a9ee96051 CI 6/6 SUCCESS; preflight
 
 ### M4 Controller installation PASS
 PR #8530 final HEAD c217a541507a6b38cca9b1b681461f277c2e4c09 CI 4/4 PASS; merged 50a6a0244dc411d4c7dd75b6964786dccae85931. Approval raw SHA256 3d3b7dd932524531e165426aaa360b444a2b25cc1d23eb73362943dc8af006d6. #8535 official result JSON independently read from main: request pc-update-85030000-8503-4e7c-9a51-202612240001, SUCCEEDED / APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED, target and actual 6cfc073616078b61c7bcc25e27aecae35e9f0a27, lastPass PASS, firstFail NONE, recoverySha null, protectedStateUnchanged true, workflowEnabled true, supervisor retryCount 0. Controller installation complete; do not resubmit. Maintenance installation already verified #8526. Remaining: Watchdog/Recovery deployment and Writer B authenticated closure applicability, actual BLOCKED and REQUEST_FIELDS readback. M4 remains open; overall 80%.
+
+### M4 Watchdog REQUEST_FIELDS follow-up — PR #8547
+- #8541 REQUEST_FIELDS 상세 필드 누락: adapter/terminal/public projection 보완 b8eb4fb73b68177255af822ac8c95e37f24877fc; 회귀시험 3종 f31671122840f10dbc0db3fb54735a2fe95557ac.
+- #8522 과거 실패는 #8523/#8526 성공으로 해소. Maintenance 재설치 금지. Controller #8535 및 #8074 167/167 증거 보존.
+- 후속 Watchdog CI, 병합, 승인 설치 및 실제 상세 응답 검증 필요. M4 미완료, 80% 유지.
