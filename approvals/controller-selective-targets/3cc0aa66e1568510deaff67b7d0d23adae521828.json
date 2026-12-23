@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "ef1dfeda4177987d36e1fed9f7c8daa856ff37dc",
+  "targetSha": "3cc0aa66e1568510deaff67b7d0d23adae521828",
+  "sourceMainSha": "a43fac6e91d7515fe52fff5cd33944e19c23cc71",
+  "targetBranch": "codex/2490-core8-selective-ef1dfed-20261223",
+  "customPaths": [
+    "controller/core8-2490-probe-contract.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/core8-2490-probe-contract.mjs",
+      "sha256": "27a8d3f3d8ab18c26a2b1dddcb9c939a67b290ed63b995ca3b80cdcaa05547a0"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/a43fac6e91d7515fe52fff5cd33944e19c23cc71"
+}
