@@ -229,6 +229,10 @@ export function publicPcReportProjection(report){
   seat:Number.isSafeInteger(report.seat)&&report.seat>=1&&report.seat<=6?
    report.seat:null,
   status,code,
+  ...(report.code==='REQUEST_FIELDS'?{
+   missingFields:publicJobLogEnvelope(report,true).missingFields,
+   rejectedFields:publicJobLogEnvelope(report,true).rejectedFields
+  }:{}),
   ...(evidence?{result:evidence.value,returnContract:evidence.returnContract}:{}),
   ...Object.fromEntries(['lastPass','firstFail'].filter(k=>report[k]===null||publicTechnicalCode(report[k])).map(k=>[k,report[k]])),
   actualExecutionSha:safe(report.actualExecutionSha,/^[a-f0-9]{40}$/),
