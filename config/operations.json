@@ -78,8 +78,8 @@
       "timeoutSeconds": 60,
       "resource": "light"
     },
-    "core-native-release-preimage-readonly": {
     "core-native-release-comparison-readonly": {"grade":"A","timeoutSeconds":300,"resource":"light"},
+    "core-native-release-preimage-readonly": {
       "grade": "A",
       "timeoutSeconds": 60,
       "resource": "light"
