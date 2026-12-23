@@ -410,6 +410,11 @@ export function readIndependentWriterSummary({fileSystem=fs}={}){
  if(!read.ok)return null;
  try{const w=JSON.parse(read.bytes.toString('utf8'));return projectIndependentWriterSummary({writer:{at:w.at,source:w.source},w01:w.inflation30});}catch{return null;}
 }
+function projectRequestFieldDiagnostics(result){
+ if(result?.code!=='REQUEST_FIELDS')return {};
+ const safe=names=>Array.isArray(names)?[...new Set(names.filter(k=>typeof k==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(k)&&!/secret|token|password|credential|authorization|api.?key/i.test(k)))].sort().slice(0,32):[];
+ return {missingFields:safe(result.missingFields),rejectedFields:safe(result.rejectedFields)};
+}
 export async function executeIndependentJob(issue,{executeA,executeB}={}){
  const grade=independentExecutionRoute(issue);
  if(!grade)return {status:'BLOCKED',code:'UNREGISTERED_OPERATION'};
@@ -425,6 +430,7 @@ export async function executeIndependentJob(issue,{executeA,executeB}={}){
  const executionSha=grade==='A'&&raw?.report?.schema==='ZGMINI_PC_RESULT_V1'&&
   result.status==='PASS'&&/^[a-f0-9]{40}$/.test(result.actualExecutionSha??'')?result.actualExecutionSha:null;
  return {status:result?.status??'UNKNOWN',code:result?.code??'RESULT_UNVERIFIED',grade,
+  ...projectRequestFieldDiagnostics(result),
   ...(executionSha?{actualExecutionSha:executionSha}:{}),
   ...(writerSummary?{writerSummary}:{}),
   ...(grade==='A'&&result?.result?{operationEvidence:
@@ -724,6 +730,7 @@ export function independentPublicReceipt(receipt){
  const requestId=receipt.grade==='B'&&validMaintenanceReceiptId(receipt.maintenanceRequestId)?receipt.maintenanceRequestId:null;
  const resultBase='https://github.com/'+REPO+'/blob/main/results/maintenance-'+requestId;
  return '<!-- zgmini-independent-job:'+receipt.issueNumber+' -->\nIndependent Controller '+receipt.grade+' — '+status+'\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue='+receipt.issueNumber+'; code='+(publicResultCode(receipt.code)?receipt.code:'RESULT_REDACTED')+
+  (receipt.code==='REQUEST_FIELDS'?'\n\nREQUEST_FIELD_DIAGNOSTICS: '+JSON.stringify(projectRequestFieldDiagnostics(receipt)):'')+
   (Object.keys(diagnostics).length?'\n\nMAINTENANCE_DIAGNOSTICS: '+JSON.stringify(diagnostics):'')+
   (requestId?'\n\nREQUEST_ID: '+requestId+'\n상세 결과: [JSON]('+resultBase+'.json) · [TXT]('+resultBase+'.txt)\n결과 파일이 아직 없으면 원본 요청의 Maintenance 결과 댓글을 확인합니다. 실행 효과를 재요청하지 않습니다.':'')+
   (receipt.grade==='A'&&status==='PASS'&&typeof receipt.actualExecutionSha==='string'&&/^[a-f0-9]{40}$/.test(receipt.actualExecutionSha)?'; actualExecutionSha='+receipt.actualExecutionSha:'')+
@@ -1152,7 +1159,8 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    });}catch{result={status:'UNKNOWN',code:'INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN'};}
    const terminal={...start,status:result.status,code:/^[A-Z0-9_]{1,100}$/.test(result.code??'')?result.code:'RESULT_REDACTED',
     at:new Date().toISOString(),executionRoute:'INDEPENDENT_WATCHDOG',
-    ...(result.actualExecutionSha?{actualExecutionSha:result.actualExecutionSha}:{}),
+    ...projectRequestFieldDiagnostics(result),
+     ...(result.actualExecutionSha?{actualExecutionSha:result.actualExecutionSha}:{}),
     ...(result.researchSummary?{researchSummary:projectIndependentResearchReceipt(result.researchSummary)}:{}),
     ...(result.operationEvidence?{operationEvidenceRef:retainIndependentOperationEvidence(issue.number,result.operationEvidence,receipts)}:{}),
    ...(result.writerSummary?{writerSummary:result.writerSummary}:{}),
