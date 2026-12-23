@@ -3,17 +3,17 @@ import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
-const id='25350000-2535-4e7c-9a51-202612230002';
-const source='29642dccc513997958b76c0730225c481cd47ace';
-const expected='33b03a4335a9f6756655c6f86d001a120909054b275de18339b77d7732d503b2';
+const id='25350000-2535-4e7c-9a51-202612230017';
+const source='5e08151076cd6dab1a7ddc3996172812a5752f8b';
+const expected='0281e483c7827382299167298d0b29b48e1bbc352c8ced1b8d37f3ffd7111f2d';
 const repo='ansqhd5774-Choi/zgmini-private-results';
 const coded=code=>Object.assign(Error(code),{code});
 const sha=b=>createHash('sha256').update(b).digest('hex');
 export function verifyFscReport(bytes, expectedHash=expected){
  let report;
  try{({report}=JSON.parse(bytes.toString('utf8')));}catch{throw coded('FSC_LEDGER_MISMATCH');}
- if(report?.requestId!==id||report.operation!=='fsc-2535-isolated-probe'||report.requestedSourceSha!==source||report.status!=='PASS'||report.operationalWrites!==0||report.d1Writes!==0||report.result?.publicationAllowed!==false)throw coded('FSC_LEDGER_MISMATCH');
- const finalTime='2026-12-23T04:37:19.814Z';
+ if(report?.requestId!==id||report.operation!=='fsc-2535-isolated-probe'||report.requestedSourceSha!==source||report.actualExecutionSha!=='be5ccab1558034e8665f09c5bf555e6402477132'||report.status!=='PASS'||report.operationalWrites!==0||report.d1Writes!==0||report.result?.publicationAllowed!==false)throw coded('FSC_LEDGER_MISMATCH');
+ const finalTime='2026-12-23T08:48:28.845Z';
  const elapsed=Date.parse(finalTime)-Date.parse(report.startedAt);
  if(!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>240000)throw coded('FSC_LEDGER_MISMATCH');
  const candidates=[report,{...report,finishedAt:finalTime,durationMs:elapsed}];
