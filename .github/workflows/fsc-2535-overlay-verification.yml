@@ -18,7 +18,7 @@ jobs:
           package-manager-cache: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 3960c2e6ad1c5b2f255114af37f2b0037ac8e1df
+          ref: 26c1332060e8a19ddcf76ce490870aa93b31141c
           path: overlay
           persist-credentials: false
       - run: |
