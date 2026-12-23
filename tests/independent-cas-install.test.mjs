@@ -961,7 +961,7 @@ test('runtime readiness preserves freshness, process identity and both standby r
  const core='ZGMINI-PC-Local-Core',korea='ZGMINI-PC-Local-Korea',host='E:/ZGmini/automation/pc-control/host.json';
  const pins={[core]:{historicalSha256:'a'.repeat(64),currentSha256:'b'.repeat(64)}};
  const approval={mode:'REFRESH_19_TO_19_CAS',approvedTaskPreimages:pins};
- const read=a=>readCurrentRefreshTaskPreimages(args=>{assert.deepEqual(args,['show','HEAD:approvals/independent-cas-activations/71380000-0000-4000-8000-202612130001.json']);return Buffer.from(JSON.stringify(a));});
+ const read=a=>readCurrentRefreshTaskPreimages(args=>{assert.deepEqual(args,['show','HEAD:approvals/independent-cas-task-preimages/8503-20261224.json']);return Buffer.from(JSON.stringify(a));});
  assert.deepEqual(read(approval),pins);
  for(const p of [undefined,{}, {...pins,[korea]:pins[core]}, {[core]:{...pins[core],currentSha256:'bad'}}])assert.throws(()=>read({...approval,approvedTaskPreimages:p}),/INSTALL_TASK_PREIMAGE_INVALID/);
  const historical={[core]:'a'.repeat(64),[korea]:'c'.repeat(64),[host]:'d'.repeat(64)};
