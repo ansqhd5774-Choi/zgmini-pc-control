@@ -21,5 +21,5 @@ test('normal Controller still needs its original Supervisor authority',async t=>
  const f=fixture(t);const r=await executeJob(f.request,{...f.options,independentAuthority:null});assert.equal(r.report.code,'SUPERVISOR_OWNERSHIP_UNVERIFIED');
 });
 test('an Issue cannot supply independent authority as a request field',async t=>{
- const f=fixture(t);const r=await executeJob({...f.request,independentAuthority:f.authority},f.options);assert.equal(r.report.code,'REQUEST_FIELDS');assert.equal(r.report.workerPid,undefined);
+ const f=fixture(t);const r=await executeJob({...f.request,independentAuthority:f.authority},f.options);assert.equal(r.report.code,'REQUEST_FIELDS');assert.equal(r.report.workerPid,undefined);assert.deepEqual(r.report.rejectedFields,['independentAuthority']);assert.deepEqual(r.report.missingFields,[]);
 });
