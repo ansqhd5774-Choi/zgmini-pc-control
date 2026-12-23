@@ -1,0 +1,74 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "6c6880d30ba508b32c95085de27247b135458bd4",
+  "targetSha": "d5b3a7da7d6d337b14b3a303f850ac49d91e0b00",
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "9b2ad08761823052887af29e23c838260ac10adf1d7319c75eb646a8be8eadc4"
+    },
+    {
+      "path": "controller/core-native-readonly.mjs",
+      "sha256": "dad7fb57e94ac6d1a4f25cdd851976fac99b7114cde2d5256c357bf8a947d69b"
+    },
+    {
+      "path": "controller/native-release-comparison-chunks.mjs",
+      "sha256": "ec62787a9b61075e61f23c9393c1a24e6d6d657afa44f2206d16b1866c84088f"
+    },
+    {
+      "path": "controller/native-release-comparison-readonly.mjs",
+      "sha256": "cb7354f854709d880a6d96cc21936c6a999ba20f8373ebaf36ec2a1d40a0b579"
+    },
+    {
+      "path": "controller/native-release-comparison-report.mjs",
+      "sha256": "34a70698fbd5be8d9921966c8224b43aedcad58d4c62206a2d691c03b08c4d12"
+    },
+    {
+      "path": "controller/native-release-github-adapter.mjs",
+      "sha256": "afee09d564252db21f8cdf36ebe85f16b5c5b25010a6eb1ed2a707551080b8aa"
+    },
+    {
+      "path": "controller/native-release-inventory-compare.mjs",
+      "sha256": "5d33ade0983a2da5bd6f4b8fd6ca813da9eaaba1805d9ce148a1253b2c60447a"
+    },
+    {
+      "path": "controller/native-release-remote-inventory.mjs",
+      "sha256": "d7d1a5df6f34b93d6330d3487183fa732f3e85929023fed1a7f8c67053d0a995"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "62c114f6e19ff0139a596caf00d7e94f7f88e50b897644ea5d9210c3a921a1db"
+    }
+  ],
+  "purpose": "pc-controller-heavy-readonly",
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_HEAVY_READONLY_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/f83638368c1765ec145d5e7a2f322ec53cfb0a94"
+  },
+  "checks": {
+    "targetSha": "d5b3a7da7d6d337b14b3a303f850ac49d91e0b00",
+    "status": "PASS",
+    "manifestSha256": "8be7cb8ea2d0284f8509f6156c13403a929ca3b27221fff9cae5fd7a5b847c2c"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "6c6880d30ba508b32c95085de27247b135458bd4"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "a0553d8af0a36190af3c129c07f4c704de70e632",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/2525-native-selective-6c6880d-20261223",
+    "mainSha": "f83638368c1765ec145d5e7a2f322ec53cfb0a94",
+    "customPaths": [
+      "config/operations.json",
+      "controller/operations.mjs"
+    ]
+  }
+}
