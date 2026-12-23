@@ -25,14 +25,22 @@ export function core8ChildFailure(e){
  try{const lines=String(e?.stderr??'').trim().split(/\r?\n/);const raw=lines.at(-2);if(raw&&raw.length<=512)evidence=core8FailureEvidence(code,JSON.parse(raw));}catch{}
  return Object.assign(fail(code),{providerFailure:evidence});
 }
-export async function runApprovedCore8Probe(input,{host,workspace,exec=run}){
+export async function runApprovedCore8Probe(input,{host,workspace,dataRoot,exec=run}){
  return executeCore8Probe(input,{runVerifiedSource:async spec=>{
   const source=copyApprovedCore8Source({host,workspace,sourceSha:spec.sourceSha});
   const temp=path.join(workspace,'core8-temp');fs.mkdirSync(temp);
   const env={PATH:path.dirname(process.execPath),TEMP:temp,TMP:temp,TMPDIR:temp,HOME:temp,USERPROFILE:temp,ZGMINI_PC_HOME:temp};
   for(const k of ['SystemRoot','ComSpec'])if(process.env[k])env[k]=process.env[k];
+  let args=spec.args;
+  if(spec.args[0]==='--backtest'){
+   if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))throw fail('CORE8_DB_PATH');
+   const home=path.join(dataRoot,'pc-writer'),storage=path.join(home,'storage'),file=path.join(storage,'core.sqlite');
+   for(const dir of [dataRoot,home,storage]){const st=fs.lstatSync(dir);if(st.isSymbolicLink()||!st.isDirectory())throw fail('CORE8_DB_PATH');}
+   const st=fs.lstatSync(file);if(st.isSymbolicLink()||!st.isFile())throw fail('CORE8_DB_PATH');
+   args=[...args,file];
+  }
   let output;
-  try{output=await exec(process.execPath,[source.entrypoint,...spec.args],{cwd:source.sourceRoot,env,timeout:spec.timeoutSeconds*1000,maxBuffer:1024*1024,windowsHide:true});}
+  try{output=await exec(process.execPath,[source.entrypoint,...args],{cwd:source.sourceRoot,env,timeout:spec.timeoutSeconds*1000,maxBuffer:1024*1024,windowsHide:true});}
   catch(e){throw core8ChildFailure(e);}
   try{return JSON.parse(output.stdout);}catch{throw fail('CORE8_CHILD_RESULT_INVALID');}
  }});
