@@ -35,6 +35,13 @@ test('Core8 operation dispatch executes actual child in temporary environment',a
  const host={approvedSources:{[sourceSha]:{root:approvedRoot,branch,entrypoint,manifestSha256:hash(raw)}}};
  assert.deepEqual(await runOperation(request,{host,workspace,dataRoot,policy}),result);
  assert.equal(fs.readFileSync(db,'utf8'),'fixture');
+ const other=path.join(root,'other');fs.mkdirSync(other);
+ const badRoot=path.join(root,'bad-data');fs.mkdirSync(badRoot);
+ fs.symlinkSync(other,path.join(badRoot,'pc-writer'),'junction');
+ fs.mkdirSync(path.join(other,'storage'));fs.writeFileSync(path.join(other,'storage','core.sqlite'),'outside');
+ const badWorkspace=path.join(root,'bad-work');fs.mkdirSync(badWorkspace);
+ await assert.rejects(runOperation(request,{host,workspace:badWorkspace,dataRoot:badRoot,policy}),/CORE8_DB_PATH/);
+ assert.equal(fs.readFileSync(path.join(other,'storage','core.sqlite'),'utf8'),'outside');
 });
 
 import {core8ChildFailure,core8FailureEvidence} from '../controller/core8-2490-probe-runner.mjs';
