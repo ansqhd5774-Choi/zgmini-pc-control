@@ -34,3 +34,18 @@ test('Core8 operation dispatch executes actual child in temporary environment',a
  assert.deepEqual(await runOperation(request,{host,workspace,dataRoot,policy}),result);
  assert.deepEqual(fs.readdirSync(dataRoot),[]);
 });
+
+import {core8ChildFailure,core8FailureEvidence} from '../controller/core8-2490-probe-runner.mjs';
+test('Core8 legacy errors and sanitized provider evidence',()=>{
+ const code='CORE8_PROVIDER_HTTP_400';
+ assert.equal(core8ChildFailure({stderr:code}).code,code);
+ for(const [i,seriesId] of ['SOFR','SRF','REPO-DVP_OV_LE30-P','REPO-DVP_OV_G30-P'].entries()){
+  const evidence={provider:i<2?'NY_FED':'OFR',seriesId,httpStatus:400,providerCalls:i+1};
+  const e=core8ChildFailure({stderr:JSON.stringify({...evidence,apiKey:'SECRET',url:'SECRET'})+'\n'+code});
+  assert.equal(e.code,code);assert.deepEqual(e.providerFailure,evidence);
+  assert.equal(core8FailureEvidence(code,{...evidence,httpStatus:503}),null);
+  assert.equal(core8FailureEvidence(code,{...evidence,seriesId:'SECRET'}),null);
+ }
+ assert.equal(core8ChildFailure({stderr:'SECRET'}).code,'CORE8_CHILD_FAILED');
+ assert.equal(core8ChildFailure({killed:true}).code,'CORE8_CHILD_TIMEOUT');
+});

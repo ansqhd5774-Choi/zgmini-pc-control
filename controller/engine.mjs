@@ -242,6 +242,10 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
    }
   }
   else if(fs.existsSync(output)){preflightOperation='WORKER_RESULT_PARSE';const result=JSON.parse(await fs.promises.readFile(output));Object.assign(report,{status:result.status,code:result.code,result,sqliteOpened:result.sqliteOpened===true});
+   if(request.operation==='core8-2490-isolated-probe'&&result.status==='FAIL'){
+    const evidence=(await import('./core8-2490-probe-runner.mjs')).core8FailureEvidence(result.code,result.providerFailure);
+    if(evidence){report.providerFailure=evidence;report.providerCalls=evidence.providerCalls;}
+   }
    if(request.operation==='cline-development-proposal'){
     report.providerCalls=Number.isSafeInteger(result.providerCalls)
      ?result.providerCalls:null;
