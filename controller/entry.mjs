@@ -156,5 +156,5 @@ try{
  const importSyntaxError=error?.name==='SyntaxError'&&importFailureStage!=='EVENT_OR_REQUEST_VALIDATION';
  const code=missingModule?'CONTROLLER_IMPORT_MISSING':importSyntaxError?'CONTROLLER_IMPORT_SYNTAX_ERROR':errorCode(error);
  const firstFail=(missingModule||importSyntaxError)?importFailureStage:failureStage;
- writeJson(pointer,{issueNumber:event?.issue?.number,report:{schema:'ZGMINI_PC_RESULT_V1',jobId:`run-${runId}-${attempt}-seat-${seat}`,status:'BLOCKED',code,lastPass:'EVENT_RECEIVED',firstFail,operationalWrites:0,providerCalls:0,d1Writes:0}});// Before event trust is proven, the failure code is PC-local evidence only.
+ writeJson(pointer,{issueNumber:event?.issue?.number,report:{schema:'ZGMINI_PC_RESULT_V1',jobId:`run-${runId}-${attempt}-seat-${seat}`,status:'BLOCKED',code,...(code==='REQUEST_FIELDS'?{missingFields:error.missingFields??[],rejectedFields:error.rejectedFields??[]}:{}),lastPass:'EVENT_RECEIVED',firstFail,operationalWrites:0,providerCalls:0,d1Writes:0}});// Before event trust is proven, the failure code is PC-local evidence only.
  console.log(JSON.stringify(publicJobLogEnvelope({status:'BLOCKED',code,firstFail},false)));process.exitCode=1;}
