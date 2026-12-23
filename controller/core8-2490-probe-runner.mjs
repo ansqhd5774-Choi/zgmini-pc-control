@@ -7,13 +7,14 @@ import {copyApprovedCore8Source} from './core8-2490-isolated-source.mjs';
 const run=promisify(execFile);
 export async function runApprovedCore8Probe(input,{host,workspace,exec=run}){
  return executeCore8Probe(input,{runVerifiedSource:async spec=>{
-  const source=copyApprovedCore8Source({host,workspace,sourceSha:spec.sourceSha});
+  let source;
+  try{source=copyApprovedCore8Source({host,workspace,sourceSha:spec.sourceSha});}catch(e){if(/^CORE8_[A-Z_]+$/.test(e?.code??''))throw e;throw Object.assign(new Error('CORE8_SOURCE_COPY_FAILED'),{code:'CORE8_SOURCE_COPY_FAILED'});}
   const temp=path.join(workspace,'core8-temp');fs.mkdirSync(temp);
   const env={PATH:path.dirname(process.execPath),TEMP:temp,TMP:temp,TMPDIR:temp,HOME:temp,USERPROFILE:temp,ZGMINI_PC_HOME:temp};
   for(const k of ['SystemRoot','ComSpec'])if(process.env[k])env[k]=process.env[k];
   let output;
   try{output=await exec(process.execPath,[source.entrypoint,...spec.args],{cwd:source.sourceRoot,env,timeout:spec.timeoutSeconds*1000,maxBuffer:1024*1024,windowsHide:true});}
-  catch{throw Error('CORE8_CHILD_FAILED');}
-  try{return JSON.parse(output.stdout);}catch{throw Error('CORE8_CHILD_RESULT_INVALID');}
+  catch(e){const code=e?.killed?'CORE8_CHILD_TIMEOUT':e?.code==='ENOENT'?'CORE8_CHILD_SPAWN_FAILED':'CORE8_CHILD_FAILED';throw Object.assign(new Error(code),{code});}
+  try{return JSON.parse(output.stdout);}catch{throw Object.assign(new Error('CORE8_CHILD_RESULT_INVALID'),{code:'CORE8_CHILD_RESULT_INVALID'});}
  }});
 }

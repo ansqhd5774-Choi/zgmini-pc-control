@@ -5,7 +5,7 @@ import {CORE8_PROBE_SOURCE} from './core8-2490-probe-contract.mjs';
 const branch='feat/2490-us-fund-flows-core8-20261222';
 const entry='scripts/pc-writer/fund-flow-core8-cli.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
-const need=(ok,code)=>{if(!ok)throw Error(code);};
+const need=(ok,code)=>{if(!ok)throw Object.assign(new Error(code),{code});};
 function regular(root,rel){
  let p=root;
  for(const part of rel.split('/')){
