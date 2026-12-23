@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/market-regime-2525-overlay-verification.yml'
-      - 'approvals/controller-updates/bd5ef11f4914b271547998284470a2a3466c79db.json'
+      - 'approvals/controller-updates/cecff59e96215685ee66369a847e90a79735b964.json'
 permissions:
   contents: read
 jobs:
@@ -19,19 +19,34 @@ jobs:
           package-manager-cache: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: bd5ef11f4914b271547998284470a2a3466c79db
+          fetch-depth: 2
+          ref: cecff59e96215685ee66369a847e90a79735b964
           path: overlay
           persist-credentials: false
       - run: |
           cp tests/market-regime-2525-annual-d1-readonly.test.mjs overlay/tests/
           cd overlay
-          test "$(git rev-parse HEAD)" = bd5ef11f4914b271547998284470a2a3466c79db
+          test "$(git rev-parse HEAD)" = cecff59e96215685ee66369a847e90a79735b964
           node --check controller/operations.mjs
           node --test tests/market-regime-2525-annual-d1-readonly.test.mjs
           grep -F "import {inspectMarketRegimeAnnualD1}" controller/operations.mjs
           grep -F "return await inspectMarketRegimeAnnualD1(dataRoot)" controller/operations.mjs
           sha256sum -c <<'EOF'
-          9ec7b61732f9c7f751f8aa044ad224fe8031fee261b9d1bc2b7d566618344bbc  config/operations.json
+          fff0a7bec367849a2e683a2f694c4ba40d6e126ded4f3f8ead445cc82e145635  config/operations.json
           96a2073515d94b234622d6d127b37f6aac638aa6c6c12d2fc1244ba89f795c01  controller/operations.mjs
           52774bcbcb6096131c4a351d68331b85364d50519f07769b628c8e9115005c78  controller/market-regime-2525-annual-d1-readonly.mjs
+          EOF
+      - run: |
+          cd overlay
+          node --test tests/maintenance-contract.test.mjs
+          node --input-type=module <<'EOF'
+          import {execFileSync} from 'node:child_process';
+          import {readFileSync} from 'node:fs';
+          import {manifestFingerprint,validateControllerConfigTransition,controllerAdmissionForPurpose} from './tools/maintenance-contract.mjs';
+          import assert from 'node:assert/strict';
+          const files=[{"path":"config/operations.json","sha256":"fff0a7bec367849a2e683a2f694c4ba40d6e126ded4f3f8ead445cc82e145635"},{"path":"controller/market-regime-2525-annual-d1-readonly.mjs","sha256":"52774bcbcb6096131c4a351d68331b85364d50519f07769b628c8e9115005c78"},{"path":"controller/operations.mjs","sha256":"96a2073515d94b234622d6d127b37f6aac638aa6c6c12d2fc1244ba89f795c01"}];
+          assert.equal(manifestFingerprint(files).sha256,'28d7f6ee5c0c68349dd62fe061fb8e620e0679210581e1da6cd72237d5fd4aa5');
+          const previous=JSON.parse(execFileSync('git',['show','HEAD^:config/operations.json'],{encoding:'utf8'}));
+          const next=JSON.parse(readFileSync('config/operations.json','utf8'));
+          assert.equal(validateControllerConfigTransition(previous,next,controllerAdmissionForPurpose('pc-controller-heavy-readonly')),true);
           EOF
