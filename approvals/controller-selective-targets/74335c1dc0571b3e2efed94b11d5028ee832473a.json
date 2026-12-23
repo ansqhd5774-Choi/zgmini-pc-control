@@ -3,7 +3,7 @@
   "installedSha": "be5ccab1558034e8665f09c5bf555e6402477132",
   "targetSha": "74335c1dc0571b3e2efed94b11d5028ee832473a",
   "sourceMainSha": "d4fd910a8ddd6a9d7d80b5716973c493b5265dc9",
-  "targetBranch": "fix/2490-core8-selective-be5ccab-20261223",
+  "targetBranch": "codex/2490-core8-selective-be5ccab-20261223",
   "customPaths": [
     "controller/common.mjs"
   ],
