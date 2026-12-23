@@ -126,3 +126,6 @@ Approval gates: current installed identity, applicable approval manifest, exact 
 
 ### M4 Maintenance exact blob comparison
 Installed 6478d1de779c1eab4a486fc73c62f91f757a4da2 vs merged 5c1c8b4da78c84ee459b5404576ae2dcab46850e: all nine approval paths individually compared. Six unchanged: maintenance-apply, maintenance-lock, maintenance-ancestry, source-bundle-register, bootstrap-maintenance, handoff-maintenance. Three changed: maintenance-contract, maintenance-agent, and out-of-#8503-scope tools/update.mjs (old blob 83bcbdd393d96bf87d3cf27cef5e7b81f25543bc, target d2868e2875653083e9470e822a9f4d0e481cd264). Do not approve two-file handoff against full merge SHA without resolving extra delta. Existing handoff requires exact target SHA and installed SHA. No installation submitted; 80%.
+
+### M4 Maintenance approved handoff submitted
+Selective target `9c679e54985eabec254fe35c43ab73a905a18331`; PR #8521 CI 7/7 PASS, no merge. All nine candidate SHA256 verified; approval commit `2dfe2bb1cdc46de1895ddc09937ce51e25c2ad6d`, manifest SHA256 `5b54c12893a7f7bd93a822d182c9ca809ab7247f218548d2f8c29279efd9a574`. #8522 submitted with pc-maintenance label, request pc-handoff-85030000-1224-4a91-8b22-202612240003. Await execution CAS, official receipt and installed readback. Overall 80%.
