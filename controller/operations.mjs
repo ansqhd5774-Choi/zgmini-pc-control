@@ -1009,9 +1009,9 @@ export async function runOperation(request,context){
  if(request.operation==='company-universe-sources-readonly')return inspectCompanyUniverseSources(dataRoot);
  if(request.operation==='source-inventory-runtime-readonly')return inspectSourceInventory(dataRoot);
  if(request.operation==='fsc-2535-private-ledger-recovery'){
-  const {recoverFscLedger,createFscDeliveryApi}=await import('./fsc-2535-private-ledger-recovery.mjs');
-  const delivery=await recoverFscLedger({root:'E:/ZGmini/automation/pc-control',api:createFscDeliveryApi()});
-  return {...delivery,status:'PASS',code:'FSC_PRIVATE_DELIVERY_VERIFIED',privateDelivery:delivery};
+  const {readVerifiedFscLedger}=await import('./fsc-2535-private-ledger-recovery.mjs');
+  readVerifiedFscLedger('E:/ZGmini/automation/pc-control');
+  return {status:'PASS',code:'FSC_LEDGER_VERIFIED',operationalWrites:0,providerCalls:0,d1Writes:0};
  }
  if(request.operation==='fsc-2535-isolated-probe'){
   const {runApprovedFscProbe}=await import('./fsc-2535-probe-runner.mjs');
