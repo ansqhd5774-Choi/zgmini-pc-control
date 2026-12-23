@@ -9,8 +9,14 @@ const repo='ansqhd5774-Choi/zgmini-private-results';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 export function verifyFscReport(bytes){
  const {report}=JSON.parse(bytes.toString('utf8'));
- if(report?.requestId!==id||report.operation!=='fsc-2535-isolated-probe'||report.requestedSourceSha!==source||report.status!=='PASS'||report.operationalWrites!==0||report.d1Writes!==0||report.result?.publicationAllowed!==false||sha(JSON.stringify(report))!==expected)throw Error('FSC_LEDGER_MISMATCH');
- return Buffer.from(JSON.stringify(report));
+ if(report?.requestId!==id||report.operation!=='fsc-2535-isolated-probe'||report.requestedSourceSha!==source||report.status!=='PASS'||report.operationalWrites!==0||report.d1Writes!==0||report.result?.publicationAllowed!==false)throw Error('FSC_LEDGER_MISMATCH');
+ const finalTime='2026-12-23T04:37:19.814Z';
+ const elapsed=Date.parse(finalTime)-Date.parse(report.startedAt);
+ if(!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>240000)throw Error('FSC_LEDGER_MISMATCH');
+ const candidates=[report,{...report,finishedAt:finalTime,durationMs:elapsed}];
+ const verified=candidates.find(x=>sha(JSON.stringify(x))===expected);
+ if(!verified)throw Error('FSC_LEDGER_MISMATCH');
+ return Buffer.from(JSON.stringify(verified));
 }
 export async function recoverFscLedger({root,api}){
  const ledger=path.join(root,'ledger');
