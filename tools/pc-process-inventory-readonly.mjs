@@ -1250,7 +1250,7 @@ export function projectMaintenanceReceiverReadonly(raw){
   operationalWrites:0,providerCalls:0,d1Writes:0,automaticRetries:0
  });
 }
-export // Project only bounded readiness evidence; never expose raw process identifiers.
+// Project only bounded readiness evidence; never expose raw process identifiers.
 export function projectStandbyReadiness(raw){
  const flag=v=>typeof v==='boolean'?v:null;
  const role=v=>['READY','STARTING','PROMOTING','UNVERIFIED'].includes(v)?v:null;
@@ -1260,7 +1260,7 @@ export function projectStandbyReadiness(raw){
   standbyReadyCount:Number.isInteger(raw?.standbyReadyCount)&&raw.standbyReadyCount>=0&&raw.standbyReadyCount<=2?raw.standbyReadyCount:null,
   standbyPairReadyAtObservation:flag(raw?.standbyPairReadyAtObservation)};
 }
-function sanitizeMaintenanceStatus(raw){
+export function sanitizeMaintenanceStatus(raw){
  const diagnostics=Array.isArray(raw?.diagnostics)?raw.diagnostics:[];
  const lockKnown=Boolean(raw?.installLock&&typeof raw.installLock==='object'&&
   !diagnostics.includes('INSTALL_LEASE_UNAVAILABLE'));
