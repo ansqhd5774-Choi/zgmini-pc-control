@@ -1,0 +1,31 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "6478d1de779c1eab4a486fc73c62f91f757a4da2",
+  "targetSha": "5c1c8b4da78c84ee459b5404576ae2dcab46850e",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "User-directed #8503; Main merged PR #8506 exact head CI 12/12 PASS, merged push Independent CAS 51359459416 PASS; #8520 installed receiver verified. Explicitly includes update.mjs diagnostic-only delta reviewed after #8522 ancestry rejection.",
+  "files": {
+    "tools/maintenance-contract.mjs": "48d3dc689b423d633dcaa49900422cd976971ab82f0ae84a1a5c641f6cd6b735",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "7620e525e8d9562995fafc7e18e5f01645b639bd4a0713dcc1ffd2636010fd51",
+    "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+    "tools/update.mjs": "e8c29392785ae026dd7af0abb5a4cbe5f823bff10ee31aeb690a15a0235cf909",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "5ef4f9b33d1ee6209984123400fd1fc048a1ba7d47fcc909124151374a530714"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-agent.mjs",
+    "tools/maintenance-contract.mjs",
+    "tools/update.mjs"
+  ],
+  "checks": {
+    "source": "Nine target SHA256 verified against Main bytes; three changed runtime files and six preserved; target ancestor of Main. PR #8506 CI 12/12 and merged push Independent CAS PASS.",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
