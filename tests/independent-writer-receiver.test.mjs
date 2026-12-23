@@ -641,6 +641,9 @@ test('#8503 verified existing diagnostic is bounded and redacted',()=>{
  assert.equal(projected.importDiagnostics.diagnosticsOmitted,3);
  const json=JSON.stringify(projected);
  assert.ok(Buffer.byteLength(json)<8192);
+ const result=normalizedResult({...request,writerEffectSha256:H,targetControllerSha:null},{status:'BLOCKED',...projected},projected.importDiagnostics.code);
+ assert.equal(result.importDiagnostics.diagnostics.length,8);
+ assert.ok(Buffer.byteLength(JSON.stringify(result))<8192);
  assert.ok(!json.includes('NEVER_FORWARD_8503')&&!json.includes('E:/PRIVATE'));
  const bad={...diagnostics[0],dependencyPath:'E:/PRIVATE/key.json'};
  assert.deepEqual(writerImportDiagnosticProjection({importDiagnostics:{
