@@ -1254,7 +1254,10 @@ export function projectMaintenanceReceiverReadonly(raw){
 export function projectStandbyReadiness(raw){
  const flag=v=>typeof v==='boolean'?v:null;
  const role=v=>['READY','STARTING','PROMOTING','UNVERIFIED'].includes(v)?v:null;
- return {fresh:flag(raw?.fresh),processAlive:flag(raw?.processAlive),
+ return {state:['HEALTHY','PAUSED','BLOCKED','BLOCKED_LIVE_OR_UNKNOWN','RECOVER','RECOVERING','STARTING','STOPPED','IDLE'].includes(raw?.state)?raw.state:null,
+  blockedCode:typeof raw?.blockedCode==='string'&&/^[A-Z_]{1,64}$/.test(raw.blockedCode)?raw.blockedCode:null,
+  inhibitors:Object.fromEntries(['guardianStop','watchdogPause','controllerDrain','controllerInstallLease','otherControllerLeases'].map(key=>[key,flag(raw?.[key])])),
+  fresh:flag(raw?.fresh),processAlive:flag(raw?.processAlive),
   receiverPidMatches:flag(raw?.receiverPidMatches),
   standbyRole:role(raw?.standbyRole),secondStandbyRole:role(raw?.secondStandbyRole),
   standbyReadyCount:Number.isInteger(raw?.standbyReadyCount)&&raw.standbyReadyCount>=0&&raw.standbyReadyCount<=2?raw.standbyReadyCount:null,

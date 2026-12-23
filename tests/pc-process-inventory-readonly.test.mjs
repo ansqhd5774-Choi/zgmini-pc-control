@@ -5406,3 +5406,10 @@ test('8503 standby predicate projection preserves false and unknown without raw 
  const p=projectStandbyReadiness({standbyPredicates:{firstAlive:false,secondAlive:true,firstPidValid:true,nonce:'secret',receiverIdentityMatches:'true'}}).standbyPredicates;
  assert.equal(p.firstAlive,false);assert.equal(p.secondAlive,true);assert.equal(p.receiverIdentityMatches,null);assert.equal(p.watchdogHealthy,null);assert.equal(Object.hasOwn(p,'nonce'),false);
 });
+
+test('8503 watchdog state and inhibition projection remains bounded',async()=>{
+ const {projectStandbyReadiness}=await import('../tools/pc-process-inventory-readonly.mjs');
+ const p=projectStandbyReadiness({state:'PAUSED',controllerDrain:true,watchdogPause:false,blockedCode:'BAD value'});
+ assert.equal(p.state,'PAUSED');assert.equal(p.blockedCode,null);assert.equal(p.inhibitors.controllerDrain,true);assert.equal(p.inhibitors.watchdogPause,false);assert.equal(p.inhibitors.guardianStop,null);
+ assert.equal(projectStandbyReadiness({state:'BLOCKED',blockedCode:'CONTROLLER_TRANSITION_ACTIVE'}).blockedCode,'CONTROLLER_TRANSITION_ACTIVE');
+});
