@@ -455,7 +455,11 @@ const PUBLIC_SAFE_ENTRY_STAGES=new Set([
  'RESULT_POINTER_WRITE','RESULT_LOG_PROJECTION'
 ]);
 export function publicJobLogEnvelope(report,repositoryPrivate){
- if(repositoryPrivate===true)return report;
+ if(repositoryPrivate===true){
+  if(report?.code!=='REQUEST_FIELDS')return report;
+  const safe=names=>Array.isArray(names)?[...new Set(names.filter(k=>typeof k==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(k)&&!/secret|token|password|credential|authorization|api.?key/i.test(k)))].sort().slice(0,32):[];
+  return {...report,missingFields:safe(report.missingFields),rejectedFields:safe(report.rejectedFields)};
+ }
  const status=['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(report?.status)
    ?report.status:'BLOCKED';
  const code=PUBLIC_SAFE_ENTRY_CODES.has(report?.code)?report.code:'PUBLIC_LOCAL_RESULT_REDACTED';
