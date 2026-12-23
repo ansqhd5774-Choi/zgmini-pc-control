@@ -1,5 +1,7 @@
 import {inspectMarketRegimeAnnualD1} from './market-regime-2525-annual-d1-readonly.mjs';
 import {nativeCoreForDataRoot,readNativeCoreSnapshotSync} from './core-native-readonly.mjs';
+import {compareSelectedNativeReleaseReadonly} from './native-release-comparison-readonly.mjs';
+import {projectComparisonReport} from './native-release-comparison-report.mjs';
 import {inspectCorePublicationFailureReadonly} from './core-publication-failure-readonly.mjs';
 import {coreSourceContextForDataRoot,coreRecordSourceBinding,publicTechnicalCode} from './core-source-context.mjs';
 import {inspectW06FixedReceiptsReadonly} from './w06-fixed-receipt-readonly.mjs';
@@ -770,6 +772,10 @@ export async function runOperation(request,context){
  if(request.operation==='core-runtime-source-readonly')return inspectCoreRuntimeSource();
  if(request.operation==='legacy-core-invocation-proof-readonly')
   return projectLegacyCoreInvocationProof(readLegacyCoreInvocationProof());
+  if(request.operation==='core-native-release-comparison-readonly'){
+   const comparison=await compareSelectedNativeReleaseReadonly({sourceSha:request.sourceSha,token:process.env.GITHUB_TOKEN||process.env.GH_TOKEN||undefined});
+   return comparison.status==='PASS'?projectComparisonReport(comparison):comparison;
+  }
   if(request.operation==='core-native-release-preimage-readonly'){
    const snapshot=readNativeCoreSnapshotSync();
    const evidence=snapshot?.selectedManifestPreimage;
