@@ -54,3 +54,12 @@ test('#7370 collectRemoteInventory preserves sorted order under concurrency and 
  assert.equal(bad.complete,false);
  assert.equal(bad.code,'BLOB_UNVERIFIED');
 });
+
+test('preserves bounded remote failure codes without accepting unverified source',async()=>{
+ for(const code of ['INVALID_SCOPE','TREE_UNVERIFIED','TREE_PATH_DUPLICATE','SCOPED_ENTRY_UNVERIFIED','BYTE_BUDGET_EXCEEDED','BLOB_UNVERIFIED','REMOTE_READ_FAILED']){
+  const r=await compare({sourceSha,readSnapshot:snapshot,collect:async()=>({complete:false,status:'STATE_UNKNOWN',code})});
+  assert.deepEqual(r,{status:'STATE_UNKNOWN',code,operationalWrites:0,d1Writes:0,sqliteOpened:false});
+ }
+ const r=await compare({sourceSha,readSnapshot:snapshot,collect:async()=>({complete:false,status:'STATE_UNKNOWN',code:'UNTRUSTED_DETAIL'})});
+ assert.equal(r.code,'REMOTE_SOURCE_UNVERIFIED');
+});
