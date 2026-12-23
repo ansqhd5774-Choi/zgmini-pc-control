@@ -5417,5 +5417,5 @@ test('8503 watchdog state and inhibition projection remains bounded',async()=>{
  test('8503 lease projection bounds identity and never exports raw identifiers',async()=>{
  const {projectStandbyReadiness}=await import('../tools/pc-process-inventory-readonly.mjs');
  const p=projectStandbyReadiness({leaseEvidence:{count:2,entries:[{identitySha256:'a'.repeat(64),processAlive:false,terminalMatch:true,pid:123,nonce:'secret'},{identitySha256:'raw-name'}]}});
- assert.deepEqual(p.leaseEvidence,{count:2,entries:[{identitySha256:'a'.repeat(64),processAlive:false,terminalMatch:null}]});
+ assert.deepEqual(p.leaseEvidence,{count:2,entries:[{identitySha256:'a'.repeat(64),processAlive:false,terminalMatch:true}]});
  });
