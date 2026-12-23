@@ -1307,6 +1307,20 @@ export function createMaintenanceAgent({
   }
   async function deliverReports(entry,operation){
     if(["VERIFIED","REPORT_UPLOAD_BLOCKED"].includes(entry.reportUploadStatus))return entry;
+    // Persist the read-only observation before constructing the report bytes.
+    if(entry.result?.status==="BLOCKED"&&!isSha(entry.result.actualControllerSha)&&
+       entry.result.controllerShaObservationAttempted!==true){
+      let actualControllerSha=null;
+      try{
+        const observed=await updaterStatus(entry.requestId,operation);
+        if(!observed?.installedReadbackCode){
+          const sha=installedShaFromStatus(observed);
+          if(isSha(sha))actualControllerSha=sha;
+        }
+      }catch{/* Unavailable readback is explicitly null. */}
+      entry={...entry,result:{...entry.result,actualControllerSha,controllerShaObservationAttempted:true}};
+      persistLedger(entry);
+    }
     let lease=null,code="REPORT_UPLOAD_PENDING",status="REPORT_UPLOAD_PENDING";
     try{
       lease=await acquireUploadLease();
