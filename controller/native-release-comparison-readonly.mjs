@@ -12,6 +12,7 @@ export async function compareSelectedNativeReleaseReadonly({sourceSha,token,read
  const expectedPaths=local.files.map(f=>f.path);
  if(local.sourceSha!==selected.sourceSha||!Array.isArray(local.files)||!local.files.length||local.files.some(f=>typeof f.path!=='string'))return unknown('SELECTED_INVENTORY_SCOPE_INVALID');
  const remote=await collect({sourceSha,expectedPaths,token});
+ if(remote?.complete===false&&remote.status==='STATE_UNKNOWN'&&['INVALID_SCOPE','TREE_UNVERIFIED','TREE_PATH_DUPLICATE','SCOPED_ENTRY_UNVERIFIED','BYTE_BUDGET_EXCEEDED','BLOB_UNVERIFIED','REMOTE_READ_FAILED'].includes(remote.code))return unknown(remote.code);
  if(remote?.sourceSha!==sourceSha)return unknown('REMOTE_SOURCE_UNVERIFIED');
  if(remote?.complete!==true||remote?.scope!=='NATIVE_RELEASE_MANIFEST_ONLY'||remote.expectedPathCount!==expectedPaths.length||remote.scopePathsSha256!==createHash('sha256').update(JSON.stringify([...expectedPaths].sort())).digest('hex'))return unknown('REMOTE_SCOPE_UNVERIFIED');
  const after=readSnapshot({includeInventory:true}),next=after.nativeCore?.selected,nextInventory=after.selectedReleaseInventory;
