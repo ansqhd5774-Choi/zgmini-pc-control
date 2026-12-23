@@ -14,12 +14,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c5fe3bab1411cc6c0fe3dd577a8f8e119e5ca46b
+          ref: ce33f66b5ff3595ae97a08b06c4e20af8e9d0626
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: f83638368c1765ec145d5e7a2f322ec53cfb0a94
           path: ci-fixtures
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c5fe3bab1411cc6c0fe3dd577a8f8e119e5ca46b
+          path: heavy-test-fixture
           persist-credentials: false
       - name: Supply missing reviewed test fixtures only
         shell: pwsh
@@ -30,7 +35,8 @@ jobs:
             if (Test-Path $file) { throw "Unexpected existing fixture: $file" }
             Copy-Item "ci-fixtures/$file" $file
           }
-          if ((git rev-parse HEAD) -ne 'c5fe3bab1411cc6c0fe3dd577a8f8e119e5ca46b') { throw 'Candidate SHA mismatch' }
+          Copy-Item "heavy-test-fixture/controller/native-release-comparison-readonly.test.mjs" "controller/native-release-comparison-readonly.test.mjs" -Force
+          if ((git rev-parse HEAD) -ne 'ce33f66b5ff3595ae97a08b06c4e20af8e9d0626') { throw 'Candidate SHA mismatch' }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '22'
