@@ -25,3 +25,5 @@ jobs:
         run: node --test --test-name-pattern="independent rollback preflights|global six-seat drain|per-seat request leases" tests/maintenance-runner-seats.test.mjs
       - name: Verify independent maintenance drain lease contracts
         run: node --test tests/maintenance-drain-leases.test.mjs
+      - name: Verify bounded reconnect and transient API error contracts
+        run: node --test tests/maintenance-reconnect.test.mjs
