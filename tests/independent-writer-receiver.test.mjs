@@ -332,6 +332,14 @@ test('Writer B real Receiver worker captures uncoded CONTROL_STAGE failure witho
   await new Promise(resolve=>setImmediate(resolve));
  }
  assert.equal(ledger?.status,'BLOCKED');
+ // Wait for the common report path to persist the failed read-only SHA observation.
+ for(let i=0;i<100&&!ledger?.result?.controllerShaObservationAttempted;i++){
+  await new Promise(resolve=>setImmediate(resolve));
+  ledger=agent.loadLedger(request.requestId);
+ }
+ assert.equal(ledger.result.controllerShaObservationAttempted,true);
+ assert.equal(ledger.result.actualControllerSha,null);
+ assert.ok(!JSON.stringify(ledger.result).includes('unexpected effect'));
  assert.equal(ledger.result.code,'WRITER_B_PREP_CONTROL_STAGE_STOP');
  assert.equal(ledger.result.firstFail,'WRITER_B_PREP_CONTROL_STAGE_STOP');
  assert.equal(ledger.result.automaticRetryAllowed,false);
