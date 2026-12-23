@@ -98,3 +98,22 @@ M3 evidence: PR #8506 merged at `5c1c8b4da78c84ee459b5404576ae2dcab46850e`; exac
 - Recovery Lane 고정 설치 1개: independent-recovery-lane.mjs. 운영 등록 SHA 0f8c6fd3, 승인 files SHA256 `93398b717a3d2f9f8b9b15e63126041ce73e09e8a95d9ab72fdd54b0491ee456`. 실행 CAS 필요.
 - Writer B 의존성 3개: import-availability, native-core-release, windows-adapter. maintenance-contract independentWriterExecutionFiles 목록에 포함. Recovery prepareWriter는 인증된 Main detached checkout에서 실행하므로 준비 경로 별도 고정 설치 제외. 실제 B 실행은 설치 Receiver source pin으로 인증되는 closure이며 해당 pin 갱신 필요 여부 별도 확인. 세 파일을 Maintenance 고정 7개에 임의 추가하지 않는다.
 - 기존 M4 초안의 Maintenance 7개 일괄 분류를 위 분류로 대체한다. 아직 실행 승인 명세 아님. 전체 80%, 실제 BEFORE 2/11, AFTER 11/11.
+
+
+### M4 승인 준비 명세 — 실행 금지 상태
+Evidence: #8518 / run 51363235900 / results/pc-process-inventory-51363235900-1-operating.json. PARTIAL W04_4938_IDENTITY_UNVERIFIED. Fixed historical #4938 request, not current Maintenance identity. Controller actual c3a69ae996700325b417a9f4608e8d23d64a9852; historical backup 84 files verified, not current Maintenance integrity. operationalWrites=0. Do not retry this historical probe for current identity.
+Target source: 5c1c8b4da78c84ee459b5404576ae2dcab46850e (PR #8506 exact-head CI 12/12).
+| Component | Path | AFTER SHA256 |
+|---|---|---|
+| Controller | controller/common.mjs | e14d8695d54abdd0e31f8989ccf9e3055235396498f8b78fa870031e580e3394 |
+| Controller | controller/engine.mjs | b8f3b4a27bbd1cfb2660a7c5bea84385e4c527938b22fb39a4e44573aefc570d |
+| Controller | controller/entry.mjs | 0959cf1be530843d2cee9d0c1dc07cc1e12f5b8b74da108d7a1aaf4f8659f0c2 |
+| Controller | controller/worker.mjs | 0102cf4bec8c00cc2dd6f2707f54155dd5054df8c3956090cad7f96cebb6db38 |
+| Maintenance | tools/maintenance-agent.mjs | 7620e525e8d9562995fafc7e18e5f01645b639bd4a0713dcc1ffd2636010fd51 |
+| Maintenance | tools/maintenance-contract.mjs | 48d3dc689b423d633dcaa49900422cd976971ab82f0ae84a1a5c641f6cd6b735 |
+| Watchdog | tools/independent-cas-watchdog-runtime.mjs | c9f04e8fdc529fa93bb57e959ccc3401f40fd59016e2a4f76dbd4c158b0c8c49 |
+| Recovery | tools/independent-recovery-lane.mjs | 1ed91525a9cb7ac03cbb6eb231510f8c24838cac671ccf68d5c7d823e9df64a0 |
+| Writer B | writer-b/import-availability.mjs | d4b75e9f82b3ee83ce044d296a4f820a211c3decee3d4fa0c2604e510638d5ae |
+| Writer B | writer-b/native-core-release.mjs | 82895e1e6ae2f8ded31c739ed5d04427d6528a0598c916e790ef3a5fc8f8a5d0 |
+| Writer B | writer-b/windows-adapter.mjs | ea28501fbc1f0266cf1694681a03ef798a3802a7efddaafc732fc6f68c886844 |
+Approval gates: current installed identity, applicable approval manifest, exact preimage CAS, import closure, versioned backup and rollback, protected state unchanged, post-install readback. Controller selective update; Maintenance handoff; Watchdog independent update; Recovery lane separate update; Writer B authenticated source closure/pin verification. No approval or execution authorized by this draft. M4 remains incomplete, overall 80%. Next: use existing maintenance preparation contract to obtain current identity and CAS evidence rather than historical probe.
