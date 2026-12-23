@@ -179,7 +179,7 @@ test('Native authentication failure preserves two lock observations without rele
 
 test('core-status preserves only fixed scheduler SHA256 evidence',()=>{
  const hashes={'ZGMINI-PC-Local-Core':'a'.repeat(64),'ZGMINI-PC-Local-Korea':'b'.repeat(64)};
- const report={schema:'ZGMINI_PC_RESULT_V1',operation:'core-status',status:'PASS',code:'CORE_READONLY_DIAGNOSIS',result:{core:{taskXmlHashes:{...hashes,'ZGMINI-PC-Other':'c'.repeat(64),token:'DO_NOT_PUBLISH'}}}};
+ const report={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-909004-1-seat-1',requestId:'pc-core-task-hash-fixture',seat:1,actualExecutionSha:a,operation:'core-status',status:'PASS',code:'CORE_READONLY_DIAGNOSIS',result:{core:{taskXmlHashes:{...hashes,'ZGMINI-PC-Other':'c'.repeat(64),token:'DO_NOT_PUBLISH'}}}};
  const out=publicPcReportProjection(report);
  assert.deepEqual(out.result.core.taskXmlHashes,hashes);
  assert.equal(out.returnContract.status,'COMPLETE');
