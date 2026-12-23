@@ -36,13 +36,15 @@
 ## 4. 단계별 완료 조건
 - [x] M0: 이슈(`#8503`)·전용 브랜치·작업 계획서 등록
 - [x] M1: 2순위 구현 및 단위 테스트 통과
-- [ ] M2: 3순위 구현 및 단위 테스트 통과
+- [x] M2: 3순위 구현 및 단위 테스트 통과
 - [ ] M3: PR 전체 CI PASS → `main` 병합
 - [ ] M4: Maintenance / Controller 별도 설치 후 실제 `BLOCKED` 회신 Readback 검증 및 종결
 
-**진행률: 40% (M0–M1)**
+**진행률: 60% (M0–M2)**
 
 M1 source CI evidence: `71ca4c622eabace0ece88345a4fdd4d62d1fb97d`, PR #8506, 8/8 workflows PASS; native source review run 51354517620, Ubuntu 596 and Windows 596+13 tests, zero failures. Operational installation/readback remains M4.
+
+M2 source CI evidence: `9af2e624570da06b89404374fcaf00598def2d55`, PR #8506, 12/12 workflows PASS; Independent CAS run 51358285541, Linux and Windows uploaded JSON diagnostic regression PASS. Final log regression also PASS on both platforms at `42b6d3b`. Actual Issue delivery and operational installation remain M4.
 
 ## 5. 작업 지시문
 ```text
