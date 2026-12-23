@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {COMMON_READBACK_SOURCE_FILES} from '../controller/public-readback-request-contract.mjs';
-import {validateRequest,publicJobLogEnvelope} from '../controller/common.mjs';
+import {validateRequest,publicJobLogEnvelope,publicPcReportProjection} from '../controller/common.mjs';
 import {validatePreimageApproval,readStagedPreimageScope,preimageStageFile,
  stagedPayload,isSafePreimagePath,blockedPayload} from '../controller/preimage-manifest-contract.mjs';
 import {stagePreimageManifest,verifyInstalledStageSource,preimageStageLogStatus} from '../controller/preimage-manifest-stager.mjs';
@@ -214,4 +214,16 @@ test('REQUEST_FIELDS final log preserves safe private diagnostics and public red
  assert.equal(publicResult.code,'REQUEST_FIELDS');
  assert.equal(Object.hasOwn(publicResult,'missingFields'),false);
  assert.equal(Object.hasOwn(publicResult,'rejectedFields'),false);
+});
+
+test('REQUEST_FIELDS uploaded JSON preserves only bounded safe field names',async()=>{
+ const {renderCompleteReport}=await import('../controller/report-upload-verified.mjs');
+ const report={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-123-1-seat-1',status:'BLOCKED',code:'REQUEST_FIELDS',missingFields:['chatId'],rejectedFields:['unexpected','apiToken','bad-name'],raw:'PRIVATE_VALUE'};
+ const projected=publicPcReportProjection(report);
+ const rendered=renderCompleteReport(projected,65536);
+ const published=JSON.parse(rendered.json);
+ assert.deepEqual(published.missingFields,['chatId']);
+ assert.deepEqual(published.rejectedFields,['unexpected']);
+ assert.ok(!rendered.json.includes('PRIVATE_VALUE'));
+ assert.ok(!rendered.json.includes('apiToken'));
 });
