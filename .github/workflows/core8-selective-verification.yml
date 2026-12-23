@@ -23,6 +23,10 @@ jobs:
       - name: Verify candidate
         run: |
           cp tests/core8-2490-*.test.mjs candidate/tests/
+          find tests -type f -iname '*fsc*test.mjs' -print | tee /tmp/fsc-tests
+          test -s /tmp/fsc-tests
+          while IFS= read -r file; do mkdir -p "candidate/$(dirname "$file")"; cp "$file" "candidate/$file"; done < /tmp/fsc-tests
           cd candidate
-          node --test tests/core8-2490-*.test.mjs tests/*fsc*test.mjs
+          node --test tests/core8-2490-*.test.mjs
+          while IFS= read -r file; do node --test "$file" || exit 1; done < /tmp/fsc-tests
           sha256sum config/operations.json controller/common.mjs controller/operations.mjs controller/core8-2490-*.mjs
