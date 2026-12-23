@@ -702,7 +702,7 @@ export function projectIndependentMaintenanceDiagnostics(value){
   if(typeof value?.[key]==='string'&&/^[A-Z][A-Z0-9_]{0,99}$/.test(value[key]))out[key]=value[key];
  const v=value?.importDiagnostics;
  const relative=p=>typeof p==='string'&&p.length<=180&&/^(?:scripts\/pc-writer|lib|worker)\/[A-Za-z0-9_./-]+$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
- const entry=d=>d?.sourceKind==='APPROVED_AFTER'&&relative(d.sourcePath)&&relative(d.dependencyPath)&&
+ const entry=d=>['APPROVED_AFTER','VERIFIED_EXISTING'].includes(d?.sourceKind)&&relative(d.sourcePath)&&relative(d.dependencyPath)&&
   ['NOT_FOUND','SYMLINK','NOT_FILE','SIZE','OUTSIDE_ROOT','READ_ERROR','UNAVAILABLE_OR_UNSAFE'].includes(d.reason)?
   {sourceKind:d.sourceKind,sourcePath:d.sourcePath,dependencyPath:d.dependencyPath,reason:d.reason}:null;
  const diagnostic=entry(v?.diagnostic);
