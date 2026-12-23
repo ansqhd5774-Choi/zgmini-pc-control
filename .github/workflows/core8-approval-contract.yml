@@ -25,7 +25,7 @@ jobs:
           const bytes=readFileSync('approvals/controller-updates/7bd5fd6867d6394395e4f9a25e1d28bf0817d1bf.json');
           const m=JSON.parse(bytes);
           const hash=b=>createHash('sha256').update(b).digest('hex');
-          const req=b=>({schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId:'pc-update-24900000-2490-4e7c-9a51-202612230003',chatId:'chat-2490-core8-controller-install',operation:'controller-update',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',targetControllerSha:m.targetSha,approvalManifestSha256:hash(b)});
+          const req=b=>({schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId:'pc-update-24900000-2490-4e7c-9a51-202612230003',chatId:'chat-24900000-2490-4e7c-9a51-202612230003',operation:'controller-update',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',targetControllerSha:m.targetSha,approvalManifestSha256:hash(b)});
           const opts={actor:'ansqhd5774-Choi',installedSha:m.installedSha};
           for(const validate of [validateUpdateRequest,currentValidate]){
             validate(req(bytes),bytes,opts);
