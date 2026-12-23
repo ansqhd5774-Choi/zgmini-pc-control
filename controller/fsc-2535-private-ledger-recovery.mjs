@@ -7,35 +7,37 @@ const id='25350000-2535-4e7c-9a51-202612230002';
 const source='29642dccc513997958b76c0730225c481cd47ace';
 const expected='33b03a4335a9f6756655c6f86d001a120909054b275de18339b77d7732d503b2';
 const repo='ansqhd5774-Choi/zgmini-private-results';
+const coded=code=>Object.assign(Error(code),{code});
 const sha=b=>createHash('sha256').update(b).digest('hex');
 export function verifyFscReport(bytes, expectedHash=expected){
- const {report}=JSON.parse(bytes.toString('utf8'));
- if(report?.requestId!==id||report.operation!=='fsc-2535-isolated-probe'||report.requestedSourceSha!==source||report.status!=='PASS'||report.operationalWrites!==0||report.d1Writes!==0||report.result?.publicationAllowed!==false)throw Error('FSC_LEDGER_MISMATCH');
+ let report;
+ try{({report}=JSON.parse(bytes.toString('utf8')));}catch{throw coded('FSC_LEDGER_MISMATCH');}
+ if(report?.requestId!==id||report.operation!=='fsc-2535-isolated-probe'||report.requestedSourceSha!==source||report.status!=='PASS'||report.operationalWrites!==0||report.d1Writes!==0||report.result?.publicationAllowed!==false)throw coded('FSC_LEDGER_MISMATCH');
  const finalTime='2026-12-23T04:37:19.814Z';
  const elapsed=Date.parse(finalTime)-Date.parse(report.startedAt);
- if(!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>240000)throw Error('FSC_LEDGER_MISMATCH');
+ if(!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>240000)throw coded('FSC_LEDGER_MISMATCH');
  const candidates=[report,{...report,finishedAt:finalTime,durationMs:elapsed}];
  const verified=candidates.find(x=>sha(JSON.stringify(x))===expectedHash);
- if(!verified)throw Error('FSC_LEDGER_MISMATCH');
+ if(!verified)throw coded('FSC_LEDGER_MISMATCH');
  return Buffer.from(JSON.stringify(verified));
 }
 export async function recoverFscLedger({root,api,expectedHash=expected}){
  const ledger=path.join(root,'ledger');
- if(!path.isAbsolute(root)||fs.lstatSync(ledger).isSymbolicLink()||path.relative(ledger,fs.realpathSync.native(ledger))!=='')throw Error('FSC_LEDGER_PATH');
+ try{if(!path.isAbsolute(root)||fs.lstatSync(ledger).isSymbolicLink()||path.relative(ledger,fs.realpathSync.native(ledger))!=='')throw coded('FSC_LEDGER_PATH');}catch{throw coded('FSC_LEDGER_PATH');}
  const read=readFixedReadonlyBytes(path.join(ledger,id+'.json'),{verifiedRoot:ledger,maxBytes:1024*1024});
- if(!read.ok)throw Error('FSC_LEDGER_READ');
+ if(!read.ok)throw coded('FSC_LEDGER_READ');
  const bytes=verifyFscReport(read.bytes,expectedHash);
  const destination=await api('repos/'+repo);
- if(destination?.id!==1483026037||destination.owner?.id!==327938088||destination.full_name!==repo||destination.private!==true||destination.visibility!=='private'||destination.permissions?.push!==true)throw Error('FSC_DESTINATION');
+ if(destination?.id!==1483026037||destination.owner?.id!==327938088||destination.full_name!==repo||destination.private!==true||destination.visibility!=='private'||destination.permissions?.push!==true)throw coded('FSC_DESTINATION');
  const relative='fsc-recovery/'+id+'/'+expectedHash+'.json';
  const endpoint='repos/'+repo+'/contents/'+relative;
  const blobSha=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
  const matches=x=>x?.type==='file'&&x.sha===blobSha&&x.size===bytes.length;
  let prior;
  try{prior=await api(endpoint)}catch(e){if(e.status!==404)throw e}
- if(prior&&!matches(prior))throw Error('FSC_REMOTE_CONFLICT');
+ if(prior&&!matches(prior))throw coded('FSC_REMOTE_CONFLICT');
  if(!prior)await api(endpoint,{method:'PUT',body:{message:'chore: recover fixed FSC evidence',content:bytes.toString('base64')}});
- if(!matches(await api(endpoint)))throw Error('FSC_READBACK');
+ if(!matches(await api(endpoint)))throw coded('FSC_READBACK');
  return {status:'DELIVERED',repository:repo,path:relative,sha256:expectedHash,blobSha,bytes:bytes.length,operationalWrites:0,providerCalls:0,d1Writes:0};
 }
 
@@ -44,9 +46,9 @@ export function createFscDeliveryApi(run=execFileSync){
  const artifact=base+'/contents/fsc-recovery/'+id+'/'+expected+'.json';
  return async (endpoint,options={})=>{
   const method=options.method??'GET';
-  if((endpoint!==base&&endpoint!==artifact)||!['GET','PUT'].includes(method)||method==='PUT'&&(endpoint!==artifact||Object.hasOwn(options.body??{},'sha')))throw Error('FSC_ENDPOINT');
+  if((endpoint!==base&&endpoint!==artifact)||!['GET','PUT'].includes(method)||method==='PUT'&&(endpoint!==artifact||Object.hasOwn(options.body??{},'sha')))throw coded('FSC_ENDPOINT');
   const args=['api',endpoint,...(method==='PUT'?['--method','PUT','--input','-']:['-H','Accept: application/vnd.github.object+json'])];
   try{return JSON.parse(run('C:/Program Files/GitHub CLI/gh.exe',args,{encoding:'utf8',windowsHide:true,stdio:['pipe','pipe','pipe'],timeout:20000,maxBuffer:2*1024*1024,...(method==='PUT'?{input:JSON.stringify(options.body)}:{})}));}
-  catch(e){if(/\(HTTP 404\)/.test(String(e.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});throw Error('FSC_DELIVERY_PENDING');}
+  catch(e){if(/\(HTTP 404\)/.test(String(e.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});throw coded('FSC_DELIVERY_PENDING');}
  };
 }
