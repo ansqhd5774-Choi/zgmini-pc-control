@@ -147,3 +147,6 @@ Approval d4b7544c32fb35f483b119e3695f3631e96ceb31, target 5c1c8b4da78c84ee459b54
 
 ### M4 Maintenance post-install verification PASS
 #8526 run 51372024515 official JSON/TXT read back. JSON maintenanceSourceSha 5c1c8b4da78c84ee459b5404576ae2dcab46850e, maintenanceFilesVerified true, receiver LISTENING/fresh, maintenance/automation/runtime HEALTHY, workflow active, installLockReadbackVerified true, held false, recoveryRequired false. Actual Controller remains c3a69ae996700325b417a9f4608e8d23d64a9852. Operational writes/provider calls/D1 writes/retries all zero. TXT summary omits detailed SHA/lock (UNKNOWN); JSON supplies them. Maintenance substage complete. M4 open, overall 80%.
+
+### M4 Controller selective candidate
+Branch codex/8503-controller-selective-c3a69ae9 based on installed c3a69ae996700325b417a9f4608e8d23d64a9852; head f0c2b7e5c0ab587b15bb285b3edb533596fbbca6. Four target Git blobs match #8506 merge source. Direct imports unchanged; transitive compatibility and CI pending. Candidate not approved or installed. Overall 80%.
