@@ -1,3 +1,4 @@
+const safeFieldNames=names=>Array.isArray(names)?[...new Set(names.filter(k=>typeof k==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(k)&&!/secret|token|password|credential|authorization|api.?key/i.test(k)))].sort().slice(0,32):[];
 import {COMMON_READBACK_SOURCE_FILES,hasAttestedReadbackSources} from './public-readback-request-contract.mjs';
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {need,writeJson,errorCode,digest,validateRequest,assertSupervisorOwner,attestOwnerPcJobEvent,publicJobLogEnvelope} from './common.mjs';
 const controller=path.dirname(fileURLToPath(import.meta.url)),root=path.dirname(controller);
@@ -156,5 +157,5 @@ try{
  const importSyntaxError=error?.name==='SyntaxError'&&importFailureStage!=='EVENT_OR_REQUEST_VALIDATION';
  const code=missingModule?'CONTROLLER_IMPORT_MISSING':importSyntaxError?'CONTROLLER_IMPORT_SYNTAX_ERROR':errorCode(error);
  const firstFail=(missingModule||importSyntaxError)?importFailureStage:failureStage;
- writeJson(pointer,{issueNumber:event?.issue?.number,report:{schema:'ZGMINI_PC_RESULT_V1',jobId:`run-${runId}-${attempt}-seat-${seat}`,status:'BLOCKED',code,...(code==='REQUEST_FIELDS'?{missingFields:error.missingFields??[],rejectedFields:error.rejectedFields??[]}:{}),lastPass:'EVENT_RECEIVED',firstFail,operationalWrites:0,providerCalls:0,d1Writes:0}});// Before event trust is proven, the failure code is PC-local evidence only.
+ writeJson(pointer,{issueNumber:event?.issue?.number,report:{schema:'ZGMINI_PC_RESULT_V1',jobId:`run-${runId}-${attempt}-seat-${seat}`,status:'BLOCKED',code,...(code==='REQUEST_FIELDS'?{missingFields:safeFieldNames(error.missingFields),rejectedFields:safeFieldNames(error.rejectedFields)}:{}),lastPass:'EVENT_RECEIVED',firstFail,operationalWrites:0,providerCalls:0,d1Writes:0}});// Before event trust is proven, the failure code is PC-local evidence only.
  console.log(JSON.stringify(publicJobLogEnvelope({status:'BLOCKED',code,firstFail},false)));process.exitCode=1;}
