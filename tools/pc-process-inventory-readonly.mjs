@@ -1250,7 +1250,17 @@ export function projectMaintenanceReceiverReadonly(raw){
   operationalWrites:0,providerCalls:0,d1Writes:0,automaticRetries:0
  });
 }
-export function sanitizeMaintenanceStatus(raw){
+export // Project only bounded readiness evidence; never expose raw process identifiers.
+export function projectStandbyReadiness(raw){
+ const flag=v=>typeof v==='boolean'?v:null;
+ const role=v=>['READY','STARTING','PROMOTING','UNVERIFIED'].includes(v)?v:null;
+ return {fresh:flag(raw?.fresh),processAlive:flag(raw?.processAlive),
+  receiverPidMatches:flag(raw?.receiverPidMatches),
+  standbyRole:role(raw?.standbyRole),secondStandbyRole:role(raw?.secondStandbyRole),
+  standbyReadyCount:Number.isInteger(raw?.standbyReadyCount)&&raw.standbyReadyCount>=0&&raw.standbyReadyCount<=2?raw.standbyReadyCount:null,
+  standbyPairReadyAtObservation:flag(raw?.standbyPairReadyAtObservation)};
+}
+function sanitizeMaintenanceStatus(raw){
  const diagnostics=Array.isArray(raw?.diagnostics)?raw.diagnostics:[];
  const lockKnown=Boolean(raw?.installLock&&typeof raw.installLock==='object'&&
   !diagnostics.includes('INSTALL_LEASE_UNAVAILABLE'));
@@ -1283,6 +1293,7 @@ export function sanitizeMaintenanceStatus(raw){
   maintenanceState:['HEALTHY','SOURCE_ONLY_VERIFIED'].includes(raw?.maintenanceState)?raw.maintenanceState:'UNVERIFIED',
   automationState:raw?.automationState==='HEALTHY'?'HEALTHY':'PARTIAL_OR_UNVERIFIED',
   runtimeSignals:sanitizeRuntimeSignals(raw?.runtimeSignals),
+  standbyReadiness:projectStandbyReadiness(raw?.watchdog),
   dedicatedRunnerEvidence:sanitizeDedicatedRunnerEvidence(raw),
   operationalWrites:0,providerCalls:0,d1Writes:0
  };
