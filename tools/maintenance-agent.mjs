@@ -988,6 +988,7 @@ export function normalizedResult(request,result,code){
       request.operation===R54_B_OPERATION&&status==='BLOCKED'?(code??from.code):'NONE')),
     actualControllerSha:isSha(from.actualControllerSha??from.actualInstalledSha)
       ?(from.actualControllerSha??from.actualInstalledSha):null,
+    ...(status==='BLOCKED'&&(code??from.code)==='UPDATE_INSTALLED_SOURCE_DRIFT'?{manifestInstalledSha:isSha(from.manifestInstalledSha)?from.manifestInstalledSha:null}:{}),
     recoverySha:isSha(from.recoverySha)?from.recoverySha:null,
     // Missing postcheck evidence is UNKNOWN, not observed protection drift.
     protectedStateUnchanged:typeof from.protectedStateUnchanged==='boolean'
@@ -1053,6 +1054,8 @@ function resultComment(result,uploadStatus=null,revision=0){
     `CODE: ${result.code}`,
     `LAST_PASS: ${result.lastPass}`,
     `FIRST_FAIL: ${result.firstFail}`,
+    ...(result.status==='BLOCKED'?[`OBSERVED_CONTROLLER_SHA: ${result.actualControllerSha??"null"}`]:[]),
+    ...(result.code==='UPDATE_INSTALLED_SOURCE_DRIFT'?[`MANIFEST_INSTALLED_SHA: ${result.manifestInstalledSha??"null"}`]:[]),
     ...(result.effectSuccessorOf?[
       `CONTINUATION_OF: ${result.effectSuccessorOf}`,
       `ORIGINAL_ISSUE: ${result.effectSuccessorIssueNumber}`,
@@ -2459,7 +2462,12 @@ export function createMaintenanceAgent({
       const code=safeCode(error?.code??error?.message);
       const blocked=claim(request,issue,fingerprint,bodyDigest);
       if(!blocked.created)return {status:"BLOCKED",code:"DUPLICATE_REQUEST_SUPPRESSED"};
-      const result=normalizedResult(request,{status:"BLOCKED",firstFail:code},code);
+      let observed=preflight;
+      if(!observed){try{observed=await updaterStatus(request.requestId,request.operation);}catch{/* Readback unavailable. */}}
+      let actualControllerSha=null,manifestInstalledSha=null;
+      try{if(!observed?.installedReadbackCode)actualControllerSha=installedShaFromStatus(observed);}catch{/* No verified SHA. */}
+      if(code==="UPDATE_INSTALLED_SOURCE_DRIFT"){try{manifestInstalledSha=JSON.parse(approvedBytes.toString("utf8")).installedSha;}catch{/* No verified manifest SHA. */}}
+      const result=normalizedResult(request,{status:"BLOCKED",firstFail:code,actualControllerSha,manifestInstalledSha},code);
       const stored=await deliverReports(persistResult(blocked.entry,result),request.operation);
       await commentOnceAndRecord(stored);
       return {status:"BLOCKED",code,reportUploadStatus:stored.reportUploadStatus,
