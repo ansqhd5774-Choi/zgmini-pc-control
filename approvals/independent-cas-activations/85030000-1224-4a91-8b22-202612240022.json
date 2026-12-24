@@ -1,0 +1,123 @@
+{
+  "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_V1",
+  "scope": "OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION",
+  "mode": "REFRESH_19_TO_19_CAS",
+  "requestId": "85030000-1224-4a91-8b22-202612240022",
+  "sourceSha": "62286ee32131964e403599dfcdec0991150ee2fb",
+  "expectedRunnerName": "zgmini-pc-04",
+  "independentControllerPolicy": {
+    "schema": "ZGMINI_INDEPENDENT_CONTROLLER_POLICY_V1",
+    "enabled": true,
+    "grades": [
+      "A",
+      "B",
+      "C"
+    ],
+    "label": "pc-independent",
+    "read": true,
+    "write": true,
+    "system": true,
+    "arbitraryCommands": false
+  },
+  "approvedTaskPreimages": {
+    "ZGMINI-PC-Local-Core": {
+      "historicalSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028",
+      "currentSha256": "63f0e6e508e8e809de76208b4d80e17b08a037ca390bb15220303bfdd0c9667d"
+    },
+    "ZGMINI-PC-Local-Korea": {
+      "historicalSha256": "1797e5def9fc92551132ca69f60bb5320bb346c687988be3e4ff3eb76ef5fdc1",
+      "currentSha256": "1de0cc8b783363feb973c44528134d9b1dac1ebf6fd851493ad7aa93d0d21ec9"
+    }
+  },
+  "files": {
+    "tools/independent-cas-bundle-verifier.mjs": "6d0265347c032716f232deccdd4c79334e01f0fce3ce3e7d9c1f9736600eccb2",
+    "tools/independent-cas-contract.mjs": "13cbebc945e4d6d9ec73f80a9113e80cf6225939e11f2398d35fe84abbf08dcb",
+    "tools/independent-cas-installed-bytes.mjs": "c7ddf5c69267afbe7b03a6f8282305e08fe3d7cc772d84c276589894c19f29bd",
+    "tools/independent-cas-projection.mjs": "0f5c351e4e5de9287e7c555790aa845b61c80a49e9bc6bcece9ee89744902dcc",
+    "tools/independent-cas-operation-router.mjs": "d2b1a2e7be8caeb0b1bd99a3a50716e3b47e0440f0870e5bef97c6f87b891630",
+    "tools/independent-cas-operation-executor.mjs": "e30a586570ec8548e6840ed0dbaae1433951dc184489f5a87202e54a341a5847",
+    "tools/independent-cas-operation-handlers.mjs": "77b1b4bbe9c1248081bcc3552ef54557feb9662587cae62aa9c7efaae271141e",
+    "tools/independent-cas-watchdog-runtime.mjs": "c6f29df9ed484dc0f97783cd1f6193293cfce343b08699edfa94411c078002e5",
+    "tools/independent-cas-intake.mjs": "2d7760768f835b841d6a5aa41d9a4e3ebc6c298e8c965dddc9533e30598e9a9c",
+    "tools/independent-cas-watchdog-adapter.mjs": "4fb6212177212925c964aad9ed6cd5073244f8fd75cd242453f85aef1dab8d73",
+    "tools/independent-cas-receipt-store.mjs": "a2dbce8e7c49d09a6d8a5138e1e2c1c71340011e5151cce562a85b9d99182a86",
+    "tools/independent-cas-local-observation.mjs": "427272e56ffc885daa4bfde21475f8a16dea691fdafa40f9885a62abded2d960",
+    "tools/independent-cas-readonly-dispatch.mjs": "b20ec64f9c19f2e55dfcce48fafec92f5362f0b9a512c0c8edac8e63b6275bfa",
+    "tools/independent-controller-b-observation.mjs": "7a3c7f807b3e1a000a9246bd98f0fc583dd6db4c62d8bfdc10d781314050f5c5",
+    "tools/independent-cas-writer-observation.mjs": "3b6accb7b171c3357c63b47e64dac9bd73eff6c20a50e857bdea9562f0be4d9c",
+    "tools/independent-writer/writer-install-preimage-readonly.mjs": "e91a9693472f3bf42a9466f09adc4869870b49ad8d11726d2580217a1440c657",
+    "tools/independent-writer/pc-source-readonly.mjs": "41252cf0a3a9902f414a2b3b56459187cd44dd52247e92e3a8b50a4d2ac9f71a",
+    "tools/independent-writer/fixed-readonly-bytes.mjs": "f462ad447947669120c45593c309afbc82a8c0b39add49ad03e294e1efd19978",
+    "tools/independent-writer/preimage-manifest-contract.mjs": "0b2582dec18409b5a5715b8bdc0ea56117335d4e353fb0b5a1c5b19a2c0a2b39",
+    "tools/runner-watchdog.mjs": "6525056f9716c33f7d11bc993050f43a74e4eae5b6749edc19a3741d8f942f76",
+    "tools/independent-cas-install.mjs": "3c51ec7888fb003ba88849d4c0dd74c2a974a7d13b7d2666bd27fbfb2c7a55b6",
+    "tools/independent-cas-remote-refresh-contract.mjs": "148811fb9451f57e4908cfb342e14b081be42d30f2abd55682c4d2ba2678bf24",
+    "watchdog-b/guardian-rotate.vbs": "5a398f186a9935c9c9dbdc955f07179aee6e1a09fdb5d348fde57eecb65db7cd",
+    "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+    "tools/install-runner-watchdog.mjs": "cc61f8ddc02ccfb3f829a756cfa42a60c06607c94640eb809ec40e9b58ff1e52",
+    "watchdog-b/upgrade.mjs": "4998cf52f175b25916e4b6fcd929b41857b75aa5f4520ba447f2a7c33ca3effb",
+    "watchdog-b/contract.mjs": "e36dba1655d977f8a96d247766edfa2b766ae2548428873e993733af85859597",
+    "watchdog-b/standby-r4-contract.mjs": "24d5088afad10f02cfd9b4d6a84563d32997a808e318ebb362d5ca11e6f8ca07",
+    "watchdog-b/standby-r5-contract.mjs": "d4b0e38d0513f6da6fe157c7de2455c422a3aa8f1b984eeabdd75d9319d53933",
+    "watchdog-b/standby-r6-contract.mjs": "15ca670ee330d96b2cd5ba5723261ccdffd2603ef9efc7a8d112a528bbe73079",
+    "tools/independent-cas-refresh-preflight-report.mjs": "071ea403f9fd70c648e81f6ba9e5b1faaf8b4c9da072b51c201e51aa9910d5b6",
+    ".github/workflows/pc-independent-cas-refresh-preflight.yml": "26d2d2ff420ad59501e38ba57f04c44e8ba1363544e41c2695d0595832178dab"
+  },
+  "approvalBasis": "Owner-directed #8503 integrated 19-module refresh; five changed modules reviewed, fourteen unchanged; exact #8595 preimage. No shared auth expansion or predecessor replay.",
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8595",
+  "trackingIssue": 8503,
+  "preimageManifestSha256": "e61fad6ec39630f0d9d26b3da25071f9d9a6def3cb68a65564e31d5391fc6607",
+  "preimageSourceSha256": "1a7abae88751aca3c3c1c777ce5166b6f999bc36b25e395adf4ecede7bed2f60",
+  "receiptPathAclSha256": "c541341e8f4c3505d125035e654577a06a882b7b07761f6be9e61e3accc8be60",
+  "preimageBundleManifestSha256": "86fbfcafc65959c6e5feaad340b073968eb7a80b78f1e7614e8fc7f8bcd34941",
+  "externalRuntimeManifestPins": {
+    "schema": "ZGMINI_INDEPENDENT_RUNTIME_MANIFEST_PINS_V1",
+    "controller": {
+      "schema": "ZGMINI_PC_HOST_V1",
+      "sourceSha": "6cfc073616078b61c7bcc25e27aecae35e9f0a27",
+      "sha256": "c07a15fa304bf9b20fa43175a1df3ec52256dcb6d0cb1a33d303abb49a04f4af"
+    },
+    "maintenance": {
+      "schema": "ZGMINI_PC_MAINTENANCE_INSTALL_V1",
+      "sourceSha": "2a49ac3784d9dc04299b741b157854e9c37fa2af",
+      "sha256": "b8bcf27957140cb46f69a0d4e7560c1edb1a2d640296978a83cd47e454f1e6c4"
+    }
+  },
+  "preimageBundleFiles": {
+    "tools/independent-cas-bundle-verifier.mjs": "6d0265347c032716f232deccdd4c79334e01f0fce3ce3e7d9c1f9736600eccb2",
+    "tools/independent-cas-contract.mjs": "13cbebc945e4d6d9ec73f80a9113e80cf6225939e11f2398d35fe84abbf08dcb",
+    "tools/independent-cas-installed-bytes.mjs": "c7ddf5c69267afbe7b03a6f8282305e08fe3d7cc772d84c276589894c19f29bd",
+    "tools/independent-cas-projection.mjs": "5f46f2e590f1cf08699971ba4500bf9c1920858b2552f586cf34f1f89632db17",
+    "tools/independent-cas-operation-router.mjs": "d2b1a2e7be8caeb0b1bd99a3a50716e3b47e0440f0870e5bef97c6f87b891630",
+    "tools/independent-cas-operation-executor.mjs": "e30a586570ec8548e6840ed0dbaae1433951dc184489f5a87202e54a341a5847",
+    "tools/independent-cas-operation-handlers.mjs": "7ea83054341184ab4898fa6afb0672feab5bc6abe1e3958b2772abc94f91e976",
+    "tools/independent-cas-watchdog-runtime.mjs": "8bbca0bbb64828d9c081df883a7a88f74e886c0f503116215e42a5f4a8b5a35d",
+    "tools/independent-cas-intake.mjs": "2d7760768f835b841d6a5aa41d9a4e3ebc6c298e8c965dddc9533e30598e9a9c",
+    "tools/independent-cas-watchdog-adapter.mjs": "4fb6212177212925c964aad9ed6cd5073244f8fd75cd242453f85aef1dab8d73",
+    "tools/independent-cas-receipt-store.mjs": "cc1013a0b944d5c95387403acdba993a3b5a5ac5492e4410b2c236fd1c02bc8f",
+    "tools/independent-cas-local-observation.mjs": "427272e56ffc885daa4bfde21475f8a16dea691fdafa40f9885a62abded2d960",
+    "tools/independent-cas-readonly-dispatch.mjs": "b20ec64f9c19f2e55dfcce48fafec92f5362f0b9a512c0c8edac8e63b6275bfa",
+    "tools/independent-controller-b-observation.mjs": "7a3c7f807b3e1a000a9246bd98f0fc583dd6db4c62d8bfdc10d781314050f5c5",
+    "tools/independent-cas-writer-observation.mjs": "3b6accb7b171c3357c63b47e64dac9bd73eff6c20a50e857bdea9562f0be4d9c",
+    "tools/independent-writer/writer-install-preimage-readonly.mjs": "e91a9693472f3bf42a9466f09adc4869870b49ad8d11726d2580217a1440c657",
+    "tools/independent-writer/pc-source-readonly.mjs": "41252cf0a3a9902f414a2b3b56459187cd44dd52247e92e3a8b50a4d2ac9f71a",
+    "tools/independent-writer/fixed-readonly-bytes.mjs": "ef545e7621da26f790ac15089aba3c82956fb40e287c3a1ec9ad13cddfe3bdf8",
+    "tools/independent-writer/preimage-manifest-contract.mjs": "0b2582dec18409b5a5715b8bdc0ea56117335d4e353fb0b5a1c5b19a2c0a2b39"
+  },
+  "maintenancePreimage": {
+    "status": "VERIFIED",
+    "sourceSha": "2a49ac3784d9dc04299b741b157854e9c37fa2af",
+    "manifestSha256": "b8bcf27957140cb46f69a0d4e7560c1edb1a2d640296978a83cd47e454f1e6c4",
+    "startupSha256": "15c52fd96ca45a13893490ee5c81fd805ed1e51d6e1b83ce7be63762eba9af5d",
+    "runtimeSha256": {
+      "tools/maintenance-contract.mjs": "48d3dc689b423d633dcaa49900422cd976971ab82f0ae84a1a5c641f6cd6b735",
+      "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+      "tools/maintenance-agent.mjs": "7620e525e8d9562995fafc7e18e5f01645b639bd4a0713dcc1ffd2636010fd51",
+      "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+      "tools/update.mjs": "ea5e595b4f50a8627f211e86c0e9a83e7cbe22a8b7f45a79d2f473c75ed508ae",
+      "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+      "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70"
+    },
+    "activeMarkers": []
+  }
+}
