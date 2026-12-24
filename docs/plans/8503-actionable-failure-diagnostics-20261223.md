@@ -190,3 +190,5 @@ PR #8530 final HEAD c217a541507a6b38cca9b1b681461f277c2e4c09 CI 4/4 PASS; merged
 - #8597: SUCCEEDED / INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED / HEALTHY_AFTER_RELEASE; protectedStateUnchanged=true; automaticRetryAllowed=false; workflowEnabled unverified. Installed Watchdog source `62286ee32131964e403599dfcdec0991150ee2fb`. Do not reinstall.
 - #8598: Actions run 51496884923; owner reports observation succeeded but receipt delivery failed READ_ONLY_OBSERVATION_TASK_PROTECTION_INVALID (legacy Korea task intentionally Disabled). No title/label investigation or repeat installation. No post-install observation receipt asserted.
 - M4 remains open (80%): prioritize actual BLOCKED / REQUEST_FIELDS diagnostic readback and workflow verification; do not expand unrelated intake investigations.
+
+- #8601 official operational REQUEST_FIELDS negative test PASS: missingFields=[sourceBranch], rejectedFields=[diagnosticProbe]; synthetic values and sensitive field name absent from receipt. M4 remains open at 80% pending Maintenance BLOCKED actualControllerSha and current workflow verification.
