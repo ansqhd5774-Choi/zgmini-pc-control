@@ -201,3 +201,9 @@ PR #8530 final HEAD c217a541507a6b38cca9b1b681461f277c2e4c09 CI 4/4 PASS; merged
 
 ## Final M4 closure — #8606
 - Official JSON blob 02b67ca1e25bf79ceb028a41f9848514e65c4139: BLOCKED / UPDATE_INSTALLED_SOURCE_DRIFT, actualControllerSha 6cfc073616078b61c7bcc25e27aecae35e9f0a27, manifestInstalledSha c3a69ae996700325b417a9f4608e8d23d64a9852, lastPass NONE, recoverySha null. Both required live diagnostics PASS. Receipt protection/workflow fields null (not attested); #8074 post-request observation 2026-12-24T04:02:16.658Z confirms same installed Controller and five scheduled tasks present with expected enabled states (Korea disabled); pc-job.yml API active. No install phase evidenced; full protection byte equality not independently attested by this receipt. #8601 live REQUEST_FIELDS PASS, #8523 Maintenance and #8535 Controller installs verified, #8597 Watchdog install verified. Original M4 live diagnostic acceptance met; 100%. Recovery lane separate upgrade not claimed.
+
+## Final issue/PR closure inventory
+- Parent #8503 closed. Related request issues closed: #8515, #8518, #8520, #8522, #8523, #8525, #8526, #8535, #8537, #8539, #8541, #8542, #8549, #8553, #8555, #8566, #8568, #8571, #8578, #8584, #8585, #8587, #8589, #8590, #8592, #8595, #8597, #8598, #8601, #8602, #8606. Closure is administrative; failed/blocked historical outcomes remain unchanged.
+- Unmerged verification candidates closed without merge: #8521, #8527, #8573.
+- Previously closed PRs: #8506, #8530, #8543, #8547, #8551, #8554, #8569, #8583, #8586, #8591, #8593.
+- Scope: request/chat IDs, title/body search and plan references in zgmini-pc-control; unrelated shared #8074, prior #8502 and other-project #8563 preserved. Final status 100%; no further deployment authorized.
