@@ -179,3 +179,6 @@ PR #8530 final HEAD c217a541507a6b38cca9b1b681461f277c2e4c09 CI 4/4 PASS; merged
 
 ### M4 Korea task drift resolved
 #8589 observed exact Core/Korea task digests. Owner authorized exact two-task approval loader; #8591 head de4f3b87530b132f56963cc85e68b297ec89f5b3 CI 5/5 PASS, regression Windows/Linux PASS, merged 864515185e55b911a87e8d19d4738ce0fb1b80ea. #8592 official read-only preflight PASS, 19 installed modules, maintenance VERIFIED, no active markers, ACL writes 0. Current Main source differs from installed bundle in five modules (projection, handlers, runtime, receipt-store, fixed-readonly-bytes); review scope before installation. Receipt grants no installation authorization. M4 remains open, 80%.
+
+### M4 installation approval validation alignment
+#8593 exact head a9bd76f3bbe7286c803ec9fdb501830460f9877c CI 5/5 PASS; new install approval regression PASS Windows/Linux; merged 62286ee32131964e403599dfcdec0991150ee2fb. Historical Core-only approvals retained, exact Korea pair permitted, unknown keys and malformed digests rejected. Fresh preflight #8595 submitted; deployment scope and installation remain pending. M4 open 80%.
