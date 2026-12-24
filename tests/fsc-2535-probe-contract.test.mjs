@@ -12,3 +12,7 @@ test('FSC accepts isolated result',async()=>{const result={status:'PASS',operati
 const extended={kind:'extended',idxNm:'equities-options',beginBasDt:'20261201',endBasDt:'20261222'};
 test('FSC extended binds fixed registered source and mode',()=>assert.deepEqual(bindFscProbe({...input,history:extended}).args,['--fsc-probe','20261221','extended','equities-options','20261201','20261222']));
 test('FSC extended rejects arbitrary mode and excessive range',()=>{for(const history of [{...extended,idxNm:'other'},{...extended,beginBasDt:'20260101'},{...extended,endBasDt:'20260230'}])assert.throws(()=>bindFscProbe({...input,history}),/FSC_PROBE_CONTRACT/);});
+
+const long={kind:'long-options',idxNm:'1500',beginBasDt:'20230101',endBasDt:'20261201'};
+test('FSC long options binds exact CLI order and timeout',()=>{const x=bindFscProbe({...input,history:long});assert.deepEqual(x.args,['--fsc-probe','20261221','long-options','20230101','20261201','1500']);assert.equal(x.timeoutSeconds,1800);assert.equal(bindFscProbe(input).timeoutSeconds,180);assert.equal(x.publicationAllowed,false)});
+test('FSC long options rejects invalid caps and range',()=>{for(const history of [{...long,idxNm:'0'},{...long,idxNm:'2001'},{...long,idxNm:'1.5'},{...long,beginBasDt:'20200101'},{...long,endBasDt:'20261222'}])assert.throws(()=>bindFscProbe({...input,history}),/FSC_PROBE_CONTRACT/)});
