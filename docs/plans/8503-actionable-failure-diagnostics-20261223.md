@@ -192,3 +192,5 @@ PR #8530 final HEAD c217a541507a6b38cca9b1b681461f277c2e4c09 CI 4/4 PASS; merged
 - M4 remains open (80%): prioritize actual BLOCKED / REQUEST_FIELDS diagnostic readback and workflow verification; do not expand unrelated intake investigations.
 
 - #8601 official operational REQUEST_FIELDS negative test PASS: missingFields=[sourceBranch], rejectedFields=[diagnosticProbe]; synthetic values and sensitive field name absent from receipt. M4 remains open at 80% pending Maintenance BLOCKED actualControllerSha and current workflow verification.
+
+- Workflow pc-job.yml state active verified via GitHub API. #8602 negative test rejected at REQUEST_ADMISSION / ISSUE_CONTRACT_INVALID before execution (owner receipt); operational effects 0. Missing approval field prevented reaching Maintenance diagnostic handler. Do not replay install. M4 remains open at 80% pending actual Maintenance BLOCKED readback.
