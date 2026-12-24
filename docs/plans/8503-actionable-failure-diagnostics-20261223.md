@@ -182,3 +182,11 @@ PR #8530 final HEAD c217a541507a6b38cca9b1b681461f277c2e4c09 CI 4/4 PASS; merged
 
 ### M4 installation approval validation alignment
 #8593 exact head a9bd76f3bbe7286c803ec9fdb501830460f9877c CI 5/5 PASS; new install approval regression PASS Windows/Linux; merged 62286ee32131964e403599dfcdec0991150ee2fb. Historical Core-only approvals retained, exact Korea pair permitted, unknown keys and malformed digests rejected. Fresh preflight #8595 submitted; deployment scope and installation remain pending. M4 open 80%.
+
+
+### 2026-12-24 — Watchdog installation and observation delivery
+- #8595: current refresh preimage PASS; target `62286ee32131964e403599dfcdec0991150ee2fb`.
+- Approval manifest committed at `2dbcf41471013bd60bcd8ff31f9e57a99c96a7c2`; SHA256 `0ef277111307a864b3cd99e65ac352ccd47db866818b9c397de12dd1da921f31`.
+- #8597: SUCCEEDED / INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED / HEALTHY_AFTER_RELEASE; protectedStateUnchanged=true; automaticRetryAllowed=false; workflowEnabled unverified. Installed Watchdog source `62286ee32131964e403599dfcdec0991150ee2fb`. Do not reinstall.
+- #8598: Actions run 51496884923; owner reports observation succeeded but receipt delivery failed READ_ONLY_OBSERVATION_TASK_PROTECTION_INVALID (legacy Korea task intentionally Disabled). No title/label investigation or repeat installation. No post-install observation receipt asserted.
+- M4 remains open (80%): prioritize actual BLOCKED / REQUEST_FIELDS diagnostic readback and workflow verification; do not expand unrelated intake investigations.
