@@ -32,8 +32,9 @@ const git=(args)=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4
 const source=(sha,rel)=>git(['show',sha+':'+rel]);
 export function readCurrentRefreshTaskPreimages(runGit=git){
  const approval=JSON.parse(runGit(['show','HEAD:approvals/independent-cas-task-preimages/8503-20261224.json']).toString('utf8'));
- const pins=approval.approvedTaskPreimages,t=pins?.['ZGMINI-PC-Local-Core'];
- need(approval.mode==='REFRESH_19_TO_19_CAS'&&pins&&Object.keys(pins).length===1&&t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>/^[a-f0-9]{64}$/.test(t[k]??'')),'INSTALL_TASK_PREIMAGE_INVALID');
+ const pins=approval.approvedTaskPreimages;
+ const tasks=['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'];
+ need(approval.mode==='REFRESH_19_TO_19_CAS'&&pins&&Object.keys(pins).length===2&&tasks.every(task=>{const t=pins[task];return t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>typeof t[k]==='string'&&/^[a-f0-9]{64}$/.test(t[k]));}),'INSTALL_TASK_PREIMAGE_INVALID');
  return pins;
 }
 
