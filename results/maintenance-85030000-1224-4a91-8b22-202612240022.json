@@ -1,0 +1,31 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "85030000-1224-4a91-8b22-202612240022",
+  "targetControllerSha": null,
+  "targetWatchdogSourceSha": "62286ee32131964e403599dfcdec0991150ee2fb",
+  "watchdogManifestSha256": "0ef277111307a864b3cd99e65ac352ccd47db866818b9c397de12dd1da921f31",
+  "watchdogStage": "HEALTHY_AFTER_RELEASE",
+  "automaticRetryAllowed": false,
+  "childProcess": {
+    "schema": "ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1",
+    "requestId": "85030000-1224-4a91-8b22-202612240022",
+    "sourceSha": "62286ee32131964e403599dfcdec0991150ee2fb",
+    "manifestSha256": "0ef277111307a864b3cd99e65ac352ccd47db866818b9c397de12dd1da921f31",
+    "state": "EXITED",
+    "pid": 67980,
+    "startedAt": "2026-12-24T03:00:41.862Z",
+    "endedAt": "2026-12-24T03:01:37.171Z",
+    "reconciledAt": null,
+    "exitCode": 0,
+    "signal": null,
+    "errorCode": null
+  },
+  "status": "SUCCEEDED",
+  "code": "INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED",
+  "lastPass": "HEALTHY_AFTER_RELEASE",
+  "firstFail": "NONE",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": true,
+  "workflowEnabled": null
+}
