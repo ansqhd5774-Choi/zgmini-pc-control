@@ -997,3 +997,11 @@ test('8503 preflight stage maps native errors without exposing command output',a
  assert.throws(()=>preflightStage('INSTALL_PROTECTION_QUERY_FAILED',()=>{throw Object.assign(Error('known'),{code:'WATCHDOG_IRAN_TASK_REAPPEARED'});}),{code:'WATCHDOG_IRAN_TASK_REAPPEARED'});
  assert.equal(preflightStage('INSTALL_PROTECTION_QUERY_FAILED',()=>42),42);
 });
+
+test('8503 install approval preserves Core-only compatibility and accepts exact Korea pin',()=>{
+ const core='ZGMINI-PC-Local-Core',korea='ZGMINI-PC-Local-Korea';
+ const pair={historicalSha256:'a'.repeat(64),currentSha256:'b'.repeat(64)};
+ const approval={...abcApproval(),mode:'REFRESH_19_TO_19_CAS',preimageBundleManifestSha256:'c'.repeat(64),preimageBundleFiles:Object.fromEntries(independentCasFiles.map(p=>[p,'d'.repeat(64)]))};
+ for(const pins of [{[core]:pair},{[core]:pair,[korea]:pair}])assert.equal(validateInstallApproval({...approval,approvedTaskPreimages:pins}).approved,true);
+ for(const pins of [{},{[korea]:pair},{[core]:pair,unknown:pair},{[core]:pair,[korea]:{...pair,currentSha256:'bad'}},{[core]:pair,[korea]:{...pair,extra:true}}])assert.throws(()=>validateInstallApproval({...approval,approvedTaskPreimages:pins}),/INSTALL_TASK_PREIMAGE_INVALID/);
+});
