@@ -38,9 +38,9 @@
 - [x] M1: 2순위 구현 및 단위 테스트 통과
 - [x] M2: 3순위 구현 및 단위 테스트 통과
 - [x] M3: PR 전체 CI PASS → `main` 병합
-- [ ] M4: Maintenance / Controller 별도 설치 후 실제 `BLOCKED` 회신 Readback 검증 및 종결
+- [x] M4: Maintenance / Controller 별도 설치 후 실제 `BLOCKED` 회신 Readback 검증 및 종결
 
-**진행률: 80% (M0–M3)**
+**진행률: 100% (M0–M4)**
 
 M1 source CI evidence: `71ca4c622eabace0ece88345a4fdd4d62d1fb97d`, PR #8506, 8/8 workflows PASS; native source review run 51354517620, Ubuntu 596 and Windows 596+13 tests, zero failures. Operational installation/readback remains M4.
 
@@ -198,3 +198,6 @@ PR #8530 final HEAD c217a541507a6b38cca9b1b681461f277c2e4c09 CI 4/4 PASS; merged
 - #8563 official result JSON (blob 4dd4feeee0b3c2af793000224f0914b861942787): FAILED / UPDATE_RECONNECT_FAILED, actualControllerSha and recoverySha 6cfc073616078b61c7bcc25e27aecae35e9f0a27, ROLLED_BACK / SWITCHED, protectedStateUnchanged=true, workflowEnabled=true. Actual FAILED diagnostic verified; not BLOCKED drift evidence. No installation replay. M4 remains 80%.
 
 - Exact #8506 HEAD 1fbbd43c987a6c2dc9b6fd38a892ddffd8938eff, Native Writer B Source Review run 51358857116: original Linux job 158673501794 and Windows job 158673502451 both report ok 262 - #8503 blocked SHA comparison exposes only verified SHA values. Both SHA fields, invalid SHA null and secret exclusion regression verified. Existing CI reused; no operational installation. This is source-level normalization evidence, not live Maintenance BLOCKED receipt. M4 remains open at 80%.
+
+## Final M4 closure — #8606
+- Official JSON blob 02b67ca1e25bf79ceb028a41f9848514e65c4139: BLOCKED / UPDATE_INSTALLED_SOURCE_DRIFT, actualControllerSha 6cfc073616078b61c7bcc25e27aecae35e9f0a27, manifestInstalledSha c3a69ae996700325b417a9f4608e8d23d64a9852, lastPass NONE, recoverySha null. Both required live diagnostics PASS. Receipt protection/workflow fields null (not attested); #8074 post-request observation 2026-12-24T04:02:16.658Z confirms same installed Controller and five scheduled tasks present with expected enabled states (Korea disabled); pc-job.yml API active. No install phase evidenced; full protection byte equality not independently attested by this receipt. #8601 live REQUEST_FIELDS PASS, #8523 Maintenance and #8535 Controller installs verified, #8597 Watchdog install verified. Original M4 live diagnostic acceptance met; 100%. Recovery lane separate upgrade not claimed.
