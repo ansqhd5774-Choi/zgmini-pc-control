@@ -4,6 +4,10 @@
     "ZGMINI-PC-Local-Core": {
       "historicalSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028",
       "currentSha256": "63f0e6e508e8e809de76208b4d80e17b08a037ca390bb15220303bfdd0c9667d"
+    },
+    "ZGMINI-PC-Local-Korea": {
+      "historicalSha256": "1797e5def9fc92551132ca69f60bb5320bb346c687988be3e4ff3eb76ef5fdc1",
+      "currentSha256": "1de0cc8b783363feb973c44528134d9b1dac1ebf6fd851493ad7aa93d0d21ec9"
     }
   },
   "evidence": {
@@ -13,6 +17,12 @@
     "activationRequestId": "25250000-2525-4e7c-9a51-202612230037",
     "sourceSha": "0e7628bfabceeb99b9a827ccb926ff739be34c9c",
     "observationRunId": "51410919251",
+    "installationAuthorized": false
+  },
+  "koreaEvidence": {
+    "observationIssue": 8589,
+    "observationRunId": "51433972930",
+    "ownerReportedDisabled": true,
     "installationAuthorized": false
   }
 }
