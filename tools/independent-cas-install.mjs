@@ -648,9 +648,10 @@ export function validateInstallApproval(a){
    'INSTALL_UPGRADE_PREIMAGE_INVALID');
  }else need(a.preimageBundleManifestSha256===undefined&&a.preimageBundleFiles===undefined,'INSTALL_INITIAL_PREIMAGE_UNEXPECTED');
  if(a.approvedTaskPreimages!==undefined){
-  need(a.mode==='REFRESH_19_TO_19_CAS'&&a.approvedTaskPreimages&&Object.keys(a.approvedTaskPreimages).length===1&&Object.hasOwn(a.approvedTaskPreimages,'ZGMINI-PC-Local-Core'),'INSTALL_TASK_PREIMAGE_INVALID');
-  const t=a.approvedTaskPreimages['ZGMINI-PC-Local-Core'];
-  need(t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>/^[a-f0-9]{64}$/.test(t[k]??'')),'INSTALL_TASK_PREIMAGE_INVALID');
+  const pins=a.approvedTaskPreimages;
+  const tasks=['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'];
+  need(a.mode==='REFRESH_19_TO_19_CAS'&&pins&&Object.hasOwn(pins,tasks[0])&&Object.keys(pins).every(k=>tasks.includes(k)),'INSTALL_TASK_PREIMAGE_INVALID');
+  for(const t of Object.values(pins))need(t&&Object.keys(t).length===2&&['historicalSha256','currentSha256'].every(k=>typeof t[k]==='string'&&/^[a-f0-9]{64}$/.test(t[k])),'INSTALL_TASK_PREIMAGE_INVALID');
  }
  const authRequested=sharedOpsAuthFiles.some(p=>Object.hasOwn(a.files??{},p));
  const authFiles=expansionRequested(a)?sharedOpsAuthFilesV2:sharedOpsAuthFiles;
