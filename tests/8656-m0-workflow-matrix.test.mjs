@@ -242,3 +242,24 @@ test('M1 rejects tampered manifest bytes',async()=>{
 test('M1 rejects valid owner scope with failed actual source preflight',async()=>{
  await assert.rejects(verifyDualApproval(dualFixture({badSource:true})),{code:'APPROVAL_MANIFEST_HASH_MISMATCH'});
 });
+
+import {verifyFreshRunTransition} from '../tools/8656-event-state.mjs';
+test('M1 independent current PR read blocks stale HEAD and duplicate run transition',async()=>{
+ const expected={repositoryId:1442936296,workflowId:7,runId:123,attempt:1,pr:8659,headSha:TARGET_SHA};
+ const observed={...expected,status:'completed',conclusion:'success',event:'pull_request'};
+ const current={stage:'CI_PENDING',seen:[]};
+ const pr={repositoryId:expected.repositoryId,number:expected.pr,headSha:TARGET_SHA,state:'open'};
+ let reads=0;
+ const readCurrentPr=async(repo,number)=>{assert.equal(repo,expected.repositoryId);assert.equal(number,expected.pr);reads++;return pr;};
+ const first=await verifyFreshRunTransition({expected,observed,current,readCurrentPr});
+ assert.equal(first.status,'ADVISORY_ONLY');
+ const second=await verifyFreshRunTransition({expected,observed,current:first.checkpoint,readCurrentPr});
+ assert.equal(second.status,'DUPLICATE');
+ assert.deepEqual(second.checkpoint,first.checkpoint);
+ assert.equal(reads,2);
+ for(const change of [{headSha:OTHER_SHA},{repositoryId:1},{number:1},{state:'closed'}]){
+ await assert.rejects(verifyFreshRunTransition({expected,observed,current,readCurrentPr:async()=>({...pr,...change})}),/STALE_PR_HEAD/);
+ }
+ await assert.rejects(verifyFreshRunTransition({expected,observed:{...observed,repositoryId:1},current,readCurrentPr}),/RUN_EVIDENCE_INVALID/);
+ assert.deepEqual(current.seen,[]);
+});
