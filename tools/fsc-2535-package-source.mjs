@@ -3,7 +3,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
-import {FSC_PROBE_SOURCE,FSC_KONEX_SOURCE,fscApprovedBranch} from '../controller/fsc-2535-probe-contract.mjs';
+import {FSC_PROBE_SOURCE,FSC_KONEX_SOURCE,FSC_KONEX_REPLAY_SOURCE,fscApprovedBranch} from '../controller/fsc-2535-probe-contract.mjs';
 import {copyApprovedFscSource} from '../controller/fsc-2535-isolated-source.mjs';
 import {stageApprovedSourceBundle,planSourceBundleRegistration,inspectBundleMissingImports,SOURCE_BUNDLE_SCHEMA,SOURCE_BUNDLE_APPROVAL_SCHEMA} from './source-bundle-register.mjs';
 const [checkout,out]=process.argv.slice(2,4).map(x=>path.resolve(x));
@@ -16,7 +16,8 @@ const entrypoint='scripts/pc-writer/fsc-2535-cli.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const files={},sourceFiles={};let total=0;
 const allowed=[entrypoint,'scripts/pc-writer/fsc-2535-probe-local.mjs','scripts/pc-writer/fsc-2535-probe.mjs','scripts/pc-writer/local-env.mjs'];
-if(sourceSha===FSC_KONEX_SOURCE)allowed.push('worker/korea-rev7-fsc.mjs');
+if([FSC_KONEX_SOURCE,FSC_KONEX_REPLAY_SOURCE].includes(sourceSha))allowed.push('worker/korea-rev7-fsc.mjs');
+if(sourceSha===FSC_KONEX_REPLAY_SOURCE)allowed.push('scripts/pc-writer/konex-replay-readonly.mjs','worker/korea-rev7-fsc-store.mjs','worker/korea-rev7-konex-replay.mjs','worker/korea-rev7-market-engine.mjs','worker/korea-rev7-konex-index.mjs','worker/korea-rev7-engine.mjs');
 
 for(const record of git('ls-tree','-r','-z',sourceSha).toString().split('\0').filter(Boolean)){
  const [meta,rel]=record.split('\t');if(!allowed.includes(rel))continue;
@@ -50,6 +51,7 @@ try{
  const verified=copyApprovedFscSource({host:{approvedSources:{[sourceSha]:{root:out,branch,entrypoint,manifestSha256:hash(raw)}}},workspace,sourceSha});
  const url=pathToFileURL(verified.entrypoint).href;
  const imports=sourceSha===FSC_KONEX_SOURCE?[url,pathToFileURL(path.join(verified.sourceRoot,'scripts/pc-writer/fsc-2535-probe-local.mjs')).href]:[url];
+ if(sourceSha===FSC_KONEX_REPLAY_SOURCE)imports.push(pathToFileURL(path.join(verified.sourceRoot,'scripts/pc-writer/konex-replay-readonly.mjs')).href);
  execFileSync(process.execPath,['--input-type=module','-e','for(const url of process.argv.slice(1))await import(url)',...imports],{cwd:verified.sourceRoot,stdio:'pipe',timeout:60000});
  console.log(JSON.stringify({sourceSha,manifestSha256:hash(raw),verifiedFileCount:verified.verifiedFileCount,totalBytes:total,importVerified:true,operationalWrites:0,publicationAllowed:false}));
 }finally{fs.rmSync(workspace,{recursive:true,force:true});}
