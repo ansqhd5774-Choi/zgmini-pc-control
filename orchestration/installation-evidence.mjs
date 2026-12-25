@@ -39,3 +39,24 @@ export function verifyControllerObservation({expected,receipt,items,now,maxAgeMs
  requireEvidence(timestamp(core.lastCompletedAt)>=completed&&timestamp(core.lastCompletedAt)<=observed&&core.publicationExit===0&&core.marketStatus===expected.marketStatus&&typeof expected.marketStatus==='string'&&expected.marketStatus.length>0&&Array.isArray(core.marketValidationIssues)&&core.marketValidationIssues.length===0&&Array.isArray(core.marketFailures)&&core.marketFailures.length===0,'OBSERVATION_PUBLICATION_FAILED');
  return {status:'CONTROLLER_OBSERVATION_VERIFIED',executionAuthorized:false,coreFileIntegrityVerified:false,requestId:expected.requestId};
 }
+
+import {createHash} from 'node:crypto';
+export async function readSharedObservation(readIssue){
+ const issue=await readIssue('ansqhd5774-Choi/zgmini-pc-control',8074);
+ requireEvidence((issue?.number??issue?.issue_number)===8074&&issue.user?.id===327938088&&typeof issue.body==='string','OBSERVATION_ISSUE_IDENTITY');
+ const blocks=[...issue.body.matchAll(/<!-- shared-ops-snapshot:start -->([\s\S]*?)<!-- shared-ops-snapshot:end -->/g)];
+ requireEvidence(blocks.length===1,'OBSERVATION_BLOCK_INVALID');
+ const meta=[...blocks[0][1].matchAll(/<!-- shared-ops-meta:([a-f0-9]{64}):([^>]+) -->/g)];
+ requireEvidence(meta.length===1,'OBSERVATION_META_INVALID');
+ const items=[];
+ for(const line of blocks[0][1].split('\n')){
+  if(!/^\d+\. /.test(line))continue;
+  const m=line.match(/^(\d+)\. (.*?) — (VALID|STALE) — (.*) — 출처 "([^"]+)" — 관측 (.*)$/);
+  requireEvidence(m&&m[6]===meta[0][2],'OBSERVATION_ROW_INVALID');
+  items.push({id:Number(m[1]),title:m[2],status:m[3],value:JSON.parse(m[4])});
+ }
+ requireEvidence(items.length===31&&items.every((x,i)=>x.id===i+1)&&items[1].value===meta[0][2],'OBSERVATION_ROWS_INCOMPLETE');
+ const digest=createHash('sha256').update(JSON.stringify(items.filter(x=>x.id!==2))).digest('hex');
+ requireEvidence(digest===meta[0][1],'OBSERVATION_HASH_MISMATCH');
+ return {items,observedAt:meta[0][2],sha256:digest,executionAuthorized:false};
+}
