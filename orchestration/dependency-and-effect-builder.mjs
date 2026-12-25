@@ -1,0 +1,66 @@
+// Read-only candidate evidence. Never evaluates candidate modules or grants authority.
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {SourceTextModule,createContext} from 'node:vm';
+import {relativeModuleReferences} from '../writer-b/import-availability.mjs';
+import path from 'node:path';
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const need=(ok,code)=>{if(!ok)throw Error(code);};
+const safe=p=>typeof p==='string'&&/^[A-Za-z0-9_./-]+$/.test(p)&&!p.startsWith('/')&&p.split('/').every(s=>s&&s!=='.'&&s!=='..');
+const modulePath=p=>/\.(?:mjs|js)$/.test(p);
+export function collectChangedFiles({base,target,gitBuffer}){
+ need(/^[a-f0-9]{40}$/.test(base)&&/^[a-f0-9]{40}$/.test(target)&&base!==target,'INVALID_SOURCE_PINS');
+ const raw=gitBuffer(['diff','--name-status','--no-renames','-z',base,target,'--']);
+ need(Buffer.isBuffer(raw),'GIT_BYTES_REQUIRED');
+ const parts=raw.toString('utf8').split('\0');
+ need(parts.pop()===''&&parts.length%2===0&&parts.length>0&&parts.length<=64,'DIFF_SCOPE_INVALID');
+ const rows=[],seen=new Set();
+ for(let i=0;i<parts.length;i+=2){
+  const [change,file]=parts.slice(i,i+2);
+  need(['A','M'].includes(change)&&safe(file)&&!seen.has(file.toLowerCase()),'DIFF_CHANGE_UNSUPPORTED');
+  seen.add(file.toLowerCase());
+  const read=sha=>{const entry=gitBuffer(['ls-tree','-z',sha,'--',file]).toString('utf8');need(/^100(?:644|755) blob [a-f0-9]{40}\t/.test(entry)&&entry.endsWith('\t'+file+'\0'),'SOURCE_NOT_REGULAR_FILE');const b=gitBuffer(['show',sha+':'+file]);need(Buffer.isBuffer(b),'GIT_BYTES_REQUIRED');return b;};
+  rows.push({path:file,change,beforeSha256:change==='M'?hash(read(base)):null,afterSha256:hash(read(target))});
+ }
+ return rows;
+}
+export function repositoryGit(repoRoot){
+ return args=>execFileSync('git',['-C',repoRoot,...args],{encoding:null,maxBuffer:32*1024*1024});
+}
+// Node's ESM linker validates actual named/default exports and reexports without
+// evaluating source. External packages, CJS, TS and computed imports are not
+// silently accepted: unsupported dependency types stop this initial gate.
+export async function verifyRelativeClosure({files,readTarget}){
+ need(typeof SourceTextModule==='function','VM_MODULES_REQUIRED');
+ const context=createContext(Object.create(null)),cache=new Map(),visited=new Set();
+ const read=file=>{need(safe(file),'IMPORT_PATH_INVALID');const bytes=readTarget(file);need(Buffer.isBuffer(bytes),'IMPORT_MISSING');return bytes;};
+ function load(file){
+  if(cache.has(file))return cache.get(file);
+  need(cache.size<1024&&modulePath(file),'MODULE_TYPE_UNSUPPORTED');
+  const bytes=read(file);
+  const mod=new SourceTextModule(new TextDecoder('utf-8',{fatal:true}).decode(bytes),{context,identifier:file});
+  cache.set(file,mod);return mod;
+ }
+ function resolve(from,spec){
+  need(spec.startsWith('./')||spec.startsWith('../'),'EXTERNAL_IMPORT_UNVERIFIED');
+  need(!/[\\?#\0]/.test(spec),'IMPORT_PATH_INVALID');
+  const file=path.posix.normalize(path.posix.join(path.posix.dirname(from),spec));
+  need(safe(file),'IMPORT_PATH_INVALID');return file;
+ }
+ function walk(file){
+  if(visited.has(file))return;
+  need(visited.size<1024,'IMPORT_SCOPE_LIMIT');visited.add(file);
+  const bytes=read(file);load(file);
+  for(const dep of relativeModuleReferences(file,bytes))walk(dep);
+ }
+ for(const row of files){
+  if(modulePath(row.path))walk(row.path);
+  else need(!/\.(?:ts|mts|cts|cjs|jsx|tsx)$/.test(row.path),'MODULE_TYPE_UNSUPPORTED');
+ }
+ for(const file of visited){
+  const mod=load(file);
+  if(mod.status==='unlinked')await mod.link((spec,from)=>load(resolve(from.identifier,spec)));
+  need(mod.status==='linked','IMPORT_LINK_FAILED');
+ }
+ return {status:'PASS',checkedModules:visited.size,missing:0,executionAuthorized:false,evidenceLevel:'LITERAL_RELATIVE_ESM_LINK_ONLY'};
+}
