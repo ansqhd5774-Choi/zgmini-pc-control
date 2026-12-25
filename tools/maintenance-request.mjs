@@ -583,7 +583,7 @@ function argsOf(argv){
  if(Object.keys(options).some(k=>!allowed.includes(k)))fail('MAINTENANCE_REQUEST_USAGE');
  return {mode,options};
 }
-export async function main(argv=process.argv.slice(2),{githubApi=github}={}){
+export async function main(argv=process.argv.slice(2),{githubApi=github,readOperationalSnapshot,operationalNow=Date.now}={}){
  const {mode,options:o}=argsOf(argv);
  if(mode==='verify-operation'){
   if(!o['--evidence-file'])fail('MAINTENANCE_REQUEST_USAGE');
@@ -602,7 +602,7 @@ export async function main(argv=process.argv.slice(2),{githubApi=github}={}){
    if(found.encoding!=='base64'||typeof found.content!=='string')fail('MAINTENANCE_REMOTE_MANIFEST_BYTES_MISSING');
    return Buffer.from(found.content,'base64');
   };
-  return verifyOperationalInstallation({expected:evidence.expected,location:evidence.location,approvedEffectSha256:evidence.approvedEffectSha256,effectBytes:Buffer.from(evidence.effectBase64??'','base64'),readBytes,readIssue:(repository,n)=>githubApi(`repos/${repository}/issues/${n}`),now:Date.now()});
+  return verifyOperationalInstallation({expected:evidence.expected,location:evidence.location,approvedEffectSha256:evidence.approvedEffectSha256,effectBytes:Buffer.from(evidence.effectBase64??'','base64'),readBytes,readIssue:(repository,n)=>githubApi(`repos/${repository}/issues/${n}`),now:operationalNow(),readSnapshot:readOperationalSnapshot});
  }
  if(mode==='verify'){
   if(!/^[1-9]\d*$/.test(o['--issue-number']??''))fail('MAINTENANCE_REQUEST_USAGE');
