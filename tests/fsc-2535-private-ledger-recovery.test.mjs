@@ -68,6 +68,25 @@ test('8667 rejects mismatched branch or repository',()=>{
 test('worker and engine share exclusive target selection',()=>{
  const worker=fs.readFileSync(new URL('../controller/operations.mjs',import.meta.url),'utf8');
  const engine=fs.readFileSync(new URL('../controller/engine.mjs',import.meta.url),'utf8');
- assert.match(worker,/const target=selectFscRecoveryTarget\(request\);\s*if\(target==='8667'\)readVerifiedFsc8667\([^\n]+\);\s*else readVerifiedFscLedger/);
- assert.match(engine,/const target=selectFscRecoveryTarget\(request\);\s*const delivery=target==='8667'\?/);
+ assert.match(worker,/const target=selectFscRecoveryTarget\(request\);\s*if\(target==='8722'\)readVerifiedFsc8722\([^\n]+\);\s*else if\(target==='8667'\)readVerifiedFsc8667\([^\n]+\);\s*else readVerifiedFscLedger/);
+ assert.match(engine,/const target=selectFscRecoveryTarget\(request\);\s*const delivery=target!=='legacy'\?/);
+});
+
+const replayRequest={...recoveryRequest,sourceBranch:'feat/2535-kr-fear-greed-commercial-data-20261222',sourceSha:'069678a88604b894e1389c36c95a17ff20f35f14'};
+const hash8722='a3c6dff1c63a34f358491484d07bca987a889c9feefea4e350b0450b41df00ed';
+test('8722 selects only fixed source and branch',()=>{
+ assert.equal(selectFscRecoveryTarget(replayRequest),'8722');
+ for(const patch of [{sourceBranch:'main'},{sourceRepository:'other/repo'}])assert.throws(()=>selectFscRecoveryTarget({...replayRequest,...patch}),/FSC_TARGET/);
+});
+test('8722 rejects reused digest and unrelated original',()=>{
+ assert.throws(()=>verifyFscReport(bytes(report),'71cd4f560cefd31afead0da639285e3ddb5485ac497b1468a0ba61456344f8a8','8722'),/FSC_TARGET/);
+ assert.throws(()=>verifyFscReport(bytes(report),hash8722,'8722'),/FSC_LEDGER_MISMATCH/);
+});
+test('8722 private endpoint remains fixed and non-overwriting',async()=>{
+ const endpoint='repos/ansqhd5774-Choi/zgmini-private-results/contents/fsc-recovery/25350000-2535-4e7c-9a51-202612252340/'+hash8722+'.json';
+ let calls=0;const api=createFscDeliveryApi(()=>{calls++;return '{}';},'8722');
+ await api(endpoint);
+ await assert.rejects(api(endpoint8667),/FSC_ENDPOINT/);
+ await assert.rejects(api(endpoint,{method:'PUT',body:{sha:'existing'}}),/FSC_ENDPOINT/);
+ assert.equal(calls,1);
 });
