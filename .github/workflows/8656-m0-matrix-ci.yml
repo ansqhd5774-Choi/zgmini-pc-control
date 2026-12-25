@@ -1,0 +1,18 @@
+name: M0 Workflow Matrix CI
+on:
+  pull_request:
+    paths:
+      - 'docs/plans/8656-m0-*'
+      - 'tests/8656-m0-workflow-matrix.test.mjs'
+      - '.github/workflows/8656-m0-matrix-ci.yml'
+permissions:
+  contents: read
+jobs:
+  matrix-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test tests/8656-m0-workflow-matrix.test.mjs
