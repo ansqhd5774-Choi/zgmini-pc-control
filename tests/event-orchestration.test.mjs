@@ -96,3 +96,19 @@ test('locked version and module type mismatch are rejected',async()=>{
 test('relative node_modules access cannot bypass lock verification',async()=>{
  await assert.rejects(check({'lib/a.mjs':"import '../node_modules/example/index.mjs';",'node_modules/example/index.mjs':'export const value=1;'}),/EXTERNAL_IMPORT_UNVERIFIED/);
 });
+
+import {readFileSync} from 'node:fs';
+import {createLockedPackageReader} from '../orchestration/package-integrity.mjs';
+test('real hyparquet archive matches zgmini lock and named exports', {skip:!process.env.HYPARQUET_TEST_ARCHIVE}, async()=>{
+ const archive=readFileSync(process.env.HYPARQUET_TEST_ARCHIVE);
+ // Exact dependency and lock entry from zgmini blobs b45162295d38683d9d8014b9db501ecc8d7a2614 / b837dd47e4f8cb210ce9e31b06c8662a12dd5ffa.
+ const pin={"version":"1.31.2","resolved":"https://registry.npmjs.org/hyparquet/-/hyparquet-1.31.2.tgz","integrity":"sha512-dpVTCGkPPIdfDExa7YZGaJpuBTmLFDKGeZ6meHUj1mz/Q3qmaQHGLLqCyPBkQjfxrYNb08YTax682qeGO+zkVA==","license":"MIT"};
+ assert.equal('sha512-'+createHash('sha512').update(archive).digest('base64'),pin.integrity);
+ const lockedPackages={packageJson:JSON.stringify({dependencies:{hyparquet:"1.31.2"}}),lockfile:JSON.stringify({lockfileVersion:3,packages:{'node_modules/hyparquet':pin}}),readArchive:()=>archive};
+ const reader=createLockedPackageReader(lockedPackages);
+ assert.ok(reader.read(reader.resolve('hyparquet')).length>0);
+ const run=name=>verifyRelativeClosure({files:[{path:'lib/a.mjs'}],readTarget:()=>Buffer.from('import {'+name+'} from "hyparquet";'),lockedPackages});
+ assert.equal((await run('parquetRead')).status,'PASS');
+ await assert.rejects(run('nonexistent8656Export'),/export/);
+ console.log('PASS: real hyparquet 1.31.2 SHA512 and named export');
+});
