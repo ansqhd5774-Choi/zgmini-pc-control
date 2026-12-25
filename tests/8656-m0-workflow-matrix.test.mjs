@@ -53,3 +53,19 @@ test('extract evidence from every current Controller workflow',()=>{
    }
  }
 });
+
+import {createHash} from 'node:crypto';
+test('extract all twelve pinned public zgmini workflow blobs', {timeout:120000}, async()=>{
+ const rows=['01','02'].flatMap(n=>JSON.parse(read('8656-m0-job-evidence-zgmini-'+n+'.json')).rows);
+ assert.equal(rows.length,12);
+ for(const row of rows){
+   const response=await fetch('https://api.github.com/repos/ansqhd5774-Choi/zgmini/git/blobs/'+row.blob,{headers:{Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(10000)});
+   assert.equal(response.status,200,row.file);
+   const blob=await response.json();
+   const bytes=Buffer.from(blob.content,'base64');
+   assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),row.blob,row.file);
+   const result=extractWorkflowEvidence(bytes.toString('utf8'),row.file);
+   assert.ok(result.rows.length,row.file);
+   for(const job of result.rows){assert.ok(job.eventSource,row.file);assert.ok(job.jobSource,row.file);}
+ }
+});
