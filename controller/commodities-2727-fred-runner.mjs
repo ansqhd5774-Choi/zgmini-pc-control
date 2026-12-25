@@ -6,7 +6,7 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {copyApprovedCommoditiesSource} from './commodities-2727-isolated-source.mjs';
-import {executeCommoditiesFred} from './commodities-2727-fred-adapter.mjs';
+import {executeCommoditiesFred,commoditiesPartition} from './commodities-2727-fred-adapter.mjs';
 import {COMMODITIES_PROBE_SOURCE} from './commodities-2727-probe-contract.mjs';
 const run=promisify(execFile);
 function regular(root,rel,dir=false){
@@ -20,18 +20,19 @@ function regular(root,rel,dir=false){
  return real;
 }
 export async function runApprovedCommoditiesFred(input,{host,workspace,dataRoot,exec=run}){
+ const ids=commoditiesPartition(input.partition);
  const source=copyApprovedCommoditiesSource({host,workspace,sourceSha:input.sourceSha});
  const temp=path.join(workspace,'commodities-temp');fs.mkdirSync(temp);
  const env={PATH:path.dirname(process.execPath),TEMP:temp,TMP:temp,TMPDIR:temp,HOME:temp,USERPROFILE:temp};
  for(const k of ['SystemRoot','ComSpec'])if(process.env[k])env[k]=process.env[k];
  try{
-  const output=await exec(process.execPath,[fileURLToPath(import.meta.url),source.sourceRoot,dataRoot],{cwd:source.sourceRoot,env,timeout:500000,maxBuffer:1024*1024,windowsHide:true});
+  const output=await exec(process.execPath,[fileURLToPath(import.meta.url),source.sourceRoot,dataRoot,String(input.partition)],{cwd:source.sourceRoot,env,timeout:85000,maxBuffer:1024*1024,windowsHide:true});
   const r=JSON.parse(output.stdout);
-  if(r.sourceSha!==COMMODITIES_PROBE_SOURCE||r.publicationAllowed!==false||Object.keys(r.coverage??{}).length!==23)throw Error('COMMODITIES_CHILD_RESULT');
+  if(r.sourceSha!==COMMODITIES_PROBE_SOURCE||r.publicationAllowed!==false||r.partition!==input.partition||Object.keys(r.coverage??{}).length!==ids.length||ids.some(id=>!Object.hasOwn(r.coverage,id)))throw Error('COMMODITIES_CHILD_RESULT');
   return r;
  }catch{throw Error('COMMODITIES_CHILD_FAILED');}
 }
-async function child(sourceRoot,dataRoot){
+async function child(sourceRoot,dataRoot,partition){
  const root=fs.realpathSync(dataRoot),source=fs.realpathSync(sourceRoot);
  const base=regular(root,'pc-writer',true);
  regular(base,'providers.env');
@@ -51,10 +52,10 @@ async function child(sourceRoot,dataRoot){
  const {createQuotaFetch}=await import(pathToFileURL(regular(runtime,'scripts/pc-writer/quota-fetch.mjs')).href);
  const {collectCommoditiesFred}=await import(pathToFileURL(regular(source,'scripts/pc-writer/commodities-v11-collector.mjs')).href);
  const env=loadLocalProviders(base);
- const result=await executeCommoditiesFred({sourceSha:COMMODITIES_PROBE_SOURCE},{base,fredApiKey:env.FRED_API_KEY,createQuotaFetch,collectFred:collectCommoditiesFred,originalFetch:globalThis.fetch});
+ const result=await executeCommoditiesFred({sourceSha:COMMODITIES_PROBE_SOURCE},{base,fredApiKey:env.FRED_API_KEY,createQuotaFetch,collectFred:collectCommoditiesFred,originalFetch:globalThis.fetch,partition});
  return {...result,quotaSourceSha:selected.sourceSha,quotaManifestSha256:selected.manifestSha256,quotaEvidence};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- try{if(process.argv.length!==4)throw Error('COMMODITIES_ARGUMENTS');process.stdout.write(JSON.stringify(await child(process.argv[2],process.argv[3])));}
+ try{if(process.argv.length!==5)throw Error('COMMODITIES_ARGUMENTS');process.stdout.write(JSON.stringify(await child(process.argv[2],process.argv[3],Number(process.argv[4]))));}
  catch{process.stderr.write('COMMODITIES_CHILD_FAILED\\n');process.exitCode=1;}
 }

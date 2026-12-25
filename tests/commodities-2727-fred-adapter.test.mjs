@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {executeCommoditiesFred} from '../controller/commodities-2727-fred-adapter.mjs';
+import {executeCommoditiesFred,commoditiesPartition} from '../controller/commodities-2727-fred-adapter.mjs';
 import {COMMODITIES_PROBE_SOURCE} from '../controller/commodities-2727-probe-contract.mjs';
 const input={sourceSha:COMMODITIES_PROBE_SOURCE};
 const url='https://api.stlouisfed.org/fred/series/observations?series_id=DCOILWTICO&api_key=fixture-key';
 const options={redirect:'error'};
 function runtime(collectFred){
  let calls=0;
- return {base:'fixture',fredApiKey:'fixture-key',originalFetch:async()=>{},collectFred,createQuotaFetch:opts=>{assert.equal(opts.mode,'enforce');return {fetch:async()=>{calls++;return {ok:true}}}},calls:()=>calls};
+ return {partition:0,base:'fixture',fredApiKey:'fixture-key',originalFetch:async()=>{},collectFred,createQuotaFetch:opts=>{assert.equal(opts.mode,'enforce');return {fetch:async()=>{calls++;return {ok:true}}}},calls:()=>calls};
 }
 test('2727 rejects non-FRED destinations before quota calls',async()=>{
  const r=runtime(async({quotaFetch})=>quotaFetch(url.replace('api.stlouisfed.org','example.invalid'),options));
@@ -20,4 +20,26 @@ test('2727 rejects duplicate FRED series requests',async()=>{
 test('2727 rejects wrong credential before quota calls',async()=>{
  const r=runtime(async({quotaFetch})=>quotaFetch(url.replace('fixture-key','other'),options));
  await assert.rejects(executeCommoditiesFred(input,r),/COMMODITIES_FRED_SCOPE/);assert.equal(r.calls(),0);
+});
+
+test('2727 fixed partitions cover exactly the 23 approved IDs',()=>{
+ const expected='DCOILWTICO DCOILBRENTEU DHHNGSP PCOALAUUSDM PCOPPUSDM PALUMUSDM PIORECRUSDM PZINCUSDM PNICKUSDM PTINUSDM PLEADUSDM PWHEAMTUSDM PMAIZMTUSDM PSOYBUSDM PRICENPQUSDM PBEEFUSDM PPORKUSDM PPOULTUSDM PSUGAISAUSDM PCOFFOTMUSDM WPU081 PCOTTINDUSDM PRUBBUSDM'.split(' ');
+ const groups=Array.from({length:12},(_,i)=>commoditiesPartition(i));
+ assert.deepEqual(groups.map(g=>g.length),[2,2,2,2,2,2,2,2,2,2,2,1]);
+ assert.deepEqual(groups.flat(),expected);
+ assert.equal(new Set(groups.flat()).size,23);
+ for(const i of [-1,12,0.5,'0',undefined])assert.throws(()=>commoditiesPartition(i),/COMMODITIES_PARTITION/);
+});
+test('2727 rejects a valid ID outside the selected partition',async()=>{
+ const r=runtime(async({quotaFetch})=>quotaFetch(url.replace('DCOILWTICO','DHHNGSP'),options));
+ await assert.rejects(executeCommoditiesFred(input,r),/COMMODITIES_FRED_SCOPE/);assert.equal(r.calls(),0);
+});
+test('2727 returns only selected coverage and passes exact subset',async()=>{
+ const r=runtime(async({seriesIds,quotaFetch})=>{
+  assert.deepEqual(seriesIds,commoditiesPartition(11));
+  await quotaFetch(url.replace('DCOILWTICO',seriesIds[0]),options);
+  return {coverage:Object.fromEntries(seriesIds.map(id=>[id,{validCount:36,firstDate:'2023-01-01',lastDate:'2026-11-01',observedLatest:'2026-11-01',httpStatus:200,recentWithin90Days:true,windowReady:true,status:'COLLECTED'}]))};
+ });
+ const result=await executeCommoditiesFred(input,{...r,partition:11,asOf:'2026-12-25'});
+ assert.equal(result.partition,11);assert.deepEqual(Object.keys(result.coverage),['PRUBBUSDM']);assert.equal(result.providerAttempts,1);assert.equal(result.verifiedFreshCount,1);assert.equal(result.publicationAllowed,false);
 });
