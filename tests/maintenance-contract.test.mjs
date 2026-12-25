@@ -1000,3 +1000,17 @@ test('Watchdog refresh envelope pins exact manifest bytes and authenticated issu
  }
  assert.throws(()=>validate(issue,Buffer.concat([bytes,Buffer.from(' ')])),/WATCHDOG_REFRESH_REQUEST_BINDING_INVALID/);
 });
+
+ test('#8656 light readonly verifier admission accepts 90 seconds and rejects original 300 seconds',()=>{
+  const previous=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
+  const name='core-native-8653-effect-readonly';
+  delete previous.operations[name];
+  const next=clone(previous);
+  next.operations[name]={grade:'A',timeoutSeconds:90,resource:'light'};
+  const admission=controllerAdmissionForPurpose('pc-controller-maintenance');
+  assert.equal(validateControllerConfigTransition(previous,next,admission),true);
+  const invalid=clone(next);invalid.operations[name].timeoutSeconds=300;
+  assert.throws(()=>validateControllerConfigTransition(previous,invalid,admission),/CONTROLLER_NEW_OPERATION_NOT_READONLY_A/);
+  const changed=clone(next);changed.mutationsEnabled=true;
+  assert.throws(()=>validateControllerConfigTransition(previous,changed,admission),/CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED/);
+ });
