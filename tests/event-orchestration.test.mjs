@@ -255,3 +255,31 @@ test('selected Core inventory rejects manifest or source identity mismatch',()=>
  const f=selectedInventoryFixture();f.selected.manifestSha256='f'.repeat(64);assert.throws(()=>verifySelectedCoreEffect(f.args),/CORE_SELECTED_INVENTORY_UNVERIFIED/);
  const g=selectedInventoryFixture();g.selected.sourceSha='f'.repeat(40);assert.throws(()=>verifySelectedCoreEffect(g.args),/CORE_SELECTED_INVENTORY_UNVERIFIED/);
 });
+
+import {verifyOperationalInstallation,verifyPublishedInstallationObservation} from '../orchestration/installation-evidence.mjs';
+function operationalFixture(){
+ const f=selectedInventoryFixture(),coreSha=f.args.installedCoreSha,targetControllerSha='a'.repeat(40),requestId='pc-update-86560000-8656-4e7c-9a51-202612250001';
+ const completedAt='2026-12-25T10:00:00Z',observedAt='2026-12-25T10:05:00Z';
+ const raw={schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId,targetControllerSha,actualControllerSha:targetControllerSha,status:'SUCCEEDED',code:'APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED',lastPass:'PASS',firstFail:'NONE',protectedStateUnchanged:true,workflowEnabled:true};
+ const bytes=Buffer.from(JSON.stringify(raw)),items=Array.from({length:31},(_,i)=>({id:i+1,title:'fixture '+(i+1),status:'VALID',value:null}));
+ const set=(id,value)=>{items[id-1].value=value;};
+ set(2,observedAt);set(5,{repository:'ansqhd5774-Choi/zgmini-pc-control',scope:'INSTALLED',installedSha:targetControllerSha});
+ set(8,{repository:'ansqhd5774-Choi/zgmini',coreReleaseSha:coreSha,lastCompletedCheckoutSha:coreSha,lastCompletedAt:completedAt,publicationExit:0,marketStatus:'VERIFIED',marketValidationIssues:[],marketFailures:[]});
+ set(15,{requestId,status:'SUCCEEDED',code:raw.code,installedSha:targetControllerSha,completedAt});
+ set(18,{controller:{state:'VERIFIED',checked:1,matched:1,mismatched:0},coreReleaseDirPresent:true,receiverStatusPresent:true});
+ const readIssue=async()=>{const digest=receiptHash('sha256').update(JSON.stringify(items.filter(x=>x.id!==2))).digest('hex');return {number:8074,user:{id:327938088},body:'<!-- shared-ops-snapshot:start -->\n<!-- shared-ops-meta:'+digest+':'+observedAt+' -->\n'+items.map(x=>x.id+'. '+x.title+' — '+x.status+' — '+JSON.stringify(x.value)+' — 출처 "pc-local-publisher" — 관측 '+observedAt).join('\n')+'\n<!-- shared-ops-snapshot:end -->'};};
+ const snapshot=f.args.readSnapshot({includeInventory:true});snapshot.nativeCore.active={verified:true,sourceSha:coreSha};snapshot.nativeCore.selectedDiffersFromActive=false;
+ return {items,snapshot,args:{...f.args,expected:{requestId,targetControllerSha,coreSha,marketStatus:'VERIFIED'},location:{repository:'ansqhd5774-Choi/zgmini-pc-control',commitSha:'c'.repeat(40),path:'results/maintenance-fixture.json',sha256:receiptHash('sha256').update(bytes).digest('hex')},readBytes:async()=>bytes,readIssue,now:Date.parse(observedAt),readSnapshot:()=>snapshot}};
+}
+test('published receipt completion binds to existing observation and verified active Core',async()=>{
+ const f=operationalFixture(),result=await verifyOperationalInstallation(f.args);
+ assert.equal(result.completedAt,f.items[14].value.completedAt);assert.equal(result.coreFileIntegrityVerified,true);assert.equal(result.activeCoreSha,f.args.expected.coreSha);assert.equal(result.executionAuthorized,false);
+});
+test('receipt observation rejects foreign request and invalid completion timestamp',async()=>{
+ const f=operationalFixture();f.items[14].value.requestId='foreign';await assert.rejects(verifyPublishedInstallationObservation(f.args),/OBSERVATION_RECEIPT_MISMATCH/);
+ const g=operationalFixture();g.items[14].value.completedAt='invalid';await assert.rejects(verifyPublishedInstallationObservation(g.args),/OBSERVATION_RECEIPT_MISMATCH/);
+});
+test('operational verification rejects mismatching or unverified active Core',async()=>{
+ const f=operationalFixture();f.snapshot.nativeCore.active.sourceSha='f'.repeat(40);await assert.rejects(verifyOperationalInstallation(f.args),/CORE_ACTIVE_SOURCE_UNVERIFIED/);
+ const g=operationalFixture();g.snapshot.nativeCore.active.verified=false;await assert.rejects(verifyOperationalInstallation(g.args),/CORE_ACTIVE_SOURCE_UNVERIFIED/);
+});
