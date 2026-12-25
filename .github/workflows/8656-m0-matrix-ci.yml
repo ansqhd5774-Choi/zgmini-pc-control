@@ -19,3 +19,18 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test tests/8656-m0-workflow-matrix.test.mjs
+      - name: Audit removed checkpoint references
+        shell: bash
+        run: |
+          failed=0
+          for identifier in '8656-checkpoint-''store.mjs' '8656-github-checkpoint-''store.mjs' 'createCheckpoint''Store' 'createGithubCheckpoint''Store' 'persist''Checkpoint'; do
+            if git grep -n -F "$identifier" HEAD --; then
+              echo "MATCH: $identifier"
+              failed=1
+            else
+              rc=$?
+              if [ "$rc" -ne 1 ]; then exit "$rc"; fi
+              echo "PASS: $identifier (0 matches)"
+            fi
+          done
+          exit "$failed"
