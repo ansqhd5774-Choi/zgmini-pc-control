@@ -6,14 +6,20 @@ import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
 const id='25350000-2535-4e7c-9a51-202612230029';
 const source='4effb416ba590078fe46ffcad2935676520e9e97';
 const expected='5a7e42be679f216bf48fb6a8e096c5bd6f07626a25e09fa3aa5ca8089d9f36d1';
+const targets=Object.freeze({
+ legacy:Object.freeze({id,source,expected,execution:'ef1dfeda4177987d36e1fed9f7c8daa856ff37dc',finalTime:'2026-12-23T10:43:00.503Z'}),
+ '8667':Object.freeze({id:'25350000-2535-4e7c-9a51-202612251934',source:'27a70094e85590be49e9188e3196a5d23577457e',expected:'10e79271f2191f33cd37d7526f1a9bde4e001ffbe3b39c992beaf130533f9126',execution:'f688bcf688e3af342d73a62f24ea74494fdc5730',finalTime:'2026-12-25T10:35:20.691Z'})
+});
+function fixedTarget(target){if(!Object.hasOwn(targets,target))throw coded('FSC_TARGET');return targets[target];}
 const repo='ansqhd5774-Choi/zgmini-private-results';
 const coded=code=>Object.assign(Error(code),{code});
 const sha=b=>createHash('sha256').update(b).digest('hex');
-export function verifyFscReport(bytes, expectedHash=expected){
+export function verifyFscReport(bytes, expectedHash=expected, target='legacy'){
+ const pin=fixedTarget(target);if(target!=='legacy'&&expectedHash!==pin.expected)throw coded('FSC_TARGET');
  let report;
  try{({report}=JSON.parse(bytes.toString('utf8')));}catch{throw coded('FSC_LEDGER_MISMATCH');}
- if(report?.requestId!==id||report.operation!=='fsc-2535-isolated-probe'||report.requestedSourceSha!==source||report.actualExecutionSha!=='ef1dfeda4177987d36e1fed9f7c8daa856ff37dc'||report.status!=='PASS'||report.operationalWrites!==0||report.d1Writes!==0||report.result?.publicationAllowed!==false)throw coded('FSC_LEDGER_MISMATCH');
- const finalTime='2026-12-23T10:43:00.503Z';
+ if(report?.requestId!==pin.id||report.operation!=='fsc-2535-isolated-probe'||report.requestedSourceSha!==pin.source||report.actualExecutionSha!==pin.execution||report.status!=='PASS'||report.operationalWrites!==0||report.d1Writes!==0||report.result?.publicationAllowed!==false)throw coded('FSC_LEDGER_MISMATCH');
+ const finalTime=pin.finalTime;
  const elapsed=Date.parse(finalTime)-Date.parse(report.startedAt);
  if(!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>240000)throw coded('FSC_LEDGER_MISMATCH');
  const candidates=[report,{...report,finishedAt:finalTime,durationMs:elapsed}];
@@ -21,18 +27,20 @@ export function verifyFscReport(bytes, expectedHash=expected){
  if(!verified)throw coded('FSC_LEDGER_MISMATCH');
  return Buffer.from(JSON.stringify(verified));
 }
-export function readVerifiedFscLedger(root,expectedHash=expected){
+export function readVerifiedFscLedger(root,expectedHash=expected,target='legacy'){
+ const pin=fixedTarget(target);
  const ledger=path.join(root,'ledger');
  try{if(!path.isAbsolute(root)||fs.lstatSync(ledger).isSymbolicLink()||path.relative(ledger,fs.realpathSync.native(ledger))!=='')throw coded('FSC_LEDGER_PATH');}catch{throw coded('FSC_LEDGER_PATH');}
- const read=readFixedReadonlyBytes(path.join(ledger,id+'.json'),{verifiedRoot:ledger,maxBytes:1024*1024});
+ const read=readFixedReadonlyBytes(path.join(ledger,pin.id+'.json'),{verifiedRoot:ledger,maxBytes:1024*1024});
  if(!read.ok)throw coded('FSC_LEDGER_READ');
- return verifyFscReport(read.bytes,expectedHash);
+ return verifyFscReport(read.bytes,expectedHash,target);
 }
-export async function recoverFscLedger({root,api,expectedHash=expected}){
- const bytes=readVerifiedFscLedger(root,expectedHash);
+export async function recoverFscLedger({root,api,target='legacy',expectedHash=fixedTarget(target).expected}){
+ const pin=fixedTarget(target);
+ const bytes=readVerifiedFscLedger(root,expectedHash,target);
  const destination=await api('repos/'+repo);
  if(destination?.id!==1483026037||destination.owner?.id!==327938088||destination.full_name!==repo||destination.private!==true||destination.visibility!=='private'||destination.permissions?.push!==true)throw coded('FSC_DESTINATION');
- const relative='fsc-recovery/'+id+'/'+expectedHash+'.json';
+ const relative='fsc-recovery/'+pin.id+'/'+expectedHash+'.json';
  const endpoint='repos/'+repo+'/contents/'+relative;
  const blobSha=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
  const matches=x=>x?.type==='file'&&x.sha===blobSha&&x.size===bytes.length;
@@ -44,9 +52,10 @@ export async function recoverFscLedger({root,api,expectedHash=expected}){
  return {status:'DELIVERED',repository:repo,path:relative,sha256:expectedHash,blobSha,bytes:bytes.length,operationalWrites:0,providerCalls:0,d1Writes:0};
 }
 
-export function createFscDeliveryApi(run=execFileSync){
+export function createFscDeliveryApi(run=execFileSync,target='legacy'){
+ const pin=fixedTarget(target);
  const base='repos/'+repo;
- const artifact=base+'/contents/fsc-recovery/'+id+'/'+expected+'.json';
+ const artifact=base+'/contents/fsc-recovery/'+pin.id+'/'+pin.expected+'.json';
  return async (endpoint,options={})=>{
   const method=options.method??'GET';
   if((endpoint!==base&&endpoint!==artifact)||!['GET','PUT'].includes(method)||method==='PUT'&&(endpoint!==artifact||Object.hasOwn(options.body??{},'sha')))throw coded('FSC_ENDPOINT');
@@ -61,3 +70,5 @@ export function createFscDeliveryApi(run=execFileSync){
   try{return JSON.parse(raw);}catch{throw coded('FSC_DELIVERY_JSON');}
  };
 }
+
+export function readVerifiedFsc8667(root){return readVerifiedFscLedger(root,targets['8667'].expected,'8667');}
