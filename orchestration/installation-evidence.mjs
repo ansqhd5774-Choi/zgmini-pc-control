@@ -60,3 +60,14 @@ export async function readSharedObservation(readIssue){
  requireEvidence(digest===meta[0][1],'OBSERVATION_HASH_MISMATCH');
  return {items,observedAt:meta[0][2],sha256:digest,executionAuthorized:false};
 }
+
+ // Read immutable receipt bytes through the existing authenticated repository reader.
+ // The receipt location and digest must come from independently verified evidence.
+ export async function readInstallationSuccessReceipt({expected,location,readBytes}){
+  requireEvidence(location?.repository==='ansqhd5774-Choi/zgmini-pc-control'&&sha(location.commitSha)&&/^results\/maintenance-[a-z0-9-]+\.json$/.test(location.path??'')&&/^[a-f0-9]{64}$/.test(location.sha256??''),'INSTALLATION_RECEIPT_LOCATION_INVALID');
+  const bytes=await readBytes(location.repository,location.path,location.commitSha);
+  requireEvidence(Buffer.isBuffer(bytes)&&bytes.length>0&&bytes.length<=2097152&&createHash('sha256').update(bytes).digest('hex')===location.sha256,'INSTALLATION_RECEIPT_HASH_MISMATCH');
+  const receipt=JSON.parse(bytes.toString('utf8'));
+  requireEvidence(sha(expected?.targetControllerSha)&&typeof expected.requestId==='string'&&receipt.requestId===expected.requestId&&receipt.status==='SUCCEEDED'&&receipt.result?.actualControllerSha===expected.targetControllerSha&&receipt.result?.code==='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'&&Number.isFinite(timestamp(receipt.completedAt)),'INSTALLATION_SUCCESS_RECEIPT_REQUIRED');
+  return receipt;
+ }
