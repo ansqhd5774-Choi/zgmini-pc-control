@@ -81,3 +81,25 @@ export async function verifyRelativeClosure({files,readTarget}){
 export function validatePreimageCandidate(bytes,manifestPath){
  return validatePreimageApproval(bytes,{expectedSha256:hash(bytes),manifestPath});
 }
+
+ // Draft generation does not attest owner approval or operational preimage.
+export function buildPreimageCandidate({rows,manifestPath}){
+ const manifest={schema:'ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1',status:'APPROVED_A_READONLY',scope:'PC_WRITER_APPROVED_SOURCE_PREIMAGE',sourceRoot:'projects/zgmini-earnings-history-pc-release',files:rows.map(({path,change})=>({path,change})),allowOtherPaths:false};
+ const bytes=Buffer.from(JSON.stringify(manifest,null,2)+'\n');
+ validatePreimageCandidate(bytes,manifestPath);
+ return {bytes,sha256:hash(bytes),executionAuthorized:false};
+}
+export async function buildNativeEffectCandidate({rows,target,preimage}){
+ const {validateNativeCoreEffect}=await import('../writer-b/native-core-release.mjs');
+ const effect={schema:'ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1',mode:'ACTIVATE',sourceRepository:'ansqhd5774-Choi/zgmini',candidateSourceSha:target,preimageIssueNumber:preimage.issueNumber,preimageRequestId:preimage.requestId,preimageManifestPath:preimage.manifestPath,preimageManifestSha256:preimage.manifestSha256,preimageExecutionSha:preimage.executionSha,files:rows.map(({path,change,afterSha256})=>({path,change,afterSha256}))};
+ validateNativeCoreEffect(effect);
+ const bytes=Buffer.from(JSON.stringify(effect,null,2)+'\n');
+ return {bytes,sha256:hash(bytes),executionAuthorized:false};
+}
+ // Explicit required keys from reviewed environment delta; never inspect real secrets.
+export function verifyFixtureKeys({requiredKeys,fixtureKeys}){
+ need(Array.isArray(requiredKeys)&&Array.isArray(fixtureKeys)&&[...requiredKeys,...fixtureKeys].every(k=>typeof k==='string'&&/^[A-Z][A-Z0-9_]*$/.test(k)),'FIXTURE_KEY_CONTRACT');
+ const missing=[...new Set(requiredKeys)].filter(k=>!fixtureKeys.includes(k));
+ need(missing.length===0,'FIXTURE_KEYS_MISSING');
+ return {status:'PASS',checkedKeys:new Set(requiredKeys).size,executionAuthorized:false};
+}
