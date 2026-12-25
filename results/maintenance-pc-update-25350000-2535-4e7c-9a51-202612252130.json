@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-25350000-2535-4e7c-9a51-202612252130",
+  "targetControllerSha": "503e962165966772cd5fd7fc57275dd43b852b5e",
+  "status": "BLOCKED",
+  "code": "UPDATE_INSTALLED_SOURCE_DRIFT",
+  "lastPass": "NONE",
+  "firstFail": "UPDATE_INSTALLED_SOURCE_DRIFT",
+  "actualControllerSha": "7e3f753229330c6fd9075cfa5f834a167c953978",
+  "manifestInstalledSha": "8471bed11d85d49a12610f49a80f960c8e1df9c4",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
