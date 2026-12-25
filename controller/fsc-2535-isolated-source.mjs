@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {FSC_PROBE_SOURCE} from './fsc-2535-probe-contract.mjs';
-const branch='feat/2535-kr-fear-greed-commercial-data-20261222';
+import {fscApprovedBranch} from './fsc-2535-probe-contract.mjs';
 const entry='scripts/pc-writer/fsc-2535-cli.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const need=(ok,code)=>{if(!ok)throw Error(code);};
@@ -17,8 +16,9 @@ function regular(root,rel){
  return fs.readFileSync(real);
 }
 export function copyApprovedFscSource({host,workspace,sourceSha}){
+ const branch=fscApprovedBranch(sourceSha);
  const a=host?.approvedSources?.[sourceSha];
- need(sourceSha===FSC_PROBE_SOURCE&&a?.branch===branch&&a?.entrypoint===entry,'FSC_SOURCE_NOT_APPROVED');
+ need(branch!==null&&a?.branch===branch&&a?.entrypoint===entry,'FSC_SOURCE_NOT_APPROVED');
  need(path.isAbsolute(a.root??'')&&/^[a-f0-9]{64}$/.test(a.manifestSha256??''),'FSC_APPROVAL_INVALID');
  const root=fs.realpathSync(a.root);
  const bytes=regular(root,'manifest.json');
