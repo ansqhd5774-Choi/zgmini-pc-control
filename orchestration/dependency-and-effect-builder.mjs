@@ -9,7 +9,7 @@ import {isBuiltin} from 'node:module';
 import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const need=(ok,code)=>{if(!ok)throw Error(code);};
-const safe=p=>typeof p==='string'&&/^[A-Za-z0-9_./-]+$/.test(p)&&!p.startsWith('/')&&p.split('/').every(s=>s&&s!=='.'&&s!=='..');
+const safe=p=>typeof p==='string'&&/^[A-Za-z0-9_./@-]+$/.test(p)&&!p.startsWith('/')&&p.split('/').every(s=>s&&s!=='.'&&s!=='..');
 const modulePath=p=>/\.(?:mjs|js)$/.test(p);
 export function collectChangedFiles({base,target,gitBuffer}){
  need(/^[a-f0-9]{40}$/.test(base)&&/^[a-f0-9]{40}$/.test(target)&&base!==target,'INVALID_SOURCE_PINS');
@@ -35,9 +35,10 @@ export function repositoryGit(repoRoot){
 // silently accepted: unsupported dependency types stop this initial gate.
 export async function verifyRelativeClosure({files,readTarget,readPackageEntry=null,lockedPackages=null}){
  need(typeof SourceTextModule==='function','VM_MODULES_REQUIRED');
+ need(readPackageEntry===null,'UNVERIFIED_PACKAGE_ENTRY_FORBIDDEN');
  const packages=lockedPackages?createLockedPackageReader(lockedPackages):null;
  const context=createContext(Object.create(null)),cache=new Map(),visited=new Set();
- const read=file=>{need(safe(file),'IMPORT_PATH_INVALID');const bytes=file.startsWith('node_modules/')&&packages?packages.read(file):readTarget(file);need(Buffer.isBuffer(bytes),'IMPORT_MISSING');return bytes;};
+ const read=file=>{need(safe(file),'IMPORT_PATH_INVALID');if(file.startsWith('node_modules/'))need(packages,'EXTERNAL_IMPORT_UNVERIFIED');const bytes=file.startsWith('node_modules/')?packages.read(file):readTarget(file);need(Buffer.isBuffer(bytes),'IMPORT_MISSING');return bytes;};
  function load(file){
   if(cache.has(file))return cache.get(file);
   need(cache.size<1024&&modulePath(file),'MODULE_TYPE_UNSUPPORTED');
@@ -73,8 +74,8 @@ export async function verifyRelativeClosure({files,readTarget,readPackageEntry=n
     return cache.get(key);
    }
    if(!spec.startsWith('./')&&!spec.startsWith('../')){
-    need(packages||typeof readPackageEntry==='function','EXTERNAL_IMPORT_UNVERIFIED');
-    const entry=packages?packages.resolve(spec):readPackageEntry(spec,from.identifier);
+    need(packages,'EXTERNAL_IMPORT_UNVERIFIED');
+    const entry=packages.resolve(spec);
     need(typeof entry==='string'&&entry.startsWith('node_modules/')&&safe(entry),'EXTERNAL_IMPORT_UNVERIFIED');
     return load(entry);
    }
