@@ -25,7 +25,7 @@ const timestamp=s=>typeof s==='string'?Date.parse(s):NaN;
 // readers. A summary is not an authentication mechanism or a Core file proof.
 export function verifyControllerObservation({expected,receipt,items,now,maxAgeMs=900000}){
  requireEvidence(sha(expected?.targetControllerSha)&&sha(expected?.coreSha)&&typeof expected.requestId==='string'&&expected.requestId.length>0,'OBSERVATION_PINS_INVALID');
- requireEvidence(receipt?.status==='SUCCEEDED'&&receipt.requestId===expected.requestId&&receipt.result?.actualControllerSha===expected.targetControllerSha&&receipt.result?.code==='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED','INSTALLATION_SUCCESS_RECEIPT_REQUIRED');
+ requireEvidence(receipt?.status==='SUCCEEDED'&&receipt.requestId===expected.requestId&&receipt.result?.actualControllerSha===expected.targetControllerSha&&(receipt.result?.code==='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'||(receipt.result?.code==='WRITER_NATIVE_CORE_REGISTERED'&&receipt.nativeRegistrationVerified===true&&receipt.writerSourceSha===expected.coreSha&&receipt.writerCandidateSourceSha===expected.candidateSourceSha&&receipt.writerEffectSha256===expected.approvedEffectSha256)),'INSTALLATION_SUCCESS_RECEIPT_REQUIRED');
  requireEvidence(Array.isArray(items)&&Number.isFinite(now)&&Number.isSafeInteger(maxAgeMs)&&maxAgeMs>0&&maxAgeMs<=900000,'OBSERVATION_INPUT_INVALID');
  const item=id=>{const found=items.filter(x=>x.id===id);requireEvidence(found.length===1&&found[0].status==='VALID','OBSERVATION_ITEM_INVALID');return found[0].value;};
  const completed=timestamp(receipt.completedAt),observed=timestamp(item(2));
@@ -70,6 +70,11 @@ export async function readSharedObservation(readIssue){
   const receipt=JSON.parse(bytes.toString('utf8'));
   // Published maintenance results use a flat schema, unlike local receipts.
   // No completion timestamp is present; never fabricate one from a Git commit.
+  if(receipt.schema==='ZGMINI_PC_MAINTENANCE_RESULT_V1'&&receipt.code==='WRITER_NATIVE_CORE_REGISTERED'){
+   const identity=receipt.writerExecutionIdentity;
+   requireEvidence(receipt.requestId===expected.requestId&&receipt.status==='SUCCEEDED'&&receipt.writerStatus===receipt.code&&receipt.coreReleaseMode==='ACTIVATE'&&receipt.nativeRegistrationVerified===true&&receipt.firstFail==='NONE'&&receipt.lastPass==='REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED'&&sha(expected.coreSha)&&receipt.writerSourceSha===expected.coreSha&&sha(expected.candidateSourceSha)&&receipt.writerCandidateSourceSha===expected.candidateSourceSha&&/^[a-f0-9]{64}$/.test(expected.approvedEffectSha256??'')&&receipt.writerEffectSha256===expected.approvedEffectSha256&&/^[a-f0-9]{64}$/.test(receipt.writerManifestSha256??'')&&identity?.schema==='ZGMINI_WRITER_EXECUTION_IDENTITY_V1'&&identity.requestId===receipt.requestId&&identity.effectSha256===receipt.writerEffectSha256&&identity.lane==='WriterB'&&identity.executionVerified===true&&identity.executionRepository===location.repository&&identity.executionRoute==='INDEPENDENT_MAINTENANCE_RECEIVER'&&identity.executionSha===expected.targetControllerSha&&sha(identity.executionSha),'INSTALLATION_SUCCESS_RECEIPT_REQUIRED');
+   return {...receipt,result:{code:receipt.code,actualControllerSha:identity.executionSha},completedAt:null};
+  }
   if(receipt.schema==='ZGMINI_PC_MAINTENANCE_RESULT_V1'){
    requireEvidence(sha(expected?.targetControllerSha)&&receipt.requestId===expected.requestId&&receipt.status==='SUCCEEDED'&&receipt.targetControllerSha===expected.targetControllerSha&&receipt.actualControllerSha===expected.targetControllerSha&&receipt.code==='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'&&receipt.lastPass==='PASS'&&receipt.firstFail==='NONE'&&receipt.protectedStateUnchanged===true&&receipt.workflowEnabled===true,'INSTALLATION_SUCCESS_RECEIPT_REQUIRED');
    return {...receipt,result:{code:receipt.code,actualControllerSha:receipt.actualControllerSha},completedAt:null};
