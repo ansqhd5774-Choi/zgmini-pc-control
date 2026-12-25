@@ -1,0 +1,593 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "file": "pc-watchdog-guardian-activate-once.yml",
+      "blob": "be3a65c28db54e148ed5e31c1e33d05a11ee2a9f",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: write"
+        },
+        {
+          "line": 9,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  guardian-watchdog-activation-b:"
+        },
+        {
+          "line": 26,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 29,
+          "text": "      run:"
+        },
+        {
+          "line": 30,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 39,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 48,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-activation-control\\watchdog-b\\guardian-activation.mjs\" > \"%RUNNER_TEMP%\\watchdog-activation-apply.json\"'"
+        },
+        {
+          "line": 53,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-activation-control\\watchdog-b\\guardian-result.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "pc-writer-b-source-once.yml",
+      "blob": "0569e38714217bf8b3925abc27281afc239157ad",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: write # Create-only sanitized result evidence."
+        },
+        {
+          "line": 9,
+          "text": "  issues: write # One bounded result comment to originating Issue."
+        },
+        {
+          "line": 11,
+          "text": "  writer-source-approved-b:"
+        },
+        {
+          "line": 26,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 31,
+          "text": "      run:"
+        },
+        {
+          "line": 32,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 41,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 52,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\inflation-census-api-b\\windows-adapter.mjs\"'"
+        },
+        {
+          "line": 57,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\inflation-census-api-b\\report.mjs\"'"
+        },
+        {
+          "line": 61,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\writer-b\\preflight.mjs\"'"
+        },
+        {
+          "line": 65,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 75,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\writer-b\\windows-adapter.mjs\" > \"%RUNNER_TEMP%\\writer-b-install-result.json\"'"
+        },
+        {
+          "line": 79,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\preflight.mjs\"'"
+        },
+        {
+          "line": 83,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 93,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\entry.mjs\"'"
+        },
+        {
+          "line": 98,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\report.mjs\"'"
+        },
+        {
+          "line": 102,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\recovery-entry.mjs\"'"
+        },
+        {
+          "line": 107,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\recovery-report.mjs\"'"
+        },
+        {
+          "line": 111,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\finalize-entry.mjs\"'"
+        },
+        {
+          "line": 116,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\finalize-report.mjs\"'"
+        },
+        {
+          "line": 120,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-protected-b-entry.mjs\"'"
+        },
+        {
+          "line": 125,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-protected-b-report.mjs\"'"
+        },
+        {
+          "line": 129,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-primary-b-entry.mjs\"'"
+        },
+        {
+          "line": 134,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-primary-b-report.mjs\"'"
+        },
+        {
+          "line": 138,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-existing-task-once.mjs\"'"
+        },
+        {
+          "line": 143,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-existing-task-report.mjs\"'"
+        },
+        {
+          "line": 147,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r47-existing-task-once.mjs\"'"
+        },
+        {
+          "line": 152,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r47-existing-task-report.mjs\"'"
+        },
+        {
+          "line": 158,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\marketparquet-task-retire-once.mjs\"'"
+        },
+        {
+          "line": 163,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\marketparquet-task-retire-report.mjs\"'"
+        },
+        {
+          "line": 167,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-source-shape-run.mjs\"'"
+        },
+        {
+          "line": 172,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-source-shape-report.mjs\"'"
+        },
+        {
+          "line": 176,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-saved-ledger-readonly.mjs\"'"
+        },
+        {
+          "line": 181,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-saved-ledger-report.mjs\"'"
+        },
+        {
+          "line": 185,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-stored-handoff-readonly.mjs\"'"
+        },
+        {
+          "line": 190,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-stored-handoff-report.mjs\"'"
+        },
+        {
+          "line": 194,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-guard-shape-readonly.mjs\"'"
+        },
+        {
+          "line": 199,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-guard-shape-report.mjs\"'"
+        },
+        {
+          "line": 203,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-seven-readback-entry.mjs\"'"
+        },
+        {
+          "line": 208,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-seven-readback-report.mjs\"'"
+        },
+        {
+          "line": 212,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-manual-preflight.mjs\"'"
+        },
+        {
+          "line": 216,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 226,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-manual-once.mjs\"'"
+        },
+        {
+          "line": 231,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-manual-report.mjs\"'"
+        },
+        {
+          "line": 235,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-private-score-preflight.mjs\"'"
+        },
+        {
+          "line": 239,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 249,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-private-score-once.mjs\"'"
+        },
+        {
+          "line": 254,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-private-score-report.mjs\"'"
+        },
+        {
+          "line": 258,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-public-compat-a.mjs\"'"
+        },
+        {
+          "line": 263,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-public-compat-report.mjs\"'"
+        },
+        {
+          "line": 267,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-d1-seed-preflight.mjs\"'"
+        },
+        {
+          "line": 271,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 281,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-d1-seed-a.mjs\"'"
+        },
+        {
+          "line": 286,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-d1-seed-report.mjs\"'"
+        },
+        {
+          "line": 290,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\writer-b-control\\\\tools\\\\w03-gmh-seven-collection-time-preflight.mjs\"'"
+        },
+        {
+          "line": 294,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 304,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\writer-b-control\\\\tools\\\\w03-gmh-seven-collection-time-a.mjs\"'"
+        },
+        {
+          "line": 309,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\writer-b-control\\\\tools\\\\w03-gmh-seven-collection-time-report.mjs\"'"
+        },
+        {
+          "line": 313,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r47-private-readback.mjs\"'"
+        },
+        {
+          "line": 318,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r47-private-readback-report.mjs\"'"
+        },
+        {
+          "line": 322,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r48-private-readback.mjs\"'"
+        },
+        {
+          "line": 327,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r48-private-readback-report.mjs\"'"
+        },
+        {
+          "line": 331,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r51-stored-date-readback.mjs\"'"
+        },
+        {
+          "line": 336,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r51-stored-date-report.mjs\"'"
+        },
+        {
+          "line": 341,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\writer-b\\report.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "pc-writer-insert-preview-once.yml",
+      "blob": "a82962e6122c0df211f91704d569c4da1aa3fdfc",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  issues:"
+        },
+        {
+          "line": 5,
+          "text": "permissions:"
+        },
+        {
+          "line": 6,
+          "text": "  contents: write"
+        },
+        {
+          "line": 7,
+          "text": "  issues: write"
+        },
+        {
+          "line": 9,
+          "text": "  group: zgmini-writer-insert-preview-a-${{ github.event.issue.number }}"
+        },
+        {
+          "line": 10,
+          "text": "  cancel-in-progress: false"
+        },
+        {
+          "line": 12,
+          "text": "  exact-writer-insert-preview-a:"
+        },
+        {
+          "line": 29,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 32,
+          "text": "      run:"
+        },
+        {
+          "line": 33,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 41,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 49,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-preview-control\\writer-b\\preview-entry.mjs\"'"
+        },
+        {
+          "line": 54,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-preview-control\\writer-b\\preview-report.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "pc-writer-provider-flags-once.yml",
+      "blob": "ac00f49eb1e6d5603dd07c00018042481396d3ef",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  issues:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: write # Create-only sanitized JSON/TXT readback."
+        },
+        {
+          "line": 8,
+          "text": "  issues: write # One bounded comment on originating request."
+        },
+        {
+          "line": 10,
+          "text": "  provider-flags-approved-b:"
+        },
+        {
+          "line": 32,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 35,
+          "text": "      run:"
+        },
+        {
+          "line": 36,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 42,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 51,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\provider-b-control\\provider-flags-b\\run.mjs\"'"
+        },
+        {
+          "line": 56,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\provider-b-control\\provider-flags-b\\report.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "process-inventory-unstarted-receipt.yml",
+      "blob": "239f7b629bbcefd1fc5a32844e96e31294411c9c",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  workflow_run:"
+        },
+        {
+          "line": 7,
+          "text": "permissions: {}"
+        },
+        {
+          "line": 9,
+          "text": "  original-issue-failure-receipt:"
+        },
+        {
+          "line": 23,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 25,
+          "text": "    permissions:"
+        },
+        {
+          "line": 26,
+          "text": "      contents: read"
+        },
+        {
+          "line": 27,
+          "text": "      actions: read"
+        },
+        {
+          "line": 28,
+          "text": "      issues: write"
+        },
+        {
+          "line": 41,
+          "text": "        run: node scripts/process-inventory-unstarted-receipt.mjs"
+        }
+      ]
+    },
+    {
+      "file": "public-a-pin-failure-receipt.yml",
+      "blob": "0c1739964219af35305ba5324f395a87f63593cd",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  workflow_run:"
+        },
+        {
+          "line": 7,
+          "text": "permissions: {}"
+        },
+        {
+          "line": 9,
+          "text": "  record-public-a-verifier-failure:"
+        },
+        {
+          "line": 23,
+          "text": "    permissions:"
+        },
+        {
+          "line": 24,
+          "text": "      contents: read"
+        },
+        {
+          "line": 25,
+          "text": "      actions: read"
+        },
+        {
+          "line": 26,
+          "text": "      issues: write"
+        },
+        {
+          "line": 27,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 41,
+          "text": "        run: node scripts/public-a-pin-failure-receipt.mjs"
+        }
+      ]
+    },
+    {
+      "file": "public-intake-regression-observer.yml",
+      "blob": "26bba2abb35836f7a8d7fd416d4183fe58582b29",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  workflow_run:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  actions: read"
+        },
+        {
+          "line": 9,
+          "text": "  pull-requests: read"
+        },
+        {
+          "line": 11,
+          "text": "  observe:"
+        },
+        {
+          "line": 23,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 37,
+          "text": "        run: node ci-approval/public-completed-run-observe.mjs"
+        }
+      ]
+    },
+    {
+      "file": "public-native-writer-b-run-observation.yml",
+      "blob": "f81bc242ad835a87b6e5f5b6d25f4547eb458683",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  workflow_run:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  actions: read"
+        },
+        {
+          "line": 10,
+          "text": "  observe:"
+        },
+        {
+          "line": 27,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 42,
+          "text": "        run: node agent-handoff/public-native-writer-b-observe-cli.mjs"
+        }
+      ]
+    }
+  ]
+}
