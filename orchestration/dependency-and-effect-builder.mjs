@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 import {relativeModuleReferences} from '../writer-b/import-availability.mjs';
 import path from 'node:path';
+import {createLockedPackageReader} from './package-integrity.mjs';
 import {isBuiltin} from 'node:module';
 import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -32,10 +33,11 @@ export function repositoryGit(repoRoot){
 // Node's ESM linker validates actual named/default exports and reexports without
 // evaluating source. External packages, CJS, TS and computed imports are not
 // silently accepted: unsupported dependency types stop this initial gate.
-export async function verifyRelativeClosure({files,readTarget,readPackageEntry=null}){
+export async function verifyRelativeClosure({files,readTarget,readPackageEntry=null,lockedPackages=null}){
  need(typeof SourceTextModule==='function','VM_MODULES_REQUIRED');
+ const packages=lockedPackages?createLockedPackageReader(lockedPackages):null;
  const context=createContext(Object.create(null)),cache=new Map(),visited=new Set();
- const read=file=>{need(safe(file),'IMPORT_PATH_INVALID');const bytes=readTarget(file);need(Buffer.isBuffer(bytes),'IMPORT_MISSING');return bytes;};
+ const read=file=>{need(safe(file),'IMPORT_PATH_INVALID');const bytes=file.startsWith('node_modules/')&&packages?packages.read(file):readTarget(file);need(Buffer.isBuffer(bytes),'IMPORT_MISSING');return bytes;};
  function load(file){
   if(cache.has(file))return cache.get(file);
   need(cache.size<1024&&modulePath(file),'MODULE_TYPE_UNSUPPORTED');
@@ -71,12 +73,17 @@ export async function verifyRelativeClosure({files,readTarget,readPackageEntry=n
     return cache.get(key);
    }
    if(!spec.startsWith('./')&&!spec.startsWith('../')){
-    need(typeof readPackageEntry==='function','EXTERNAL_IMPORT_UNVERIFIED');
-    const entry=readPackageEntry(spec,from.identifier);
+    need(packages||typeof readPackageEntry==='function','EXTERNAL_IMPORT_UNVERIFIED');
+    const entry=packages?packages.resolve(spec):readPackageEntry(spec,from.identifier);
     need(typeof entry==='string'&&entry.startsWith('node_modules/')&&safe(entry),'EXTERNAL_IMPORT_UNVERIFIED');
     return load(entry);
    }
-   return load(resolve(from.identifier,spec));
+   const resolved=resolve(from.identifier,spec);
+   if(from.identifier.startsWith('node_modules/')){
+    const parts=from.identifier.split('/');const root=parts.slice(0,parts[1].startsWith('@')?3:2).join('/')+'/';
+    need(resolved.startsWith(root),'PACKAGE_IMPORT_ESCAPE');
+   }
+   return load(resolved);
   });
   need(mod.status==='linked','IMPORT_LINK_FAILED');
  }
