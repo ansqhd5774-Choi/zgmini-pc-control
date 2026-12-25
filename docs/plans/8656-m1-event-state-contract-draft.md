@@ -1,6 +1,6 @@
-# M1 draft — not operational authorization
+# M1 finalized design contract — not operational authorization
 
-M0 acceptance remains pending full semantic review of inherited permissions, multiline commands and event edges. Exact HEAD bcfc435d passed seven PR workflows; this draft does not advance the official ledger.
+M0 classification and seven successful PR workflows verified at aad989aee923e921d6e2ba54e38369d42810d183. M1 design acceptance is separate from implementation, CI and operational authorization.
 
 ## Event routing
 - Hosted ubuntu-24.04 only. No new self-hosted job.
@@ -17,5 +17,23 @@ Identity: repository ID, issue, PR, source SHA, manifest SHA256, effect key, run
 Owner actor ID 327938088. Preserve public-owner-submission-scope and controller-update-approval-preflight, owner-approved PR plus authenticated request, exact workflow/source/manifest pins, issue label/title guard and receiver installed policy. CI identity alone does not authorize execution. Existing receiver authenticateControllerBIssue and validateMaintenanceRequest remain authoritative. No direct config changes, no schedule changes, no approval bypass.
 Use #8074 operational evidence first; sanitized failure code and evidence references only in public issue.
 
-## Acceptance pending
+## Contract test acceptance pending
 Prove exact allowed event edges, duplicate/stale/foreign run rejection, approval absence rejection, no token-trigger assumptions, bounded resume and no unauthorized write. No implementation or new operational workflow in this draft.
+
+## Final routing and approval decisions
+
+- Observe completed CI via workflow_run; re-read trusted GitHub API evidence and current PR HEAD before progression. GITHUB_TOKEN push/issues mutations are not a chaining mechanism. Explicit workflow_dispatch is permitted only where the existing receiver accepts the actual caller identity. Owner-only routes require actual actor ID 327938088; a bot cannot substitute for the owner. PR events caused by automation may require GitHub workflow approval. Reference: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow
+- Direct continuation is permitted only within existing authorized call boundaries; private merge-and-submit is not a public authorization path. Missing allowed route means BLOCKED, not new credentials or relaxed guards.
+- Initial owner approval permits continuation only within immutable approved repository, workflow, installed source, target and manifest pins. Changed pins require existing reapproval. Receiver authentication and request validation remain mandatory.
+- Reconstruct state from existing Issues, PRs, Actions and commits; reconcile receipts before submission. No independent persistence. Unknown or conflicting evidence stops progression.
+
+## Verified function contracts
+
+| Function | Inputs | Output / failure |
+|---|---|---|
+| readOwnerApprovedSubmissionScopeForInstalledSource | getJson, installedSourceSha, targetSha, workflowId, workflowBlobSha | Unique verified owner scope; rejects ambiguous candidates, invalid blob, owner or immutable merge mismatch |
+| ownerSubmissionPolicy | verified scope object | Frozen policy; rejects unverified scope |
+| verifyApprovalManifest | manifestPath, manifest, git, gitBuffer, readRepoFile, readPullRequest, readPinAtRef, mainRef | PASS and checked counts; rejects schema, filename, ancestry, raw SHA256 and relative import closure errors |
+| verifyDualApproval | getJson, installedSourceSha, targetSha, workflowId, workflowBlobSha, manifestBytes, preflight | Frozen advisory evidence with executionAuthorized false; rejects mismatched pins or failed preflight |
+
+Current adapter does not independently re-read current PR HEAD. Event boundary must verify current HEAD and exact run identity before approval and again before any submission. Tests must cover positive real-validator integration using synthetic evidence, missing owner approval, tampered bytes, stale HEAD, duplicate event, foreign run and failed preflight. No live operation is authorized by these tests.
