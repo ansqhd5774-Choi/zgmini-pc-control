@@ -1,0 +1,24 @@
+{
+  "schema": "ZGMINI_PC_SOURCE_BUNDLE_B_APPROVAL_V2",
+  "operation": "pc-source-bundle-register",
+  "scope": "HOST_APPROVED_SOURCES_SINGLE_CAS_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "feat/2535-kr-fear-greed-commercial-data-20261222",
+  "sourceSha": "069678a88604b894e1389c36c95a17ff20f35f14",
+  "sourceManifestPath": "approvals/source-bundles/manifests/069678a88604b894e1389c36c95a17ff20f35f14.json",
+  "sourceManifestSha256": "835288218590eb6aa25d5b847e5d9ae520f8e528b51724d6d2fa83ebfa4ab169",
+  "entrypoint": "scripts/pc-writer/fsc-2535-cli.mjs",
+  "installedControllerSha": "625a45d548eccbe251b9fd0903499c3f407b4de7",
+  "hostPath": "E:/ZGmini/automation/pc-control/host.json",
+  "stageBundle": "E:/ZGmini/automation/pc-control/source-bundles/source-069678a88604b894e1389c36c95a17ff20f35f14",
+  "backupDirectory": "E:/ZGmini/automation/pc-control/backups/source-pc-25350000-2535-4e7c-9a51-202612252336",
+  "approval": {
+    "grade": "B",
+    "scope": "HOST_APPROVED_SOURCES_SINGLE_CAS_ONLY",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8720"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": "RESTORE_HOST_SHA256"
+  }
+}
