@@ -1,0 +1,39 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "5cd29bee1034ee5208efd289f417364a19f01058",
+  "targetSha": "625a45d548eccbe251b9fd0903499c3f407b4de7",
+  "allowFiles": [
+    {
+      "path": "controller/fsc-2535-probe-contract.mjs",
+      "sha256": "672b7cd80befa7442289eecb6e0ceb2e7fb2dbb824590cb2b36b1587bc23df1e"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/a094f32e70becdb823fc7fde8e5e4b322ae82e27"
+  },
+  "checks": {
+    "status": "PASS",
+    "targetSha": "625a45d548eccbe251b9fd0903499c3f407b4de7",
+    "manifestSha256": "35507a971d238fa4744f15cf6922d8931719d053569d9abcaf1c64dc5a7cb9aa"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "5cd29bee1034ee5208efd289f417364a19f01058"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "25ae09a0bdf867150e25d332f0cc78c049bd8817",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/2535-konex-replay-install-r2-20261225",
+    "mainSha": "a094f32e70becdb823fc7fde8e5e4b322ae82e27",
+    "customPaths": []
+  }
+}
