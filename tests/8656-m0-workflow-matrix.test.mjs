@@ -85,3 +85,19 @@ test('M1 advisory checkpoint rejects skipped stages and repeated evidence',()=>{
  assert.throws(()=>advanceCheckpoint(start,'APPROVAL_VERIFIED','other'),/INVALID_TRANSITION/);
  assert.deepEqual(start.seen,[]);
 });
+
+import {verifyDualApproval,persistCheckpoint} from '../tools/8656-approval-checkpoint.mjs';
+test('M1 dual approval fails closed without verified owner scope',async()=>{
+ await assert.rejects(verifyDualApproval({getJson:async()=>[],installedSourceSha:'a'.repeat(40),targetSha:'b'.repeat(40),workflowId:1,workflowBlobSha:'c'.repeat(40)}),/CI_OWNER_SUBMISSION_SCOPE_UNVERIFIED/);
+});
+test('M1 checkpoint CAS contract rejects stale revision and concurrent writes',async()=>{
+ let row={revision:0,checkpoint:{stage:'SOURCE_READY',seen:[]}};
+ const store={read:async()=>structuredClone(row),compareAndSwap:async(k,rev,value)=>{if(row.revision!==rev)return false;row=structuredClone(value);return true;}};
+ const args={store,key:'8656',expectedRevision:0,next:'CI_PENDING',evidenceKey:'source:1'};
+ const results=await Promise.all([persistCheckpoint(args),persistCheckpoint(args)]);
+ assert.deepEqual(results.map(x=>x.status).sort(),['CHECKPOINT_SAVED','RECONCILE_REQUIRED']);
+ assert.equal(row.revision,1);
+ assert.equal((await persistCheckpoint({...args,expectedRevision:1})).status,'DUPLICATE');
+ assert.equal((await persistCheckpoint({...args,expectedRevision:1,next:'CI_VERIFIED',evidenceKey:'ci:1'})).status,'CHECKPOINT_SAVED');
+ assert.equal(row.revision,2);
+});
