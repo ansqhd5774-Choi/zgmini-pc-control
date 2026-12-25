@@ -1,0 +1,26 @@
+// Fixed FRED-only adapter. Host must supply its verified existing quota runtime.
+import {bindCommoditiesProbe} from './commodities-2727-probe-contract.mjs';
+const IDS=Object.freeze('DCOILWTICO DCOILBRENTEU DHHNGSP PCOALAUUSDM PCOPPUSDM PALUMUSDM PIORECRUSDM PZINCUSDM PNICKUSDM PTINUSDM PLEADUSDM PWHEAMTUSDM PMAIZMTUSDM PSOYBUSDM PRICENPQUSDM PBEEFUSDM PPORKUSDM PPOULTUSDM PSUGAISAUSDM PCOFFOTMUSDM WPU081 PCOTTINDUSDM PRUBBUSDM'.split(' '));
+export async function executeCommoditiesFred(input,{collectFred,createQuotaFetch,base,fredApiKey,originalFetch,asOf=new Date().toISOString().slice(0,10)}={}){
+ const spec=bindCommoditiesProbe(input);
+ if(typeof collectFred!=='function'||typeof createQuotaFetch!=='function'||typeof originalFetch!=='function'||typeof base!=='string'||typeof fredApiKey!=='string'||!fredApiKey.trim())throw Error('COMMODITIES_FRED_RUNTIME');
+ const quota=createQuotaFetch({base,originalFetch,mode:'enforce'});
+ if(typeof quota?.fetch!=='function')throw Error('COMMODITIES_FRED_QUOTA');
+ const seen=new Set();
+ const quotaFetch=async(url,init)=>{
+  const u=new URL(url),id=u.searchParams.get('series_id');
+  if(u.origin!=='https://api.stlouisfed.org'||u.pathname!=='/fred/series/observations'||u.username||u.password||!IDS.includes(id)||seen.has(id)||u.searchParams.get('api_key')!==fredApiKey||init?.redirect!=='error'||(init?.method??'GET')!=='GET')throw Error('COMMODITIES_FRED_SCOPE');
+  seen.add(id);return quota.fetch(url,init);
+ };
+ const r=await collectFred({quotaFetch,fredApiKey,asOf});
+ const coverage={};
+ for(const id of IDS){
+  const c=r?.coverage?.[id];
+  if(!c||!Number.isSafeInteger(c.validCount)||c.validCount<0)throw Error('COMMODITIES_FRED_RESULT');
+  const date=v=>v===null||typeof v==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(v);
+  if(!date(c.firstDate)||!date(c.lastDate)||!date(c.observedLatest))throw Error('COMMODITIES_FRED_RESULT');
+  coverage[id]={validCount:c.validCount,firstDate:c.firstDate,lastDate:c.lastDate,observedLatest:c.observedLatest,httpStatus:Number.isInteger(c.httpStatus)?c.httpStatus:null,recentWithin90Days:c.recentWithin90Days===true,windowReady:c.windowReady===true,stale_flag:c.stale_flag===true,status:['COLLECTED','STALE_SOURCE_PRESERVE','FAILED_PRESERVE_EXISTING'].includes(c.status)?c.status:'INVALID'};
+ }
+ const verifiedFreshCount=Object.values(coverage).filter(c=>c.status==='COLLECTED'&&c.httpStatus===200&&c.recentWithin90Days&&c.validCount>0).length;
+ return {sourceSha:spec.sourceSha,asOf,coverage,verifiedFreshCount,providerAttempts:seen.size,publicationAllowed:false};
+}
