@@ -1,11 +1,11 @@
 {
   "schema": "ZGMINI_PC_UPDATE_V1",
   "installedSha": "625a45d548eccbe251b9fd0903499c3f407b4de7",
-  "targetSha": "033226f29608208026970be6987c4a3f63c3e98b",
+  "targetSha": "7ecf42a70e45b2c9c4515362706fa43c45f10678",
   "allowFiles": [
     {
       "path": "controller/engine.mjs",
-      "sha256": "404cf8c28059808e463779cba3694536067a16d4a23053c7db8838dc932220b9"
+      "sha256": "1b805e2629846e88c318586562f453de6da81314e9f55d6e97c1969d3805aca5"
     },
     {
       "path": "controller/fsc-2535-private-ledger-recovery.mjs",
@@ -13,7 +13,7 @@
     },
     {
       "path": "controller/operations.mjs",
-      "sha256": "a0f4af0b4c8d2cab0e742a170ea7c1c04f81672d51fe6efa03cdcec02a439237"
+      "sha256": "85c3be8875af7dc8560fb9d380ef9175c2a96bf5a3097c891a5f4c59939fb14c"
     }
   ],
   "purpose": "pc-controller-maintenance",
@@ -24,8 +24,8 @@
   },
   "checks": {
     "status": "PASS",
-    "targetSha": "033226f29608208026970be6987c4a3f63c3e98b",
-    "manifestSha256": "2368d34ce0fdb94054ab13005747a9051d5d700754db1ae54615ed51e548dcb2"
+    "targetSha": "7ecf42a70e45b2c9c4515362706fa43c45f10678",
+    "manifestSha256": "99ec93693c55a12300b8851e4a1ed7758aad2e0dc29a83d7d5bf0314f8df1801"
   },
   "backup": {
     "strategy": "VERSIONED_SNAPSHOT",
@@ -40,8 +40,11 @@
   "controllerOnlyInstall": true,
   "selectiveSource": {
     "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
-    "branch": "codex/2535-recovery-8722-install-r2-20261225",
+    "branch": "codex/2535-recovery-8722-install-r3-20261225",
     "mainSha": "70589dfc1eb3338ddec20ffaab80d58c884f1302",
-    "customPaths": []
+    "customPaths": [
+      "controller/engine.mjs",
+      "controller/operations.mjs"
+    ]
   }
 }
