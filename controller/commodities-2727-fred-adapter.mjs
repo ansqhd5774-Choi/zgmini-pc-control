@@ -17,7 +17,7 @@ export async function executeCommoditiesFred(input,{collectFred,createQuotaFetch
   if(u.origin!=='https://api.stlouisfed.org'||u.pathname!=='/fred/series/observations'||u.username||u.password||!selected.includes(id)||seen.has(id)||u.searchParams.get('api_key')!==fredApiKey||init?.redirect!=='error'||(init?.method??'GET')!=='GET')throw Error('COMMODITIES_FRED_SCOPE');
   seen.add(id);return quota.fetch(url,init);
  };
- const r=await collectFred({quotaFetch,fredApiKey,asOf});
+ const r=await collectFred({quotaFetch,fredApiKey,asOf,seriesIds:selected});
  const coverage={};
  for(const id of selected){
   const c=r?.coverage?.[id];
