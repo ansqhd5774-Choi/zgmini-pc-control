@@ -42,3 +42,26 @@ jobs:
           persist-credentials: false
       - name: Generate and verify KONEX source manifest and imports
         run: node tools/fsc-2535-package-source.mjs fsc-konex-source "${RUNNER_TEMP}/fsc-konex-approved-source" 27a70094e85590be49e9188e3196a5d23577457e
+      - name: Checkout exact Controller overlay
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f688bcf688e3af342d73a62f24ea74494fdc5730
+          path: controller-overlay
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact M3 overlay and run FSC regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C controller-overlay rev-parse HEAD)" = f688bcf688e3af342d73a62f24ea74494fdc5730
+          test "$(git -C controller-overlay show -s --format=%P HEAD)" = 6cfc073616078b61c7bcc25e27aecae35e9f0a27
+          printf '%s\n' controller/common.mjs controller/fsc-2535-isolated-source.mjs controller/fsc-2535-probe-contract.mjs > "$RUNNER_TEMP/expected-overlay-paths"
+          git -C controller-overlay diff --name-only HEAD^ HEAD | sort > "$RUNNER_TEMP/actual-overlay-paths"
+          diff -u "$RUNNER_TEMP/expected-overlay-paths" "$RUNNER_TEMP/actual-overlay-paths"
+          cd controller-overlay
+          printf '%s\n' 'a786ae9a0b9037c360edb61d46087d58accc241227dd9b29471c3279f7e7c9e9  controller/common.mjs' '7965a8db644251a88059d5fa7a62769160cf96b1e3cb7696f759a354b354444f  controller/fsc-2535-isolated-source.mjs' '020f3229ec132dd541a0392bf8b36de10a709b3e73042cc4829abec5e49349ad  controller/fsc-2535-probe-contract.mjs' | sha256sum -c -
+          for f in controller/common.mjs controller/fsc-2535-isolated-source.mjs controller/fsc-2535-probe-contract.mjs; do node --check "$f"; done
+          node --input-type=module -e 'await import("./controller/common.mjs"); await import("./controller/fsc-2535-isolated-source.mjs"); await import("./controller/fsc-2535-probe-contract.mjs")'
+          mkdir -p tests
+          cp ../tests/fsc-2535-*.test.mjs tests/
+          node --test tests/fsc-2535-*.test.mjs
