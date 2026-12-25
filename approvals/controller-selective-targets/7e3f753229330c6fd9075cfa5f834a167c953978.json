@@ -11,10 +11,22 @@
     "controller/operations.mjs"
   ],
   "allowFiles": [
-    "config/operations.json",
-    "controller/commodities-2727-fred-adapter.mjs",
-    "controller/common.mjs",
-    "controller/operations.mjs"
+    {
+      "path": "config/operations.json",
+      "sha256": "7bde3f67466c219e0c9e7ec9459a7c571bed5971cd66b34d5b682b4dc1d45765"
+    },
+    {
+      "path": "controller/commodities-2727-fred-adapter.mjs",
+      "sha256": "410d9c14440205b3aecf9732f1ca97de6ea71ac3b1114911d0f56d2ab0d4fbcd"
+    },
+    {
+      "path": "controller/common.mjs",
+      "sha256": "059e9df5352c5a8d1f9924c569a0ba927f901c973bec8bb735965752093ae284"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "0545d5d961bfff37b6a0437da609610fa36864607d02721e9a611a12772439d0"
+    }
   ],
-  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8694"
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8695"
 }
