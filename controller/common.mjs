@@ -377,7 +377,7 @@ export function validateRequest(request,policy){
  need(Object.hasOwn(policy.operations,request.operation),'OPERATION_NOT_ALLOWED');
  need(request.sourceRepository===policy.sourceRepository,'SOURCE_REPOSITORY');
  need(typeof request.sourceBranch==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,159}$/.test(request.sourceBranch)&&!request.sourceBranch.includes('..')&&!request.sourceBranch.endsWith('.lock'),'SOURCE_BRANCH');
- if(request.operation==='commodities-2727-isolated-probe'){
+ if(/^commodities-2727-isolated-probe-(?:0[0-9]|1[01])$/.test(request.operation)){
   need(request.sourceBranch==='feat/2727-commodities-v11-redesign-20261225'&&request.sourceSha==='f3f58179e2f71aab28408857a409e2558c76e729','COMMODITIES_PROBE_CONTRACT');
  }
  if(request.operation==='core8-2490-isolated-probe'){
