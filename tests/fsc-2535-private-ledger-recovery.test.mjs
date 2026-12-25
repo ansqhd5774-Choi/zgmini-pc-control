@@ -54,3 +54,20 @@ test('8667 client permits only pinned artifact and forbids overwrite',async()=>{
  await assert.rejects(api('repos/other'),/FSC_ENDPOINT/);
  assert.equal(calls,1);
 });
+
+import {selectFscRecoveryTarget} from '../controller/fsc-2535-private-ledger-recovery.mjs';
+const recoveryRequest={operation:'fsc-2535-private-ledger-recovery',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'feat/2535-konex-sample-20261225',sourceSha:'27a70094e85590be49e9188e3196a5d23577457e'};
+test('recovery selects independent fixed targets',()=>{
+ assert.equal(selectFscRecoveryTarget(recoveryRequest),'8667');
+ assert.equal(selectFscRecoveryTarget({...recoveryRequest,sourceSha:report.requestedSourceSha}),'legacy');
+});
+test('8667 rejects mismatched branch or repository',()=>{
+ for(const patch of [{sourceBranch:'main'},{sourceRepository:'other/repo'},{operation:'other'}])
+ assert.throws(()=>selectFscRecoveryTarget({...recoveryRequest,...patch}),/FSC_TARGET/);
+});
+test('worker and engine share exclusive target selection',()=>{
+ const worker=fs.readFileSync(new URL('../controller/operations.mjs',import.meta.url),'utf8');
+ const engine=fs.readFileSync(new URL('../controller/engine.mjs',import.meta.url),'utf8');
+ assert.match(worker,/const target=selectFscRecoveryTarget\(request\);\s*if\(target==='8667'\)readVerifiedFsc8667\([^\n]+\);\s*else readVerifiedFscLedger/);
+ assert.match(engine,/const target=selectFscRecoveryTarget\(request\);\s*const delivery=target==='8667'\?/);
+});
