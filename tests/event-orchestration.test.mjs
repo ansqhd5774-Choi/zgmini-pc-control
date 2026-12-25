@@ -283,3 +283,10 @@ test('operational verification rejects mismatching or unverified active Core',as
  const f=operationalFixture();f.snapshot.nativeCore.active.sourceSha='f'.repeat(40);await assert.rejects(verifyOperationalInstallation(f.args),/CORE_ACTIVE_SOURCE_UNVERIFIED/);
  const g=operationalFixture();g.snapshot.nativeCore.active.verified=false;await assert.rejects(verifyOperationalInstallation(g.args),/CORE_ACTIVE_SOURCE_UNVERIFIED/);
 });
+
+import {main as maintenanceMain} from '../tools/maintenance-request.mjs';
+test('operational CLI rejects missing evidence and write-mode arguments before API calls',async()=>{
+ const githubApi=()=>{assert.fail('unexpected API call');};
+ await assert.rejects(maintenanceMain(['verify-operation'],{githubApi}),/MAINTENANCE_REQUEST_USAGE/);
+ await assert.rejects(maintenanceMain(['verify-operation','--evidence-file','fixture.json','--receipt-file','receipt.json'],{githubApi}),/MAINTENANCE_REQUEST_USAGE/);
+});
