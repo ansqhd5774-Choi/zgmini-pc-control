@@ -212,3 +212,18 @@ test('missing original request stops without repost',async()=>{
  const f=recoveryFixture();const result=await recoverExistingInstallation({...f,findIssues:async()=>[],readIssue:()=>assert.fail('missing read'),saveReceipt:async()=>{},createIssue:()=>assert.fail('repost forbidden')});
  assert.equal(result.status,'STATE_UNKNOWN');assert.equal(result.executionAuthorized,false);
 });
+
+import {readInstallationSuccessReceipt as readPublishedReceipt} from '../orchestration/installation-evidence.mjs';
+test('actual published maintenance result 8398 preserves missing completion time',async()=>{
+ const bytes=Buffer.from("{\n  \"schema\": \"ZGMINI_PC_MAINTENANCE_RESULT_V1\",\n  \"requestId\": \"pc-update-24900000-2490-4e7c-9a51-202612230007\",\n  \"targetControllerSha\": \"0e880de6a37722ebdc57e24eed42e983b575194c\",\n  \"status\": \"SUCCEEDED\",\n  \"code\": \"APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED\",\n  \"lastPass\": \"PASS\",\n  \"firstFail\": \"NONE\",\n  \"actualControllerSha\": \"0e880de6a37722ebdc57e24eed42e983b575194c\",\n  \"recoverySha\": null,\n  \"protectedStateUnchanged\": true,\n  \"workflowEnabled\": true,\n  \"supervisorIdleWait\": {\n    \"retryCount\": 0,\n    \"elapsedMs\": 5185,\n    \"observedBusy\": false\n  }\n}\n");
+ const raw=JSON.parse(bytes);
+ const expected={requestId:raw.requestId,targetControllerSha:raw.targetControllerSha};
+ const location={repository:'ansqhd5774-Choi/zgmini-pc-control',path:'results/maintenance-pc-update-24900000-2490-4e7c-9a51-202612230007.json',commitSha:'a'.repeat(40),sha256:receiptHash('sha256').update(bytes).digest('hex')};
+ const result=await readPublishedReceipt({expected,location,readBytes:async()=>bytes});
+ assert.equal(result.result.actualControllerSha,expected.targetControllerSha);
+ assert.equal(result.completedAt,null);
+ for(const patch of [{protectedStateUnchanged:false},{workflowEnabled:false},{targetControllerSha:'b'.repeat(40)}]){
+  const changed=Buffer.from(JSON.stringify({...raw,...patch}));
+  await assert.rejects(readPublishedReceipt({expected,location:{...location,sha256:receiptHash('sha256').update(changed).digest('hex')},readBytes:async()=>changed}),/INSTALLATION_SUCCESS_RECEIPT_REQUIRED/);
+ }
+});
