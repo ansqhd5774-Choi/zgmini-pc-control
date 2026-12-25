@@ -542,7 +542,7 @@
     },
     "core-native-8653-effect-readonly": {
       "grade": "A",
-      "timeoutSeconds": 300,
+      "timeoutSeconds": 90,
       "resource": "light"
     }
   },
