@@ -1,0 +1,705 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "file": "public-event-negative-contract-ci.yml",
+      "blob": "cb7c851f677a8318144e27923f97f4d636f04d94",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 10,
+          "text": "      - 'scripts/ci-failure-issue.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'controller/report-upload-atomic.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'controller/report-upload-verified.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'controller/upload.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "      - 'tests/report-upload-verified.test.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'controller/report-temp-retention.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "      - 'tests/report-temp-retention.test.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "      - 'controller/installed-recovery-readiness-5259.mjs'"
+        },
+        {
+          "line": 18,
+          "text": "      - 'tests/installed-recovery-readiness-5259.test.mjs'"
+        },
+        {
+          "line": 19,
+          "text": "      - 'tools/pc-process-inventory-readonly.mjs'"
+        },
+        {
+          "line": 20,
+          "text": "      - 'scripts/public-a-pin-failure-receipt.mjs'"
+        },
+        {
+          "line": 21,
+          "text": "      - 'scripts/process-inventory-unstarted-receipt.mjs'"
+        },
+        {
+          "line": 22,
+          "text": "      - 'tests/process-inventory-unstarted-receipt.test.mjs'"
+        },
+        {
+          "line": 23,
+          "text": "      - 'tests/public-a-pin-failure-receipt.test.mjs'"
+        },
+        {
+          "line": 25,
+          "text": "      - 'tools/pc-host-inventory-readonly.mjs'"
+        },
+        {
+          "line": 26,
+          "text": "      - 'tools/pc-volume-identity-readonly.mjs'"
+        },
+        {
+          "line": 27,
+          "text": "      - 'tests/public-source-ci-guard.test.mjs'"
+        },
+        {
+          "line": 28,
+          "text": "      - 'tests/pc-job-late-label-intake.test.mjs'"
+        },
+        {
+          "line": 29,
+          "text": "      - 'tests/pc-process-inventory-readonly.test.mjs'"
+        },
+        {
+          "line": 30,
+          "text": "      - 'tests/agent-handoff-queue-board.test.mjs'"
+        },
+        {
+          "line": 31,
+          "text": "      - 'tests/agent-handoff-deep-diagnostics.test.mjs'"
+        },
+        {
+          "line": 32,
+          "text": "      - 'tests/agent-handoff-proactive-diagnostics.test.mjs'"
+        },
+        {
+          "line": 33,
+          "text": "      - 'tests/ci-public-owner-submission-scope.test.mjs'"
+        },
+        {
+          "line": 34,
+          "text": "      - 'tests/ci-approval-public-completed-run-observe.test.mjs'"
+        },
+        {
+          "line": 35,
+          "text": "      - 'tests/ci-approval-completed-run-intake.test.mjs'"
+        },
+        {
+          "line": 36,
+          "text": "      - 'tests/ci-failure-issue.test.mjs'"
+        },
+        {
+          "line": 37,
+          "text": "      - 'tests/agent-handoff-pc-failure-producer.test.mjs'"
+        },
+        {
+          "line": 38,
+          "text": "      - 'tests/agent-handoff-writer-b-failure-producer.test.mjs'"
+        },
+        {
+          "line": 39,
+          "text": "      - 'tests/agent-handoff-writer-b-result-to-incident.test.mjs'"
+        },
+        {
+          "line": 40,
+          "text": "      - 'tests/pc-host-inventory-readonly.test.mjs'"
+        },
+        {
+          "line": 41,
+          "text": "      - 'tests/pc-volume-identity-readonly.test.mjs'"
+        },
+        {
+          "line": 43,
+          "text": "  push:"
+        },
+        {
+          "line": 50,
+          "text": "      - 'scripts/ci-failure-issue.mjs'"
+        },
+        {
+          "line": 51,
+          "text": "      - 'controller/report-upload-atomic.mjs'"
+        },
+        {
+          "line": 52,
+          "text": "      - 'controller/report-upload-verified.mjs'"
+        },
+        {
+          "line": 53,
+          "text": "      - 'controller/upload.mjs'"
+        },
+        {
+          "line": 54,
+          "text": "      - 'tests/report-upload-verified.test.mjs'"
+        },
+        {
+          "line": 55,
+          "text": "      - 'controller/report-temp-retention.mjs'"
+        },
+        {
+          "line": 56,
+          "text": "      - 'tests/report-temp-retention.test.mjs'"
+        },
+        {
+          "line": 57,
+          "text": "      - 'controller/installed-recovery-readiness-5259.mjs'"
+        },
+        {
+          "line": 58,
+          "text": "      - 'tests/installed-recovery-readiness-5259.test.mjs'"
+        },
+        {
+          "line": 59,
+          "text": "      - 'tools/pc-process-inventory-readonly.mjs'"
+        },
+        {
+          "line": 60,
+          "text": "      - 'scripts/public-a-pin-failure-receipt.mjs'"
+        },
+        {
+          "line": 61,
+          "text": "      - 'scripts/process-inventory-unstarted-receipt.mjs'"
+        },
+        {
+          "line": 62,
+          "text": "      - 'tests/process-inventory-unstarted-receipt.test.mjs'"
+        },
+        {
+          "line": 63,
+          "text": "      - 'tests/public-a-pin-failure-receipt.test.mjs'"
+        },
+        {
+          "line": 65,
+          "text": "      - 'tools/pc-host-inventory-readonly.mjs'"
+        },
+        {
+          "line": 66,
+          "text": "      - 'tools/pc-volume-identity-readonly.mjs'"
+        },
+        {
+          "line": 67,
+          "text": "      - 'tests/public-source-ci-guard.test.mjs'"
+        },
+        {
+          "line": 68,
+          "text": "      - 'tests/pc-job-late-label-intake.test.mjs'"
+        },
+        {
+          "line": 69,
+          "text": "      - 'tests/pc-process-inventory-readonly.test.mjs'"
+        },
+        {
+          "line": 70,
+          "text": "      - 'tests/agent-handoff-queue-board.test.mjs'"
+        },
+        {
+          "line": 71,
+          "text": "      - 'tests/agent-handoff-deep-diagnostics.test.mjs'"
+        },
+        {
+          "line": 72,
+          "text": "      - 'tests/agent-handoff-proactive-diagnostics.test.mjs'"
+        },
+        {
+          "line": 73,
+          "text": "      - 'tests/ci-public-owner-submission-scope.test.mjs'"
+        },
+        {
+          "line": 74,
+          "text": "      - 'tests/ci-approval-public-completed-run-observe.test.mjs'"
+        },
+        {
+          "line": 75,
+          "text": "      - 'tests/ci-approval-completed-run-intake.test.mjs'"
+        },
+        {
+          "line": 76,
+          "text": "      - 'tests/ci-failure-issue.test.mjs'"
+        },
+        {
+          "line": 77,
+          "text": "      - 'tests/agent-handoff-pc-failure-producer.test.mjs'"
+        },
+        {
+          "line": 78,
+          "text": "      - 'tests/agent-handoff-writer-b-failure-producer.test.mjs'"
+        },
+        {
+          "line": 79,
+          "text": "      - 'tests/agent-handoff-writer-b-result-to-incident.test.mjs'"
+        },
+        {
+          "line": 80,
+          "text": "      - 'tests/pc-host-inventory-readonly.test.mjs'"
+        },
+        {
+          "line": 81,
+          "text": "      - 'tests/pc-volume-identity-readonly.test.mjs'"
+        },
+        {
+          "line": 83,
+          "text": "permissions:"
+        },
+        {
+          "line": 84,
+          "text": "  contents: read"
+        },
+        {
+          "line": 86,
+          "text": "  group: public-event-negative-contract-${{ github.event.pull_request.number || github.ref }}"
+        },
+        {
+          "line": 87,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 89,
+          "text": "  hosted-negative-contracts:"
+        },
+        {
+          "line": 90,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 106,
+          "text": "        run: node --test --test-concurrency=1 tests/public-source-ci-guard.test.mjs"
+        },
+        {
+          "line": 109,
+          "text": "        run: node --test --test-concurrency=1 tests/pc-job-late-label-intake.test.mjs tests/controller-audit-public-a-dual-pin.test.mjs tests/pc-process-inventory-readonly.test.mjs tests/report-upload-verified.test.mjs tests/report-temp-retention.test.mjs"
+        },
+        {
+          "line": 112,
+          "text": "        run: node --test --test-concurrency=1 tests/agent-handoff-queue-board.test.mjs"
+        },
+        {
+          "line": 115,
+          "text": "        run: node --test --test-concurrency=1 tests/agent-handoff-deep-diagnostics.test.mjs tests/agent-handoff-proactive-diagnostics.test.mjs"
+        },
+        {
+          "line": 118,
+          "text": "        run: node --test --test-concurrency=1 tests/ci-public-owner-submission-scope.test.mjs tests/ci-approval-public-completed-run-observe.test.mjs tests/ci-approval-completed-run-intake.test.mjs"
+        },
+        {
+          "line": 121,
+          "text": "        run: node --test --test-concurrency=1 tests/ci-failure-issue.test.mjs"
+        },
+        {
+          "line": 124,
+          "text": "        run: node --test --test-concurrency=1 tests/agent-handoff-pc-failure-producer.test.mjs tests/agent-handoff-writer-b-failure-producer.test.mjs tests/agent-handoff-writer-b-result-to-incident.test.mjs"
+        },
+        {
+          "line": 127,
+          "text": "        run: node --test --test-concurrency=1 tests/pc-host-inventory-readonly.test.mjs tests/pc-volume-identity-readonly.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "public-migration-job-inventory-audit.yml",
+      "blob": "008ea0bccb20c62c53eb5621fd8f7967b3f2f0eb",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tests/public-migration-job-inventory.test.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 12,
+          "text": "permissions:"
+        },
+        {
+          "line": 13,
+          "text": "  contents: read"
+        },
+        {
+          "line": 15,
+          "text": "  audit:"
+        },
+        {
+          "line": 33,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 45,
+          "text": "        run: node --test tests/public-migration-job-inventory.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "public-native-writer-b-observe-source-ci.yml",
+      "blob": "856472add46c7d6bd298eb87dafd1021bc03cab2",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'agent-handoff/native-writer-b-artifact-content.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'agent-handoff/native-writer-b-artifact-zip.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tests/native-writer-b-artifact-content.test.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/native-writer-b-artifact-zip.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'agent-handoff/public-native-writer-b-observe.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'agent-handoff/public-native-writer-b-observe-read-ports.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'agent-handoff/public-native-writer-b-observe-cli.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tests/public-native-writer-b-observe.test.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "permissions:"
+        },
+        {
+          "line": 16,
+          "text": "  contents: read"
+        },
+        {
+          "line": 18,
+          "text": "  regression:"
+        },
+        {
+          "line": 20,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 31,
+          "text": "      - run: node --check agent-handoff/public-native-writer-b-observe-cli.mjs"
+        },
+        {
+          "line": 32,
+          "text": "      - run: node --test tests/public-native-writer-b-observe.test.mjs tests/native-writer-b-artifact-content.test.mjs tests/native-writer-b-artifact-zip.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "public-observer-runner-env-source-ci.yml",
+      "blob": "67e695ce808465a250e3d92f6bfcf95e7973b11c",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'agent-handoff/public-writer-b-failure-observe.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'agent-handoff/public-pc-failure-observe.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tests/public-writer-b-failure-observe.test.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/public-pc-failure-observe.test.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "permissions:"
+        },
+        {
+          "line": 13,
+          "text": "  contents: read"
+        },
+        {
+          "line": 15,
+          "text": "  regression:"
+        },
+        {
+          "line": 17,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 28,
+          "text": "      - run: node --test tests/public-writer-b-failure-observe.test.mjs tests/public-pc-failure-observe.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "public-pc-failure-observe-source-ci.yml",
+      "blob": "0e38361544907066c6920744829fda0f43faa970",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'agent-handoff/public-pc-failure-observe.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'agent-handoff/public-pc-failure-read-ports.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'agent-handoff/public-pc-failure-observe-cli.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'agent-handoff/public-pc-failure-historical-check.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'tests/public-pc-failure-observe.test.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'tools/pc-job-request.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tools/public-pc-job-candidate.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'tests/pc-job-request-client.test.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "      - 'tests/public-pc-job-candidate.test.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "      - 'agent-handoff/public-pc-guard-report-cli.mjs'"
+        },
+        {
+          "line": 18,
+          "text": "permissions:"
+        },
+        {
+          "line": 19,
+          "text": "  contents: read"
+        },
+        {
+          "line": 20,
+          "text": "  actions: read"
+        },
+        {
+          "line": 21,
+          "text": "  issues: read"
+        },
+        {
+          "line": 23,
+          "text": "  regression:"
+        },
+        {
+          "line": 29,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 42,
+          "text": "      - run: node --check agent-handoff/public-pc-failure-observe-cli.mjs"
+        },
+        {
+          "line": 43,
+          "text": "      - run: node --test tests/public-pc-failure-observe.test.mjs tests/pc-job-request-client.test.mjs tests/public-pc-job-candidate.test.mjs tests/pc-job-late-label-intake.test.mjs"
+        },
+        {
+          "line": 47,
+          "text": "        run: node agent-handoff/public-pc-failure-historical-check.mjs"
+        }
+      ]
+    },
+    {
+      "file": "public-source-ci-windows-migration-tests.yml",
+      "blob": "d44a8709dd1497ddd6c7084f555d14d86eb246e1",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tests/public-source-ci-pair-parity.test.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tests/pc-host-inventory-public-source-ci.test.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'tests/pc-process-inventory-public-source-ci.test.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "      - 'tests/public-source-ci-windows-migration.test.mjs'"
+        },
+        {
+          "line": 19,
+          "text": "permissions:"
+        },
+        {
+          "line": 20,
+          "text": "  contents: read"
+        },
+        {
+          "line": 22,
+          "text": "  group: public-source-ci-windows-migration-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 23,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 25,
+          "text": "  workflow-boundaries:"
+        },
+        {
+          "line": 37,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 49,
+          "text": "        run: node --test tests/public-source-ci-windows-migration.test.mjs tests/pc-host-inventory-public-source-ci.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs tests/public-source-ci-pair-parity.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "public-writer-b-failure-observe-source-ci.yml",
+      "blob": "c9c59291d67012288e4079ff3bf7eca0ad82302c",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'agent-handoff/public-writer-b-failure-observe.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tests/public-writer-b-failure-observe.test.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'agent-handoff/public-writer-b-read-ports.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'agent-handoff/public-writer-b-observe-cli.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "permissions:"
+        },
+        {
+          "line": 12,
+          "text": "  contents: read"
+        },
+        {
+          "line": 14,
+          "text": "  regression:"
+        },
+        {
+          "line": 16,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 27,
+          "text": "      - run: node --check agent-handoff/public-writer-b-observe-cli.mjs"
+        },
+        {
+          "line": 28,
+          "text": "      - run: node --test tests/public-writer-b-failure-observe.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "sec-core-fourfile-writer-b-ci.yml",
+      "blob": "05a73a7f2b0a3b81b3f81995f275a0a44dea6b94",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tests/sec-core-fourfile-b-approval.test.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "permissions:"
+        },
+        {
+          "line": 9,
+          "text": "  contents: read"
+        },
+        {
+          "line": 12,
+          "text": "  group: sec-core-fourfile-pr-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 13,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 16,
+          "text": "  source-contract:"
+        },
+        {
+          "line": 17,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 27,
+          "text": "      - run: node --test tests/sec-core-fourfile-b-approval.test.mjs tests/sec-core-structural-insertion.test.mjs"
+        }
+      ]
+    }
+  ]
+}
