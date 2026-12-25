@@ -68,6 +68,12 @@ export async function readSharedObservation(readIssue){
   const bytes=await readBytes(location.repository,location.path,location.commitSha);
   requireEvidence(Buffer.isBuffer(bytes)&&bytes.length>0&&bytes.length<=2097152&&createHash('sha256').update(bytes).digest('hex')===location.sha256,'INSTALLATION_RECEIPT_HASH_MISMATCH');
   const receipt=JSON.parse(bytes.toString('utf8'));
+  // Published maintenance results use a flat schema, unlike local receipts.
+  // No completion timestamp is present; never fabricate one from a Git commit.
+  if(receipt.schema==='ZGMINI_PC_MAINTENANCE_RESULT_V1'){
+   requireEvidence(sha(expected?.targetControllerSha)&&receipt.requestId===expected.requestId&&receipt.status==='SUCCEEDED'&&receipt.targetControllerSha===expected.targetControllerSha&&receipt.actualControllerSha===expected.targetControllerSha&&receipt.code==='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'&&receipt.lastPass==='PASS'&&receipt.firstFail==='NONE'&&receipt.protectedStateUnchanged===true&&receipt.workflowEnabled===true,'INSTALLATION_SUCCESS_RECEIPT_REQUIRED');
+   return {...receipt,result:{code:receipt.code,actualControllerSha:receipt.actualControllerSha},completedAt:null};
+  }
   requireEvidence(sha(expected?.targetControllerSha)&&typeof expected.requestId==='string'&&receipt.requestId===expected.requestId&&receipt.status==='SUCCEEDED'&&receipt.result?.actualControllerSha===expected.targetControllerSha&&receipt.result?.code==='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'&&Number.isFinite(timestamp(receipt.completedAt)),'INSTALLATION_SUCCESS_RECEIPT_REQUIRED');
   return receipt;
  }
