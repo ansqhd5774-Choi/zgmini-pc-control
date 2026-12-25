@@ -112,3 +112,35 @@ test('real hyparquet archive matches zgmini lock and named exports', {skip:!proc
  await assert.rejects(run('nonexistent8656Export'),/export/);
  console.log('PASS: real hyparquet 1.31.2 SHA512 and named export');
 });
+
+import {verifyControllerObservation,recoverInstallationReadback} from '../orchestration/installation-evidence.mjs';
+function observationFixture(){
+ const targetControllerSha='a'.repeat(40),coreSha='b'.repeat(40),requestId='test-8656-install',completedAt='2026-12-25T10:00:00Z',at='2026-12-25T10:01:00Z',code='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED';
+ const item=(id,value)=>({id,status:'VALID',value});
+ return {expected:{targetControllerSha,coreSha,requestId,marketStatus:'PASS'},receipt:{status:'SUCCEEDED',requestId,completedAt,result:{actualControllerSha:targetControllerSha,code}},now:Date.parse(at),items:[
+ item(2,at),item(5,{repository:'ansqhd5774-Choi/zgmini-pc-control',scope:'INSTALLED',installedSha:targetControllerSha}),
+ item(15,{requestId,status:'SUCCEEDED',code,installedSha:targetControllerSha,completedAt}),
+ item(18,{controller:{state:'VERIFIED',checked:3,matched:3,mismatched:0},coreReleaseDirPresent:true,receiverStatusPresent:true}),
+ item(8,{repository:'ansqhd5774-Choi/zgmini',coreReleaseSha:coreSha,lastCompletedCheckoutSha:coreSha,lastCompletedAt:at,publicationExit:0,marketStatus:'PASS',marketValidationIssues:[],marketFailures:[]})]};
+}
+test('matching installation and fresh operational evidence are advisory only',()=>{
+ const r=verifyControllerObservation(observationFixture());assert.equal(r.status,'CONTROLLER_OBSERVATION_VERIFIED');assert.equal(r.executionAuthorized,false);assert.equal(r.coreFileIntegrityVerified,false);
+});
+test('request readback and failed installation cannot prove success',()=>{
+ for(const status of ['REQUEST_READBACK_VERIFIED','FAILED','BLOCKED']){const f=observationFixture();f.receipt.status=status;assert.throws(()=>verifyControllerObservation(f),/INSTALLATION_SUCCESS_RECEIPT_REQUIRED/);}
+});
+test('tampered request ID or installed SHA is rejected',()=>{
+ const f=observationFixture();f.receipt.requestId='foreign';assert.throws(()=>verifyControllerObservation(f),/INSTALLATION_SUCCESS_RECEIPT_REQUIRED/);
+ const g=observationFixture();g.items.find(x=>x.id===5).value.installedSha='c'.repeat(40);assert.throws(()=>verifyControllerObservation(g),/OBSERVATION_INSTALLED_SHA_MISMATCH/);
+});
+test('duplicate and stale observations are rejected',()=>{
+ const f=observationFixture();f.items.push(f.items[0]);assert.throws(()=>verifyControllerObservation(f),/OBSERVATION_ITEM_INVALID/);
+ const g=observationFixture();g.now+=900001;assert.throws(()=>verifyControllerObservation(g),/OBSERVATION_STALE/);
+});
+test('integrity and publication failures block observation',()=>{
+ const f=observationFixture();f.items.find(x=>x.id===18).value.controller.mismatched=1;assert.throws(()=>verifyControllerObservation(f),/OBSERVATION_INTEGRITY_FAILED/);
+ const g=observationFixture();g.items.find(x=>x.id===8).value.publicationExit=1;assert.throws(()=>verifyControllerObservation(g),/OBSERVATION_PUBLICATION_FAILED/);
+});
+test('foreign submission receipt is blocked before any recovery port',async()=>{
+ await assert.rejects(recoverInstallationReadback({expected:{body:'a'},receipt:{expected:{body:'b'}},findIssues:()=>assert.fail('unexpected read')}),/INSTALLATION_RECEIPT_SCOPE_MISMATCH/);
+});
