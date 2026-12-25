@@ -469,6 +469,66 @@
       "resource": "heavy",
       "minimumFreeMiB": 1536
     },
+    "commodities-2727-isolated-probe-00": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
+    "commodities-2727-isolated-probe-01": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
+    "commodities-2727-isolated-probe-02": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
+    "commodities-2727-isolated-probe-03": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
+    "commodities-2727-isolated-probe-04": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
+    "commodities-2727-isolated-probe-05": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
+    "commodities-2727-isolated-probe-06": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
+    "commodities-2727-isolated-probe-07": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
+    "commodities-2727-isolated-probe-08": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
+    "commodities-2727-isolated-probe-09": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
+    "commodities-2727-isolated-probe-10": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
+    "commodities-2727-isolated-probe-11": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
     "core8-2490-isolated-probe": {
       "grade": "A",
       "timeoutSeconds": 240,
