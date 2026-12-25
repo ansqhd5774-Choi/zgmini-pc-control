@@ -1,0 +1,397 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "file": "public-pc-failure-run-observation.yml",
+      "blob": "400d3e71a7af8382038f48332f5c4fce17848279",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  workflow_run:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  actions: read"
+        },
+        {
+          "line": 9,
+          "text": "  issues: read"
+        },
+        {
+          "line": 11,
+          "text": "  observe:"
+        },
+        {
+          "line": 31,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 46,
+          "text": "        run: node agent-handoff/public-pc-failure-observe-cli.mjs"
+        }
+      ]
+    },
+    {
+      "file": "public-writer-b-run-observation.yml",
+      "blob": "b28e62c6de11f707a8e0f0780b499d2b6b9b2557",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  workflow_run:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  actions: read"
+        },
+        {
+          "line": 10,
+          "text": "  observe:"
+        },
+        {
+          "line": 27,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 42,
+          "text": "        run: node agent-handoff/public-writer-b-observe-cli.mjs"
+        }
+      ]
+    },
+    {
+      "file": "qfr-r2-public-b-once.yml",
+      "blob": "f51163432b3723806fde5bc11351464d9f01cda9",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  issues:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  issues: write"
+        },
+        {
+          "line": 10,
+          "text": "  group: qfr-r2-public-sqlite-one-at-a-time"
+        },
+        {
+          "line": 11,
+          "text": "  cancel-in-progress: false"
+        },
+        {
+          "line": 13,
+          "text": "  qfr-r2-public-sqlite-once:"
+        },
+        {
+          "line": 35,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 38,
+          "text": "      run:"
+        },
+        {
+          "line": 39,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 43,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 51,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\control\\\\qfr-r2-public-b\\\\execute.mjs\" --validate-request'"
+        },
+        {
+          "line": 55,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 67,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\control\\\\qfr-r2-public-b\\\\execute.mjs\"'"
+        },
+        {
+          "line": 72,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\control\\\\qfr-r2-public-b\\\\report.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "qfr-r4-public-preflight-once.yml",
+      "blob": "572dd5451f2729ae79cfe61333dfb862c646f27b",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  issues:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  issues: write"
+        },
+        {
+          "line": 10,
+          "text": "  group: qfr-r4-public-readonly-preflight-one-at-a-time"
+        },
+        {
+          "line": 11,
+          "text": "  cancel-in-progress: false"
+        },
+        {
+          "line": 13,
+          "text": "  qfr-r4-public-preflight:"
+        },
+        {
+          "line": 35,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 38,
+          "text": "      run:"
+        },
+        {
+          "line": 39,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 43,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 51,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\control\\\\qfr-r4-public-preflight\\\\execute.mjs\" --validate-request'"
+        },
+        {
+          "line": 55,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 66,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\control\\\\qfr-r4-public-preflight\\\\execute.mjs\"'"
+        },
+        {
+          "line": 71,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\control\\\\qfr-r4-public-preflight\\\\report.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "qfr-r4-publication-b-once.yml",
+      "blob": "26bbb55c59b846d4fb008779ca79ec4c4244fa1c",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  issues:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: write"
+        },
+        {
+          "line": 8,
+          "text": "  issues: write"
+        },
+        {
+          "line": 10,
+          "text": "  public-qfr-publication-b:"
+        },
+        {
+          "line": 35,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 38,
+          "text": "      run:"
+        },
+        {
+          "line": 39,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 47,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 59,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\qfr-publication-control\\\\tools\\\\publication-preflight.mjs\"'"
+        },
+        {
+          "line": 62,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 76,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\qfr-publication-control\\\\tools\\\\publication-executor.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "shared-ops-8074.yml",
+      "blob": "37a1975ca570a6445c11a59100648de2b7a5ecc2",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  push:"
+        },
+        {
+          "line": 5,
+          "text": "  schedule:"
+        },
+        {
+          "line": 7,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 8,
+          "text": "  workflow_run:"
+        },
+        {
+          "line": 11,
+          "text": "permissions: {}"
+        },
+        {
+          "line": 13,
+          "text": "  publish:"
+        },
+        {
+          "line": 15,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 17,
+          "text": "    permissions:"
+        },
+        {
+          "line": 18,
+          "text": "      contents: read"
+        },
+        {
+          "line": 19,
+          "text": "      issues: write"
+        },
+        {
+          "line": 20,
+          "text": "      actions: read"
+        },
+        {
+          "line": 38,
+          "text": "        run: node tools/shared-ops-publish-entry.mjs"
+        },
+        {
+          "line": 41,
+          "text": "        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f"
+        },
+        {
+          "line": 49,
+          "text": "        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f"
+        },
+        {
+          "line": 57,
+          "text": "        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f"
+        },
+        {
+          "line": 65,
+          "text": "        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f"
+        }
+      ]
+    },
+    {
+      "file": "single-operating-pc-readonly.yml",
+      "blob": "6ebb90c8050b56a9257fc63cd001b6d9a465cf26",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 4,
+          "text": "permissions:"
+        },
+        {
+          "line": 5,
+          "text": "  contents: read"
+        },
+        {
+          "line": 7,
+          "text": "  verify-operating-seat:"
+        },
+        {
+          "line": 13,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]"
+        },
+        {
+          "line": 18,
+          "text": "        shell: powershell"
+        },
+        {
+          "line": 21,
+          "text": "        run: |"
+        }
+      ]
+    },
+    {
+      "file": "shared-admission-public-source-ci.yml",
+      "blob": "9ff6df3577b862e8a3f5989eea4b5f7734d4a794",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 8,
+          "text": "permissions:"
+        },
+        {
+          "line": 9,
+          "text": "  contents: read"
+        },
+        {
+          "line": 11,
+          "text": "  regression:"
+        },
+        {
+          "line": 17,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 28,
+          "text": "      - run: node --test shared-resource/issue-admission-inflation.test.mjs tests/shared-resource-issue-admission.test.mjs"
+        }
+      ]
+    }
+  ]
+}

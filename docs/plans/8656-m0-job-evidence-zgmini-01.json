@@ -1,0 +1,793 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "ci-failure-issue-intake.yml",
+      "blob": "86e0abbab6b067992514f596887501bc23c7e057",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  workflow_run:"
+        },
+        {
+          "line": 11,
+          "text": "permissions:"
+        },
+        {
+          "line": 12,
+          "text": "  contents: read"
+        },
+        {
+          "line": 13,
+          "text": "  actions: write # one bounded rerun only for verified transient Node CI failures"
+        },
+        {
+          "line": 14,
+          "text": "  issues: write"
+        },
+        {
+          "line": 18,
+          "text": "  record-verified-failure:"
+        },
+        {
+          "line": 34,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 47,
+          "text": "        run: node scripts/ci-failure-issue.mjs"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "calendar-production-readonly.yml",
+      "blob": "c884cb838c601bbdbbf70ed4dd44a5368c5b6f36",
+      "lines": [
+        {
+          "line": 6,
+          "text": "  issues:"
+        },
+        {
+          "line": 8,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 11,
+          "text": "      - 'tests/calendar-production-readonly-r1.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tests/ci-browser-tools.test.mjs'"
+        },
+        {
+          "line": 19,
+          "text": "permissions:"
+        },
+        {
+          "line": 20,
+          "text": "  contents: read"
+        },
+        {
+          "line": 24,
+          "text": "  group: calendar-production-${{ github.event.issue.number && format('issue-{0}', github.event.issue.number) || github.event.pull_request.number || format('dispatch-{0}', github.run_id) }}"
+        },
+        {
+          "line": 25,
+          "text": "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
+        },
+        {
+          "line": 28,
+          "text": "  admit-issue:"
+        },
+        {
+          "line": 33,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 35,
+          "text": "    permissions:"
+        },
+        {
+          "line": 36,
+          "text": "      contents: read"
+        },
+        {
+          "line": 37,
+          "text": "      issues: write"
+        },
+        {
+          "line": 54,
+          "text": "  calendar-live-ui:"
+        },
+        {
+          "line": 55,
+          "text": "    needs: admit-issue"
+        },
+        {
+          "line": 58,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 72,
+          "text": "        run: node --test tests/calendar-production-contract.test.cjs tests/ci-browser-tools.test.mjs"
+        },
+        {
+          "line": 75,
+          "text": "        run: bash scripts/ci-browser-tools.sh viewport"
+        },
+        {
+          "line": 77,
+          "text": "        run: |"
+        },
+        {
+          "line": 84,
+          "text": "        run: |"
+        },
+        {
+          "line": 86,
+          "text": "          node \"$cli\" install chromium"
+        },
+        {
+          "line": 88,
+          "text": "            node --input-type=module -e 'import { chromium } from \"playwright\"; const browser=await chromium.launch({headless:true,args:[\"--no-sandbox\"]}); try { const page=await browser.newPage(); await page.setContent(\"<p>공포탐욕</p>\"); await page.locator(\"p\").screenshot(); } finally { await browser.close(); }'"
+        },
+        {
+          "line": 96,
+          "text": "            node \"$cli\" install-deps chromium"
+        },
+        {
+          "line": 100,
+          "text": "        run: node --check tests/calendar-production-readonly-r1.mjs"
+        },
+        {
+          "line": 103,
+          "text": "        run: node tests/calendar-production-readonly-r1.mjs"
+        },
+        {
+          "line": 106,
+          "text": "        uses: actions/upload-artifact@v4"
+        },
+        {
+          "line": 113,
+          "text": "  report-issue:"
+        },
+        {
+          "line": 114,
+          "text": "    needs: [admit-issue, calendar-live-ui]"
+        },
+        {
+          "line": 116,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 118,
+          "text": "    permissions:"
+        },
+        {
+          "line": 119,
+          "text": "      contents: read"
+        },
+        {
+          "line": 120,
+          "text": "      issues: write"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "codeql-source.yml",
+      "blob": "6bea354029af6265ebaf5d6ffdfa3eeeeebd7bb4",
+      "lines": [
+        {
+          "line": 6,
+          "text": "  push:"
+        },
+        {
+          "line": 17,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 28,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 30,
+          "text": "permissions:"
+        },
+        {
+          "line": 31,
+          "text": "  contents: read"
+        },
+        {
+          "line": 32,
+          "text": "  security-events: write"
+        },
+        {
+          "line": 35,
+          "text": "  group: codeql-source-${{ github.workflow }}-${{ github.ref }}"
+        },
+        {
+          "line": 36,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 39,
+          "text": "  analyze:"
+        },
+        {
+          "line": 44,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 48,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7"
+        },
+        {
+          "line": 52,
+          "text": "        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4"
+        },
+        {
+          "line": 57,
+          "text": "        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "credit-macro-stress-tests.yml",
+      "blob": "0b0ea4e32af400ea3dd222c4c9d52c1fd6b21c4e",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'lib/credit-macro-*.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'scripts/pc-writer/credit-macro-*.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'lib/diagnostic-layer/nyfed-worldbank-adapters.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'scripts/pc-writer/collect-local.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'scripts/pc-writer/run-local.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'worker/market-public-projection-store.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tests/credit-macro-*.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "permissions:"
+        },
+        {
+          "line": 18,
+          "text": "  contents: read"
+        },
+        {
+          "line": 20,
+          "text": "  group: credit-macro-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 21,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 23,
+          "text": "  contracts:"
+        },
+        {
+          "line": 24,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 35,
+          "text": "        run: node --test tests/credit-macro-parsers.test.mjs tests/credit-macro-derived.test.mjs tests/credit-macro-collector.test.mjs tests/credit-macro-table-rows.test.mjs tests/credit-r2.test.mjs tests/credit-input-preservation.test.mjs tests/credit-current-score-anchor-r1.test.mjs tests/market-public-projection-store.test.mjs tests/diagnostic-layer-nyfed-worldbank.test.mjs"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "community-chat-candidate.yml",
+      "blob": "76eac778e2f9b974375223e9c8cc582a794b99f2",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 7,
+          "text": "      - 'worker/community-chat-api-r1.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'lib/community-chat-r1.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'tests/community-chat*.test.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 18,
+          "text": "permissions:"
+        },
+        {
+          "line": 19,
+          "text": "  contents: read"
+        },
+        {
+          "line": 23,
+          "text": "  group: community-candidate-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}"
+        },
+        {
+          "line": 24,
+          "text": "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
+        },
+        {
+          "line": 27,
+          "text": "  candidate:"
+        },
+        {
+          "line": 28,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 41,
+          "text": "        run: npm ci"
+        },
+        {
+          "line": 43,
+          "text": "        run: node --test tests/community-chat*.test.mjs"
+        },
+        {
+          "line": 45,
+          "text": "        run: node node_modules/vite/bin/vite.js build --config vite.candidate-r52.config.ts"
+        },
+        {
+          "line": 47,
+          "text": "        run: |"
+        },
+        {
+          "line": 48,
+          "text": "          node --input-type=module -e 'import {readFileSync} from \"node:fs\";import assert from \"node:assert/strict\";const s=readFileSync(\"dist/server/index.js\",\"utf8\");for(const x of [\"CANDIDATE_WRITE_DISABLED\",\"DB_COMMUNITY\",\"DB_CORE\",\"DB_HISTORY\",\"siteverify\"])assert(s.includes(x),\"compiled bundle missing \"+x);console.log(\"PASS: financial guard + separate chat handler compiled\")'"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "economic-earnings-footer-readonly.yml",
+      "blob": "71466c606a8d1a2eb222f7d83eeadd2d8fcd5d17",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/dashboard-mobile-density-browser-r1.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tests/fund-flow-core8-browser-r1.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'tests/economic-earnings-footer-note-browser-r1.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 14,
+          "text": "permissions:"
+        },
+        {
+          "line": 15,
+          "text": "  contents: read"
+        },
+        {
+          "line": 18,
+          "text": "  group: economic-earnings-footer-${{ github.event.pull_request.number || github.run_id }}"
+        },
+        {
+          "line": 19,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 22,
+          "text": "  earnings-footer-css:"
+        },
+        {
+          "line": 23,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 35,
+          "text": "        uses: actions/cache@v4"
+        },
+        {
+          "line": 40,
+          "text": "        run: bash scripts/ci-browser-tools.sh viewport"
+        },
+        {
+          "line": 42,
+          "text": "        run: |"
+        },
+        {
+          "line": 44,
+          "text": "          node \"$cli\" install chromium"
+        },
+        {
+          "line": 46,
+          "text": "            node --input-type=module -e 'import {chromium} from \"playwright\"; const browser=await chromium.launch({headless:true,args:[\"--no-sandbox\"]}); try { const page=await browser.newPage(); await page.setContent(\"<p>ok</p>\"); } finally { await browser.close(); }'"
+        },
+        {
+          "line": 54,
+          "text": "            node \"$cli\" install-deps chromium"
+        },
+        {
+          "line": 58,
+          "text": "        run: cd tests && node economic-earnings-footer-note-browser-r1.mjs"
+        },
+        {
+          "line": 61,
+          "text": "        uses: actions/upload-artifact@v4"
+        },
+        {
+          "line": 68,
+          "text": "  dashboard-density:"
+        },
+        {
+          "line": 70,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 84,
+          "text": "        uses: actions/cache@v4"
+        },
+        {
+          "line": 89,
+          "text": "        run: bash scripts/ci-browser-tools.sh viewport"
+        },
+        {
+          "line": 91,
+          "text": "        run: |"
+        },
+        {
+          "line": 93,
+          "text": "          node \"$cli\" install chromium"
+        },
+        {
+          "line": 95,
+          "text": "            node --input-type=module -e 'import {chromium} from \"playwright\"; const browser=await chromium.launch({headless:true,args:[\"--no-sandbox\"]}); try { const page=await browser.newPage(); await page.setContent(\"<p>ok</p>\"); } finally { await browser.close(); }'"
+        },
+        {
+          "line": 103,
+          "text": "            node \"$cli\" install-deps chromium"
+        },
+        {
+          "line": 107,
+          "text": "        run: npm ci"
+        },
+        {
+          "line": 109,
+          "text": "        run: |"
+        },
+        {
+          "line": 110,
+          "text": "          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > \"$RUNNER_TEMP/dashboard-dev.log\" 2>&1 &"
+        },
+        {
+          "line": 122,
+          "text": "          ZG_VIEWPORT_MODE=mobile node tests/dashboard-mobile-density-browser-r1.mjs"
+        },
+        {
+          "line": 123,
+          "text": "          ZG_VIEWPORT_MODE=desktop node tests/dashboard-mobile-density-browser-r1.mjs"
+        },
+        {
+          "line": 124,
+          "text": "          node tests/fund-flow-core8-browser-r1.mjs"
+        },
+        {
+          "line": 127,
+          "text": "        uses: actions/upload-artifact@v4"
+        },
+        {
+          "line": 136,
+          "text": "  chromium-readonly:"
+        },
+        {
+          "line": 137,
+          "text": "    needs: [earnings-footer-css, dashboard-density]"
+        },
+        {
+          "line": 139,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 146,
+          "text": "        run: |"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "indexnow.yml",
+      "blob": "7357fbe3c7bb55608682e62b9b22ded943fb6151",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  push:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: read"
+        },
+        {
+          "line": 9,
+          "text": "  checks: read"
+        },
+        {
+          "line": 12,
+          "text": "  group: indexnow-main"
+        },
+        {
+          "line": 13,
+          "text": "  cancel-in-progress: false"
+        },
+        {
+          "line": 16,
+          "text": "  notify:"
+        },
+        {
+          "line": 17,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 27,
+          "text": "        run: node scripts/indexnow-notify.mjs"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "node.js.yml",
+      "blob": "d75eb90f34a0972b2eb51ac03e6b37bacfb3411b",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  push:"
+        },
+        {
+          "line": 6,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 8,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 10,
+          "text": "permissions:"
+        },
+        {
+          "line": 11,
+          "text": "  contents: read"
+        },
+        {
+          "line": 12,
+          "text": "  actions: read # historical completed CI metadata and prior bundle artifacts only"
+        },
+        {
+          "line": 15,
+          "text": "  group: node-ci-${{ github.workflow }}-${{ github.ref }}"
+        },
+        {
+          "line": 16,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 19,
+          "text": "  lint_typecheck:"
+        },
+        {
+          "line": 20,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 37,
+          "text": "        run: npm ci"
+        },
+        {
+          "line": 43,
+          "text": "        run: node scripts/lint-changed-ci.mjs"
+        },
+        {
+          "line": 49,
+          "text": "        run: node scripts/ci-actionlint-changed.mjs"
+        },
+        {
+          "line": 51,
+          "text": "      # Reuses TypeScript from npm ci, no added dependencies or global baseline."
+        },
+        {
+          "line": 54,
+          "text": "        run: node scripts/ci-architecture-boundary.mjs"
+        },
+        {
+          "line": 57,
+          "text": "        run: npm run typecheck"
+        },
+        {
+          "line": 58,
+          "text": "      # Full legacy audit remains available via npm run lint (625 existing findings)."
+        },
+        {
+          "line": 60,
+          "text": "      # Use the existing npm lockfile and registry's public vulnerability feed."
+        },
+        {
+          "line": 64,
+          "text": "      # HTTP 403 on this public personal repo. Read local npm lock diff instead."
+        },
+        {
+          "line": 65,
+          "text": "      # Advisory evidence only; npm audit retains the existing high/critical gate."
+        },
+        {
+          "line": 66,
+          "text": "      - name: Review PR npm lockfile changes (local evidence)"
+        },
+        {
+          "line": 70,
+          "text": "        run: |"
+        },
+        {
+          "line": 71,
+          "text": "          node scripts/ci-supply-chain-review.mjs"
+        },
+        {
+          "line": 72,
+          "text": "          node -e 'const r = require(\"./artifacts/ci-supply-chain-review/report.json\"); if (!Number.isSafeInteger(r.changedPackages) || r.changedPackages < 0) throw Error(\"INVALID_SUPPLY_REPORT\"); console.log(\"has_changes=\" + (r.changedPackages > 0))' >> \"$GITHUB_OUTPUT\""
+        },
+        {
+          "line": 76,
+          "text": "        uses: actions/upload-artifact@v4"
+        },
+        {
+          "line": 84,
+          "text": "        run: npm audit --omit=dev --audit-level=high --audit=true --fund=false"
+        },
+        {
+          "line": 86,
+          "text": "  build_bundle:"
+        },
+        {
+          "line": 87,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 103,
+          "text": "        run: npm ci"
+        },
+        {
+          "line": 105,
+          "text": "        run: npm run build"
+        },
+        {
+          "line": 108,
+          "text": "        run: node scripts/ci-bundle-size.mjs"
+        },
+        {
+          "line": 118,
+          "text": "        run: node scripts/ci-bundle-baseline-resolve.mjs"
+        },
+        {
+          "line": 124,
+          "text": "        run: node scripts/ci-bundle-size.mjs --compare-baseline"
+        },
+        {
+          "line": 127,
+          "text": "        uses: actions/upload-artifact@v4"
+        },
+        {
+          "line": 134,
+          "text": "  regression_tests:"
+        },
+        {
+          "line": 135,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 155,
+          "text": "        run: npm ci"
+        },
+        {
+          "line": 158,
+          "text": "        run: npm run build"
+        },
+        {
+          "line": 160,
+          "text": "        run: node --test tests/api-connection-health.test.mjs tests/functional-provider-runtime.test.mjs tests/functional-paid-download-anchor.test.mjs tests/functional-provider-publication.test.mjs tests/functional-provider-counts.test.mjs tests/functional-connection-display.test.mjs"
+        },
+        {
+          "line": 161,
+          "text": "      # Regression includes the synthetic D1 data contract (ci-data-contract-r2.test.mjs)."
+        },
+        {
+          "line": 166,
+          "text": "        run: node --test tests/*.test.mjs scripts/pc-writer/inflation-causal-recurring-r1.test.mjs"
+        },
+        {
+          "line": 169,
+          "text": "        run: node --test scripts/pc-writer/publication-guard.test.mjs scripts/pc-writer/core-release-launcher.test.mjs scripts/pc-writer/core-release-approval.test.mjs scripts/pc-writer/korea-publication.test.mjs scripts/pc-writer/local-db.test.mjs scripts/pc-writer/inflation-causal-candidate-census-m3.test.mjs scripts/pc-writer/EARNINGS_R4_C_READ_MODEL_PREVIEW_READONLY.test.mjs scripts/pc-writer/core-release-native.test.mjs scripts/pc-writer/archive-outer-invocation-6876.test.mjs"
+        },
+        {
+          "line": 170,
+          "text": "      # Top-level candidate tests already run in Regression tests (tests/*.test.mjs)."
+        },
+        {
+          "line": 174,
+          "text": "        run: node --test scripts/projection-runtime-r52.test.mjs scripts/candidate-guard.test.mjs scripts/candidate-2db-r5.test.mjs scripts/candidate-shell-r7.test.mjs"
+        },
+        {
+          "line": 180,
+          "text": "        run: |"
+        },
+        {
+          "line": 181,
+          "text": "          if timeout --signal=TERM --kill-after=1s 12s node scripts/ci-impact-shadow.mjs; then"
+        },
+        {
+          "line": 187,
+          "text": "  check:"
+        },
+        {
+          "line": 188,
+          "text": "    needs: [lint_typecheck, build_bundle, regression_tests]"
+        },
+        {
+          "line": 190,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 198,
+          "text": "        run: |"
+        },
+        {
+          "line": 217,
+          "text": "        run: node scripts/ci-continuous-benchmark-r2.mjs"
+        },
+        {
+          "line": 221,
+          "text": "        uses: actions/upload-artifact@v4"
+        }
+      ]
+    }
+  ]
+}

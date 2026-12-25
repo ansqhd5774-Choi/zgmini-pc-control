@@ -546,6 +546,11 @@
       "grade": "A",
       "timeoutSeconds": 240,
       "resource": "light"
+    },
+    "core-native-8653-effect-readonly": {
+      "grade": "A",
+      "timeoutSeconds": 300,
+      "resource": "light"
     }
   },
   "mutationsEnabled": false,

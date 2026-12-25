@@ -1,0 +1,341 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "market-regime-2525-production-readonly.yml",
+      "blob": "75c705888587690ce83038922eef7696f6a33037",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 5,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/market-regime-2525-production-readonly-r1.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "permissions:"
+        },
+        {
+          "line": 12,
+          "text": "  contents: read"
+        },
+        {
+          "line": 15,
+          "text": "  verify-production:"
+        },
+        {
+          "line": 16,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 26,
+          "text": "        run: test \"$GITHUB_REF\" = refs/heads/main"
+        },
+        {
+          "line": 31,
+          "text": "        uses: actions/cache@v4"
+        },
+        {
+          "line": 36,
+          "text": "        run: bash scripts/ci-browser-tools.sh viewport"
+        },
+        {
+          "line": 38,
+          "text": "        run: |"
+        },
+        {
+          "line": 40,
+          "text": "          node \"$cli\" install chromium"
+        },
+        {
+          "line": 42,
+          "text": "            node --input-type=module -e 'import {chromium} from \"playwright\"; const browser=await chromium.launch({headless:true,args:[\"--no-sandbox\"]}); try { const page=await browser.newPage(); await page.setContent(\"<p>ok</p>\"); } finally { await browser.close(); }'"
+        },
+        {
+          "line": 50,
+          "text": "            node \"$cli\" install-deps chromium"
+        },
+        {
+          "line": 55,
+          "text": "        run: npm ci"
+        },
+        {
+          "line": 58,
+          "text": "        run: |"
+        },
+        {
+          "line": 59,
+          "text": "          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > \"$RUNNER_TEMP/market-regime-local.log\" 2>&1 &"
+        },
+        {
+          "line": 67,
+          "text": "          CHAT_PREVIEW_URL=http://127.0.0.1:5173 node tests/dashboard-mobile-density-browser-r1.mjs"
+        },
+        {
+          "line": 70,
+          "text": "        uses: actions/upload-artifact@v4"
+        },
+        {
+          "line": 77,
+          "text": "        run: node --test tests/market-regime-2525-production-contract.test.mjs"
+        },
+        {
+          "line": 79,
+          "text": "        run: node --check tests/market-regime-2525-production-readonly-r1.mjs"
+        },
+        {
+          "line": 81,
+          "text": "        run: node tests/market-regime-2525-production-readonly-r1.mjs"
+        },
+        {
+          "line": 84,
+          "text": "        uses: actions/upload-artifact@v4"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "secret-scan.yml",
+      "blob": "77ce0b246660c73145ac3bea01276cc61d599e7d",
+      "lines": [
+        {
+          "line": 6,
+          "text": "  push:"
+        },
+        {
+          "line": 8,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 10,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 12,
+          "text": "permissions:"
+        },
+        {
+          "line": 13,
+          "text": "  contents: read"
+        },
+        {
+          "line": 14,
+          "text": "  pull-requests: read"
+        },
+        {
+          "line": 18,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 21,
+          "text": "  scan:"
+        },
+        {
+          "line": 25,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 29,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7"
+        },
+        {
+          "line": 51,
+          "text": "        uses: docker://ghcr.io/gitleaks/gitleaks@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "seo-production-health.yml",
+      "blob": "c912b2b86e77ad91d4ee13fe5897af3b3b35fbfc",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  push:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: read"
+        },
+        {
+          "line": 9,
+          "text": "  checks: read"
+        },
+        {
+          "line": 12,
+          "text": "  group: seo-production-health-main"
+        },
+        {
+          "line": 13,
+          "text": "  cancel-in-progress: false"
+        },
+        {
+          "line": 16,
+          "text": "  verify:"
+        },
+        {
+          "line": 17,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 27,
+          "text": "        run: node scripts/seo-production-health.mjs"
+        },
+        {
+          "line": 29,
+          "text": "        run: node scripts/seo-canonical-edge-health.mjs"
+        }
+      ]
+    },
+    {
+      "repository": "ansqhd5774-Choi/zgmini",
+      "file": "w06-cnn-production-viewport-readonly.yml",
+      "blob": "97c5ddbd576e62cb8d5db46426e6375a498be083",
+      "lines": [
+        {
+          "line": 6,
+          "text": "  issues:"
+        },
+        {
+          "line": 8,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 11,
+          "text": "      - 'tests/w06-cnn-production-1d-viewport-readonly-r1.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tests/ci-browser-tools.test.mjs'"
+        },
+        {
+          "line": 18,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 38,
+          "text": "permissions:"
+        },
+        {
+          "line": 39,
+          "text": "  contents: read"
+        },
+        {
+          "line": 43,
+          "text": "  group: w06-viewport-${{ github.event.issue.number && format('issue-{0}', github.event.issue.number) || github.event.pull_request.number || format('dispatch-{0}', github.run_id) }}"
+        },
+        {
+          "line": 44,
+          "text": "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
+        },
+        {
+          "line": 47,
+          "text": "  admit-issue:"
+        },
+        {
+          "line": 52,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 54,
+          "text": "    permissions:"
+        },
+        {
+          "line": 55,
+          "text": "      contents: read"
+        },
+        {
+          "line": 56,
+          "text": "      issues: write"
+        },
+        {
+          "line": 73,
+          "text": "  cnn-live-ui:"
+        },
+        {
+          "line": 74,
+          "text": "    needs: admit-issue"
+        },
+        {
+          "line": 77,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 89,
+          "text": "        run: node --test tests/fixed-workflow-issue-bridge.test.cjs tests/ci-browser-tools.test.mjs"
+        },
+        {
+          "line": 92,
+          "text": "        run: bash scripts/ci-browser-tools.sh viewport"
+        },
+        {
+          "line": 94,
+          "text": "        run: |"
+        },
+        {
+          "line": 96,
+          "text": "          node \"$cli\" install chromium"
+        },
+        {
+          "line": 98,
+          "text": "            node --input-type=module -e 'import { chromium } from \"playwright\"; const browser=await chromium.launch({headless:true,args:[\"--no-sandbox\"]}); try { const page=await browser.newPage(); await page.setContent(\"<p>공포탐욕</p>\"); await page.locator(\"p\").screenshot(); } finally { await browser.close(); }'"
+        },
+        {
+          "line": 106,
+          "text": "            node \"$cli\" install-deps chromium"
+        },
+        {
+          "line": 110,
+          "text": "        run: node --check tests/w06-cnn-production-1d-viewport-readonly-r1.mjs"
+        },
+        {
+          "line": 116,
+          "text": "        run: node tests/w06-cnn-production-1d-viewport-readonly-r1.mjs --current-point"
+        },
+        {
+          "line": 119,
+          "text": "        run: node tests/w06-cnn-production-1d-viewport-readonly-r1.mjs"
+        },
+        {
+          "line": 122,
+          "text": "        uses: actions/upload-artifact@v4"
+        },
+        {
+          "line": 129,
+          "text": "  report-issue:"
+        },
+        {
+          "line": 130,
+          "text": "    needs: [admit-issue, cnn-live-ui]"
+        },
+        {
+          "line": 132,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 134,
+          "text": "    permissions:"
+        },
+        {
+          "line": 135,
+          "text": "      contents: read"
+        },
+        {
+          "line": 136,
+          "text": "      issues: write"
+        }
+      ]
+    }
+  ]
+}

@@ -528,13 +528,13 @@ export function authorizeScopedLocalWriter({repository,issue,identity,controlSha
 // this port. A PREPARATION_ONLY effect or A receipt alone is never authority.
 export const INDEPENDENT_WRITER_REQUEST_SCHEMA='ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1';
 export const INDEPENDENT_WRITER_REPLAN_SCHEMA='ZGMINI_PC_WRITER_INDEPENDENT_B_REPLAN_V1';
-export function readIndependentWriterRequest({repository,issue,identity,controlSha}={}){
+function parseIndependentWriterRequest({repository,issue,identity,controlSha}={},historical=false){
  const f=SINGLE_PC_WRITER;
  need(repository?.id===f.repositoryId&&repository.full_name===CONTROL_REPO&&
   repository.private===false&&repository.owner?.id===f.ownerId&&
   identity?.id===f.ownerId&&identity.login===ACTOR&&
   issue?.user?.id===f.ownerId&&issue.user.login===ACTOR&&
-  issue.state==='open'&&!issue.pull_request&&issue.title===ISSUE_TITLE&&
+  (issue.state==='open'||(historical&&issue.state==='closed'))&&!issue.pull_request&&issue.title===ISSUE_TITLE&&
   Number.isSafeInteger(issue.number)&&issue.number>0&&SHA40.test(controlSha??'')&&
   Array.isArray(issue.labels)&&['pc-maintenance','pc-independent',ISSUE_LABEL]
     .every(label=>issue.labels.some(x=>x?.name===label)),
@@ -556,6 +556,13 @@ export function readIndependentWriterRequest({repository,issue,identity,controlS
   !issue.labels.some(x=>x.name===EXTENDED_DRAIN_LABEL||x.name===DRAIN_1200_LABEL),
   'WRITER_B_INDEPENDENT_REQUEST_STOP');
  return Object.freeze({...request});
+}
+// Historical evidence only: never use this reader to authorize execution.
+export function readIndependentWriterEvidence(context){
+ return Object.freeze({request:parseIndependentWriterRequest(context,true),executionAuthorized:false});
+}
+export function readIndependentWriterRequest(context){
+ return parseIndependentWriterRequest(context,false);
 }
 export function authorizeIndependentScopedWriter({repository,issue,identity,controlSha,
  effectBytes,aRequest,aScope,ledger,observed,manifest,restoredWriterReplan}={}){

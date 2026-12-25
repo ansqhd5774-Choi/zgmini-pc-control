@@ -1,0 +1,525 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "file": "fsc-2535-probe-tests.yml",
+      "blob": "2e37d8440379fb06976a83d231eb23e080c5b5fb",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tools/fsc-2535-package-source.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tests/fsc-2535-*.test.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 12,
+          "text": "permissions:"
+        },
+        {
+          "line": 13,
+          "text": "  contents: read"
+        },
+        {
+          "line": 15,
+          "text": "  regression:"
+        },
+        {
+          "line": 16,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 26,
+          "text": "      - run: node --test tests/fsc-2535-*.test.mjs"
+        },
+        {
+          "line": 28,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 35,
+          "text": "        run: node tools/fsc-2535-package-source.mjs fsc-pinned-source \"${RUNNER_TEMP}/fsc-approved-source\""
+        },
+        {
+          "line": 37,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 44,
+          "text": "        run: node tools/fsc-2535-package-source.mjs fsc-konex-source \"${RUNNER_TEMP}/fsc-konex-approved-source\" 27a70094e85590be49e9188e3196a5d23577457e"
+        }
+      ]
+    },
+    {
+      "file": "group-d-ledger-source-tests.yml",
+      "blob": "94bf712bc6e191060d273d5efaa483c2a5dde053",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tests/agent-handoff-*.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "permissions:"
+        },
+        {
+          "line": 10,
+          "text": "  contents: read"
+        },
+        {
+          "line": 12,
+          "text": "  source:"
+        },
+        {
+          "line": 14,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 20,
+          "text": "      - run: node --test tests/agent-handoff-legacy-ledger-contract.test.mjs tests/agent-handoff-proactive-diagnostics.test.mjs tests/agent-handoff-deep-diagnostics.test.mjs tests/agent-handoff-result.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "independent-cas-source-tests.yml",
+      "blob": "d196247605a2db88b3a87a003e87901beaedefa0",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'controller/core-source-context.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'controller/pc-source-readonly.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'controller/preimage-manifest-contract.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'controller/insert-only-patch.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tests/writer-insertion-contract-parity.test.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'writer-b/native-after-preview-contract.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'writer-b/native-core-release.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'writer-b/native-core-release.test.mjs tests/required-result-return-contract.test.mjs tests/retained-pc-result-return.test.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'controller/writer-install-preimage-readonly.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "      - 'tests/pc-source-readonly.test.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tests/writer-install-preimage-readonly.test.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "      - 'tools/independent-cas-*.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "      - 'tools/return-retained-pc-result.mjs'"
+        },
+        {
+          "line": 18,
+          "text": "      - 'tests/required-result-return-contract.test.mjs'"
+        },
+        {
+          "line": 19,
+          "text": "      - 'tests/retained-pc-result-return.test.mjs'"
+        },
+        {
+          "line": 21,
+          "text": "      - 'tools/runner-watchdog.mjs'"
+        },
+        {
+          "line": 22,
+          "text": "      - 'tools/independent-recovery-lane.mjs'"
+        },
+        {
+          "line": 23,
+          "text": "      - 'tools/install-recovery-lane.mjs'"
+        },
+        {
+          "line": 24,
+          "text": "      - 'tests/independent-recovery-lane.test.mjs'"
+        },
+        {
+          "line": 25,
+          "text": "      - 'tests/runner-watchdog.test.mjs'"
+        },
+        {
+          "line": 26,
+          "text": "      - 'tests/runner-watchdog-installed-recovery.test.mjs'"
+        },
+        {
+          "line": 27,
+          "text": "      - 'tools/independent-controller-b-observation.mjs'"
+        },
+        {
+          "line": 28,
+          "text": "      - 'tests/independent-cas-*.test.mjs'"
+        },
+        {
+          "line": 29,
+          "text": "      - 'tests/8503-watchdog-request-fields.test.mjs'"
+        },
+        {
+          "line": 30,
+          "text": "      - 'tests/independent-controller-b-observation.test.mjs'"
+        },
+        {
+          "line": 32,
+          "text": "  push:"
+        },
+        {
+          "line": 34,
+          "text": "permissions:"
+        },
+        {
+          "line": 35,
+          "text": "  contents: read"
+        },
+        {
+          "line": 37,
+          "text": "  source-only:"
+        },
+        {
+          "line": 38,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 49,
+          "text": "        run: node --test tests/8503-watchdog-request-fields.test.mjs tests/independent-recovery-lane.test.mjs tests/independent-cas-*.test.mjs tests/independent-controller-b-observation.test.mjs tests/runner-watchdog.test.mjs tests/runner-watchdog-installed-recovery.test.mjs tests/pc-source-readonly.test.mjs tests/writer-install-preimage-readonly.test.mjs tests/writer-insertion-contract-parity.test.mjs tests/preimage-manifest-contract.test.mjs writer-b/insert-only-patch.test.mjs writer-b/native-after-preview-contract.test.mjs writer-b/native-core-release.test.mjs tests/required-result-return-contract.test.mjs tests/retained-pc-result-return.test.mjs"
+        },
+        {
+          "line": 50,
+          "text": "  windows-source:"
+        },
+        {
+          "line": 51,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 62,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 63,
+          "text": "        run: node --test tests/8503-watchdog-request-fields.test.mjs tests/independent-recovery-lane.test.mjs tests/independent-cas-*.test.mjs tests/independent-controller-b-observation.test.mjs tests/runner-watchdog.test.mjs tests/runner-watchdog-installed-recovery.test.mjs tests/pc-source-readonly.test.mjs tests/writer-install-preimage-readonly.test.mjs tests/writer-insertion-contract-parity.test.mjs tests/preimage-manifest-contract.test.mjs writer-b/insert-only-patch.test.mjs writer-b/native-after-preview-contract.test.mjs writer-b/native-core-release.test.mjs tests/required-result-return-contract.test.mjs tests/retained-pc-result-return.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "infl19-writer-source-a-public-owner-source-ci.yml",
+      "blob": "c895ca3f28ec4bbe7e06e24d016a7d0474413046",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 8,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 9,
+          "text": "permissions:"
+        },
+        {
+          "line": 10,
+          "text": "  contents: read"
+        },
+        {
+          "line": 12,
+          "text": "  source-contract:"
+        },
+        {
+          "line": 22,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 34,
+          "text": "        run: node --test tools/inflation19-writer-source-a/transport/transport.test.mjs tools/inflation19-writer-source-a/inventory.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "maintenance-preflight-windows-source.yml",
+      "blob": "db0c2955376eb1e9710c93d9dde1b0a319a48b51",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'tools/maintenance-preflight-readonly.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tests/maintenance-preflight-readonly.test.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tools/controller-approved-installed-check.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/controller-approved-installed-readonly.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tests/maintenance-handoff.test.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'tests/ci-controller-b-public-workflow-pin-handoff.test.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tools/handoff-maintenance.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "permissions:"
+        },
+        {
+          "line": 15,
+          "text": "  contents: read"
+        },
+        {
+          "line": 17,
+          "text": "  windows-source:"
+        },
+        {
+          "line": 18,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 30,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 31,
+          "text": "        run: |"
+        },
+        {
+          "line": 32,
+          "text": "          node -e \"const fs=require('node:fs'),c=require('node:crypto');const paths=['tools/maintenance-contract.mjs','tools/maintenance-apply.mjs','tools/maintenance-agent.mjs','tools/maintenance-lock.mjs','tools/update.mjs','tools/maintenance-ancestry.vbs','tools/source-bundle-register.mjs','tools/bootstrap-maintenance.mjs','tools/handoff-maintenance.mjs'];for(const p of paths){const b=fs.readFileSync(p);console.log('HANDOFF_SOURCE_SHA256 '+p+' '+c.createHash('sha256').update(b).digest('hex'));}\""
+        },
+        {
+          "line": 34,
+          "text": "        run: node --test tests/ci-controller-b-public-workflow-pin-handoff.test.mjs"
+        },
+        {
+          "line": 36,
+          "text": "        run: node --test tests/maintenance-handoff.test.mjs"
+        },
+        {
+          "line": 38,
+          "text": "        run: node --test tests/maintenance-preflight-readonly.test.mjs"
+        },
+        {
+          "line": 40,
+          "text": "        run: node --test tests/controller-approved-installed-readonly.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "maintenance-runner-seat-contract-tests.yml",
+      "blob": "ced9201a311e79f3bf54d9d0d1d86055042649a0",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'controller/supervisor.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tools/update.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tests/maintenance-runner-seats.test.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/maintenance-drain-leases.test.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "permissions:"
+        },
+        {
+          "line": 11,
+          "text": "  contents: read"
+        },
+        {
+          "line": 13,
+          "text": "  seat-contracts:"
+        },
+        {
+          "line": 14,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 25,
+          "text": "        run: node --test --test-name-pattern=\"independent rollback preflights|global six-seat drain|per-seat request leases\" tests/maintenance-runner-seats.test.mjs"
+        },
+        {
+          "line": 27,
+          "text": "        run: node --test tests/maintenance-drain-leases.test.mjs"
+        },
+        {
+          "line": 29,
+          "text": "        run: node --test tests/maintenance-reconnect.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "market-regime-2525-overlay-verification.yml",
+      "blob": "bb11f590baa9e9efc7559487e2803f9538277644",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: read"
+        },
+        {
+          "line": 10,
+          "text": "  verify:"
+        },
+        {
+          "line": 11,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 27,
+          "text": "          cp tests/market-regime-2525-annual-d1-readonly.test.mjs overlay/tests/"
+        },
+        {
+          "line": 30,
+          "text": "          node --check controller/operations.mjs"
+        },
+        {
+          "line": 31,
+          "text": "          node --test tests/market-regime-2525-annual-d1-readonly.test.mjs"
+        },
+        {
+          "line": 32,
+          "text": "          grep -F \"import {inspectMarketRegimeAnnualD1}\" controller/operations.mjs"
+        },
+        {
+          "line": 33,
+          "text": "          grep -F \"return await inspectMarketRegimeAnnualD1(dataRoot)\" controller/operations.mjs"
+        },
+        {
+          "line": 36,
+          "text": "          85352b8f62cebec88f114a0d8a4fa294f290b1cba27206c10513823738e86631  controller/operations.mjs"
+        },
+        {
+          "line": 37,
+          "text": "          52774bcbcb6096131c4a351d68331b85364d50519f07769b628c8e9115005c78  controller/market-regime-2525-annual-d1-readonly.mjs"
+        },
+        {
+          "line": 41,
+          "text": "          node --test tests/maintenance-contract.test.mjs"
+        },
+        {
+          "line": 42,
+          "text": "          node --input-type=module <<'EOF'"
+        },
+        {
+          "line": 45,
+          "text": "          import {manifestFingerprint,validateControllerConfigTransition,controllerAdmissionForPurpose} from './tools/maintenance-contract.mjs';"
+        },
+        {
+          "line": 47,
+          "text": "          const files=[{\"path\":\"config/operations.json\",\"sha256\":\"fff0a7bec367849a2e683a2f694c4ba40d6e126ded4f3f8ead445cc82e145635\"},{\"path\":\"controller/market-regime-2525-annual-d1-readonly.mjs\",\"sha256\":\"52774bcbcb6096131c4a351d68331b85364d50519f07769b628c8e9115005c78\"},{\"path\":\"controller/operations.mjs\",\"sha256\":\"85352b8f62cebec88f114a0d8a4fa294f290b1cba27206c10513823738e86631\"}];"
+        }
+      ]
+    },
+    {
+      "file": "native-release-comparison-ci.yml",
+      "blob": "02cdde21a682fe50886247fca181110ff38a4d0f",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'controller/native-release-*.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'controller/core-native-readonly.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "permissions:"
+        },
+        {
+          "line": 9,
+          "text": "  contents: read"
+        },
+        {
+          "line": 11,
+          "text": "  comparison-fixtures:"
+        },
+        {
+          "line": 12,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 21,
+          "text": "      - run: node --test controller/native-release-inventory-compare.test.mjs controller/native-release-comparison-chunks.test.mjs controller/native-release-github-adapter.test.mjs controller/native-release-inventory-readonly.test.mjs controller/native-release-comparison-readonly.test.mjs"
+        }
+      ]
+    }
+  ]
+}

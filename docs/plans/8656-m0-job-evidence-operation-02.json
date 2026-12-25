@@ -1,0 +1,581 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "file": "pc-er1-nov30-full.yml",
+      "blob": "abecfb7a36e6da428d02ee835be4b9d99af0605b",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: read"
+        },
+        {
+          "line": 9,
+          "text": "  issues: write"
+        },
+        {
+          "line": 12,
+          "text": "  november-full:"
+        },
+        {
+          "line": 31,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 38,
+          "text": "      run:"
+        },
+        {
+          "line": 39,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 42,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 50,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 61,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-full-entry.mjs\"'"
+        },
+        {
+          "line": 67,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-full-entry.mjs\" --upload'"
+        }
+      ]
+    },
+    {
+      "file": "pc-er1-nov30-saved-actual-audit.yml",
+      "blob": "4b180422ff808ad833dd0389d4754722752a14b1",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  issues:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  saved-audit:"
+        },
+        {
+          "line": 30,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 33,
+          "text": "      run:"
+        },
+        {
+          "line": 34,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 37,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 45,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 55,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-saved-actual-audit.mjs\"'"
+        },
+        {
+          "line": 61,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-saved-actual-audit.mjs\" --upload'"
+        }
+      ]
+    },
+    {
+      "file": "pc-gmh-exact-retire-once.yml",
+      "blob": "0394ac6fa241d7a3a7e950ad7dc514cec84476af",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: write"
+        },
+        {
+          "line": 9,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  gmh-exact-retire:"
+        },
+        {
+          "line": 33,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 36,
+          "text": "      run:"
+        },
+        {
+          "line": 37,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 46,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 58,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\writer-b-control\\\\tools\\\\gmh-task-retire-once.mjs\"'"
+        },
+        {
+          "line": 64,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\writer-b-control\\\\tools\\\\gmh-task-retire-report.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "pc-host-inventory-readonly.yml",
+      "blob": "77b940277c50f288859ac68809dcd6c64d3ace1c",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  issues:"
+        },
+        {
+          "line": 5,
+          "text": "permissions: {}"
+        },
+        {
+          "line": 7,
+          "text": "  group: pc-host-inventory-readonly-${{ github.event.issue.number }}"
+        },
+        {
+          "line": 8,
+          "text": "  cancel-in-progress: false"
+        },
+        {
+          "line": 10,
+          "text": "  operating-pc-inventory:"
+        },
+        {
+          "line": 11,
+          "text": "    permissions:"
+        },
+        {
+          "line": 12,
+          "text": "      contents: write"
+        },
+        {
+          "line": 13,
+          "text": "      issues: write"
+        },
+        {
+          "line": 29,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 32,
+          "text": "      run:"
+        },
+        {
+          "line": 33,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 41,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" tools/pc-host-inventory-readonly.mjs operating'"
+        },
+        {
+          "line": 42,
+          "text": "  operating-c996-volume-identity:"
+        },
+        {
+          "line": 43,
+          "text": "    permissions:"
+        },
+        {
+          "line": 44,
+          "text": "      contents: write"
+        },
+        {
+          "line": 45,
+          "text": "      issues: write"
+        },
+        {
+          "line": 62,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 65,
+          "text": "      run:"
+        },
+        {
+          "line": 66,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 74,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" tools/pc-volume-identity-readonly.mjs'"
+        }
+      ]
+    },
+    {
+      "file": "pc-independent-cas-refresh-preflight.yml",
+      "blob": "9bc7ae8dc285d76f331d1f1dd54f04021f738a90",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  issues:"
+        },
+        {
+          "line": 5,
+          "text": "permissions:"
+        },
+        {
+          "line": 6,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  acknowledge-independent-cas:"
+        },
+        {
+          "line": 23,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 25,
+          "text": "    permissions:"
+        },
+        {
+          "line": 26,
+          "text": "      issues: write"
+        },
+        {
+          "line": 34,
+          "text": "        run: |"
+        },
+        {
+          "line": 35,
+          "text": "          node --input-type=module <<'NODE'"
+        },
+        {
+          "line": 75,
+          "text": "  refresh-preimage-readonly:"
+        },
+        {
+          "line": 83,
+          "text": "    permissions:"
+        },
+        {
+          "line": 84,
+          "text": "      contents: read"
+        },
+        {
+          "line": 101,
+          "text": "    runs-on: ${{ (contains(github.event.issue.body, '\"operation\":\"current-bundle-refresh-preimage-readonly\"') || contains(github.event.issue.body, '\"targetRequestId\":')) && fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\",\"zgmini-seat-04\"]') || fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\"]') }}"
+        },
+        {
+          "line": 104,
+          "text": "      run:"
+        },
+        {
+          "line": 105,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 109,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 121,
+          "text": "        run: >-"
+        },
+        {
+          "line": 123,
+          "text": "          \"%GITHUB_WORKSPACE%\\refresh-preflight-source\\tools\\independent-cas-install.mjs\""
+        },
+        {
+          "line": 131,
+          "text": "        run: >-"
+        },
+        {
+          "line": 133,
+          "text": "          \"%GITHUB_WORKSPACE%\\refresh-preflight-source\\tools\\independent-cas-install.mjs\""
+        },
+        {
+          "line": 141,
+          "text": "        run: >-"
+        },
+        {
+          "line": 143,
+          "text": "          \"%GITHUB_WORKSPACE%\\refresh-preflight-source\\tools\\independent-cas-install.mjs\""
+        },
+        {
+          "line": 151,
+          "text": "        run: >-"
+        },
+        {
+          "line": 154,
+          "text": "  deliver-readonly-receipt:"
+        },
+        {
+          "line": 155,
+          "text": "    needs: refresh-preimage-readonly"
+        },
+        {
+          "line": 173,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 175,
+          "text": "    permissions:"
+        },
+        {
+          "line": 176,
+          "text": "      contents: read"
+        },
+        {
+          "line": 177,
+          "text": "      issues: write"
+        },
+        {
+          "line": 181,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 191,
+          "text": "        run: |"
+        },
+        {
+          "line": 192,
+          "text": "          node --input-type=module <<'NODE'"
+        },
+        {
+          "line": 245,
+          "text": "        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444"
+        },
+        {
+          "line": 253,
+          "text": "        run: |"
+        },
+        {
+          "line": 254,
+          "text": "          node --input-type=module <<'NODE'"
+        },
+        {
+          "line": 275,
+          "text": "        run: node tools/independent-cas-refresh-preflight-report.mjs"
+        },
+        {
+          "line": 277,
+          "text": "  prepare-hosted-approval-candidate:"
+        },
+        {
+          "line": 292,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 294,
+          "text": "    permissions:"
+        },
+        {
+          "line": 295,
+          "text": "      contents: read"
+        },
+        {
+          "line": 296,
+          "text": "      issues: read"
+        },
+        {
+          "line": 297,
+          "text": "      actions: read"
+        },
+        {
+          "line": 312,
+          "text": "        run: node tools/independent-cas-hosted-approval-candidate.mjs"
+        }
+      ]
+    },
+    {
+      "file": "pc-inflation-19-inventory-b-once.yml",
+      "blob": "18ac3b9932478b0f9845518f0b120499de1946cc",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  issues:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  issues: write"
+        },
+        {
+          "line": 10,
+          "text": "  inflation19:"
+        },
+        {
+          "line": 28,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 35,
+          "text": "      run:"
+        },
+        {
+          "line": 36,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 39,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 49,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\inflation-19-inventory-b-once.mjs\"'"
+        },
+        {
+          "line": 55,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\inflation-19-inventory-b-once.mjs\" --upload'"
+        }
+      ]
+    },
+    {
+      "file": "pc-inflation-official-manual-b-once.yml",
+      "blob": "03675fe907a96f698709beabb133e41881ba6eeb",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: write"
+        },
+        {
+          "line": 9,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  inflation-official-manual-b:"
+        },
+        {
+          "line": 27,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 32,
+          "text": "      run:"
+        },
+        {
+          "line": 33,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 39,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 48,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\inflation-manual-control\\inflation-manual-b\\windows-adapter.mjs\"'"
+        },
+        {
+          "line": 53,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\inflation-manual-control\\inflation-manual-b\\report.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "pc-inflation19-public-diff-readonly-once.yml",
+      "blob": "b286564c51aa96fc649fd7216fb8ce95b95a74f9",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  issues:"
+        },
+        {
+          "line": 5,
+          "text": "permissions:"
+        },
+        {
+          "line": 6,
+          "text": "  contents: read"
+        },
+        {
+          "line": 7,
+          "text": "  issues: write"
+        },
+        {
+          "line": 9,
+          "text": "  compare:"
+        },
+        {
+          "line": 27,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 34,
+          "text": "      run:"
+        },
+        {
+          "line": 35,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 38,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 46,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 56,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\inflation19-public-diff-a-once.mjs\"'"
+        },
+        {
+          "line": 62,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\inflation19-public-diff-a-once.mjs\" --upload'"
+        }
+      ]
+    }
+  ]
+}

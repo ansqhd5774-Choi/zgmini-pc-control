@@ -1,0 +1,509 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "file": "pc-inflation19-public-preview-readonly-once.yml",
+      "blob": "74210f35f803624cbb84bcff89c2fe301b8bc84a",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  issues:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  issues: write"
+        },
+        {
+          "line": 10,
+          "text": "  inflation19_preview:"
+        },
+        {
+          "line": 28,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 35,
+          "text": "      run:"
+        },
+        {
+          "line": 36,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 39,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 47,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 57,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\inflation19-public-preview-b-once.mjs\"'"
+        },
+        {
+          "line": 63,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\inflation19-public-preview-b-once.mjs\" --upload'"
+        }
+      ]
+    },
+    {
+      "file": "pc-inflation19-public-runtime-readonly-once.yml",
+      "blob": "8cb138dcba92af16eb22e45dc8bce853d249d349",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  issues:"
+        },
+        {
+          "line": 5,
+          "text": "permissions:"
+        },
+        {
+          "line": 6,
+          "text": "  contents: read"
+        },
+        {
+          "line": 7,
+          "text": "  issues: write"
+        },
+        {
+          "line": 9,
+          "text": "  verify:"
+        },
+        {
+          "line": 27,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 30,
+          "text": "      run:"
+        },
+        {
+          "line": 31,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 34,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 41,
+          "text": "        run: '\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" --test \"%GITHUB_WORKSPACE%\\\\inflation19-public-runtime-readonly-once.test.mjs\"'"
+        },
+        {
+          "line": 45,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\inflation19-public-runtime-readonly-once.mjs\"'"
+        },
+        {
+          "line": 51,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\inflation19-public-runtime-readonly-once.mjs\" --upload'"
+        }
+      ]
+    },
+    {
+      "file": "pc-inflation19-writer-source-a.yml",
+      "blob": "49ef5e23b6f174997a2aac03fa07d26584309c7a",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  issues:"
+        },
+        {
+          "line": 5,
+          "text": "permissions:"
+        },
+        {
+          "line": 6,
+          "text": "  contents: write"
+        },
+        {
+          "line": 7,
+          "text": "  issues: write"
+        },
+        {
+          "line": 9,
+          "text": "  read-only-source-identity:"
+        },
+        {
+          "line": 29,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 32,
+          "text": "      run:"
+        },
+        {
+          "line": 33,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 41,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 50,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\tools\\inflation19-writer-source-a\\transport\\entry.mjs\"'"
+        },
+        {
+          "line": 55,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\tools\\inflation19-writer-source-a\\transport\\upload.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "pc-process-inventory-readonly.yml",
+      "blob": "6a48971ef4a1c61263b704bfdc5c28ebb21586a6",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  issues:"
+        },
+        {
+          "line": 6,
+          "text": "permissions: {}"
+        },
+        {
+          "line": 8,
+          "text": "  group: pc-process-inventory-readonly-${{ github.event.issue.number }}"
+        },
+        {
+          "line": 9,
+          "text": "  cancel-in-progress: false"
+        },
+        {
+          "line": 12,
+          "text": "  acknowledge-request:"
+        },
+        {
+          "line": 17,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 19,
+          "text": "    permissions:"
+        },
+        {
+          "line": 20,
+          "text": "      issues: write"
+        },
+        {
+          "line": 26,
+          "text": "        shell: bash"
+        },
+        {
+          "line": 27,
+          "text": "        run: |"
+        },
+        {
+          "line": 42,
+          "text": "  operating-process-snapshot:"
+        },
+        {
+          "line": 43,
+          "text": "    permissions:"
+        },
+        {
+          "line": 44,
+          "text": "      contents: write"
+        },
+        {
+          "line": 45,
+          "text": "      issues: write"
+        },
+        {
+          "line": 46,
+          "text": "      actions: read"
+        },
+        {
+          "line": 63,
+          "text": "    runs-on: ${{ contains(github.event.issue.body, '\"probe\":\"watchdog-6199-refresh-outcome-readonly\"') && fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\",\"zgmini-seat-04\"]') || contains(github.event.issue.body, 'w04-4938-maintenance-status-readonly') && fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\",\"zgmini-seat-06\"]') || fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\"]') }}"
+        },
+        {
+          "line": 66,
+          "text": "      run:"
+        },
+        {
+          "line": 67,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 75,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" tools/pc-process-inventory-readonly.mjs operating'"
+        },
+        {
+          "line": 76,
+          "text": "  report-execution-status:"
+        },
+        {
+          "line": 77,
+          "text": "    needs: [acknowledge-request, operating-process-snapshot]"
+        },
+        {
+          "line": 84,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 86,
+          "text": "    permissions:"
+        },
+        {
+          "line": 87,
+          "text": "      issues: write"
+        },
+        {
+          "line": 94,
+          "text": "        shell: bash"
+        },
+        {
+          "line": 95,
+          "text": "        run: |"
+        }
+      ]
+    },
+    {
+      "file": "pc-publication-b.yml",
+      "blob": "6bcd2cec9935ea99cf5e2f5534650c3378eaf952",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  issues:"
+        },
+        {
+          "line": 5,
+          "text": "permissions:"
+        },
+        {
+          "line": 6,
+          "text": "  contents: write"
+        },
+        {
+          "line": 7,
+          "text": "  issues: write"
+        },
+        {
+          "line": 9,
+          "text": "  approved-publication-b:"
+        },
+        {
+          "line": 23,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 26,
+          "text": "      run:"
+        },
+        {
+          "line": 27,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 34,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 42,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\tools\\publication-preflight.mjs\"'"
+        },
+        {
+          "line": 44,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 56,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\tools\\publication-executor.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "pc-theme-r54-evidence-once.yml",
+      "blob": "29a68edc3bc6ac29501e584fa5ed7b5e4dc614c3",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: read"
+        },
+        {
+          "line": 9,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  group: zgmini-theme-r54-evidence-${{ github.event.issue.number }}"
+        },
+        {
+          "line": 12,
+          "text": "  cancel-in-progress: false"
+        },
+        {
+          "line": 14,
+          "text": "  r54-raw-evidence-once:"
+        },
+        {
+          "line": 23,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 26,
+          "text": "      run:"
+        },
+        {
+          "line": 27,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 30,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 40,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 52,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r54-control\\r54-evidence-once\\entry.mjs\"'"
+        },
+        {
+          "line": 59,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r54-control\\r54-evidence-once\\entry.mjs\" --upload'"
+        }
+      ]
+    },
+    {
+      "file": "pc-theme-r54-readiness-once.yml",
+      "blob": "ac2022dfdd9e116751e6b319f870b7c1a9004031",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: read"
+        },
+        {
+          "line": 9,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  group: zgmini-theme-r54-readiness-${{ github.event.issue.number }}"
+        },
+        {
+          "line": 12,
+          "text": "  cancel-in-progress: false"
+        },
+        {
+          "line": 14,
+          "text": "  r54-readiness-once:"
+        },
+        {
+          "line": 30,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 33,
+          "text": "      run:"
+        },
+        {
+          "line": 34,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 37,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 49,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\r54-readiness-once\\entry.mjs\"'"
+        },
+        {
+          "line": 56,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\r54-readiness-once\\entry.mjs\" --upload'"
+        }
+      ]
+    },
+    {
+      "file": "pc-watchdog-b-upgrade-once.yml",
+      "blob": "66bb42f4c6a6b7243248b48119548b3f46441c7e",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: write"
+        },
+        {
+          "line": 9,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  watchdog-b-approved-only:"
+        },
+        {
+          "line": 29,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 32,
+          "text": "      run:"
+        },
+        {
+          "line": 33,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 42,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 52,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-b-control\\watchdog-b\\upgrade.mjs\" > \"%RUNNER_TEMP%\\watchdog-b-apply.json\"'"
+        },
+        {
+          "line": 57,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-b-control\\watchdog-b\\report.mjs\"'"
+        },
+        {
+          "line": 62,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-b-control\\watchdog-b\\protected-drift-readonly.mjs\"'"
+        },
+        {
+          "line": 67,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-b-control\\watchdog-b\\activation-first-fail-readonly.mjs\"'"
+        },
+        {
+          "line": 72,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-b-control\\watchdog-b\\handoff-firstfail-readonly.mjs\"'"
+        }
+      ]
+    }
+  ]
+}

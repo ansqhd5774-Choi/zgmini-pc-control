@@ -1,0 +1,465 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "file": "ci-approved-a-once.yml",
+      "blob": "85d5d3f18cc4f96a55ee298cb3d9f5b0efe570a5",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 31,
+          "text": "permissions: {}"
+        },
+        {
+          "line": 33,
+          "text": "  verify-native-receiver:"
+        },
+        {
+          "line": 48,
+          "text": "    permissions:"
+        },
+        {
+          "line": 49,
+          "text": "      contents: read"
+        },
+        {
+          "line": 50,
+          "text": "      actions: read"
+        },
+        {
+          "line": 55,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 58,
+          "text": "      run:"
+        },
+        {
+          "line": 59,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 62,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 70,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" ci-approval\\native-receiver-observe.mjs'"
+        },
+        {
+          "line": 76,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" ci-approval\\native-a-execute.mjs'"
+        },
+        {
+          "line": 79,
+          "text": "        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f"
+        }
+      ]
+    },
+    {
+      "file": "ci-failure-issue-intake.yml",
+      "blob": "a544dc454156e92c8eb6c43366f256f37f9856fc",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  workflow_run:"
+        },
+        {
+          "line": 20,
+          "text": "permissions:"
+        },
+        {
+          "line": 21,
+          "text": "  contents: read"
+        },
+        {
+          "line": 22,
+          "text": "  actions: read"
+        },
+        {
+          "line": 23,
+          "text": "  issues: write"
+        },
+        {
+          "line": 25,
+          "text": "  record-verified-failure:"
+        },
+        {
+          "line": 62,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 76,
+          "text": "        run: node scripts/ci-failure-issue.mjs"
+        }
+      ]
+    },
+    {
+      "file": "controller-update-approval-preflight.yml",
+      "blob": "b220ae24873d702d3ec10a11465e9e62dd3f3c14",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tools/controller-update-approval-preflight.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/controller-update-approval-preflight.test.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "permissions:"
+        },
+        {
+          "line": 11,
+          "text": "  contents: read"
+        },
+        {
+          "line": 13,
+          "text": "  preflight:"
+        },
+        {
+          "line": 14,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 26,
+          "text": "        run: node --test tests/controller-update-approval-preflight.test.mjs"
+        },
+        {
+          "line": 28,
+          "text": "        run: node tools/controller-update-approval-preflight.mjs --changed \"origin/${{ github.base_ref }}\""
+        }
+      ]
+    },
+    {
+      "file": "development-lifecycle-source-tests.yml",
+      "blob": "d4c5367e899f0b92da4e81cd57e34326ec5d2f0d",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'tools/development-lifecycle.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'controller/issue-lifecycle-eligibility.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'controller/issue-lifecycle-process-evidence.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/issue-lifecycle-process-evidence.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tests/development-lifecycle.test.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'tests/issue-lifecycle-eligibility.test.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "permissions:"
+        },
+        {
+          "line": 13,
+          "text": "  contents: read"
+        },
+        {
+          "line": 15,
+          "text": "  development-lifecycle-source-contracts:"
+        },
+        {
+          "line": 16,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 26,
+          "text": "      - run: node --test tests/development-lifecycle.test.mjs tests/issue-lifecycle-eligibility.test.mjs tests/issue-lifecycle-process-evidence.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "intake-focused-regression.yml",
+      "blob": "26a12fa4d5541d9ef84594f9f240a20d453f7097",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 4,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 5,
+          "text": "permissions:"
+        },
+        {
+          "line": 6,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  regression:"
+        },
+        {
+          "line": 9,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 23,
+          "text": "        run: node --test tests/single-operating-pc.test.mjs"
+        },
+        {
+          "line": 26,
+          "text": "        run: node --test tests/ci-failure-issue.test.mjs tests/ci-approval-completed-run-intake.test.mjs tests/source-ci-contract.test.mjs tests/ci-approval-public-completed-run-observe.test.mjs tests/ci-controller-b-activation-readonly.test.mjs tests/ci-controller-b-public-workflow-pin-handoff.test.mjs"
+        },
+        {
+          "line": 29,
+          "text": "        run: node --test --test-concurrency=1 tests/controller-cline-development-approval.test.mjs tests/controller-cline-development-approved-chain.test.mjs tests/controller-cline-development-approved-input.test.mjs tests/controller-cline-development-child-failure-diagnostic.test.mjs tests/controller-cline-development-child.test.mjs tests/controller-cline-development-deadline.test.mjs tests/controller-cline-development-delivery-integration.test.mjs tests/controller-cline-development-delivery-recovery.test.mjs tests/controller-cline-development-engine.test.mjs tests/controller-cline-development-host-binding.test.mjs tests/controller-cline-development-host.test.mjs tests/controller-cline-development-manifest-reader.test.mjs tests/controller-cline-development-private-delivery.test.mjs tests/controller-cline-development-proposal-store.test.mjs tests/controller-cline-development-result-contract.test.mjs tests/controller-cline-development-route.test.mjs tests/controller-cline-development-source-reader.test.mjs tests/controller-cline-development-stage.test.mjs tests/controller-cline-development-stager.test.mjs tests/controller-cline-development-termination.test.mjs tests/controller-cline-development-capability-alignment.test.mjs tests/pc-job-request-client.test.mjs"
+        },
+        {
+          "line": 32,
+          "text": "        run: node --test --test-concurrency=1 tests/ci-public-owner-submission-scope.test.mjs tests/maintenance-request.test.mjs tests/ci-approval-github-ci-evidence.test.mjs tests/ci-approval-approval-source-integrity.test.mjs tests/ci-approval-pinned-manifest-scope.test.mjs tests/ci-approval-controller-candidate-review.test.mjs"
+        },
+        {
+          "line": 35,
+          "text": "        run: node --test tests/maintenance-preflight-readonly.test.mjs"
+        },
+        {
+          "line": 38,
+          "text": "        run: node --test tests/independent-cas-install.test.mjs tests/independent-controller-b-observation.test.mjs"
+        },
+        {
+          "line": 43,
+          "text": "        shell: bash"
+        },
+        {
+          "line": 44,
+          "text": "        run: |"
+        },
+        {
+          "line": 47,
+          "text": "          CONTRACT_SHA=$(node --input-type=module -e 'import {createHash} from \"node:crypto\";import {readFileSync} from \"node:fs\";import {REGRESSION_EVIDENCE_TEST_FILES} from \"./ci-approval/source-ci-contract.mjs\";const rows=REGRESSION_EVIDENCE_TEST_FILES.map(path=>createHash(\"sha256\").update(readFileSync(path)).digest(\"hex\")+\"  \"+path);process.stdout.write(createHash(\"sha256\").update(rows.join(\"\\n\")+\"\\n\").digest(\"hex\"))')"
+        },
+        {
+          "line": 49,
+          "text": "          node -e 'const fs=require(\"fs\");fs.writeFileSync(\"evidence/regression-summary.json\",JSON.stringify({schema:\"zgmini.regression-evidence.v1\",repository:process.env.GITHUB_REPOSITORY,commit:process.env.PR_HEAD_SHA,runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),workflow:process.env.GITHUB_WORKFLOW,job:\"regression\",testContractSha256:process.env.CONTRACT_SHA,conclusion:\"success\"},null,2)+String.fromCharCode(10))'"
+        },
+        {
+          "line": 52,
+          "text": "        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f"
+        }
+      ]
+    },
+    {
+      "file": "issue-label-title-guard.yml",
+      "blob": "1928dcf2b01dfe79c1e69ca3aa0a39cb60d89be6",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: read"
+        },
+        {
+          "line": 10,
+          "text": "  group: issue-label-title-guard-${{ github.event.issue.number || github.event.pull_request.number }}"
+        },
+        {
+          "line": 11,
+          "text": "  cancel-in-progress: false"
+        },
+        {
+          "line": 13,
+          "text": "  guard:"
+        },
+        {
+          "line": 14,
+          "text": "    permissions:"
+        },
+        {
+          "line": 15,
+          "text": "      contents: read"
+        },
+        {
+          "line": 16,
+          "text": "      issues: write"
+        },
+        {
+          "line": 28,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 39,
+          "text": "      - run: node shared-resource/issue-label-title-guard-report.mjs"
+        },
+        {
+          "line": 42,
+          "text": "  regression:"
+        },
+        {
+          "line": 44,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 45,
+          "text": "    permissions:"
+        },
+        {
+          "line": 46,
+          "text": "      contents: read"
+        },
+        {
+          "line": 57,
+          "text": "      - run: node --test tests/issue-label-title-guard.test.mjs shared-resource/issue-admission-inflation.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "issue-lifecycle-eligibility-ci.yml",
+      "blob": "a78df7640596c57554719d288bf430f509ba9621",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'controller/issue-lifecycle-eligibility.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'controller/issue-lifecycle-review-evidence.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'controller/issue-lifecycle-github-reader.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/issue-lifecycle-eligibility.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tests/issue-lifecycle-review-evidence.test.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'tests/issue-lifecycle-github-reader.test.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 13,
+          "text": "permissions:"
+        },
+        {
+          "line": 14,
+          "text": "  contents: read"
+        },
+        {
+          "line": 17,
+          "text": "  group: issue-lifecycle-fixtures-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}"
+        },
+        {
+          "line": 18,
+          "text": "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
+        },
+        {
+          "line": 21,
+          "text": "  lifecycle-fixtures:"
+        },
+        {
+          "line": 22,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 33,
+          "text": "        run: node --test tests/issue-lifecycle-eligibility.test.mjs tests/issue-lifecycle-review-evidence.test.mjs tests/issue-lifecycle-github-reader.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "pc-shared-issue-admission.yml",
+      "blob": "3f497c208c339cb7a2617b9ac065ef57dd0f5025",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: read"
+        },
+        {
+          "line": 9,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  inspect-known-approval-issue:"
+        },
+        {
+          "line": 27,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]"
+        },
+        {
+          "line": 42,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 43,
+          "text": "        run: node shared-resource\\issue-admission-report.mjs"
+        },
+        {
+          "line": 44,
+          "text": "  public-inspect-known-approval-issue:"
+        },
+        {
+          "line": 65,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 80,
+          "text": "        shell: bash"
+        },
+        {
+          "line": 81,
+          "text": "        run: node shared-resource/issue-admission-report.mjs"
+        }
+      ]
+    }
+  ]
+}

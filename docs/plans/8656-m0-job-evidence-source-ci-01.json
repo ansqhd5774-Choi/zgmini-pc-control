@@ -1,0 +1,1041 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "file": "automation-status-readonly-source-tests.yml",
+      "blob": "8de5f267e592bae0d8e7b0583419745d489cd0ab",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tools/automation-status.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'controller/operations.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tools/maintenance-lock.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tools/update.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'tests/automation-status.test.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'tools/runner-watchdog.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tests/runner-watchdog.test.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "permissions:"
+        },
+        {
+          "line": 15,
+          "text": "  contents: read"
+        },
+        {
+          "line": 17,
+          "text": "  group: zgmini-automation-status-source-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 18,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 20,
+          "text": "  source-only:"
+        },
+        {
+          "line": 33,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 36,
+          "text": "      run:"
+        },
+        {
+          "line": 37,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 49,
+          "text": "        run: node --test --test-concurrency=1 tests/automation-status.test.mjs tests/runner-watchdog.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "cnn-sidecar-b-public-source-ci.yml",
+      "blob": "e0f01d6c8ed65db8cf9af892c97fea4cbe3e0e31",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 7,
+          "text": "      - 'controller/legacy-core-invocation-readonly.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'controller/fixed-readonly-bytes.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tests/fixed-readonly-bytes.test.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'tools/operator-packets/VERIFY_FIXED_READONLY_REPARSE_RACE_7202.ps1'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'controller/operations.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'tests/legacy-core-invocation-readonly.test.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "      - 'tests/legacy-core-invocation-operation.test.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tests/legacy-core-invocation-hybrid-bridge.test.mjs'"
+        },
+        {
+          "line": 19,
+          "text": "      - 'tests/cnn-sidecar-source-split.test.mjs'"
+        },
+        {
+          "line": 20,
+          "text": "permissions:"
+        },
+        {
+          "line": 21,
+          "text": "  contents: read"
+        },
+        {
+          "line": 23,
+          "text": "  group: zgmini-cnn-sidecar-public-source-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 24,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 26,
+          "text": "  hosted-source:"
+        },
+        {
+          "line": 39,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 51,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 52,
+          "text": "        run: |"
+        },
+        {
+          "line": 55,
+          "text": "            'admission.mjs',"
+        },
+        {
+          "line": 56,
+          "text": "            'contract.mjs',"
+        },
+        {
+          "line": 57,
+          "text": "            'entry.mjs',"
+        },
+        {
+          "line": 58,
+          "text": "            'natural-idle-window.mjs',"
+        },
+        {
+          "line": 59,
+          "text": "            'operating-probe.mjs',"
+        },
+        {
+          "line": 60,
+          "text": "            'pinned-candidate.mjs',"
+        },
+        {
+          "line": 61,
+          "text": "            'preflight.mjs',"
+        },
+        {
+          "line": 62,
+          "text": "            'public-v3-independent-owner-b-once.mjs',"
+        },
+        {
+          "line": 63,
+          "text": "            'public-v3-independent-preimage-readonly.mjs',"
+        },
+        {
+          "line": 64,
+          "text": "            'public-native-duplicate-owner-b-6876.mjs',"
+        },
+        {
+          "line": 65,
+          "text": "            'receiver.mjs',"
+        },
+        {
+          "line": 66,
+          "text": "            'report.mjs',"
+        },
+        {
+          "line": 67,
+          "text": "            'trusted-approval.mjs',"
+        },
+        {
+          "line": 68,
+          "text": "            'windows-file-adapter.mjs'"
+        },
+        {
+          "line": 71,
+          "text": "            node --check \"sidecar-b/$module\""
+        },
+        {
+          "line": 75,
+          "text": "            'controller/fixed-readonly-bytes.mjs',"
+        },
+        {
+          "line": 76,
+          "text": "            'tests/fixed-readonly-bytes.test.mjs',"
+        },
+        {
+          "line": 77,
+          "text": "            'controller/legacy-core-invocation-readonly.mjs',"
+        },
+        {
+          "line": 78,
+          "text": "            'controller/operations.mjs',"
+        },
+        {
+          "line": 79,
+          "text": "            'sidecar-b/research/hybrid-archive-policy-6876.mjs',"
+        },
+        {
+          "line": 80,
+          "text": "            'sidecar-b/research/archive-successor-action-policy-6876.mjs',"
+        },
+        {
+          "line": 81,
+          "text": "            'tests/legacy-core-invocation-readonly.test.mjs',"
+        },
+        {
+          "line": 82,
+          "text": "            'tests/legacy-core-invocation-operation.test.mjs',"
+        },
+        {
+          "line": 83,
+          "text": "            'tests/legacy-core-invocation-hybrid-bridge.test.mjs',"
+        },
+        {
+          "line": 84,
+          "text": "            'sidecar-b/research/hybrid-archive-policy-6876.test.mjs',"
+        },
+        {
+          "line": 85,
+          "text": "            'sidecar-b/research/archive-successor-action-policy-6876.test.mjs'"
+        },
+        {
+          "line": 88,
+          "text": "            node --check $module"
+        },
+        {
+          "line": 92,
+          "text": "        run: >-"
+        },
+        {
+          "line": 93,
+          "text": "          node --test --test-concurrency=1"
+        },
+        {
+          "line": 94,
+          "text": "          sidecar-b/admission.test.mjs"
+        },
+        {
+          "line": 95,
+          "text": "          sidecar-b/approval-cnn1521-exact.test.mjs"
+        },
+        {
+          "line": 96,
+          "text": "          sidecar-b/approval-cnn1521-r2-exact.test.mjs"
+        },
+        {
+          "line": 97,
+          "text": "          sidecar-b/candidate-source-identity.test.mjs"
+        },
+        {
+          "line": 98,
+          "text": "          sidecar-b/contract.test.mjs"
+        },
+        {
+          "line": 99,
+          "text": "          sidecar-b/natural-idle-window.test.mjs"
+        },
+        {
+          "line": 100,
+          "text": "          sidecar-b/native-duplicate-6876.test.mjs"
+        },
+        {
+          "line": 101,
+          "text": "          sidecar-b/operating-probe.test.mjs"
+        },
+        {
+          "line": 102,
+          "text": "          sidecar-b/pinned-candidate.test.mjs"
+        },
+        {
+          "line": 103,
+          "text": "          sidecar-b/public-v3-independent-owner-b-once.test.mjs"
+        },
+        {
+          "line": 104,
+          "text": "          sidecar-b/public-v3-independent-preimage-readonly.test.mjs"
+        },
+        {
+          "line": 105,
+          "text": "          sidecar-b/r3-successor-contract.test.mjs"
+        },
+        {
+          "line": 106,
+          "text": "          sidecar-b/receiver.test.mjs"
+        },
+        {
+          "line": 107,
+          "text": "          sidecar-b/report.test.mjs"
+        },
+        {
+          "line": 108,
+          "text": "          sidecar-b/trusted-approval.test.mjs"
+        },
+        {
+          "line": 109,
+          "text": "          sidecar-b/w06-approved-pin.test.mjs"
+        },
+        {
+          "line": 110,
+          "text": "          sidecar-b/w06-r3-operating-approval.test.mjs"
+        },
+        {
+          "line": 111,
+          "text": "          sidecar-b/w06-r3-ready-approval.test.mjs"
+        },
+        {
+          "line": 112,
+          "text": "          sidecar-b/w06-r3-sevenmin-approval.test.mjs"
+        },
+        {
+          "line": 113,
+          "text": "          sidecar-b/w06-v2-to-v3-pin-only.test.mjs"
+        },
+        {
+          "line": 114,
+          "text": "          tests/cnn-sidecar-source-split.test.mjs"
+        },
+        {
+          "line": 117,
+          "text": "        shell: powershell"
+        },
+        {
+          "line": 118,
+          "text": "        run: |"
+        },
+        {
+          "line": 120,
+          "text": "          $packet = Join-Path $PWD 'tools/operator-packets/VERIFY_FIXED_READONLY_REPARSE_RACE_7202.ps1'"
+        },
+        {
+          "line": 131,
+          "text": "        run: node --test --test-concurrency=1 tests/fixed-readonly-bytes.test.mjs"
+        },
+        {
+          "line": 134,
+          "text": "        run: >-"
+        },
+        {
+          "line": 135,
+          "text": "          node --test --test-concurrency=1"
+        },
+        {
+          "line": 136,
+          "text": "          tests/legacy-core-invocation-readonly.test.mjs"
+        },
+        {
+          "line": 137,
+          "text": "          tests/legacy-core-invocation-hybrid-bridge.test.mjs"
+        },
+        {
+          "line": 138,
+          "text": "          tests/legacy-core-invocation-operation.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "consumption-r5-readback-tests.yml",
+      "blob": "718f89b661c0cb12bd45ef0370cd597714549b90",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'controller/consumption-r5-d1-api-*.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'controller/public-readback-*.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'controller/core-source-context.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'controller/common.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'controller/entry.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'controller/preimage-manifest-stager.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'tools/pc-job-request.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tools/public-pc-job-candidate.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "      - 'tests/public-readback-*.test.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tests/market-regime-*.test.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "      - 'controller/market-regime-storage-comparator.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "      - 'controller/writer-publication-evidence-readonly.mjs'"
+        },
+        {
+          "line": 18,
+          "text": "      - 'tests/writer-publication-evidence-readonly.test.mjs'"
+        },
+        {
+          "line": 19,
+          "text": "      - 'controller/operations.mjs'"
+        },
+        {
+          "line": 21,
+          "text": "      - 'tests/consumption-r5-d1-api-*.test.mjs'"
+        },
+        {
+          "line": 23,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 24,
+          "text": "permissions:"
+        },
+        {
+          "line": 25,
+          "text": "  contents: read"
+        },
+        {
+          "line": 27,
+          "text": "  consumption-readback:"
+        },
+        {
+          "line": 28,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 39,
+          "text": "        run: |"
+        },
+        {
+          "line": 40,
+          "text": "          node --check controller/consumption-r5-d1-api-comparator.mjs"
+        },
+        {
+          "line": 41,
+          "text": "          node --check controller/consumption-r5-d1-api-readback-readonly.mjs"
+        },
+        {
+          "line": 42,
+          "text": "          node --check controller/operations.mjs"
+        },
+        {
+          "line": 43,
+          "text": "          node -e \"const c=require('./config/operations.json');const o=c.operations['consumption-r5-d1-api-readback-readonly'];if(o?.grade!=='A'||o.timeoutSeconds!==90||o.resource!=='light')process.exit(1)\""
+        },
+        {
+          "line": 45,
+          "text": "        run: node --test tests/consumption-r5-d1-api-comparator.test.mjs tests/consumption-r5-d1-api-readback.test.mjs"
+        },
+        {
+          "line": 47,
+          "text": "        run: node --test tests/public-readback-*.test.mjs tests/required-result-return-contract.test.mjs"
+        },
+        {
+          "line": 49,
+          "text": "        run: node --test tests/market-regime-storage-comparator.test.mjs tests/market-regime-readback-adapter.test.mjs"
+        },
+        {
+          "line": 51,
+          "text": "        run: node --test tests/writer-publication-evidence-readonly.test.mjs tests/w01-inflation-r2-local-readonly.test.mjs tests/w01-inflation-r2-d1-readback.test.mjs tests/w01-inflation7-writer-ledger-existing-a.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "controller-audit-contract-source-tests.yml",
+      "blob": "0e1cdae5282030675b71cecfed3d21951a35c582",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 7,
+          "text": "      - 'controller/operations.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'controller/common.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tools/maintenance-contract.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'tools/update.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'tools/controller-preswitch-reconcile.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tests/maintenance-drain-leases.test.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'tests/controller-preswitch-reconcile.test.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "      - 'tools/controller-audit-public-b-operator-once.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tests/controller-operating-audit-selective.test.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "      - 'tests/controller-operating-audit-b-manifest.test.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "      - 'tests/controller-filehash-overlay-approval.test.mjs'"
+        },
+        {
+          "line": 18,
+          "text": "      - 'tests/controller-filehash-overlay-90fe-approval.test.mjs'"
+        },
+        {
+          "line": 19,
+          "text": "      - 'tests/controller-filehash-overlay-af660-approval.test.mjs'"
+        },
+        {
+          "line": 20,
+          "text": "      - 'tests/controller-filehash-overlay-4989-approval.test.mjs'"
+        },
+        {
+          "line": 29,
+          "text": "      - 'tests/controller-operating-audit-installed-file-hashes.test.mjs'"
+        },
+        {
+          "line": 30,
+          "text": "      - 'tests/controller-audit-public-b-operator-once.test.mjs'"
+        },
+        {
+          "line": 31,
+          "text": "      - 'tests/controller-audit-lineage-approval.test.mjs'"
+        },
+        {
+          "line": 32,
+          "text": "      - 'tests/controller-audit-source-workflow.test.mjs'"
+        },
+        {
+          "line": 33,
+          "text": "      - 'tests/controller-cline-development-child-failure-diagnostic.test.mjs'"
+        },
+        {
+          "line": 34,
+          "text": "      - 'tests/controller-cline-development-route.test.mjs'"
+        },
+        {
+          "line": 35,
+          "text": "      - 'tests/core-status-collection-readonly.test.mjs'"
+        },
+        {
+          "line": 36,
+          "text": "      - 'controller/core-publication-failure-readonly.mjs'"
+        },
+        {
+          "line": 37,
+          "text": "      - 'controller/market-regime-2525-annual-d1-readonly.mjs'"
+        },
+        {
+          "line": 38,
+          "text": "      - 'tests/market-regime-2525-annual-d1-readonly.test.mjs'"
+        },
+        {
+          "line": 40,
+          "text": "      - 'controller/earnings-qfr-snapshot-readonly.mjs'"
+        },
+        {
+          "line": 41,
+          "text": "      - 'tests/earnings-qfr-snapshot-readonly.test.mjs'"
+        },
+        {
+          "line": 42,
+          "text": "      - 'tests/core-publication-failure-readonly.test.mjs'"
+        },
+        {
+          "line": 46,
+          "text": "permissions:"
+        },
+        {
+          "line": 47,
+          "text": "  contents: read"
+        },
+        {
+          "line": 49,
+          "text": "  group: zgmini-controller-audit-contract-source-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 50,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 52,
+          "text": "  source-only:"
+        },
+        {
+          "line": 65,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 78,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 79,
+          "text": "        run: |"
+        },
+        {
+          "line": 89,
+          "text": "        run: >-"
+        },
+        {
+          "line": 90,
+          "text": "          node --test --test-concurrency=1"
+        },
+        {
+          "line": 91,
+          "text": "          tests/controller-operating-audit-selective.test.mjs"
+        },
+        {
+          "line": 92,
+          "text": "          tests/controller-operating-audit-b-manifest.test.mjs"
+        },
+        {
+          "line": 93,
+          "text": "          tests/controller-filehash-overlay-approval.test.mjs"
+        },
+        {
+          "line": 94,
+          "text": "          tests/controller-filehash-overlay-90fe-approval.test.mjs"
+        },
+        {
+          "line": 95,
+          "text": "          tests/controller-filehash-overlay-af660-approval.test.mjs"
+        },
+        {
+          "line": 96,
+          "text": "          tests/controller-filehash-overlay-4989-approval.test.mjs"
+        },
+        {
+          "line": 97,
+          "text": "          tests/controller-operating-audit-installed-file-hashes.test.mjs"
+        },
+        {
+          "line": 98,
+          "text": "          tests/controller-audit-public-b-operator-once.test.mjs"
+        },
+        {
+          "line": 99,
+          "text": "          tests/controller-audit-lineage-approval.test.mjs"
+        },
+        {
+          "line": 100,
+          "text": "          tests/controller-audit-source-workflow.test.mjs"
+        },
+        {
+          "line": 101,
+          "text": "          tests/maintenance-drain-leases.test.mjs"
+        },
+        {
+          "line": 102,
+          "text": "          tests/controller-preswitch-reconcile.test.mjs"
+        },
+        {
+          "line": 104,
+          "text": "        run: node --test tests/controller-cline-development-child-failure-diagnostic.test.mjs"
+        },
+        {
+          "line": 106,
+          "text": "        run: node --test tests/controller-cline-development-route.test.mjs"
+        },
+        {
+          "line": 108,
+          "text": "        run: node --test tests/core-status-collection-readonly.test.mjs"
+        },
+        {
+          "line": 110,
+          "text": "        run: node --test tests/core-publication-failure-readonly.test.mjs"
+        },
+        {
+          "line": 112,
+          "text": "        run: node --test tests/earnings-qfr-snapshot-readonly.test.mjs"
+        },
+        {
+          "line": 114,
+          "text": "        run: node --test tests/market-regime-2525-annual-d1-readonly.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "controller-d05-source-readonly-tests.yml",
+      "blob": "968334c9349763bb606e85a53e75288d5221f49d",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'controller/d05-lineage-readonly.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'controller/sector-r3-dated-ledger-readonly.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'controller/sector-r3-d1-api-readback-readonly.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'controller/fixed-readonly-bytes.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'controller/preimage-manifest-contract.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'controller/operations.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'controller/core-source-context.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'controller/core-native-readonly.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "      - 'controller/engine.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tests/core-native-manifest-preimage-readonly.test.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "      - 'controller/shared-resource-release-readonly.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "      - 'controller/asset-r10-source-readonly.mjs'"
+        },
+        {
+          "line": 18,
+          "text": "      - 'controller/release-calendar-runtime-readonly.mjs'"
+        },
+        {
+          "line": 19,
+          "text": "      - 'controller/inflation-event129-evidence-readonly.mjs'"
+        },
+        {
+          "line": 20,
+          "text": "      - 'tests/core-source-context.test.mjs'"
+        },
+        {
+          "line": 21,
+          "text": "      - 'controller/w05-five-key-d1-api-readback-readonly.mjs'"
+        },
+        {
+          "line": 22,
+          "text": "      - 'tests/w05-five-key-controller-readonly.test.mjs'"
+        },
+        {
+          "line": 23,
+          "text": "      - 'controller/ionq-d1-readback-readonly.mjs'"
+        },
+        {
+          "line": 24,
+          "text": "      - 'tests/ionq-d1-readback-readonly.test.mjs'"
+        },
+        {
+          "line": 25,
+          "text": "      - 'tests/d05-lineage-readonly.test.mjs'"
+        },
+        {
+          "line": 26,
+          "text": "      - 'tests/sector-r3-dated-ledger-readonly.test.mjs'"
+        },
+        {
+          "line": 27,
+          "text": "      - 'tests/sector-r3-d1-api-readback-readonly.test.mjs'"
+        },
+        {
+          "line": 28,
+          "text": "      - 'tests/sector-rotation-r2-api-readonly.test.mjs'"
+        },
+        {
+          "line": 29,
+          "text": "      - 'controller/sector-rotation-r2-api-readonly.mjs'"
+        },
+        {
+          "line": 33,
+          "text": "permissions:"
+        },
+        {
+          "line": 34,
+          "text": "  contents: read"
+        },
+        {
+          "line": 37,
+          "text": "  group: zgmini-d05-source-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 38,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 41,
+          "text": "  source-only:"
+        },
+        {
+          "line": 54,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 57,
+          "text": "      run:"
+        },
+        {
+          "line": 58,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 72,
+          "text": "        run: node --test --test-concurrency=1 tests/sector-rotation-r2-api-readonly.test.mjs tests/ionq-d1-readback-readonly.test.mjs tests/d05-lineage-readonly.test.mjs tests/sector-r3-dated-ledger-readonly.test.mjs tests/sector-r3-d1-api-readback-readonly.test.mjs tests/w05-five-key-controller-readonly.test.mjs tests/core-source-context.test.mjs tests/core-native-readonly.test.mjs tests/core-runtime-source-readonly.test.mjs tests/shared-resource-release-readonly.test.mjs tests/asset-r10-source-readonly.test.mjs tests/release-calendar-runtime-readonly.test.mjs controller/inflation-event129-evidence-readonly.test.mjs tests/pc-source-readonly.test.mjs tests/writer-install-preimage-readonly.test.mjs tests/core-native-manifest-preimage-readonly.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "core092-writer-b-source-ci.yml",
+      "blob": "924b6c28c08c79c92d44c26caad14017acadda3a",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tests/core092-sixfile-writer-b-approval.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tools/core092-completed-lineage-readonly.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'tests/core092-completed-lineage.test.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "permissions:"
+        },
+        {
+          "line": 13,
+          "text": "  contents: read"
+        },
+        {
+          "line": 15,
+          "text": "  group: zgmini-core092-writer-b-source-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 16,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 18,
+          "text": "  source-only:"
+        },
+        {
+          "line": 31,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 34,
+          "text": "      run:"
+        },
+        {
+          "line": 35,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 46,
+          "text": "        run: node --test --test-concurrency=1 tests/core092-sixfile-writer-b-approval.test.mjs tests/core092-completed-lineage.test.mjs writer-b/installer.test.mjs writer-b/contract.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "core8-2490-probe-tests.yml",
+      "blob": "aa6302e5319bf5ecb757885fabf5259513ef4418",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tools/core8-2490-package-source.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/core8-2490-*.test.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 11,
+          "text": "permissions:"
+        },
+        {
+          "line": 12,
+          "text": "  contents: read"
+        },
+        {
+          "line": 14,
+          "text": "  regression:"
+        },
+        {
+          "line": 15,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 25,
+          "text": "      - run: node --test tests/core8-2490-*.test.mjs"
+        },
+        {
+          "line": 27,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 34,
+          "text": "        run: node tools/core8-2490-package-source.mjs core8-pinned-source \"${RUNNER_TEMP}/core8-approved-source\""
+        },
+        {
+          "line": 37,
+          "text": "        run: |"
+        }
+      ]
+    },
+    {
+      "file": "fsc-2535-overlay-verification.yml",
+      "blob": "b98563dcfe087a5dcc3cdb4ee18d2ac4337242b4",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 9,
+          "text": "  verify:"
+        },
+        {
+          "line": 10,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 25,
+          "text": "          cp tests/fsc-2535-*.test.mjs overlay/tests/"
+        },
+        {
+          "line": 27,
+          "text": "          node --test tests/fsc-2535-*.test.mjs"
+        },
+        {
+          "line": 28,
+          "text": "          sha256sum controller/engine.mjs config/operations.json controller/common.mjs controller/fsc-2535-*.mjs controller/operations.mjs"
+        }
+      ]
+    }
+  ]
+}
