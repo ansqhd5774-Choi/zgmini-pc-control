@@ -191,3 +191,24 @@ test('tampered effect digest or installed source fails before file read',async()
  const f=coreIntegrityFixture();f.approvedEffectSha256='d'.repeat(64);f.readInstalledBytes=()=>assert.fail('unexpected read');await assert.rejects(verifyInstalledCoreFiles(f),/CORE_EFFECT_HASH_MISMATCH/);
  const g=coreIntegrityFixture();g.installedCoreSha='d'.repeat(40);g.readInstalledBytes=()=>assert.fail('unexpected read');await assert.rejects(verifyInstalledCoreFiles(g),/CORE_EFFECT_SCOPE_MISMATCH/);
 });
+
+import {recoverInstallationReadback as recoverExistingInstallation} from '../orchestration/installation-evidence.mjs';
+function recoveryFixture(){
+ const expected={repository_full_name:'ansqhd5774-Choi/zgmini-pc-control',title:'pc-controller-update',labels:['pc-maintenance'],body:JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId:'pc-update-86560000-8656-4e7c-9a51-202612250001',chatId:'chat-86560000-8656-4e7c-9a51-202612250001',operation:'controller-update',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',targetControllerSha:'b'.repeat(40),approvalManifestSha256:'a'.repeat(64)})};
+ const receipt={schema:'ZGMINI_MAINTENANCE_SUBMISSION_V1',phase:'CREATING',expected,issueNumber:null};
+ const issue={number:123,title:expected.title,body:expected.body,user:{login:'ansqhd5774-Choi'},state:'closed',labels:[{name:'pc-maintenance'}]};
+ return {expected,receipt,issue};
+}
+test('uncertain submission recovers original request without repost',async()=>{
+ const f=recoveryFixture();let saved;
+ const result=await recoverExistingInstallation({...f,findIssues:async()=>[f.issue],readIssue:async()=>f.issue,saveReceipt:async r=>{saved=r;},createIssue:()=>assert.fail('repost forbidden')});
+ assert.equal(result.status,'REQUEST_READBACK_VERIFIED');assert.equal(result.issueNumber,123);assert.equal(saved.issueNumber,123);assert.equal(result.executionAuthorized,false);
+});
+test('duplicate matching requests stop without repost',async()=>{
+ const f=recoveryFixture();const result=await recoverExistingInstallation({...f,findIssues:async()=>[f.issue,{...f.issue,number:124}],readIssue:()=>assert.fail('ambiguous read'),saveReceipt:async()=>{},createIssue:()=>assert.fail('repost forbidden')});
+ assert.equal(result.status,'STATE_UNKNOWN');assert.equal(result.executionAuthorized,false);
+});
+test('missing original request stops without repost',async()=>{
+ const f=recoveryFixture();const result=await recoverExistingInstallation({...f,findIssues:async()=>[],readIssue:()=>assert.fail('missing read'),saveReceipt:async()=>{},createIssue:()=>assert.fail('repost forbidden')});
+ assert.equal(result.status,'STATE_UNKNOWN');assert.equal(result.executionAuthorized,false);
+});
