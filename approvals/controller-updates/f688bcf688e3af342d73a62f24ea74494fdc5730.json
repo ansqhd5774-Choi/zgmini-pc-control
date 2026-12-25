@@ -1,0 +1,47 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "6cfc073616078b61c7bcc25e27aecae35e9f0a27",
+  "targetSha": "f688bcf688e3af342d73a62f24ea74494fdc5730",
+  "allowFiles": [
+    {
+      "path": "controller/common.mjs",
+      "sha256": "a786ae9a0b9037c360edb61d46087d58accc241227dd9b29471c3279f7e7c9e9"
+    },
+    {
+      "path": "controller/fsc-2535-isolated-source.mjs",
+      "sha256": "7965a8db644251a88059d5fa7a62769160cf96b1e3cb7696f759a354b354444f"
+    },
+    {
+      "path": "controller/fsc-2535-probe-contract.mjs",
+      "sha256": "020f3229ec132dd541a0392bf8b36de10a709b3e73042cc4829abec5e49349ad"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/2535-konex-controller-overlay-20261225",
+    "mainSha": "b9e6ac3f6c4a0ae11a78b4556f3c991031a7e99b",
+    "customPaths": []
+  },
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8662"
+  },
+  "checks": {
+    "targetSha": "f688bcf688e3af342d73a62f24ea74494fdc5730",
+    "status": "PASS",
+    "manifestSha256": "08fc0a5a0a7f32e296cc84cdb3dbf7f88f45ca89872b43b7753a3759ecf8b871"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "6cfc073616078b61c7bcc25e27aecae35e9f0a27"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "25ae09a0bdf867150e25d332f0cc78c049bd8817"
+}
