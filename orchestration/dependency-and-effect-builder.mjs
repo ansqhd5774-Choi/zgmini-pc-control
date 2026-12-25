@@ -1,9 +1,11 @@
 // Read-only candidate evidence. Never evaluates candidate modules or grants authority.
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {SourceTextModule,createContext} from 'node:vm';
+import {SourceTextModule,SyntheticModule,createContext} from 'node:vm';
 import {relativeModuleReferences} from '../writer-b/import-availability.mjs';
 import path from 'node:path';
+import {isBuiltin} from 'node:module';
+import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const need=(ok,code)=>{if(!ok)throw Error(code);};
 const safe=p=>typeof p==='string'&&/^[A-Za-z0-9_./-]+$/.test(p)&&!p.startsWith('/')&&p.split('/').every(s=>s&&s!=='.'&&s!=='..');
@@ -59,8 +61,23 @@ export async function verifyRelativeClosure({files,readTarget}){
  }
  for(const file of visited){
   const mod=load(file);
-  if(mod.status==='unlinked')await mod.link((spec,from)=>load(resolve(from.identifier,spec)));
+  if(mod.status==='unlinked')await mod.link(async(spec,from)=>{
+   if(isBuiltin(spec)){
+    const key='builtin:'+spec;
+    if(!cache.has(key)){
+     const ns=await import(spec.startsWith('node:')?spec:'node:'+spec);
+     cache.set(key,new SyntheticModule(Object.keys(ns),()=>{}, {context,identifier:key}));
+    }
+    return cache.get(key);
+   }
+   return load(resolve(from.identifier,spec));
+  });
   need(mod.status==='linked','IMPORT_LINK_FAILED');
  }
  return {status:'PASS',checkedModules:visited.size,missing:0,executionAuthorized:false,evidenceLevel:'LITERAL_RELATIVE_ESM_LINK_ONLY'};
+}
+
+ // Only validates supplied bytes; approval must come from the existing owner route.
+export function validatePreimageCandidate(bytes,manifestPath){
+ return validatePreimageApproval(bytes,{expectedSha256:hash(bytes),manifestPath});
 }
