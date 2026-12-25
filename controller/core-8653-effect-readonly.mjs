@@ -41,3 +41,11 @@ export function verifySelectedCoreEffect({effectBytes,approvedEffectSha256,insta
  return {status:'CORE_EFFECT_FILES_VERIFIED',checked:effect.files.length,installedCoreSha,manifestSha256:local.manifestSha256,selectionScope:'SELECTED_NOT_ACTIVE_PROCESS',executionAuthorized:false};
 }
 
+
+export function projectApprovedCoreFileEvidence({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha,readSnapshot=readNativeCoreSnapshotSync}){
+ const snapshot=readSnapshot({includeInventory:true});
+ const verified=verifySelectedCoreEffect({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha,readSnapshot:()=>snapshot});
+ const effect=validateNativeCoreEffect(JSON.parse(effectBytes.toString('utf8')));
+ const rows=new Map(snapshot.selectedReleaseInventory.files.map(f=>[f.path,f]));
+ return {...verified,approvedEffectSha256,files:effect.files.map(f=>({path:f.path,afterSha256:rows.get(f.path).sha256,status:'MATCH'})),operationalWrites:0};
+}
