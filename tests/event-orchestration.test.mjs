@@ -6,7 +6,7 @@ test('A/M raw hashes preserve original bytes',()=>{
  const base='1'.repeat(40),target='2'.repeat(40);
  const gitBuffer=([cmd,...args])=>{
  if(cmd==='diff')return Buffer.from('A\0lib/a.mjs\0M\0lib/b.mjs\0');
- if(cmd==='ls-tree')return Buffer.from('100644 blob '+'3'.repeat(40)+'\t'+args[2]+'\0');
+ if(cmd==='ls-tree')return Buffer.from('100644 blob '+'3'.repeat(40)+'\t'+args[3]+'\0');
  if(cmd==='show')return Buffer.from(args[0].startsWith(base)?'old\r\n':'new\n');
  throw Error('unexpected git');
  };
