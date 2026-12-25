@@ -1,0 +1,24 @@
+{
+  "schema": "ZGMINI_PC_SOURCE_BUNDLE_B_APPROVAL_V2",
+  "operation": "pc-source-bundle-register",
+  "scope": "HOST_APPROVED_SOURCES_SINGLE_CAS_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "feat/2535-konex-sample-20261225",
+  "sourceSha": "27a70094e85590be49e9188e3196a5d23577457e",
+  "sourceManifestPath": "approvals/source-bundles/manifests/27a70094e85590be49e9188e3196a5d23577457e.json",
+  "sourceManifestSha256": "f8a6a07b26584aa4a499223932d302f9e881acbcdfbd639e422fc9cfff7496d6",
+  "entrypoint": "scripts/pc-writer/fsc-2535-cli.mjs",
+  "installedControllerSha": "f688bcf688e3af342d73a62f24ea74494fdc5730",
+  "hostPath": "E:/ZGmini/automation/pc-control/host.json",
+  "stageBundle": "E:/ZGmini/automation/pc-control/source-bundles/source-27a70094e85590be49e9188e3196a5d23577457e",
+  "backupDirectory": "E:/ZGmini/automation/pc-control/backups/source-pc-25350000-2535-4e7c-9a51-202612251925",
+  "approval": {
+    "grade": "B",
+    "scope": "HOST_APPROVED_SOURCES_SINGLE_CAS_ONLY",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8665"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": "RESTORE_HOST_SHA256"
+  }
+}
