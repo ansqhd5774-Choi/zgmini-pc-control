@@ -172,3 +172,53 @@ Remaining: job-level expansion for other workflows, full event-edge review, CI. 
 - [operation-05](8656-m0-job-evidence-operation-05.json)
 - [zgmini-01](8656-m0-job-evidence-zgmini-01.json)
 - [zgmini-02](8656-m0-job-evidence-zgmini-02.json)
+
+## Scope classification (31 items)
+
+Analytical disposition for #8656 Phase 1–2 planning. Existing 112-workflow inventory and 14 evidence files above remain unchanged; this classification does not grant operational authorization or advance official progress.
+
+### Existing assets to reuse (17)
+
+| # | Asset | Reuse role |
+|---|---|---|
+| 1 | `tools/shared-ops-pc-local-publisher.mjs` | `#8074` operational ledger and diagnostic #8 (`publicationExit`, `marketStatus`, `marketValidationIssues`, `marketFailures`) |
+| 2 | `.github/workflows/shared-ops-8074.yml` | Managed `#8074` ledger publication workflow |
+| 3 | `shared-resource/issue-label-title-guard.mjs` | `#8564` label–title mismatch guard and canonical title inference |
+| 4 | `shared-resource/issue-admission.mjs` | Shared issue admission routes and delegation title registry |
+| 5 | `tools/controller-update-approval-preflight.mjs` | Controller update approval preflight (target SHA256, ancestry, relative import closure) |
+| 6 | `tools/maintenance-contract.mjs` | Maintenance/install request schema and `authenticateControllerBIssue` contract |
+| 7 | `tools/maintenance-request.mjs` | `pc-controller-update` / `pc-writer-source-install` request builder and contract |
+| 8 | `tools/maintenance-agent.mjs` | Receiver-side installed CAS, V2 policy, and workload identity verification |
+| 9 | `tools/pc-job-request.mjs` | `pc-job` request contract including readonly Preimage path |
+| 10 | `tools/development-lifecycle.mjs` | Existing development lifecycle and receipt maintenance logic |
+| 11 | `.github/workflows/development-lifecycle.yml` | Owner-guarded lifecycle workflow (`ubuntu-24.04`) |
+| 12 | `ci-approval/public-owner-submission-scope.mjs` | Owner ID `327938088` approved PR, immutable bytes, and pinned manifest scope check |
+| 13 | `ci-approval/completed-run-intake.mjs` | Completed source CI run intake observer |
+| 14 | `ci-approval/public-publication-observe.mjs` | Public publication status observer |
+| 15 | `ci-approval/native-writer-b-execute.mjs` | Native Writer B `--resolve-control` / `--preflight` / `--execute` receiver path |
+| 16 | `.github/workflows/pc-job.yml` | Owner issue route and Windows receiver `preimage-manifest-stager` / `entry` / `upload` path |
+| 17 | `zgmini/scripts/check-candidate-writer-scheduled-r3.mjs` | Cloudflare build gate env/fixture compatibility check |
+
+### New orchestration development (9)
+
+| # | Component | Planned role |
+|---|---|---|
+| 1 | `tools/8656-workflow-job-evidence.mjs` | Workflow job-level permissions, event triggers, and multiline command evidence extractor (M0) |
+| 2 | `tools/8656-event-state.mjs` | Pure advisory state reducer, completed run verification, and duplicate-evidence guard (M1) |
+| 3 | `tools/8656-approval-checkpoint.mjs` | Fail-closed dual-approval verification adapter over existing scope and preflight validators (M1) |
+| 4 | `orchestration/state-machine.mjs` | `PENDING`/`RUNNING`/`SUCCESS`/`FAILED`/`BLOCKED` transition contract, idempotency, and retry cap (M1) |
+| 5 | `orchestration/dependency-and-effect-builder.mjs` | `git diff` SHA256, full relative `import` / named `export` closure check, `A`/`M`, and Preimage/Effect JSON builder (M2) |
+| 6 | `orchestration/install-receipt-bridge.mjs` | Approved install request bridge, prior receipt reconciliation, stale SHA / partial failure / timeout handling (M3) |
+| 7 | `orchestration/ledger-updater.mjs` | Evidence-based progress, `FIRST_FAIL`, sanitized log links, and conditional auto-close on existing work issue (M4) |
+| 8 | `.github/workflows/event-orchestration.yml` | Hosted `ubuntu-24.04`-only orchestration workflow without occupying self-hosted runners (M2–M4) |
+| 9 | `tests/event-orchestration.test.mjs` | Regression suite for state transitions, duplicates, stale HEAD, missing approval, receipt mismatch, and missing import/export (M1–M6) |
+
+### Discontinued development scope (5)
+
+| # | Scope | Disposition reason |
+|---|---|---|
+| 1 | Independent local/GitHub-contents checkpoint persistence store | Removed in PR `#8659` and blocked by CI identifier audit; do not reintroduce separate checkpoint storage |
+| 2 | Alpaca API invocation, recovery, diagnostics, or reuse | Permanently retired under `#5197` (`#8074` #23 `alpacaPresent=false` is expected normal state) |
+| 3 | Re-enabling legacy `ZGMINI-PC-Local-Korea` (`72e78ff9`, `Disabled`) or altering `PT3H` schedule | Legacy task must stay `Disabled`; preserve `ZGMINI-PC-Local-Core` `PT3H` schedule |
+| 4 | Always-on AI API agent loop or implicit `GITHUB_TOKEN` workflow chaining / owner impersonation | Out of scope for `#8656`; preserve `actor_id == 327938088` and existing dual-approval boundary |
+| 5 | Per-stage management issue proliferation, new global locks, manual `config.json` edits, or source-CI-only completion claims | Prohibited by `#8656` safety and ledger rules; reuse existing work issue and per-resource locks |
