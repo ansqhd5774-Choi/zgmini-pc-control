@@ -588,7 +588,13 @@ export async function main(argv=process.argv.slice(2),{githubApi=github}={}){
  if(mode==='verify-operation'){
   if(!o['--evidence-file'])fail('MAINTENANCE_REQUEST_USAGE');
   const evidence=JSON.parse(fs.readFileSync(path.resolve(o['--evidence-file']),'utf8'));
-  requireOwnerSubmission(githubApi('user'),githubApi(`repos/${CONTROL_REPOSITORY}`));
+  const identity=githubApi('user'),repository=githubApi(`repos/${CONTROL_REPOSITORY}`);
+  requireOwnerSubmission(identity,repository);
+  if(!Number.isSafeInteger(evidence.writerIssueNumber)||evidence.writerIssueNumber<1)fail('MAINTENANCE_REQUEST_USAGE');
+  const {readIndependentWriterRequest}=await import('../writer-b/contract.mjs');
+  const issue=githubApi(`repos/${CONTROL_REPOSITORY}/issues/${evidence.writerIssueNumber}`);
+  const request=readIndependentWriterRequest({repository,identity,issue,controlSha:evidence.location?.commitSha});
+  if(request.effectSha256!==evidence.approvedEffectSha256)fail('WRITER_B_SCOPED_BYTES_STOP');
   const {verifyOperationalInstallation}=await import('../orchestration/installation-evidence.mjs');
   const readBytes=(repository,p,sha)=>{
    if(repository!==CONTROL_REPOSITORY||!/^results\/maintenance-[a-z0-9-]+\.json$/.test(p)||!/^[a-f0-9]{40}$/.test(sha))fail('MAINTENANCE_REQUEST_USAGE');
