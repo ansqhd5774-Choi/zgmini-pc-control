@@ -1,0 +1,91 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "625a45d548eccbe251b9fd0903499c3f407b4de7",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "069678a88604b894e1389c36c95a17ff20f35f14",
+  "sourceBranch": "feat/2535-kr-fear-greed-commercial-data-20261222",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-25T14:41:05.276Z",
+  "finishedAt": "2026-12-25T14:41:08.690Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-51801276418-1-seat-1",
+  "requestId": "25350000-2535-4e7c-9a51-202612252340",
+  "operation": "fsc-2535-isolated-probe",
+  "seat": 1,
+  "status": "PASS",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "result": {
+    "status": "PASS",
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "publicationAllowed": false,
+    "result": {
+      "status": "RESEARCH_INCOMPLETE",
+      "firstDate": null,
+      "lastDate": null,
+      "missingFieldRates": {
+        "close": null,
+        "high": null,
+        "low": null,
+        "changeAmount": null,
+        "shareVolume": null,
+        "tradeValue": null,
+        "marketCap": null,
+        "listedShares": null
+      },
+      "correlations": {
+        "momentum": {
+          "pearson": null,
+          "spearman": null
+        },
+        "strength": {
+          "pearson": null,
+          "spearman": null
+        },
+        "breadth": {
+          "pearson": null,
+          "spearman": null
+        },
+        "volatility": {
+          "pearson": null,
+          "spearman": null
+        },
+        "safeHaven": {
+          "pearson": null,
+          "spearman": null
+        },
+        "junkBond": {
+          "pearson": null,
+          "spearman": null
+        }
+      },
+      "prefixPass": true,
+      "pointInTimeVerified": false,
+      "productionEligible": false,
+      "publicationAllowed": false
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 13,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "625a45d548eccbe251b9fd0903499c3f407b4de7",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "a3c6dff1c63a34f358491484d07bca987a889c9feefea4e350b0450b41df00ed",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
