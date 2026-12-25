@@ -1,0 +1,557 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "file": "cnn-sidecar-b-once.yml",
+      "blob": "f9acb09a33ec63d4f5d6d0ba7ddb59f9b2f12a95",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 9,
+          "text": "  issues: write # A single originating Issue result comment."
+        },
+        {
+          "line": 11,
+          "text": "  cnn-sidecar-approved-onefile:"
+        },
+        {
+          "line": 25,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 28,
+          "text": "      run:"
+        },
+        {
+          "line": 29,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 35,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 44,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\cnn-b-control\\sidecar-b\\preflight.mjs\"'"
+        },
+        {
+          "line": 48,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 58,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\cnn-b-control\\sidecar-b\\entry.mjs\"'"
+        },
+        {
+          "line": 63,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\cnn-b-control\\sidecar-b\\report.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "pc-approved-runtime-a-once.yml",
+      "blob": "29e28c8f9005406a11441bea60245a3a762e5cbe",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: write"
+        },
+        {
+          "line": 9,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  read-approved-runtime:"
+        },
+        {
+          "line": 32,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 35,
+          "text": "      run:"
+        },
+        {
+          "line": 36,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 42,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 51,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\approved-a-control\\windows-runtime-mode-a\\run.mjs\"'"
+        },
+        {
+          "line": 56,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\approved-a-control\\windows-runtime-mode-a\\report.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "pc-approved-runtime-b-once.yml",
+      "blob": "b72e1ae7a8095d2818d327d31578460b18e072ab",
+      "lines": [
+        {
+          "line": 8,
+          "text": "  issues:"
+        },
+        {
+          "line": 10,
+          "text": "permissions:"
+        },
+        {
+          "line": 11,
+          "text": "  contents: write"
+        },
+        {
+          "line": 12,
+          "text": "  issues: write"
+        },
+        {
+          "line": 14,
+          "text": "  approved-runtime-b:"
+        },
+        {
+          "line": 29,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 32,
+          "text": "      run:"
+        },
+        {
+          "line": 33,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 39,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 48,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\generic-b-control\\direct-writer-b\\configured-source-pin.mjs\"'"
+        },
+        {
+          "line": 52,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 65,
+          "text": "        run: |"
+        },
+        {
+          "line": 66,
+          "text": "          \"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\generic-b-control\\direct-writer-b\\run.mjs\""
+        },
+        {
+          "line": 68,
+          "text": "          \"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\generic-b-control\\direct-writer-b\\capture-apply-exit.mjs\" %zgmini_apply_exit%"
+        },
+        {
+          "line": 77,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\generic-b-control\\direct-writer-b\\report.mjs\"'"
+        },
+        {
+          "line": 78,
+          "text": "  r47-cmd-onefile-b:"
+        },
+        {
+          "line": 93,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 96,
+          "text": "      run:"
+        },
+        {
+          "line": 97,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 103,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 112,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r47-control\\task-cmd-b\\source-pin.mjs\"'"
+        },
+        {
+          "line": 116,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 126,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r47-control\\task-cmd-b\\windows-adapter.mjs\"'"
+        },
+        {
+          "line": 134,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r47-control\\task-cmd-b\\report.mjs\"'"
+        },
+        {
+          "line": 135,
+          "text": "  w05-r304-service-bls-once:"
+        },
+        {
+          "line": 150,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 153,
+          "text": "      run:"
+        },
+        {
+          "line": 154,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 160,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 171,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\w05-r304-control\\w05-r304-service-b\\once.mjs\"'"
+        },
+        {
+          "line": 177,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\w05-r304-control\\w05-r304-service-b\\report.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "pc-employment-r6-registered-data-once.yml",
+      "blob": "d9a3e1479f33ff949d64d4d7fb12998896c7104f",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: write # Create-only one atomic sanitized JSON/TXT result pair."
+        },
+        {
+          "line": 9,
+          "text": "  issues: write # Result notification to the originating owner Issue."
+        },
+        {
+          "line": 11,
+          "text": "  r6-registered-b:"
+        },
+        {
+          "line": 26,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 29,
+          "text": "      run:"
+        },
+        {
+          "line": 30,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 39,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 49,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r6-registered-control\\r6-registered-data-b\\operation.mjs\"'"
+        },
+        {
+          "line": 55,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r6-registered-control\\r6-registered-data-b\\report.mjs\"'"
+        }
+      ]
+    },
+    {
+      "file": "pc-er1-dec31-symbol-batch-a.yml",
+      "blob": "dd0a702717b09403b560c50926e13c301293d2f7",
+      "lines": [
+        {
+          "line": 4,
+          "text": "  issues:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 9,
+          "text": "  batch:"
+        },
+        {
+          "line": 29,
+          "text": "    permissions:"
+        },
+        {
+          "line": 30,
+          "text": "      contents: read"
+        },
+        {
+          "line": 31,
+          "text": "      issues: write"
+        },
+        {
+          "line": 32,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 39,
+          "text": "      run:"
+        },
+        {
+          "line": 40,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 43,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 51,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 61,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-dec31-symbol-batch-a-entry.mjs\"'"
+        },
+        {
+          "line": 67,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-dec31-symbol-batch-a-entry.mjs\" --upload'"
+        },
+        {
+          "line": 71,
+          "text": "  resume-pair:"
+        },
+        {
+          "line": 91,
+          "text": "    permissions:"
+        },
+        {
+          "line": 92,
+          "text": "      contents: read"
+        },
+        {
+          "line": 93,
+          "text": "      issues: write"
+        },
+        {
+          "line": 94,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 101,
+          "text": "      run:"
+        },
+        {
+          "line": 102,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 105,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 113,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 123,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-dec31-symbol-batch-a-entry.mjs\" --pair-resume'"
+        },
+        {
+          "line": 129,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-dec31-symbol-batch-a-entry.mjs\" --upload-pair'"
+        }
+      ]
+    },
+    {
+      "file": "pc-er1-nov-forecast-publish.yml",
+      "blob": "6907401186f1bb38469eafb1afe79a881485d6cb",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  issues:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  saved-forecast-publish:"
+        },
+        {
+          "line": 23,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 26,
+          "text": "      run:"
+        },
+        {
+          "line": 27,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 30,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 38,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 48,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov-forecast-publish-entry.mjs\"'"
+        },
+        {
+          "line": 54,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov-forecast-publish-entry.mjs\" --upload'"
+        }
+      ]
+    },
+    {
+      "file": "pc-er1-nov-forecast-shadow.yml",
+      "blob": "031626090aa50194797ddb0316f6b19f30aa9068",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  issues:"
+        },
+        {
+          "line": 6,
+          "text": "permissions:"
+        },
+        {
+          "line": 7,
+          "text": "  contents: read"
+        },
+        {
+          "line": 8,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  saved-forecast-shadow:"
+        },
+        {
+          "line": 30,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 33,
+          "text": "      run:"
+        },
+        {
+          "line": 34,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 37,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 45,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 55,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-forecast-shadow.mjs\"'"
+        },
+        {
+          "line": 61,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-forecast-shadow.mjs\" --upload'"
+        }
+      ]
+    },
+    {
+      "file": "pc-er1-nov30-capture.yml",
+      "blob": "4424eadf70f4c581bd6930bd4690aac0b16fb456",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  issues:"
+        },
+        {
+          "line": 7,
+          "text": "permissions:"
+        },
+        {
+          "line": 8,
+          "text": "  contents: read"
+        },
+        {
+          "line": 9,
+          "text": "  issues: write"
+        },
+        {
+          "line": 11,
+          "text": "  capture:"
+        },
+        {
+          "line": 30,
+          "text": "    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]"
+        },
+        {
+          "line": 39,
+          "text": "      run:"
+        },
+        {
+          "line": 40,
+          "text": "        shell: cmd"
+        },
+        {
+          "line": 43,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 51,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 61,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-entry.mjs\"'"
+        },
+        {
+          "line": 67,
+          "text": "        run: '\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-entry.mjs\" --upload'"
+        }
+      ]
+    }
+  ]
+}
