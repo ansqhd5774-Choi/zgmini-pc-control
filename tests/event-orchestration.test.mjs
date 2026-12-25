@@ -173,3 +173,21 @@ test('installation receipt reader rejects failed or foreign success receipt',asy
  await assert.rejects(readInstallationSuccessReceipt(receiptFixture('FAILED')),/INSTALLATION_SUCCESS_RECEIPT_REQUIRED/);
  const f=receiptFixture();f.expected.targetControllerSha='c'.repeat(40);await assert.rejects(readInstallationSuccessReceipt(f),/INSTALLATION_SUCCESS_RECEIPT_REQUIRED/);
 });
+
+import {verifyInstalledCoreFiles} from '../orchestration/installation-evidence.mjs';
+function coreIntegrityFixture(){
+ const bytes=Buffer.from('export const value=1;\n'),installedCoreSha='b'.repeat(40);
+ const effect={schema:'ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1',mode:'ACTIVATE',sourceRepository:'ansqhd5774-Choi/zgmini',candidateSourceSha:installedCoreSha,preimageIssueNumber:123,preimageRequestId:'test-8656-request',preimageManifestPath:'approvals/writer-preimage/test-8656.json',preimageManifestSha256:'a'.repeat(64),preimageExecutionSha:'c'.repeat(40),files:[{path:'lib/test-8656.mjs',change:'A',afterSha256:receiptHash('sha256').update(bytes).digest('hex')}]};
+ const effectBytes=Buffer.from(JSON.stringify(effect));
+ return {effectBytes,approvedEffectSha256:receiptHash('sha256').update(effectBytes).digest('hex'),installedCoreSha,readInstalledBytes:async(path,ref)=>{assert.equal(path,effect.files[0].path);assert.equal(ref,installedCoreSha);return bytes;}};
+}
+test('installed Core bytes match pinned approved effect',async()=>{
+ const result=await verifyInstalledCoreFiles(coreIntegrityFixture());assert.equal(result.checked,1);assert.equal(result.executionAuthorized,false);
+});
+test('changed or missing installed Core bytes fail closed',async()=>{
+ for(const bytes of [Buffer.from('changed'),null]){const f=coreIntegrityFixture();f.readInstalledBytes=async()=>bytes;await assert.rejects(verifyInstalledCoreFiles(f),/CORE_INSTALLED_FILE_HASH_MISMATCH/);}
+});
+test('tampered effect digest or installed source fails before file read',async()=>{
+ const f=coreIntegrityFixture();f.approvedEffectSha256='d'.repeat(64);f.readInstalledBytes=()=>assert.fail('unexpected read');await assert.rejects(verifyInstalledCoreFiles(f),/CORE_EFFECT_HASH_MISMATCH/);
+ const g=coreIntegrityFixture();g.installedCoreSha='d'.repeat(40);g.readInstalledBytes=()=>assert.fail('unexpected read');await assert.rejects(verifyInstalledCoreFiles(g),/CORE_EFFECT_SCOPE_MISMATCH/);
+});
