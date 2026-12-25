@@ -954,8 +954,7 @@ export async function runOperation(request,context){
     manifestInventoryVerified:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
   }
   if(request.operation==='core-native-8653-effect-readonly'){
-   const {decodeIndependentWriterApprovalBlob}=await import('../tools/writer-approval-blob.mjs');
-   const {projectApprovedCoreFileEvidence}=await import('../orchestration/installation-evidence.mjs');
+   const {decodeIndependentWriterApprovalBlob,projectApprovedCoreFileEvidence}=await import('./core-8653-effect-readonly.mjs');
    const relative='approvals/writer-effects/korea-kofia-migration-2535-20261225.json';
    const approvedEffectSha256='9a331403e5b3c343af2586ffb398a5e6360dc4ee572246f5ee2ff7ece1d080b4';
    const candidateSourceSha='757f9176e7a60b9f11ba014ff7fe4e257f1d1ea7';
