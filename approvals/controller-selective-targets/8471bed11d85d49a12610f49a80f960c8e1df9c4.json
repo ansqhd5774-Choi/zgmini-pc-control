@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "aa569baa972e50cc1f727db59589c81424ac2637",
+  "targetSha": "8471bed11d85d49a12610f49a80f960c8e1df9c4",
+  "sourceMainSha": "155976bc95d650278507c2f70898444cda0c4b7f",
+  "targetBranch": "codex/2727-fred-result-native-r3",
+  "customPaths": [
+    "controller/commodities-2727-fred-adapter.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/commodities-2727-fred-adapter.mjs",
+      "sha256": "11ed8eae9dbe8589da4a8b03d541c511e356d317942350b4a2d19b93d006413d"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8679"
+}
