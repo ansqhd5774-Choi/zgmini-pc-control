@@ -1,0 +1,20 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "8471bed11d85d49a12610f49a80f960c8e1df9c4",
+  "targetSha": "7e3f753229330c6fd9075cfa5f834a167c953978",
+  "sourceMainSha": "d1e0cadf30633f5a9fffa60e26f48d124adcb09d",
+  "targetBranch": "codex/2727-fred-retry-native-r4",
+  "customPaths": [
+    "config/operations.json",
+    "controller/commodities-2727-fred-adapter.mjs",
+    "controller/common.mjs",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    "config/operations.json",
+    "controller/commodities-2727-fred-adapter.mjs",
+    "controller/common.mjs",
+    "controller/operations.mjs"
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8694"
+}
