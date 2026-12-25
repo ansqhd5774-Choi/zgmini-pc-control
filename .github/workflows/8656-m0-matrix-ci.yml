@@ -21,7 +21,11 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test tests/8656-m0-workflow-matrix.test.mjs
-      - run: node --experimental-vm-modules --test tests/event-orchestration.test.mjs
+      - name: Verify real npm package archive and regression suite
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --max-time 60 'https://registry.npmjs.org/hyparquet/-/hyparquet-1.31.2.tgz' -o "$RUNNER_TEMP/hyparquet-1.31.2.tgz"
+          HYPARQUET_TEST_ARCHIVE="$RUNNER_TEMP/hyparquet-1.31.2.tgz" node --experimental-vm-modules --test tests/event-orchestration.test.mjs
       - name: Audit removed checkpoint references
         shell: bash
         run: |
