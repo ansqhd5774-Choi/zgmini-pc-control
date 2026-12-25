@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'controller/**'
+      - 'approvals/source-bundles/manifests/**'
       - 'tools/fsc-2535-package-source.mjs'
       - 'config/operations.json'
       - 'tests/fsc-2535-*.test.mjs'
@@ -32,3 +33,12 @@ jobs:
           persist-credentials: false
       - name: Generate and verify FSC source manifest
         run: node tools/fsc-2535-package-source.mjs fsc-pinned-source "${RUNNER_TEMP}/fsc-approved-source"
+      - name: Checkout pinned KONEX source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ansqhd5774-Choi/zgmini
+          ref: 27a70094e85590be49e9188e3196a5d23577457e
+          path: fsc-konex-source
+          persist-credentials: false
+      - name: Generate and verify KONEX source manifest and imports
+        run: node tools/fsc-2535-package-source.mjs fsc-konex-source "${RUNNER_TEMP}/fsc-konex-approved-source" 27a70094e85590be49e9188e3196a5d23577457e
