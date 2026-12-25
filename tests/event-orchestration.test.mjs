@@ -359,3 +359,23 @@ test('8653 native observation survives subsequent 2727 Controller install and re
  set(7,writer);
  await assert.rejects(verifyPublishedInstallationObservation({...args,expected:{...args.expected,approvedEffectSha256:'f'.repeat(64)}}),/INSTALLATION_SUCCESS_RECEIPT_REQUIRED/);
 });
+
+
+import {projectApprovedCoreFileEvidence} from '../orchestration/installation-evidence.mjs';
+test('approved projection returns only matching Effect file evidence',()=>{
+ const f=selectedInventoryFixture(),r=projectApprovedCoreFileEvidence(f.args);
+ assert.deepEqual(r.files,f.local.files.map(x=>({path:x.path,afterSha256:x.sha256,status:'MATCH'})));
+ assert.equal(r.operationalWrites,0);
+});
+test('approved projection rejects modified Effect bytes',()=>{
+ const f=selectedInventoryFixture();
+ assert.throws(()=>projectApprovedCoreFileEvidence({...f.args,effectBytes:Buffer.concat([f.args.effectBytes,Buffer.from(' ')])}));
+});
+test('approved projection rejects unapproved candidate',()=>{
+ const f=selectedInventoryFixture();
+ assert.throws(()=>projectApprovedCoreFileEvidence({...f.args,candidateSourceSha:'f'.repeat(40)}));
+});
+test('approved projection rejects mismatching installed file even with recomputed inventory digest',()=>{
+ const f=selectedInventoryFixture();f.local.files[0].sha256='f'.repeat(64);f.rehash();
+ assert.throws(()=>projectApprovedCoreFileEvidence(f.args),/CORE_INSTALLED_FILE_HASH_MISMATCH/);
+});
