@@ -152,3 +152,23 @@ Source: tools/maintenance-agent.mjs blob 7fb8a97a9acb3e448432cfa8b457ff8d389e1d2
 Public admission rejects unverified candidates. CI-origin issue must match title, open state, numeric issue, bot identity and label. Receiver verifies installed source CAS, reads bounded non-symlink MAINTENANCE_INSTALL.json, invokes installedControllerBPolicy, checks public visibility, reads exact issue back, invokes authenticateControllerBIssue with API and machine-only log readers, requires CI_WORKLOAD_IDENTITY_VERIFIED_ONLY, passes authorization into validateMaintenanceRequest. Nonmatching evidence returns BLOCKED, QUEUED or STATE_UNKNOWN. This confirms the actual receiver call chain up to request validation, not a live execution or downstream mutation proof. No raw logs copied.
 
 Remaining: job-level expansion for other workflows, full event-edge review, CI. M0 remains open.
+
+
+## Job evidence index
+
+112 workflow inventory entries; four core workflows described above and 108 workflow excerpts in the following companion files. Excerpts are not full YAML parsing or proof of effective permissions; omitted multiline commands and inherited permissions require validation before M0 acceptance.
+
+- [handoff](8656-m0-job-evidence-handoff.json)
+- [approval](8656-m0-job-evidence-approval.json)
+- [source-ci-01](8656-m0-job-evidence-source-ci-01.json)
+- [source-ci-02](8656-m0-job-evidence-source-ci-02.json)
+- [source-ci-03](8656-m0-job-evidence-source-ci-03.json)
+- [source-ci-04](8656-m0-job-evidence-source-ci-04.json)
+- [source-ci-05](8656-m0-job-evidence-source-ci-05.json)
+- [operation-01](8656-m0-job-evidence-operation-01.json)
+- [operation-02](8656-m0-job-evidence-operation-02.json)
+- [operation-03](8656-m0-job-evidence-operation-03.json)
+- [operation-04](8656-m0-job-evidence-operation-04.json)
+- [operation-05](8656-m0-job-evidence-operation-05.json)
+- [zgmini-01](8656-m0-job-evidence-zgmini-01.json)
+- [zgmini-02](8656-m0-job-evidence-zgmini-02.json)
