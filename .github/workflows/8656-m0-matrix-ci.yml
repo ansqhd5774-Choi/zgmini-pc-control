@@ -4,6 +4,9 @@ on:
     paths:
       - 'docs/plans/8656-m0-*'
       - 'tests/8656-m0-workflow-matrix.test.mjs'
+      - 'tools/8656-workflow-job-evidence.mjs'
+      - 'tools/development-job-inventory.mjs'
+      - '.github/workflows/**'
       - '.github/workflows/8656-m0-matrix-ci.yml'
 permissions:
   contents: read
