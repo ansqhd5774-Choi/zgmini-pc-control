@@ -130,6 +130,9 @@ export async function verifyOperationalInstallation({expected,location,readBytes
  const snapshot=readSnapshot({includeInventory:true});
  const files=verifySelectedCoreEffect({effectBytes,approvedEffectSha256,installedCoreSha:expected.coreSha,readSnapshot:()=>snapshot});
  const native=snapshot.nativeCore;
- requireEvidence(native.active?.verified===true&&native.active.sourceSha===expected.coreSha&&native.selectedDiffersFromActive===false,'CORE_ACTIVE_SOURCE_UNVERIFIED');
- return {...observed,status:'OPERATIONAL_INSTALLATION_VERIFIED',coreFileIntegrityVerified:true,activeCoreSha:native.active.sourceSha,checked:files.checked,manifestSha256:files.manifestSha256,executionAuthorized:false};
+ const activeVerified=native.active?.verified===true&&native.active.sourceSha===expected.coreSha;
+ const completed=native.completed;
+ const idleVerified=native.active?.status==='IDLE'&&completed?.status==='VERIFIED'&&completed.code==='NATIVE_CORE_COMPLETED_LINEAGE_VERIFIED'&&completed.lineageVerified===true&&completed.sourceSha===expected.coreSha&&completed.manifestSha256===files.manifestSha256&&completed.collectionExit===0&&completed.publicationExit===0&&completed.allBusinessDataVerified===true&&timestamp(completed.finalReportAt)>=timestamp(observed.completedAt)&&timestamp(completed.finalReportAt)<=now;
+ requireEvidence(native.selectedDiffersFromActive===false&&(activeVerified||idleVerified),'CORE_ACTIVE_SOURCE_UNVERIFIED');
+ return {...observed,status:'OPERATIONAL_INSTALLATION_VERIFIED',coreFileIntegrityVerified:true,activeCoreSha:activeVerified?native.active.sourceSha:null,completedCoreSha:idleVerified?completed.sourceSha:null,checked:files.checked,manifestSha256:files.manifestSha256,executionAuthorized:false};
 }
