@@ -28,7 +28,7 @@ test('2727 fixed partitions cover exactly the 23 approved IDs',()=>{
  assert.deepEqual(groups.map(g=>g.length),[2,2,2,2,2,2,2,2,2,2,2,1]);
  assert.deepEqual(groups.flat(),expected);
  assert.equal(new Set(groups.flat()).size,23);
- for(const i of [-1,12,0.5,'0',undefined])assert.throws(()=>commoditiesPartition(i),/COMMODITIES_PARTITION/);
+ for(const i of [-1,13,0.5,'0',undefined])assert.throws(()=>commoditiesPartition(i),/COMMODITIES_PARTITION/);
 });
 test('2727 rejects a valid ID outside the selected partition',async()=>{
  const r=runtime(async({quotaFetch})=>quotaFetch(url.replace('DCOILWTICO','DHHNGSP'),options));
@@ -60,4 +60,31 @@ test('2727 #8676 observed coverage produces explicit Engine result without live 
   assert.equal(result.providerAttempts,2);
   assert.equal(result.publicationAllowed,false);
  }
+});
+
+test('2727 retry partition restricts requests and redacts exceptions',async()=>{
+ const ids=['PPOULTUSDM','PCOTTINDUSDM'];
+ assert.deepEqual(commoditiesPartition(12),ids);
+ const called=[];
+ const r=runtime(async({seriesIds,quotaFetch})=>{
+  assert.deepEqual(seriesIds,ids);
+  await assert.rejects(quotaFetch(url,options),/COMMODITIES_FRED_SCOPE/);
+  const coverage={};
+  for(const id of seriesIds){
+   try{await quotaFetch(url.replace('DCOILWTICO',id),options);}catch{}
+   coverage[id]={validCount:0,firstDate:null,lastDate:null,observedLatest:null,httpStatus:null,recentWithin90Days:false,windowReady:false,stale_flag:true,status:'FAILED_PRESERVE_EXISTING'};
+  }
+  return {coverage};
+ });
+ const result=await executeCommoditiesFred(input,{...r,partition:12,createQuotaFetch:()=>({fetch:async u=>{
+  const id=new URL(u).searchParams.get('series_id');called.push(id);
+  const e=new Error('secret fixture-key '+u);e.name=id===ids[0]?'TimeoutError':'private-error-name';throw e;
+ }})});
+ assert.deepEqual(called,ids);
+ assert.equal(result.status,'FAIL');
+ assert.equal(result.providerAttempts,2);
+ assert.equal(result.coverage[ids[0]].requestError,'TimeoutError');
+ assert.equal(result.coverage[ids[1]].requestError,'REQUEST_ERROR');
+ assert.doesNotMatch(JSON.stringify(result),/secret|fixture-key|private-error-name|https:/);
+ assert.equal(result.publicationAllowed,false);
 });
