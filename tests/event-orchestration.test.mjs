@@ -379,3 +379,23 @@ test('approved projection rejects mismatching installed file even with recompute
  const f=selectedInventoryFixture();f.local.files[0].sha256='f'.repeat(64);f.rehash();
  assert.throws(()=>projectApprovedCoreFileEvidence(f.args),/CORE_INSTALLED_FILE_HASH_MISMATCH/);
 });
+
+
+import {projectApprovedCoreFileEvidence as controllerProjection,decodeIndependentWriterApprovalBlob as controllerDecode} from '../controller/core-8653-effect-readonly.mjs';
+test('8653 Controller fixed approval projection and import boundary',()=>{
+ const raw="{\"schema\":\"ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1\",\"mode\":\"ACTIVATE\",\"sourceRepository\":\"ansqhd5774-Choi/zgmini\",\"candidateSourceSha\":\"757f9176e7a60b9f11ba014ff7fe4e257f1d1ea7\",\"preimageIssueNumber\":8651,\"preimageRequestId\":\"25350000-2535-4e7c-9a51-202612250017\",\"preimageManifestPath\":\"approvals/writer-preimage/korea-kofia-migration-2535-20261225.json\",\"preimageManifestSha256\":\"5105895fa6b4a717d4c308a1afce8894b286052752c66b72b9d7b721f4c5df99\",\"preimageExecutionSha\":\"6cfc073616078b61c7bcc25e27aecae35e9f0a27\",\"files\":[{\"path\":\"worker/korea-rev7-fsc-store.mjs\",\"change\":\"M\",\"afterSha256\":\"8bc5dacfcc51dffdbd4aae175720a3b66a2d4715859c0f5806a2ea023505c067\"},{\"path\":\"scripts/pc-writer/run-local.mjs\",\"change\":\"M\",\"afterSha256\":\"a8b8a5cda8282cb197c6a74a5226da49fbdab62dde78710610e93daabea78388\"}]}";
+ const bytes=Buffer.from(raw);
+ const effect=JSON.parse(raw),installedCoreSha='7557450c7e22b6e688bd81d5430446a1855a248a',manifestSha256='e'.repeat(64);
+ const files=effect.files.map(x=>({path:x.path,sha256:x.afterSha256,size:22}));
+ const local={status:'PASS',scope:'NATIVE_RELEASE_MANIFEST_ONLY',sourceSha:installedCoreSha,manifestSha256,files,fileCount:files.length};
+ const rehash=()=>{local.inventorySha256=receiptHash('sha256').update(JSON.stringify(files)).digest('hex');};rehash();
+ const args={effectBytes:bytes,approvedEffectSha256:receiptHash('sha256').update(bytes).digest('hex'),installedCoreSha,candidateSourceSha:effect.candidateSourceSha,readSnapshot:()=>({nativeCore:{status:'PASS',selected:{status:'VERIFIED',sourceSha:installedCoreSha,manifestSha256}},selectedReleaseInventory:local})};
+ assert.equal(controllerProjection(args).files.length,2);
+ assert.throws(()=>controllerProjection({...args,candidateSourceSha:'f'.repeat(40)}),/CORE_EFFECT_SCOPE_MISMATCH/);
+ assert.throws(()=>controllerProjection({...args,effectBytes:Buffer.concat([bytes,Buffer.from(' ')])}),/CORE_EFFECT_HASH_MISMATCH/);
+ files[0].sha256='f'.repeat(64);rehash();assert.throws(()=>controllerProjection(args),/CORE_INSTALLED_FILE_HASH_MISMATCH/);
+ const relative='approvals/writer-effects/korea-kofia-migration-2535-20261225.json';
+ const blob={path:relative,type:'file',encoding:'base64',content:bytes.toString('base64'),sha:receiptHash('sha1').update(Buffer.from('blob '+bytes.length+'\\0')).update(bytes).digest('hex')};
+ assert.deepEqual(controllerDecode(blob,relative),bytes);
+ assert.throws(()=>controllerDecode({...blob,sha:'f'.repeat(40)},relative),/WRITER_B_APPROVAL_BLOB_STOP/);
+});
