@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "5cd29bee1034ee5208efd289f417364a19f01058",
+  "targetSha": "657fd961b558a83a35f4ff7aac7180d05c3a748f",
+  "sourceMainSha": "a094f32e70becdb823fc7fde8e5e4b322ae82e27",
+  "targetBranch": "codex/2535-konex-replay-install-20261225",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/fsc-2535-probe-contract.mjs",
+      "sha256": "672b7cd80befa7442289eecb6e0ceb2e7fb2dbb824590cb2b36b1587bc23df1e"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8712"
+}
