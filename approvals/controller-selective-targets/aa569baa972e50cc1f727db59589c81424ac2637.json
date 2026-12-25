@@ -1,0 +1,47 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "f688bcf688e3af342d73a62f24ea74494fdc5730",
+  "targetSha": "aa569baa972e50cc1f727db59589c81424ac2637",
+  "sourceMainSha": "192bfbd9be9624ebcdce5249d122b6dcf1f04380",
+  "targetBranch": "codex/2727-commodities-selective-native-r2",
+  "customPaths": [
+    "config/operations.json",
+    "controller/commodities-2727-fred-adapter.mjs",
+    "controller/commodities-2727-fred-runner.mjs",
+    "controller/commodities-2727-isolated-source.mjs",
+    "controller/commodities-2727-probe-contract.mjs",
+    "controller/common.mjs",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "5ee75083e1fd5d22d2384de5da470ca0d7bc6d533b0f3ce129c46921e1aaea56"
+    },
+    {
+      "path": "controller/commodities-2727-fred-adapter.mjs",
+      "sha256": "bdade172b1fcaedc157b0028f9255b37ea3e324a7072ee3666af581153859ee6"
+    },
+    {
+      "path": "controller/commodities-2727-fred-runner.mjs",
+      "sha256": "b9f1caa7c834d483f24613f1d6462f399dd6bd6abe28095ee68c837cbdcf9226"
+    },
+    {
+      "path": "controller/commodities-2727-isolated-source.mjs",
+      "sha256": "490415b66990f990dec06128ea9caf22a2a389682e563671206f15ff3fd847da"
+    },
+    {
+      "path": "controller/commodities-2727-probe-contract.mjs",
+      "sha256": "516d2fa388349b46f6b1558646aeb1b9b1e0277824b6441dc82d35ba38712d9d"
+    },
+    {
+      "path": "controller/common.mjs",
+      "sha256": "c02b3db64f96160a81e03fdede4d530e5ac0315cf641da3ace9e26400cd02957"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "304c2e2051a33f9feb9624ca06c73513df5336b6ca62dc3b96181ee425ae0ee6"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8669"
+}
