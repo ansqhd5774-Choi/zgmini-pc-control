@@ -123,3 +123,13 @@ export async function verifyPublishedInstallationObservation({expected,location,
  const bound={...receipt,completedAt:value.completedAt};
  return {...verifyControllerObservation({expected,receipt:bound,items:observation.items,now,maxAgeMs}),completedAt:bound.completedAt,completionSource:'SHARED_OBSERVATION_ITEM_15',observationSha256:observation.sha256};
 }
+
+// Run within the existing authenticated local reader context, never a PR runner.
+export async function verifyOperationalInstallation({expected,location,readBytes,readIssue,now,maxAgeMs,effectBytes,approvedEffectSha256,readSnapshot=readNativeCoreSnapshotSync}){
+ const observed=await verifyPublishedInstallationObservation({expected,location,readBytes,readIssue,now,maxAgeMs});
+ const snapshot=readSnapshot({includeInventory:true});
+ const files=verifySelectedCoreEffect({effectBytes,approvedEffectSha256,installedCoreSha:expected.coreSha,readSnapshot:()=>snapshot});
+ const native=snapshot.nativeCore;
+ requireEvidence(native.active?.verified===true&&native.active.sourceSha===expected.coreSha&&native.selectedDiffersFromActive===false,'CORE_ACTIVE_SOURCE_UNVERIFIED');
+ return {...observed,status:'OPERATIONAL_INSTALLATION_VERIFIED',coreFileIntegrityVerified:true,activeCoreSha:native.active.sourceSha,checked:files.checked,manifestSha256:files.manifestSha256,executionAuthorized:false};
+}
