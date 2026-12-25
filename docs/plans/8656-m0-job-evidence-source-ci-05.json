@@ -1,0 +1,857 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "file": "sec-core-structural-insert-test.yml",
+      "blob": "2cd5d42d61657bd0aacf177b423bc696c781d9fe",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'writer-b/insert-only-patch.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'writer-b/insert-preview-readonly.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tests/sec-core-structural-insertion.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "permissions:"
+        },
+        {
+          "line": 10,
+          "text": "  contents: read"
+        },
+        {
+          "line": 13,
+          "text": "  group: sec-core-structural-pr-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 14,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 17,
+          "text": "  source-only:"
+        },
+        {
+          "line": 18,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 29,
+          "text": "        run: node --test tests/sec-core-structural-insertion.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "sec-directory-d1-contract-2292.yml",
+      "blob": "869473c2f1c81b0e0e5b58ada60477cae2b315bf",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'controller/sec-directory-d1-readback-contract.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'controller/company-sec-evidence-projection.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'controller/company-sec-evidence-projection.test.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'controller/writer-publication-evidence-readonly.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'controller/sec-native-preflight-evidence-2292.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'controller/sec-directory-d1-readback-readonly.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'controller/ionq-d1-readback-readonly.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'controller/operations.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "      - 'tests/sec-directory-d1-readback-contract-2292.test.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tests/sec-directory-d1-readback-native-2292.test.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "      - 'tests/sec-directory-publication-ledger-readonly-2292.test.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "      - 'tests/sec-native-preflight-evidence-2292.test.mjs'"
+        },
+        {
+          "line": 18,
+          "text": "      - 'tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1'"
+        },
+        {
+          "line": 20,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 21,
+          "text": "permissions:"
+        },
+        {
+          "line": 22,
+          "text": "  contents: read"
+        },
+        {
+          "line": 24,
+          "text": "  sec-directory-contract:"
+        },
+        {
+          "line": 25,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 33,
+          "text": "        run: |"
+        },
+        {
+          "line": 34,
+          "text": "          node --check controller/sec-directory-d1-readback-contract.mjs"
+        },
+        {
+          "line": 35,
+          "text": "          node --check controller/company-sec-evidence-projection.mjs"
+        },
+        {
+          "line": 36,
+          "text": "          node --check controller/writer-publication-evidence-readonly.mjs"
+        },
+        {
+          "line": 37,
+          "text": "          node --check controller/sec-native-preflight-evidence-2292.mjs"
+        },
+        {
+          "line": 38,
+          "text": "          node --check controller/sec-directory-d1-readback-readonly.mjs"
+        },
+        {
+          "line": 39,
+          "text": "          node --check controller/operations.mjs"
+        },
+        {
+          "line": 40,
+          "text": "          node --check controller/ionq-d1-readback-readonly.mjs"
+        },
+        {
+          "line": 41,
+          "text": "          node -e \"const c=require('./config/operations.json');if(c.operations['sec-directory-d1-readback-readonly']?.grade!=='A')process.exit(1)\""
+        },
+        {
+          "line": 43,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 44,
+          "text": "        run: |"
+        },
+        {
+          "line": 47,
+          "text": "            (Join-Path $PWD 'tools/operator-packets/VERIFY_SEC_NATIVE_MANIFEST_2292.ps1'),"
+        },
+        {
+          "line": 55,
+          "text": "        run: node --test controller/company-sec-evidence-projection.test.mjs tests/sec-directory-d1-readback-contract-2292.test.mjs tests/sec-directory-d1-readback-native-2292.test.mjs tests/sec-native-preflight-evidence-2292.test.mjs tests/sec-directory-publication-ledger-readonly-2292.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "shared-ops-8072-source-tests.yml",
+      "blob": "d096be8b1ba81af4c01f13243fd8d61b05da0edb",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tools/shared-ops-*.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tools/monitor-repository-reader.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/shared-ops-*.test.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "permissions:"
+        },
+        {
+          "line": 11,
+          "text": "  contents: read"
+        },
+        {
+          "line": 13,
+          "text": "  group: shared-ops-8072-source-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 14,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 16,
+          "text": "  regression:"
+        },
+        {
+          "line": 21,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 33,
+          "text": "        shell: bash"
+        },
+        {
+          "line": 36,
+          "text": "        run: |"
+        },
+        {
+          "line": 40,
+          "text": "          node --version"
+        },
+        {
+          "line": 41,
+          "text": "          node --test --test-reporter=tap tests/shared-ops-*.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "shared-skill-recipe-regression.yml",
+      "blob": "c60d590c772eadbebf53864d33df9f20a548d6f1",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tests/shared-skill-recipe-*.test.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "permissions:"
+        },
+        {
+          "line": 9,
+          "text": "  contents: read"
+        },
+        {
+          "line": 11,
+          "text": "  recipe-regression:"
+        },
+        {
+          "line": 12,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 23,
+          "text": "        run: node --test tests/shared-skill-recipe-*.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "w04-r6-dol-public-source-ci.yml",
+      "blob": "697a6a5d5b00c488c4dd5623557bf1bc210fab79",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 7,
+          "text": "      - 'shared-resource/issue-admission.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/shared-resource-issue-admission.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'controller/employment-r6-collection-evidence-readonly.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'tests/employment-r6-collection-evidence-readonly.test.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'controller/employment-r6-raw-run-attestation-readonly.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tests/employment-r6-raw-run-light-attestation.test.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'tests/w04-raw27-lineage-selective-b.test.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "      - 'controller/employment-r6-candidate-readonly.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tests/employment-r6-candidate-readonly.test.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "      - 'tests/w04-pit0605-controller-private-evidence.test.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "      - 'tests/w04-pit0408-private-ledger.test.mjs'"
+        },
+        {
+          "line": 18,
+          "text": "      - 'tests/w04-pit0408-selective-controller-b.test.mjs'"
+        },
+        {
+          "line": 19,
+          "text": "      - 'tests/w04-pit0605-selective-controller-b.test.mjs'"
+        },
+        {
+          "line": 20,
+          "text": "      - 'tests/w04-public-source-ci.test.mjs'"
+        },
+        {
+          "line": 29,
+          "text": "permissions:"
+        },
+        {
+          "line": 30,
+          "text": "  contents: read"
+        },
+        {
+          "line": 32,
+          "text": "  group: zgmini-w04-r6-dol-public-source-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 33,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 35,
+          "text": "  hosted-source:"
+        },
+        {
+          "line": 48,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 60,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 61,
+          "text": "        run: |"
+        },
+        {
+          "line": 64,
+          "text": "            'r6-registered-data-b/dol-manual-v1.mjs',"
+        },
+        {
+          "line": 65,
+          "text": "            'r6-registered-data-b/operation.mjs',"
+        },
+        {
+          "line": 66,
+          "text": "            'r6-registered-data-b/history-repair.mjs',"
+        },
+        {
+          "line": 67,
+          "text": "            'r6-registered-data-b/report.mjs',"
+        },
+        {
+          "line": 68,
+          "text": "            'controller/employment-r6-collection-evidence-readonly.mjs',"
+        },
+        {
+          "line": 69,
+          "text": "            'controller/employment-r6-raw-run-attestation-readonly.mjs',"
+        },
+        {
+          "line": 70,
+          "text": "            'controller/employment-r6-candidate-readonly.mjs',"
+        },
+        {
+          "line": 71,
+          "text": "            'shared-resource/issue-admission.mjs',"
+        },
+        {
+          "line": 72,
+          "text": "            'tests/w04-public-source-ci.test.mjs'"
+        },
+        {
+          "line": 75,
+          "text": "            node --check $file"
+        },
+        {
+          "line": 79,
+          "text": "        run: >-"
+        },
+        {
+          "line": 80,
+          "text": "          node --test --test-concurrency=1"
+        },
+        {
+          "line": 81,
+          "text": "          r6-registered-data-b/dol-manual-v1.test.mjs"
+        },
+        {
+          "line": 82,
+          "text": "          r6-registered-data-b/operation.test.mjs"
+        },
+        {
+          "line": 83,
+          "text": "          r6-registered-data-b/operation-injected.test.mjs"
+        },
+        {
+          "line": 84,
+          "text": "          r6-registered-data-b/report.test.mjs"
+        },
+        {
+          "line": 85,
+          "text": "          r6-registered-data-b/history-repair.test.mjs"
+        },
+        {
+          "line": 86,
+          "text": "          tests/employment-r6-collection-evidence-readonly.test.mjs"
+        },
+        {
+          "line": 87,
+          "text": "          tests/employment-r6-raw-run-light-attestation.test.mjs"
+        },
+        {
+          "line": 88,
+          "text": "          tests/w04-raw27-lineage-selective-b.test.mjs"
+        },
+        {
+          "line": 89,
+          "text": "          tests/employment-r6-candidate-readonly.test.mjs"
+        },
+        {
+          "line": 90,
+          "text": "          tests/w04-pit0605-controller-private-evidence.test.mjs"
+        },
+        {
+          "line": 91,
+          "text": "          tests/w04-pit0408-private-ledger.test.mjs"
+        },
+        {
+          "line": 92,
+          "text": "          tests/w04-pit0408-selective-controller-b.test.mjs"
+        },
+        {
+          "line": 93,
+          "text": "          tests/w04-pit0605-selective-controller-b.test.mjs"
+        },
+        {
+          "line": 94,
+          "text": "          tests/shared-resource-issue-admission.test.mjs"
+        },
+        {
+          "line": 95,
+          "text": "          tests/w04-public-source-ci.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "w05-publication-public-source-ci.yml",
+      "blob": "81c8536fef292c42c70c3950a1aebbe822c19fd0",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tools/publication-*.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tests/publication-*.test.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'tools/publication-preflight.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tools/publication-executor.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'tools/publication-bea-mfg-result.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tests/publication-contract.test.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "      - 'tests/publication-preflight.test.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "      - 'tests/publication-executor.test.mjs'"
+        },
+        {
+          "line": 18,
+          "text": "      - 'tests/publication-bea-mfg-result.test.mjs'"
+        },
+        {
+          "line": 19,
+          "text": "      - 'tests/w05-qfr-publication-draft.test.mjs'"
+        },
+        {
+          "line": 20,
+          "text": "      - 'tests/w05-publication-public-source-ci.test.mjs'"
+        },
+        {
+          "line": 23,
+          "text": "permissions:"
+        },
+        {
+          "line": 24,
+          "text": "  contents: read"
+        },
+        {
+          "line": 26,
+          "text": "  group: zgmini-w05-public-source-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 27,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 29,
+          "text": "  hosted-source:"
+        },
+        {
+          "line": 42,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 54,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 55,
+          "text": "        run: |"
+        },
+        {
+          "line": 58,
+          "text": "            'tools/publication-preflight.mjs',"
+        },
+        {
+          "line": 59,
+          "text": "            'tools/publication-executor.mjs',"
+        },
+        {
+          "line": 60,
+          "text": "            'tools/publication-bea-mfg-result.mjs',"
+        },
+        {
+          "line": 61,
+          "text": "            'w05-r304-service-b/once.mjs',"
+        },
+        {
+          "line": 62,
+          "text": "            'w05-r304-service-b/report.mjs',"
+        },
+        {
+          "line": 63,
+          "text": "            'w05-r304-service-b/contract.test.mjs',"
+        },
+        {
+          "line": 64,
+          "text": "            'tests/publication-contract.test.mjs',"
+        },
+        {
+          "line": 65,
+          "text": "            'tests/publication-preflight.test.mjs',"
+        },
+        {
+          "line": 66,
+          "text": "            'tests/publication-executor.test.mjs',"
+        },
+        {
+          "line": 67,
+          "text": "            'tests/publication-bea-mfg-result.test.mjs',"
+        },
+        {
+          "line": 68,
+          "text": "            'tests/w05-qfr-publication-draft.test.mjs',"
+        },
+        {
+          "line": 69,
+          "text": "            'tests/w05-publication-public-source-ci.test.mjs'"
+        },
+        {
+          "line": 72,
+          "text": "            node --check $file"
+        },
+        {
+          "line": 76,
+          "text": "        run: >-"
+        },
+        {
+          "line": 77,
+          "text": "          node --test --test-concurrency=1"
+        },
+        {
+          "line": 78,
+          "text": "          tests/publication-contract.test.mjs"
+        },
+        {
+          "line": 79,
+          "text": "          tests/publication-preflight.test.mjs"
+        },
+        {
+          "line": 80,
+          "text": "          tests/publication-executor.test.mjs"
+        },
+        {
+          "line": 81,
+          "text": "          tests/publication-bea-mfg-result.test.mjs"
+        },
+        {
+          "line": 82,
+          "text": "          tests/w05-qfr-publication-draft.test.mjs"
+        },
+        {
+          "line": 83,
+          "text": "          w05-r304-service-b/contract.test.mjs"
+        },
+        {
+          "line": 84,
+          "text": "          tests/w05-publication-public-source-ci.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "w06-task-create-b-public-source-ci.yml",
+      "blob": "a2f97798ebab80b783414698bf82b973d4096c2b",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/task-create-b*.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tests/w06-task-create-b-public-source-ci.test.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "permissions:"
+        },
+        {
+          "line": 13,
+          "text": "  contents: read"
+        },
+        {
+          "line": 15,
+          "text": "  group: zgmini-w06-task-b-public-source-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 16,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 18,
+          "text": "  hosted-source:"
+        },
+        {
+          "line": 31,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 43,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 44,
+          "text": "        run: |"
+        },
+        {
+          "line": 47,
+          "text": "            Get-ChildItem -Path 'task-create-b' -Filter '*.mjs' | ForEach-Object { $_.FullName }"
+        },
+        {
+          "line": 48,
+          "text": "            'tests/task-create-b.test.mjs',"
+        },
+        {
+          "line": 49,
+          "text": "            'tests/task-create-b-flow.test.mjs',"
+        },
+        {
+          "line": 50,
+          "text": "            'tests/task-create-b-recovery.test.mjs',"
+        },
+        {
+          "line": 51,
+          "text": "            'tests/task-create-b-finalize.test.mjs',"
+        },
+        {
+          "line": 52,
+          "text": "            'tests/w06-task-create-b-public-source-ci.test.mjs'"
+        },
+        {
+          "line": 55,
+          "text": "            node --check $file"
+        },
+        {
+          "line": 59,
+          "text": "        run: >-"
+        },
+        {
+          "line": 60,
+          "text": "          node --test --test-concurrency=1"
+        },
+        {
+          "line": 61,
+          "text": "          tests/task-create-b.test.mjs"
+        },
+        {
+          "line": 62,
+          "text": "          tests/task-create-b-flow.test.mjs"
+        },
+        {
+          "line": 63,
+          "text": "          tests/task-create-b-recovery.test.mjs"
+        },
+        {
+          "line": 64,
+          "text": "          tests/task-create-b-finalize.test.mjs"
+        },
+        {
+          "line": 65,
+          "text": "          tests/w06-task-create-b-public-source-ci.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "writer-b-git-environment-diagnostics.yml",
+      "blob": "92439d77f9c070f5ee65b862ab319b899b15805c",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'writer-b/git-environment.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'writer-b/windows-adapter.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'ci-approval/native-writer-b-execute.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tests/writer-b-git-environment.test.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "permissions:"
+        },
+        {
+          "line": 12,
+          "text": "  contents: read"
+        },
+        {
+          "line": 14,
+          "text": "  group: writer-b-git-env-diagnostics-${{ github.event.pull_request.number }}-${{ github.sha }}"
+        },
+        {
+          "line": 15,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 17,
+          "text": "  linux-git-environment:"
+        },
+        {
+          "line": 23,
+          "text": "    runs-on: ubuntu-latest"
+        },
+        {
+          "line": 35,
+          "text": "        run: node --test tests/writer-b-git-environment.test.mjs"
+        },
+        {
+          "line": 37,
+          "text": "        run: node --test --test-concurrency=1 tests/ci-native-writer-b-execute.test.mjs"
+        },
+        {
+          "line": 38,
+          "text": "  windows-git-environment:"
+        },
+        {
+          "line": 44,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 56,
+          "text": "        run: node --test tests/writer-b-git-environment.test.mjs"
+        },
+        {
+          "line": 58,
+          "text": "        run: node --test --test-concurrency=1 tests/ci-native-writer-b-execute.test.mjs"
+        },
+        {
+          "line": 60,
+          "text": "        shell: powershell"
+        },
+        {
+          "line": 61,
+          "text": "        run: |"
+        },
+        {
+          "line": 65,
+          "text": "            \"tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_V2.ps1\","
+        }
+      ]
+    }
+  ]
+}
