@@ -227,3 +227,31 @@ test('actual published maintenance result 8398 preserves missing completion time
   await assert.rejects(readPublishedReceipt({expected,location:{...location,sha256:receiptHash('sha256').update(changed).digest('hex')},readBytes:async()=>changed}),/INSTALLATION_SUCCESS_RECEIPT_REQUIRED/);
  }
 });
+
+import {verifySelectedCoreEffect} from '../orchestration/installation-evidence.mjs';
+function selectedInventoryFixture(){
+ const f=coreIntegrityFixture(),effect=JSON.parse(f.effectBytes.toString()),manifestSha256='e'.repeat(64);
+ const files=effect.files.map(x=>({path:x.path,sha256:x.afterSha256,size:22}));
+ const local={status:'PASS',scope:'NATIVE_RELEASE_MANIFEST_ONLY',sourceSha:f.installedCoreSha,manifestSha256,files,fileCount:files.length};
+ const rehash=()=>{local.fileCount=local.files.length;local.inventorySha256=receiptHash('sha256').update(JSON.stringify(local.files)).digest('hex');};
+ rehash();
+ const selected={status:'VERIFIED',sourceSha:f.installedCoreSha,manifestSha256};
+ return {args:{...f,readSnapshot:opts=>{assert.deepEqual(opts,{includeInventory:true});return {nativeCore:{status:'PASS',selected},selectedReleaseInventory:local};}},local,selected,rehash};
+}
+test('selected Core inventory matches approved Effect without active-process claim',()=>{
+ const f=selectedInventoryFixture(),result=verifySelectedCoreEffect(f.args);
+ assert.equal(result.checked,1);assert.equal(result.selectionScope,'SELECTED_NOT_ACTIVE_PROCESS');assert.equal(result.executionAuthorized,false);
+});
+test('selected Core inventory rejects tampered digest and mismatching file hash',()=>{
+ const f=selectedInventoryFixture();f.local.files[0].sha256='f'.repeat(64);
+ assert.throws(()=>verifySelectedCoreEffect(f.args),/CORE_SELECTED_INVENTORY_UNVERIFIED/);
+ f.rehash();assert.throws(()=>verifySelectedCoreEffect(f.args),/CORE_INSTALLED_FILE_HASH_MISMATCH/);
+});
+test('selected Core inventory rejects missing Effect file and duplicate path',()=>{
+ const f=selectedInventoryFixture();f.local.files=[];f.rehash();assert.throws(()=>verifySelectedCoreEffect(f.args),/CORE_INSTALLED_FILE_HASH_MISMATCH/);
+ const g=selectedInventoryFixture();g.local.files.push({...g.local.files[0],path:g.local.files[0].path.toUpperCase()});g.rehash();assert.throws(()=>verifySelectedCoreEffect(g.args),/CORE_SELECTED_INVENTORY_INVALID/);
+});
+test('selected Core inventory rejects manifest or source identity mismatch',()=>{
+ const f=selectedInventoryFixture();f.selected.manifestSha256='f'.repeat(64);assert.throws(()=>verifySelectedCoreEffect(f.args),/CORE_SELECTED_INVENTORY_UNVERIFIED/);
+ const g=selectedInventoryFixture();g.selected.sourceSha='f'.repeat(40);assert.throws(()=>verifySelectedCoreEffect(g.args),/CORE_SELECTED_INVENTORY_UNVERIFIED/);
+});
