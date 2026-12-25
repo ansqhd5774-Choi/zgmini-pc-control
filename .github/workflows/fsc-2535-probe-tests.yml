@@ -42,3 +42,12 @@ jobs:
           persist-credentials: false
       - name: Generate and verify KONEX source manifest and imports
         run: node tools/fsc-2535-package-source.mjs fsc-konex-source "${RUNNER_TEMP}/fsc-konex-approved-source" 27a70094e85590be49e9188e3196a5d23577457e
+      - name: Checkout pinned KONEX replay source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ansqhd5774-Choi/zgmini
+          ref: 069678a88604b894e1389c36c95a17ff20f35f14
+          path: fsc-konex-replay-source
+          persist-credentials: false
+      - name: Verify KONEX replay manifest and imports
+        run: node tools/fsc-2535-package-source.mjs fsc-konex-replay-source "${RUNNER_TEMP}/fsc-konex-replay-approved-source" 069678a88604b894e1389c36c95a17ff20f35f14
