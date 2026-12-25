@@ -1,4 +1,3 @@
-import {inspectMarketRegimeAnnualD1} from './market-regime-2525-annual-d1-readonly.mjs';
 import {nativeCoreForDataRoot,readNativeCoreSnapshotSync} from './core-native-readonly.mjs';
 import {compareSelectedNativeReleaseReadonly} from './native-release-comparison-readonly.mjs';
 import {projectComparisonReport} from './native-release-comparison-report.mjs';
@@ -18,9 +17,11 @@ import {inspectPcSource} from './pc-source-readonly.mjs';
 import {inspectWriterInstallPreimage} from './writer-install-preimage-readonly.mjs';
 import {inspectWriterPublicationEvidence} from './writer-publication-evidence-readonly.mjs';
 import {inspectEmploymentR6D1Readback} from './employment-r6-d1-readback-readonly.mjs';
+import {inspectMarketRegimeAnnualD1} from './market-regime-2525-annual-d1-readonly.mjs';
 import {inspectR54PublicReadback} from './market-r54-d1-api-readback-readonly.mjs';
 import {inspectW05FiveKeyD1ApiReadback} from './w05-five-key-d1-api-readback-readonly.mjs';
 import {inspectIonqD1Readback} from './ionq-d1-readback-readonly.mjs';
+import {inspectEarningsQfrSnapshot} from './earnings-qfr-snapshot-readonly.mjs';
 import {inspectSecDirectoryD1Readback} from './sec-directory-d1-readback-readonly.mjs';
 import {inspectConsumptionR5D1Api} from './consumption-r5-d1-api-readback-readonly.mjs';
 import {inspectW05CloudflareActive} from './w05-cloudflare-deployment-readonly.mjs';
@@ -53,6 +54,7 @@ import {inspectAssetR10SourceBytes} from './asset-r10-source-readonly.mjs';
 import {inspectD05LineageReadonly,summarizeD05LineageOperation} from './d05-lineage-readonly.mjs';
 import {inspectSectorR3DatedLedger} from './sector-r3-dated-ledger-readonly.mjs';
 import {inspectSectorR3D1ApiReadback} from './sector-r3-d1-api-readback-readonly.mjs';
+import {verifyRotationPublicApi} from './sector-rotation-r2-api-readonly.mjs';
 import {inspectReleaseCalendarRuntime} from './release-calendar-runtime-readonly.mjs';
 import {inspectSourceInventory} from './source-inventory-runtime-readonly.mjs';
 import {inspectCompanyUniverseSources} from './company-universe-sources-readonly.mjs';
@@ -318,6 +320,152 @@ function r6CollectionProjection(raw){
   groups:rows(raw.groups,false),plannedGroups:rows(raw.plannedGroups,true),
   ...(storedRelease?{lastStoredDolRelease:storedRelease}:{})};
 }
+const COLLECTION_REPORT_STATES=new Set([
+ 'COMPLETE','PARTIAL','FAILED','ERROR','SOURCE_FAILED','COLLECTION_OUTCOME_UNKNOWN'
+]);
+const COLLECTION_LANES=new Set(['core','korea','cnn-minute']);
+const COLLECTION_JOBS=new Set([
+ 'public-feed','macroCredit','macro','rates','credit','supply','fundFlows',
+ 'bisDsr','bisTc','earnings','consumption','inflation','employment','growth'
+]);
+const COLLECTION_FEED_KEYS=new Set(['fear-greed','core-pce']);
+const COLLECTION_FEED_STATES=new Set([
+ 'COMPLETE','PARTIAL','FAILED','SOURCE_FAILED','CACHED','COOLDOWN','SKIPPED'
+]);
+const COLLECTION_ERROR_NAMES=new Set([
+ 'Error','TypeError','SyntaxError','RangeError','TimeoutError','AbortError'
+]);
+const COLLECTION_ERROR_CODES=new Set([
+ 'ETIMEDOUT','ECONNRESET','ECONNREFUSED','ENOTFOUND','EAI_AGAIN',
+ 'SQLITE_BUSY','SQLITE_ERROR','ERR_SQLITE_ERROR','ERR_INVALID_ARG_TYPE',
+ 'ERR_OUT_OF_RANGE','LOCAL_PROVIDER_NETWORK_ERROR',
+ 'GROWTH_CENSUS_TRANSPORT_FAILED','GROWTH_CENSUS_HTTP_500',
+ 'GROWTH_CENSUS_HTTP_502','GROWTH_CENSUS_HTTP_503','GROWTH_CENSUS_HTTP_504'
+]);
+const collectionSafeState=value=>typeof value==='string'&&
+ /^[A-Z][A-Z0-9_]{0,79}$/.test(value)&&
+ !/(TOKEN|SECRET|PASSWORD|AUTH|URL|CREDENTIAL)/.test(value)?value:null;
+const collectionCount=value=>Number.isSafeInteger(value)&&value>=0&&value<=100000?value:null;
+const collectionHttpStatus=value=>Number.isInteger(value)&&value>=100&&value<=599?value:null;
+function collectionFailureProjection(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+ const name=COLLECTION_ERROR_NAMES.has(raw.name)?raw.name:null;
+ const code=COLLECTION_ERROR_CODES.has(raw.code)?raw.code:null;
+ const location=raw.location&&typeof raw.location==='object'&&!Array.isArray(raw.location)
+  ?raw.location:null;
+ const moduleName=typeof location?.module==='string'&&
+  /^(worker|lib|scripts\/pc-writer)\/[A-Za-z0-9_./-]{1,180}\.(mjs|js|ts)$/.test(location.module)&&
+  !location.module.includes('..')?location.module:null;
+ const line=Number.isSafeInteger(location?.line)&&location.line>0&&location.line<=100000
+  ?location.line:null;
+ const column=Number.isSafeInteger(location?.column)&&location.column>0&&location.column<=100000
+  ?location.column:null;
+ const out={};
+ if(name)out.name=name;
+ if(code)out.code=code;
+ if(moduleName&&line!==null&&column!==null)out.location={module:moduleName,line,column};
+ return Object.keys(out).length?out:null;
+}
+function collectionSourceDiagnosticProjection(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+ if(raw.provider==='BLS'){
+  const out={provider:'BLS'};
+  const attempts=Number.isSafeInteger(raw.attempts)&&raw.attempts>=0&&raw.attempts<=2
+   ?raw.attempts:null;
+  const httpStatus=collectionHttpStatus(raw.httpStatus);
+  if(attempts!==null)out.attempts=attempts;
+  if(httpStatus!==null)out.httpStatus=httpStatus;
+  if(typeof raw.registered==='boolean')out.registered=raw.registered;
+  return out;
+ }
+ if(raw.provider==='FRED'){
+  const out={provider:'FRED'};
+  for(const key of ['requested','ready']){
+   const value=collectionCount(raw[key]);
+   if(value!==null)out[key]=value;
+  }
+  if(Array.isArray(raw.missing))out.missingCount=Math.min(raw.missing.length,128);
+  if(Array.isArray(raw.failed)){
+   out.failed=raw.failed.slice(0,12).flatMap(item=>{
+    if(!item||typeof item!=='object'||Array.isArray(item))return [];
+    const entry={};
+    const status=collectionSafeState(item.status);
+    const networkCode=COLLECTION_ERROR_CODES.has(item.networkCode)?item.networkCode:null;
+    const httpStatus=collectionHttpStatus(item.httpStatus);
+    const requestCount=collectionCount(item.requestCount);
+    const durationMs=collectionCount(item.durationMs);
+    if(status)entry.status=status;
+    if(httpStatus!==null)entry.httpStatus=httpStatus;
+    if(networkCode)entry.networkCode=networkCode;
+    if(requestCount!==null)entry.requestCount=requestCount;
+    if(durationMs!==null)entry.durationMs=durationMs;
+    return Object.keys(entry).length?[entry]:[];
+   });
+  }
+  return out;
+ }
+ return null;
+}
+function collectionCheckpointProjection(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+ const out={status:COLLECTION_REPORT_STATES.has(raw.status)?raw.status:null};
+ if(COLLECTION_LANES.has(raw.lane))out.lane=raw.lane;
+ if(COLLECTION_JOBS.has(raw.job))out.job=raw.job;
+ const attempted=collectionCount(raw.attempted);
+ if(attempted!==null)out.attempted=attempted;
+ const at=r6Time(raw.at);
+ if(at)out.at=at;
+ for(const key of ['reason','phase','sourceStatus']){
+  const value=collectionSafeState(raw[key]);
+  if(value)out[key]=value;
+ }
+ if(Array.isArray(raw.feeds)){
+  out.feeds=raw.feeds.slice(0,6).flatMap(item=>{
+   if(!item||typeof item!=='object'||Array.isArray(item)||
+      !COLLECTION_FEED_KEYS.has(item.key)||!COLLECTION_FEED_STATES.has(item.status))return [];
+   return [{key:item.key,status:item.status}];
+  });
+ }
+ const failure=collectionFailureProjection(raw.failureDiagnostic);
+ if(failure)out.failureDiagnostic=failure;
+ const source=collectionSourceDiagnosticProjection(raw.sourceDiagnostic);
+ if(source)out.sourceDiagnostic=source;
+ const quota=raw.quota&&typeof raw.quota==='object'&&!Array.isArray(raw.quota)?raw.quota:null;
+ if(quota){
+  const projected={};
+  if(quota.mode==='observe'||quota.mode==='enforce')projected.mode=quota.mode;
+  for(const key of ['guarded','warnings']){
+   const value=collectionCount(quota[key]);
+   if(value!==null)projected[key]=value;
+  }
+  if(Object.keys(projected).length)out.quota=projected;
+ }
+ const providerDiagnosticWriteFailures=collectionCount(raw.providerDiagnosticWriteFailures);
+ if(providerDiagnosticWriteFailures!==null)
+  out.providerDiagnosticWriteFailures=providerDiagnosticWriteFailures;
+ const sideLanes=[
+  ['sectorFearGreedEtf',new Set(['COMPLETE','FAILED_PREVIOUS_DATA_PRESERVED',
+   'FAILED_PREVIOUS_INPUTS_PRESERVED','RETIRED_LEGACY_ALPACA','SKIPPED_KOREA_LANE'])],
+  ['releaseCalendar',new Set(['READY','COMPLETE','PARTIAL','FAILED_PRESERVE_EXISTING',
+   'SKIPPED_KOREA_LANE','UNAVAILABLE'])],
+  ['deltaScreener',new Set(['STORED','UNCHANGED','ALREADY_STORED',
+   'FAILED_PREVIOUS_INPUT_PRESERVED','FAILED_PREVIOUS_INPUTS_PRESERVED',
+   'SKIPPED_KOREA_LANE','UNAVAILABLE'])]
+ ];
+ for(const [key,allowed] of sideLanes){
+  const value=raw[key];
+  if(!value||typeof value!=='object'||Array.isArray(value))continue;
+  const projected={};
+  if(allowed.has(value.status))projected.status=value.status;
+  const requests=collectionCount(value.providerRequests);
+  if(requests!==null)projected.providerRequests=requests;
+  const code=collectionSafeState(value.code);
+  if(code)projected.code=code;
+  if(Object.keys(projected).length)out[key]=projected;
+ }
+ return out;
+}
+
 function r6LocalResultReadback(root,checksum,asOfDate,sourceStoredAt){
  if(!/^[a-f0-9]{64}$/.test(checksum??''))return 'NO_HASH';
  const folder=path.join(root,'employment-r6-public-results');
@@ -374,6 +522,8 @@ export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIr
   const s=fs.statSync(p);let data;try{data=JSON.parse(fs.readFileSync(p));}catch{data={};}
   out.checkpoints[file]={exists:true,modifiedAt:s.mtime.toISOString(),bytes:s.size,status:typeof data.status==='string'&&/^[A-Z0-9_:-]{1,80}$/.test(data.status)?data.status:null};
   if(file==='local-collection-last-run.json'){
+   const collection=collectionCheckpointProjection(data);
+   if(collection)out.checkpoints[file].collection=collection;
    const employmentR6=r6CollectionProjection(data.employmentR6Collection);
    if(employmentR6)out.checkpoints[file].employmentR6=employmentR6;
   }
@@ -516,6 +666,14 @@ export async function runOperation(request,context){
  }
  if(request.operation==='cline-development-proposal'){
   const scope=context.approvedDevelopmentScope;
+  const timing={};
+  const hostTiming={};
+  let phaseStart=process.hrtime.bigint();
+  const markTiming=key=>{
+   const now=process.hrtime.bigint();
+   timing[key]=Number((now-phaseStart)/1000000n);
+   phaseStart=now;
+  };
 
   const blocked=code=>({
    status:'BLOCKED',
@@ -523,7 +681,9 @@ export async function runOperation(request,context){
    operationalWrites:0,
    modelInferenceCalls:0,
    providerCalls:0,
-   d1Writes:0
+   d1Writes:0,
+   timing,
+   hostTiming
   });
 
   if(scope?.status!=='PASS'||
@@ -560,7 +720,9 @@ export async function runOperation(request,context){
    './cline-development-sdk-integrity.mjs'
   );
 
+  markTiming('approvalMs');
   const sdk=await loadPinnedSdk();
+  markTiming('sdkVerificationMs');
 
   if(sdk.status!=='PASS'){
    return blocked('DEV_SDK_INTEGRITY_FAILED');
@@ -573,6 +735,7 @@ export async function runOperation(request,context){
   const acquired=await acquireDevelopmentOriginals(
    approved,scope.spec
   );
+  markTiming('sourceAcquisitionMs');
 
   if(acquired?.status!=='PASS'){
    const sourceCode=acquired?.code;
@@ -590,6 +753,7 @@ export async function runOperation(request,context){
 
   const {bindApprovedDevelopmentInput}=await import('./cline-development-approved-input.mjs');
     const bound=bindApprovedDevelopmentInput(request,scope,acquired.originals);
+    markTiming('inputBindingMs');
     if(bound.status!=='INPUT_BOUND'){
       return blocked('DEV_APPROVED_INPUT_BINDING_FAILED');
     }
@@ -597,6 +761,12 @@ export async function runOperation(request,context){
       bound.input,workspace,
       context.controllerDevelopmentExecution===true
     );
+    markTiming('hostMs');
+    for(const key of ['tempReadyMs','spawnReturnedMs','firstOutputMs',
+     'exitObservedMs','closeObservedMs','hostFinishedMs']){
+     const value=hostResult?.hostTiming?.[key];
+     if(Number.isSafeInteger(value)&&value>=0)hostTiming[key]=value;
+    }
 
   if(hostResult?.status==='STATE_UNKNOWN'){
    return {
@@ -656,6 +826,7 @@ export async function runOperation(request,context){
     const checked=validateDevelopmentResult(
      bound.input,child
     );
+    markTiming('resultValidationMs');
 
     if(checked.status!=='RESULT_VALID'){
      return {
@@ -684,6 +855,7 @@ export async function runOperation(request,context){
      const stored=storeDevelopmentProposal(
       workspace,bound.input,child
      );
+     markTiming('proposalStorageMs');
 
      if(stored.status!=='PROPOSAL_STORED'){
       return {
@@ -707,6 +879,8 @@ export async function runOperation(request,context){
       provider:checked.provider,
       model:checked.model,
       durationMs:checked.durationMs,
+      timing,
+      hostTiming,
       terminationVerified:true,
       sourceVerified:true,
       proposalValidated:true,
@@ -734,7 +908,6 @@ export async function runOperation(request,context){
  if(request.operation==='controller-s6-4069-journal-readonly')return inspectS64069ReconciliationReadonly();
  if(request.operation==='runner-smoke')return {status:'PASS',code:'RUNNER_COMMAND_EXECUTED',seat:context.seat,resource:{totalMiB:Math.floor(os.totalmem()/1048576),freeMiB:Math.floor(os.freemem()/1048576)},execution: 'CMD_TO_PINNED_NODE',providerCalls:0,d1Writes:0};
  if(request.operation==='core-publication-failure-readonly')return inspectCorePublicationFailureReadonly(dataRoot,{request});
- if(request.operation==='market-regime-2525-annual-d1-readonly')return await inspectMarketRegimeAnnualD1(dataRoot);
  if(request.operation==='core-status'){
   // Only the fixed engine's missing pre-snapshot activates this scope. The
   // outer result must remain STATE_UNKNOWN; local Core evidence is still useful.
@@ -769,19 +942,34 @@ export async function runOperation(request,context){
  }
  if(request.operation==='sector-r3-dated-ledger-readonly')return inspectSectorR3DatedLedger(dataRoot);
  if(request.operation==='sector-r3-d1-api-readback-readonly')return inspectSectorR3D1ApiReadback(dataRoot);
+ if(request.operation==='sector-rotation-r2-api-readonly')return verifyRotationPublicApi();
  if(request.operation==='core-runtime-source-readonly')return inspectCoreRuntimeSource();
  if(request.operation==='legacy-core-invocation-proof-readonly')
   return projectLegacyCoreInvocationProof(readLegacyCoreInvocationProof());
-  if(request.operation==='core-native-release-comparison-readonly'){
-   const comparison=await compareSelectedNativeReleaseReadonly({sourceSha:request.sourceSha,token:process.env.GITHUB_TOKEN||process.env.GH_TOKEN||undefined});
-   return comparison.status==='PASS'?projectComparisonReport(comparison):comparison;
-  }
   if(request.operation==='core-native-release-preimage-readonly'){
    const snapshot=readNativeCoreSnapshotSync();
    const evidence=snapshot?.selectedManifestPreimage;
    return evidence&&['PASS','STATE_UNKNOWN'].includes(evidence.status)?evidence:{
     status:'STATE_UNKNOWN',code:'NATIVE_CORE_SELECTED_MANIFEST_PREIMAGE_UNAVAILABLE',
     manifestInventoryVerified:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
+  }
+  if(request.operation==='core-native-8653-effect-readonly'){
+   const {decodeIndependentWriterApprovalBlob,projectApprovedCoreFileEvidence}=await import('./core-8653-effect-readonly.mjs');
+   const relative='approvals/writer-effects/korea-kofia-migration-2535-20261225.json';
+   const approvedEffectSha256='9a331403e5b3c343af2586ffb398a5e6360dc4ee572246f5ee2ff7ece1d080b4';
+   const candidateSourceSha='757f9176e7a60b9f11ba014ff7fe4e257f1d1ea7';
+   const installedCoreSha='7557450c7e22b6e688bd81d5430446a1855a248a';
+   need(request.sourceRepository==='ansqhd5774-Choi/zgmini'&&request.sourceSha===candidateSourceSha,'CORE_8653_SCOPE_INVALID');
+   const token=process.env.GITHUB_TOKEN||process.env.GH_TOKEN;
+   need(token,'CORE_8653_AUTH_UNAVAILABLE');
+   const res=await fetch('https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/contents/'+relative+'?ref=main',{headers:{accept:'application/vnd.github+json','user-agent':'zgmini-pc-control',authorization:'Bearer '+token},signal:AbortSignal.timeout(20000)});
+   need(res.ok,'CORE_8653_APPROVAL_UNAVAILABLE');
+   const effectBytes=decodeIndependentWriterApprovalBlob(await res.json(),relative);
+   return projectApprovedCoreFileEvidence({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha});
+  }
+  if(request.operation==='core-native-release-comparison-readonly'){
+   const comparison=await compareSelectedNativeReleaseReadonly({sourceSha:request.sourceSha,token:process.env.GITHUB_TOKEN||process.env.GH_TOKEN||undefined});
+   return comparison.status==='PASS'?projectComparisonReport(comparison):comparison;
   }
  if(request.operation==='inflation-core-lock-observation-readonly')
   return observeInflationCoreLock({queryTask});
@@ -797,9 +985,11 @@ export async function runOperation(request,context){
  if(request.operation==='writer-install-preimage-readonly')return inspectWriterInstallPreimage(dataRoot,{coreTaskXml:queryTask('ZGMINI-PC-Local-Core'),approvedPreimageScope:context.approvedPreimageScope,candidateSourceSha:request.sourceSha});
  if(request.operation==='writer-publication-evidence-readonly')return inspectWriterPublicationEvidence(dataRoot);
  if(request.operation==='employment-r6-d1-readback-readonly')return inspectEmploymentR6D1Readback(dataRoot);
+ if(request.operation==='market-regime-2525-annual-d1-readonly')return await inspectMarketRegimeAnnualD1(dataRoot);
  if(request.operation==='market-r54-d1-api-readback-readonly')return inspectR54PublicReadback(dataRoot);
  if(request.operation==='w05-five-key-d1-api-readback-readonly')return await inspectW05FiveKeyD1ApiReadback(dataRoot);
  if(request.operation==='ionq-d1-readback-readonly')return await inspectIonqD1Readback(dataRoot);
+ if(request.operation==='earnings-qfr-d1-snapshot-readonly')return await inspectEarningsQfrSnapshot(dataRoot);
  if(request.operation==='sec-native-ten-file-preflight-readonly')return await inspectSecDirectoryD1Readback(dataRoot,{preflightOnly:true});
  if(request.operation==='sec-directory-d1-readback-readonly')return await inspectSecDirectoryD1Readback(dataRoot);
  if(request.operation==='public-market-spec-readback-readonly'){
@@ -833,19 +1023,12 @@ export async function runOperation(request,context){
  if(request.operation==='company-universe-sources-readonly')return inspectCompanyUniverseSources(dataRoot);
  if(request.operation==='source-inventory-runtime-readonly')return inspectSourceInventory(dataRoot);
  if(request.operation==='fsc-2535-private-ledger-recovery'){
-  const {readVerifiedFscLedger,readVerifiedFsc8667,selectFscRecoveryTarget}=await import('./fsc-2535-private-ledger-recovery.mjs');
+  const {readVerifiedFscLedger,readVerifiedFsc8667,readVerifiedFsc8722,selectFscRecoveryTarget}=await import('./fsc-2535-private-ledger-recovery.mjs');
   const target=selectFscRecoveryTarget(request);
-  if(target==='8667')readVerifiedFsc8667('E:/ZGmini/automation/pc-control');
+  if(target==='8722')readVerifiedFsc8722('E:/ZGmini/automation/pc-control');
+  else if(target==='8667')readVerifiedFsc8667('E:/ZGmini/automation/pc-control');
   else readVerifiedFscLedger('E:/ZGmini/automation/pc-control');
   return {status:'PASS',code:'FSC_LEDGER_VERIFIED',operationalWrites:0,providerCalls:0,d1Writes:0};
- }
- if(/^commodities-2727-isolated-probe-(?:0[0-9]|1[012])$/.test(request.operation)){
-  const {runApprovedCommoditiesFred}=await import('./commodities-2727-fred-runner.mjs');
-  return await runApprovedCommoditiesFred({sourceSha:request.sourceSha,partition:Number(request.operation.slice(-2))},{host,workspace,dataRoot});
- }
- if(request.operation==='core8-2490-isolated-probe'){
-  const {runApprovedCore8Probe}=await import('./core8-2490-probe-runner.mjs');
-  return await runApprovedCore8Probe({sourceSha:request.sourceSha},{host,workspace,dataRoot});
  }
  if(request.operation==='fsc-2535-isolated-probe'){
   const {runApprovedFscProbe}=await import('./fsc-2535-probe-runner.mjs');
@@ -874,6 +1057,14 @@ export async function runOperation(request,context){
  if(request.operation==='earnings-bea-unit-archive-readonly')return inspectBeaUnitArchiveReadonly(dataRoot);
  if(request.operation==='earnings-bea-nipa-capture-readonly')return inspectBeaNipaCaptureReadonly(dataRoot);
  if(request.operation==='w05-wpsfd42-service-readonly')return await runW05ServiceStoredReadonly({request,host,dataRoot,workspace});
+ if(/^commodities-2727-isolated-probe-(?:0[0-9]|1[012])$/.test(request.operation)){
+  const {runApprovedCommoditiesFred}=await import('./commodities-2727-fred-runner.mjs');
+  return await runApprovedCommoditiesFred({sourceSha:request.sourceSha,partition:Number(request.operation.slice(-2))},{host,workspace,dataRoot});
+ }
+ if(request.operation==='core8-2490-isolated-probe'){
+  const {runApprovedCore8Probe}=await import('./core8-2490-probe-runner.mjs');
+  return await runApprovedCore8Probe({sourceSha:request.sourceSha},{host,workspace,dataRoot});
+ }
  if(request.operation==='employment-r6-candidate-stage-readonly'){
   // Admission already passed; a momentary RAM dip before the R6 worker
   // must use the same bounded policy recheck, not an immediate one-shot denial.

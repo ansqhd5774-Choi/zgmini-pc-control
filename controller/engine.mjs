@@ -88,7 +88,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   // A stale seat owner must not block this independent diagnostic.
   // Other operations retain their existing seat/termination contracts.
   const independentLightRead=policyAReadOnly&&
-   ['core-status','runner-smoke','pc-source-preflight','d05-lineage-readonly','core-native-release-preimage-readonly','core-native-release-comparison-readonly'].includes(request.operation)&&
+   ['core-status','runner-smoke','pc-source-preflight','d05-lineage-readonly','core-native-release-preimage-readonly','core-native-release-comparison-readonly','core-native-8653-effect-readonly'].includes(request.operation)&&
    policy.operations[request.operation].resource==='light';
   if(!independentLightRead){
    preflightOperation='SEAT_LEASE';releaseSeat=exclusive(path.join(root,'leases'),'seat-'+seat);
@@ -258,7 +258,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
    try{
     const {recoverFscLedger,createFscDeliveryApi,selectFscRecoveryTarget}=await import('./fsc-2535-private-ledger-recovery.mjs');
     const target=selectFscRecoveryTarget(request);
-    const delivery=target==='8667'?await recoverFscLedger({root,target,api:createFscDeliveryApi(undefined,target)}):await recoverFscLedger({root,api:createFscDeliveryApi()});
+    const delivery=target!=='legacy'?await recoverFscLedger({root,target,api:createFscDeliveryApi(undefined,target)}):await recoverFscLedger({root,api:createFscDeliveryApi()});
     Object.assign(report,{status:'PASS',code:'FSC_PRIVATE_DELIVERY_VERIFIED',result:{...delivery,status:'PASS',code:'FSC_PRIVATE_DELIVERY_VERIFIED',privateDelivery:delivery}});
    }catch(error){const code=errorCode(error);Object.assign(report,{status:'FAIL',code,result:{status:'FAIL',code},firstFail:'FSC_PRIVATE_DELIVERY',next:'RESUME_EXISTING_LEDGER_DELIVERY'});}
   }
