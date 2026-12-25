@@ -69,3 +69,28 @@ test('explicit package entry links named exports without evaluation',async()=>{
  files['node_modules/example/index.mjs']='export const other=1;';
  await assert.rejects(run(),/export/);
 });
+
+import {gzipSync} from 'node:zlib';
+function lockedFixture({meta={},source='export const value=1;',registered=true,tamper=false,version='1.0.0'}={}){
+ const entries={'package.json':JSON.stringify({name:'example',version:'1.0.0',type:'module',exports:{import:'./index.js'},...meta}),'index.js':source};
+ const chunks=[];
+ for(const [name,value] of Object.entries(entries)){
+  const bytes=Buffer.from(value),h=Buffer.alloc(512);
+  h.write('package/'+name);h.write(bytes.length.toString(8).padStart(11,'0'),124);h[156]=48;
+  chunks.push(h,bytes,Buffer.alloc((512-bytes.length%512)%512));
+ }
+ const archive=gzipSync(Buffer.concat([...chunks,Buffer.alloc(1024)]));
+ return {packageJson:JSON.stringify({dependencies:registered?{example:'1.0.0'}:{}}),lockfile:JSON.stringify({lockfileVersion:3,packages:{'node_modules/example':{version,integrity:'sha512-'+createHash('sha512').update(archive).digest('base64')}}}),readArchive:()=>tamper?Buffer.concat([archive,Buffer.from('x')]):archive};
+}
+const lockedCheck=options=>verifyRelativeClosure({files:[{path:'lib/a.mjs'}],readTarget:p=>p==='lib/a.mjs'?Buffer.from("import {value} from 'example';"):null,lockedPackages:lockedFixture(options)});
+test('locked exports and main resolve verified archive bytes',async()=>{
+ assert.equal((await lockedCheck()).status,'PASS');
+ assert.equal((await lockedCheck({meta:{exports:undefined,main:'index.js'}})).status,'PASS');
+});
+test('tampered package archive is rejected',async()=>{await assert.rejects(lockedCheck({tamper:true}),/PACKAGE_INTEGRITY_MISMATCH/);});
+test('unregistered package is rejected',async()=>{await assert.rejects(lockedCheck({registered:false}),/PACKAGE_UNREGISTERED/);});
+test('locked package missing named export is rejected',async()=>{await assert.rejects(lockedCheck({source:'export const other=1;'}),/export/);});
+test('locked version and module type mismatch are rejected',async()=>{
+ await assert.rejects(lockedCheck({version:'2.0.0'}),/PACKAGE_VERSION_MISMATCH/);
+ await assert.rejects(lockedCheck({meta:{type:'commonjs'}}),/PACKAGE_TYPE_UNSUPPORTED/);
+});
