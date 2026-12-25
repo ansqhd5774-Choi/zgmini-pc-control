@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "625a45d548eccbe251b9fd0903499c3f407b4de7",
+  "targetSha": "7627f352627d6cbd8f10f69cd11188610e39d885",
+  "sourceMainSha": "b077a6063c2cb210572da19bb181df4a751447b5",
+  "targetBranch": "codex/8656-selective-verifier-readonly90-20261226",
+  "customPaths": [
+    "config/operations.json",
+    "controller/core-8653-effect-readonly.mjs",
+    "controller/engine.mjs",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "d7615465284de3256e45056f901745aaa6fdb26afd8bb7fd32f9b15c1829bfb3"
+    },
+    {
+      "path": "controller/core-8653-effect-readonly.mjs",
+      "sha256": "933a995672e8a868ea6744fa02b5752daea9d83155851a97b6c7c1ae3cdb1ae8"
+    },
+    {
+      "path": "controller/engine.mjs",
+      "sha256": "5317aee23269e68a8d26c2ec89262084324e9c894e511c1cda0997f1cc472eb7"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "5afee7bcc14527a59c35925c956c4027e9678abf32cd7dc9865fc5b330f3332f"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8727"
+}

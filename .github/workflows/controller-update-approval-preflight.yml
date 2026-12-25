@@ -6,6 +6,7 @@ on:
       - 'approvals/controller-selective-targets/**'
       - 'tools/controller-update-approval-preflight.mjs'
       - 'tests/controller-update-approval-preflight.test.mjs'
+      - 'tests/maintenance-contract.test.mjs'
       - '.github/workflows/controller-update-approval-preflight.yml'
 permissions:
   contents: read
@@ -23,6 +24,6 @@ jobs:
           node-version: '24.19.0'
           package-manager-cache: false
       - name: Run preflight unit tests
-        run: node --test tests/controller-update-approval-preflight.test.mjs
+        run: node --test tests/controller-update-approval-preflight.test.mjs tests/maintenance-contract.test.mjs
       - name: Verify changed controller-update approval manifests
         run: node tools/controller-update-approval-preflight.mjs --changed "origin/${{ github.base_ref }}"
