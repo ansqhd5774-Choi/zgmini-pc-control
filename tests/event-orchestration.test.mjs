@@ -290,3 +290,18 @@ test('operational CLI rejects missing evidence and write-mode arguments before A
  await assert.rejects(maintenanceMain(['verify-operation'],{githubApi}),/MAINTENANCE_REQUEST_USAGE/);
  await assert.rejects(maintenanceMain(['verify-operation','--evidence-file','fixture.json','--receipt-file','receipt.json'],{githubApi}),/MAINTENANCE_REQUEST_USAGE/);
 });
+
+import {readIndependentWriterEvidence,readIndependentWriterRequest,SINGLE_PC_WRITER,ACTOR,INDEPENDENT_WRITER_REQUEST_SCHEMA} from '../writer-b/contract.mjs';
+test('historical Writer evidence accepts open and closed requests without execution authority',()=>{
+ const identity={id:SINGLE_PC_WRITER.ownerId,login:ACTOR};
+ const repository={id:SINGLE_PC_WRITER.repositoryId,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:identity};
+ const request={schema:INDEPENDENT_WRITER_REQUEST_SCHEMA,requestId:'86560000-8656-4e7c-9a51-202612250001',chatId:'86560000-8656-4e7c-9a51-202612250002',operation:'pc-writer-source-install',controlRepository:repository.full_name,preimageIssueNumber:8657,effectSha256:'a'.repeat(64)};
+ const issue={number:8658,user:identity,title:'pc-writer-source-install',labels:['pc-maintenance','pc-independent','pc-writer-b-install'].map(name=>({name})),body:JSON.stringify(request)};
+ const context={repository,identity,controlSha:'b'.repeat(40),issue:{...issue,state:'open'}};
+ assert.deepEqual(readIndependentWriterEvidence(context),{request,executionAuthorized:false});
+ assert.deepEqual(readIndependentWriterRequest(context),request);
+ const closed={...context,issue:{...issue,state:'closed'}};
+ assert.deepEqual(readIndependentWriterEvidence(closed),{request,executionAuthorized:false});
+ assert.throws(()=>readIndependentWriterRequest(closed),/WRITER_B_INDEPENDENT_OWNER_STOP/);
+ assert.throws(()=>readIndependentWriterEvidence({...closed,issue:{...closed.issue,user:{id:0,login:ACTOR}}}),/WRITER_B_INDEPENDENT_OWNER_STOP/);
+});
