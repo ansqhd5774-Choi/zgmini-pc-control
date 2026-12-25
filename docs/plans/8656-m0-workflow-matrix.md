@@ -131,3 +131,24 @@
 ## Completion gate
 
 OPEN: exact per-job permissions, multiline commands, receiver call trace, full edge validation, CI evidence. M0 not complete; official progress remains 0%. Preserve existing operational workflows and approval boundaries. New orchestrator Ubuntu 24.04 only.
+
+## Job-level supplement (verified source)
+
+| Workflow / job | Effective permissions | Runner | Command / entry |
+|---|---|---|---|
+| development-lifecycle / maintain-source-and-receipts | contents read; pull-requests read; issues write; actions read | ubuntu-24.04 | node tools/development-lifecycle.mjs |
+| ci-approval-event-intake / observe-source-completion | actions read; contents read; pull-requests read | self-hosted Windows seat06 | node ci-approval/completed-run-intake.mjs |
+| ci-approval-event-intake / observe-public-publication | actions read; contents read; pull-requests read | ubuntu-24.04 | node ci-approval/public-publication-observe.mjs |
+| ci-approved-writer-b-once / verify-native-receiver | contents read; actions read | self-hosted Windows | native-receiver-observe.mjs; native-writer-b-execute.mjs --resolve-control, --preflight, --execute |
+| pc-job / owner-missing-label-notice | issues write | ubuntu-latest | inline notice |
+| pc-job / approved-pc-job | contents write; issues write (inherited) | self-hosted Windows | installed preimage-manifest-stager.mjs; entry.mjs; upload.mjs |
+| pc-job / public-approved-a | contents write; issues write (inherited) | self-hosted Windows | installed source integrity gate; preimage-manifest-stager.mjs; entry.mjs; upload.mjs |
+| pc-job / public-readonly-intake | contents read | ubuntu-latest | node --check tools/public-pc-job-candidate.mjs; node tools/public-pc-job-candidate.mjs |
+
+## Receiver authentication trace
+
+Source: tools/maintenance-agent.mjs blob 7fb8a97a9acb3e448432cfa8b457ff8d389e1d26 lines 2330–2410; tools/maintenance-contract.mjs blob 037a6365b0f054f9aa880823e3ff3f92358e8f61.
+
+Public admission rejects unverified candidates. CI-origin issue must match title, open state, numeric issue, bot identity and label. Receiver verifies installed source CAS, reads bounded non-symlink MAINTENANCE_INSTALL.json, invokes installedControllerBPolicy, checks public visibility, reads exact issue back, invokes authenticateControllerBIssue with API and machine-only log readers, requires CI_WORKLOAD_IDENTITY_VERIFIED_ONLY, passes authorization into validateMaintenanceRequest. Nonmatching evidence returns BLOCKED, QUEUED or STATE_UNKNOWN. This confirms the actual receiver call chain up to request validation, not a live execution or downstream mutation proof. No raw logs copied.
+
+Remaining: job-level expansion for other workflows, full event-edge review, CI. M0 remains open.
