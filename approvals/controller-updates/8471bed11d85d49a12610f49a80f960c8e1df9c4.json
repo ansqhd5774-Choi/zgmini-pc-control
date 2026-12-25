@@ -1,0 +1,41 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "aa569baa972e50cc1f727db59589c81424ac2637",
+  "targetSha": "8471bed11d85d49a12610f49a80f960c8e1df9c4",
+  "allowFiles": [
+    {
+      "path": "controller/commodities-2727-fred-adapter.mjs",
+      "sha256": "11ed8eae9dbe8589da4a8b03d541c511e356d317942350b4a2d19b93d006413d"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8679"
+  },
+  "checks": {
+    "status": "PASS",
+    "targetSha": "8471bed11d85d49a12610f49a80f960c8e1df9c4",
+    "manifestSha256": "7489936260762119e56d9ed2e6f608aafdeb3fd19742dd719010a9ef9f6d67bf"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "aa569baa972e50cc1f727db59589c81424ac2637"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "25ae09a0bdf867150e25d332f0cc78c049bd8817",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/2727-fred-result-native-r3",
+    "mainSha": "155976bc95d650278507c2f70898444cda0c4b7f",
+    "customPaths": [
+      "controller/commodities-2727-fred-adapter.mjs"
+    ]
+  }
+}
