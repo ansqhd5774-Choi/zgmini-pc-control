@@ -22,3 +22,30 @@ test('valid circular imports and builtin exports link without evaluation',async(
 test('missing relative module fails',async()=>{await assert.rejects(check({'lib/a.mjs':"import './missing.mjs';"}),/IMPORT_MISSING/);});
 test('missing named export fails',async()=>{await assert.rejects(check({'lib/a.mjs':"import {missing} from './b.mjs';",'lib/b.mjs':'export const b=1;'}),/export/);});
 test('unknown external package fails closed',async()=>{await assert.rejects(check({'lib/a.mjs':"import 'unverified-package';"}),/EXTERNAL_IMPORT_UNVERIFIED/);});
+
+import {buildPreimageCandidate,buildNativeEffectCandidate,verifyScheduledFixtureDelta,SCHEDULED_FIXTURE_PATH} from '../orchestration/dependency-and-effect-builder.mjs';
+import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
+import {validateNativeCoreEffect} from '../writer-b/native-core-release.mjs';
+const rows=[{path:'scripts/pc-writer/example.mjs',change:'A',afterSha256:'a'.repeat(64)}];
+const manifestPath='approvals/writer-preimage/test-8656.json';
+test('preimage candidate validates and altered bytes fail pinned digest',()=>{
+ const p=buildPreimageCandidate({rows,manifestPath});
+ assert.equal(p.executionAuthorized,false);
+ assert.equal(validatePreimageApproval(p.bytes,{expectedSha256:p.sha256,manifestPath}).files.length,1);
+ assert.throws(()=>validatePreimageApproval(Buffer.concat([p.bytes,Buffer.from(' ')]),{expectedSha256:p.sha256,manifestPath}),/PREIMAGE_STAGE_MANIFEST_HASH_STOP/);
+});
+test('native effect candidate validates and malformed hash fails schema',async()=>{
+ const p=buildPreimageCandidate({rows,manifestPath});
+ const e=await buildNativeEffectCandidate({rows,target:'b'.repeat(40),preimage:{issueNumber:123,requestId:'test-8656-request',manifestPath,manifestSha256:p.sha256,executionSha:'c'.repeat(40)}});
+ assert.equal(e.executionAuthorized,false);
+ const parsed=JSON.parse(e.bytes);
+ assert.equal(validateNativeCoreEffect(parsed).files.length,1);
+ parsed.files[0].afterSha256='bad';
+ assert.throws(()=>validateNativeCoreEffect(parsed),/WRITER_NATIVE_FILE_SCOPE_STOP/);
+});
+test('new literal credential keys require scheduled fixture coverage',()=>{
+ const file=rows[0].path;
+ const run=(fixture)=>verifyScheduledFixtureDelta({rows:[{path:file,change:'M'}],readBase:()=>Buffer.from('env.FSC_API_KEY'),readTarget:p=>Buffer.from(p===SCHEDULED_FIXTURE_PATH?fixture:'env.FSC_API_KEY; env.BOK_API_KEY')});
+ assert.equal(run("config.vars={FSC_API_KEY:'local-fixture-not-a-key',BOK_API_KEY:'local-fixture-not-a-key'};").checkedKeys,1);
+ assert.throws(()=>run("config.vars={FSC_API_KEY:'local-fixture-not-a-key'};"),/FIXTURE_KEYS_MISSING/);
+});
