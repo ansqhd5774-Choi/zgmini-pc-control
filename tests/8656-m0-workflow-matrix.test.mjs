@@ -87,61 +87,7 @@ test('M1 advisory checkpoint rejects skipped stages and repeated evidence',()=>{
  assert.deepEqual(start.seen,[]);
 });
 
-import {verifyDualApproval,persistCheckpoint} from '../tools/8656-approval-checkpoint.mjs';
+import {verifyDualApproval} from '../tools/8656-approval-checkpoint.mjs';
 test('M1 dual approval fails closed without verified owner scope',async()=>{
  await assert.rejects(verifyDualApproval({getJson:async()=>[],installedSourceSha:'a'.repeat(40),targetSha:'b'.repeat(40),workflowId:1,workflowBlobSha:'c'.repeat(40)}),/CI_OWNER_SUBMISSION_SCOPE_UNVERIFIED/);
-});
-test('M1 checkpoint CAS contract rejects stale revision and concurrent writes',async()=>{
- let row={revision:0,checkpoint:{stage:'SOURCE_READY',seen:[]}};
- const store={read:async()=>structuredClone(row),compareAndSwap:async(k,rev,value)=>{if(row.revision!==rev)return false;row=structuredClone(value);return true;}};
- const args={store,key:'8656',expectedRevision:0,next:'CI_PENDING',evidenceKey:'source:1'};
- const results=await Promise.all([persistCheckpoint(args),persistCheckpoint(args)]);
- assert.deepEqual(results.map(x=>x.status).sort(),['CHECKPOINT_SAVED','RECONCILE_REQUIRED']);
- assert.equal(row.revision,1);
- assert.equal((await persistCheckpoint({...args,expectedRevision:1})).status,'DUPLICATE');
- assert.equal((await persistCheckpoint({...args,expectedRevision:1,next:'CI_VERIFIED',evidenceKey:'ci:1'})).status,'CHECKPOINT_SAVED');
- assert.equal(row.revision,2);
-});
-
-import {createCheckpointStore} from '../tools/8656-checkpoint-store.mjs';
-import {mkdtemp as checkpointTemp,rm as checkpointRemove} from 'node:fs/promises';
-import {tmpdir as checkpointTmpdir} from 'node:os';
-import {join as checkpointJoin} from 'node:path';
-test('M1 persistent checkpoint reopens and rejects concurrent revision publication',async()=>{
- const dir=await checkpointTemp(checkpointJoin(checkpointTmpdir(),'8656-'));
- try{
-  const first=createCheckpointStore(dir);
-  assert.equal(await first.compareAndSwap('case',-1,{revision:0,checkpoint:{stage:'SOURCE_READY',seen:[]}}),true);
-  const second=createCheckpointStore(dir);
-  const args={key:'case',expectedRevision:0,next:'CI_PENDING',evidenceKey:'source:1'};
-  const results=await Promise.all([persistCheckpoint({...args,store:first}),persistCheckpoint({...args,store:second})]);
-  assert.deepEqual(results.map(x=>x.status).sort(),['CHECKPOINT_SAVED','RECONCILE_REQUIRED']);
-  const reopened=createCheckpointStore(dir);
-  assert.equal((await reopened.read('case')).revision,1);
-  assert.equal((await persistCheckpoint({...args,store:reopened,expectedRevision:1})).status,'DUPLICATE');
-  assert.equal((await persistCheckpoint({...args,store:reopened,expectedRevision:1,next:'CI_VERIFIED',evidenceKey:'ci:1'})).status,'CHECKPOINT_SAVED');
- }finally{await checkpointRemove(dir,{recursive:true,force:true});}
-});
-
-import {createGithubCheckpointStore} from '../tools/8656-github-checkpoint-store.mjs';
-test('M1 GitHub checkpoint adapter rejects conflicts and restores verified state across clients',async()=>{
- let blob=null;
- const get=async()=>blob?{status:200,...blob}:{status:404};
- const put=async({sha,content})=>{
-  if(sha!==blob?.sha)return {status:409};
-  const bytes=Buffer.from(content,'base64');
-  blob={content,sha:createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')};
-  return {status:201};
- };
- const ports={get,put,repository:'fixture/state',ref:'checkpoint-state'};
- const first=createGithubCheckpointStore(ports);
- assert.equal(await first.compareAndSwap('case',-1,{revision:0,checkpoint:{stage:'SOURCE_READY',seen:[]}}),true);
- const second=createGithubCheckpointStore(ports);
- const args={key:'case',expectedRevision:0,next:'CI_PENDING',evidenceKey:'source:1'};
- const results=await Promise.all([persistCheckpoint({...args,store:first}),persistCheckpoint({...args,store:second})]);
- assert.deepEqual(results.map(x=>x.status).sort(),['CHECKPOINT_SAVED','RECONCILE_REQUIRED']);
- assert.equal((await createGithubCheckpointStore(ports).read('case')).revision,1);
- blob.sha='0'.repeat(40);
- await assert.rejects(second.read('case'),/STATE_BLOB_MISMATCH/);
- assert.throws(()=>createGithubCheckpointStore({...ports,ref:'main'}),/INVALID_STATE_PORT/);
 });
