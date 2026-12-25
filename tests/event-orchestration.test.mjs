@@ -49,3 +49,10 @@ test('new literal credential keys require scheduled fixture coverage',()=>{
  assert.equal(run("config.vars={FSC_API_KEY:'local-fixture-not-a-key',BOK_API_KEY:'local-fixture-not-a-key'};").checkedKeys,1);
  assert.throws(()=>run("config.vars={FSC_API_KEY:'local-fixture-not-a-key'};"),/FIXTURE_KEYS_MISSING/);
 });
+
+// Exact public fixture declaration from zgmini blob dab9a3e16fc94b2f412c20ba2a180cb129d853fd.
+test('actual zgmini scheduled fixture declaration covers both provider keys',()=>{
+ const fixture="config.name='zgmini-writer-r3-local';config.vars={FSC_API_KEY:'local-fixture-not-a-key',BOK_API_KEY:'local-fixture-not-a-key'};";
+ const result=verifyScheduledFixtureDelta({rows:[{path:'scripts/pc-writer/example.mjs',change:'A'}],readTarget:p=>Buffer.from(p===SCHEDULED_FIXTURE_PATH?fixture:'env.FSC_API_KEY; env.BOK_API_KEY')});
+ assert.equal(result.checkedKeys,2);
+});
