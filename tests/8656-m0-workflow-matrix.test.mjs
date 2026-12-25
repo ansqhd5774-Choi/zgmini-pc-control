@@ -101,3 +101,23 @@ test('M1 checkpoint CAS contract rejects stale revision and concurrent writes',a
  assert.equal((await persistCheckpoint({...args,expectedRevision:1,next:'CI_VERIFIED',evidenceKey:'ci:1'})).status,'CHECKPOINT_SAVED');
  assert.equal(row.revision,2);
 });
+
+import {createCheckpointStore} from '../tools/8656-checkpoint-store.mjs';
+import {mkdtemp as checkpointTemp,rm as checkpointRemove} from 'node:fs/promises';
+import {tmpdir as checkpointTmpdir} from 'node:os';
+import {join as checkpointJoin} from 'node:path';
+test('M1 persistent checkpoint reopens and rejects concurrent revision publication',async()=>{
+ const dir=await checkpointTemp(checkpointJoin(checkpointTmpdir(),'8656-'));
+ try{
+  const first=createCheckpointStore(dir);
+  assert.equal(await first.compareAndSwap('case',-1,{revision:0,checkpoint:{stage:'SOURCE_READY',seen:[]}}),true);
+  const second=createCheckpointStore(dir);
+  const args={key:'case',expectedRevision:0,next:'CI_PENDING',evidenceKey:'source:1'};
+  const results=await Promise.all([persistCheckpoint({...args,store:first}),persistCheckpoint({...args,store:second})]);
+  assert.deepEqual(results.map(x=>x.status).sort(),['CHECKPOINT_SAVED','RECONCILE_REQUIRED']);
+  const reopened=createCheckpointStore(dir);
+  assert.equal((await reopened.read('case')).revision,1);
+  assert.equal((await persistCheckpoint({...args,store:reopened,expectedRevision:1})).status,'DUPLICATE');
+  assert.equal((await persistCheckpoint({...args,store:reopened,expectedRevision:1,next:'CI_VERIFIED',evidenceKey:'ci:1'})).status,'CHECKPOINT_SAVED');
+ }finally{await checkpointRemove(dir,{recursive:true,force:true});}
+});
