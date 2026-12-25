@@ -11,6 +11,12 @@ const targets=Object.freeze({
  '8667':Object.freeze({id:'25350000-2535-4e7c-9a51-202612251934',source:'27a70094e85590be49e9188e3196a5d23577457e',expected:'10e79271f2191f33cd37d7526f1a9bde4e001ffbe3b39c992beaf130533f9126',execution:'f688bcf688e3af342d73a62f24ea74494fdc5730',finalTime:'2026-12-25T10:35:20.691Z'})
 });
 function fixedTarget(target){if(!Object.hasOwn(targets,target))throw coded('FSC_TARGET');return targets[target];}
+export function selectFscRecoveryTarget(request){
+ if(request?.operation!=='fsc-2535-private-ledger-recovery')throw coded('FSC_TARGET');
+ const target=request.sourceSha===fixedTarget('8667').source?'8667':'legacy';
+ if(target==='8667'&&(request.sourceRepository!=='ansqhd5774-Choi/zgmini'||request.sourceBranch!=='feat/2535-konex-sample-20261225'))throw coded('FSC_TARGET');
+ return target;
+}
 const repo='ansqhd5774-Choi/zgmini-private-results';
 const coded=code=>Object.assign(Error(code),{code});
 const sha=b=>createHash('sha256').update(b).digest('hex');
