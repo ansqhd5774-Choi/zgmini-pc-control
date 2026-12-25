@@ -1,7 +1,7 @@
 {
   "schema": "ZGMINI_PC_UPDATE_V1",
   "installedSha": "625a45d548eccbe251b9fd0903499c3f407b4de7",
-  "targetSha": "a006b769772c536317731e4b0f21777b4adb3075",
+  "targetSha": "033226f29608208026970be6987c4a3f63c3e98b",
   "allowFiles": [
     {
       "path": "controller/engine.mjs",
@@ -24,7 +24,7 @@
   },
   "checks": {
     "status": "PASS",
-    "targetSha": "a006b769772c536317731e4b0f21777b4adb3075",
+    "targetSha": "033226f29608208026970be6987c4a3f63c3e98b",
     "manifestSha256": "2368d34ce0fdb94054ab13005747a9051d5d700754db1ae54615ed51e548dcb2"
   },
   "backup": {
@@ -40,7 +40,7 @@
   "controllerOnlyInstall": true,
   "selectiveSource": {
     "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
-    "branch": "codex/2535-recovery-8722-install-20261225",
+    "branch": "codex/2535-recovery-8722-install-r2-20261225",
     "mainSha": "70589dfc1eb3338ddec20ffaab80d58c884f1302",
     "customPaths": []
   }

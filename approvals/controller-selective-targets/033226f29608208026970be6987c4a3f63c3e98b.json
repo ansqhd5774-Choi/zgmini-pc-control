@@ -1,9 +1,9 @@
 {
   "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
   "installedSha": "625a45d548eccbe251b9fd0903499c3f407b4de7",
-  "targetSha": "a006b769772c536317731e4b0f21777b4adb3075",
+  "targetSha": "033226f29608208026970be6987c4a3f63c3e98b",
   "sourceMainSha": "70589dfc1eb3338ddec20ffaab80d58c884f1302",
-  "targetBranch": "codex/2535-recovery-8722-install-20261225",
+  "targetBranch": "codex/2535-recovery-8722-install-r2-20261225",
   "customPaths": [],
   "allowFiles": [
     {
