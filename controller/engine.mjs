@@ -256,8 +256,9 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
 
   if(request.operation==='fsc-2535-private-ledger-recovery'&&childResult.code===0&&!childResult.timedOut&&!childResult.terminationUnknown&&report.status==='PASS'&&report.code==='FSC_LEDGER_VERIFIED'){
    try{
-    const {recoverFscLedger,createFscDeliveryApi}=await import('./fsc-2535-private-ledger-recovery.mjs');
-    const delivery=await recoverFscLedger({root,api:createFscDeliveryApi()});
+    const {recoverFscLedger,createFscDeliveryApi,selectFscRecoveryTarget}=await import('./fsc-2535-private-ledger-recovery.mjs');
+    const target=selectFscRecoveryTarget(request);
+    const delivery=target==='8667'?await recoverFscLedger({root,target,api:createFscDeliveryApi(undefined,target)}):await recoverFscLedger({root,api:createFscDeliveryApi()});
     Object.assign(report,{status:'PASS',code:'FSC_PRIVATE_DELIVERY_VERIFIED',result:{...delivery,status:'PASS',code:'FSC_PRIVATE_DELIVERY_VERIFIED',privateDelivery:delivery}});
    }catch(error){const code=errorCode(error);Object.assign(report,{status:'FAIL',code,result:{status:'FAIL',code},firstFail:'FSC_PRIVATE_DELIVERY',next:'RESUME_EXISTING_LEDGER_DELIVERY'});}
   }

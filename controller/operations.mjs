@@ -833,8 +833,10 @@ export async function runOperation(request,context){
  if(request.operation==='company-universe-sources-readonly')return inspectCompanyUniverseSources(dataRoot);
  if(request.operation==='source-inventory-runtime-readonly')return inspectSourceInventory(dataRoot);
  if(request.operation==='fsc-2535-private-ledger-recovery'){
-  const {readVerifiedFscLedger}=await import('./fsc-2535-private-ledger-recovery.mjs');
-  readVerifiedFscLedger('E:/ZGmini/automation/pc-control');
+  const {readVerifiedFscLedger,readVerifiedFsc8667,selectFscRecoveryTarget}=await import('./fsc-2535-private-ledger-recovery.mjs');
+  const target=selectFscRecoveryTarget(request);
+  if(target==='8667')readVerifiedFsc8667('E:/ZGmini/automation/pc-control');
+  else readVerifiedFscLedger('E:/ZGmini/automation/pc-control');
   return {status:'PASS',code:'FSC_LEDGER_VERIFIED',operationalWrites:0,providerCalls:0,d1Writes:0};
  }
  if(/^commodities-2727-isolated-probe-(?:0[0-9]|1[012])$/.test(request.operation)){
