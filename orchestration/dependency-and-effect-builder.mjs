@@ -103,3 +103,33 @@ export function verifyFixtureKeys({requiredKeys,fixtureKeys}){
  need(missing.length===0,'FIXTURE_KEYS_MISSING');
  return {status:'PASS',checkedKeys:new Set(requiredKeys).size,executionAuthorized:false};
 }
+
+export const SCHEDULED_FIXTURE_PATH='scripts/check-candidate-writer-scheduled-r3.mjs';
+// Bounded literal-access audit, not a general JavaScript dataflow proof.
+export function extractLiteralEnvironmentKeys(source){
+ need(typeof source==='string','ENV_SOURCE_REQUIRED');
+ const keys=new Set();
+ for(const m of source.matchAll(/\b(?:process\.env|env)\s*(?:\.\s*([A-Z][A-Z0-9_]*)|\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\])/g))keys.add(m[1]??m[2]);
+ return [...keys].sort();
+}
+export function verifyScheduledFixtureDelta({rows,readBase,readTarget}){
+ const required=new Set();
+ for(const row of rows){
+ if(row.path===SCHEDULED_FIXTURE_PATH||!/\.(?:mjs|js|ts|mts|cjs)$/.test(row.path))continue;
+ const after=readTarget(row.path),before=row.change==='M'?readBase(row.path):Buffer.from('');
+ need(Buffer.isBuffer(after)&&Buffer.isBuffer(before),'ENV_SOURCE_REQUIRED');
+ const old=new Set(extractLiteralEnvironmentKeys(before.toString('utf8')));
+ for(const k of extractLiteralEnvironmentKeys(after.toString('utf8')))if(!old.has(k)&&/(?:KEY|TOKEN|SECRET|PASSWORD)/.test(k))required.add(k);
+ }
+ const fixture=readTarget(SCHEDULED_FIXTURE_PATH);
+ need(Buffer.isBuffer(fixture),'SCHEDULED_FIXTURE_MISSING');
+ const match=fixture.toString('utf8').match(/\bconfig\.vars\s*=\s*\{([^{}]*)\}/g);
+ need(match?.length===1,'SCHEDULED_FIXTURE_UNRECOGNIZED');
+ const body=match[0].slice(match[0].indexOf('{')+1,-1);
+ const keys=[];
+ for(const entry of body.split(',').filter(x=>x.trim())){
+ const m=entry.match(/^\s*([A-Z][A-Z0-9_]*)\s*:\s*['"]local-fixture-not-a-key['"]\s*$/);
+ need(m,'SCHEDULED_FIXTURE_UNRECOGNIZED');keys.push(m[1]);
+ }
+ return {...verifyFixtureKeys({requiredKeys:[...required],fixtureKeys:keys}),fixtureSha256:hash(fixture),evidenceLevel:'NEW_LITERAL_CREDENTIAL_KEYS_ONLY'};
+}
