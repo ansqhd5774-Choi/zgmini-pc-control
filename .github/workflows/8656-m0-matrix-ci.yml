@@ -4,6 +4,8 @@ on:
     paths:
       - 'docs/plans/8656-m0-*'
       - 'tests/8656-m0-workflow-matrix.test.mjs'
+      - 'tests/event-orchestration.test.mjs'
+      - 'orchestration/**'
       - 'tools/8656-workflow-job-evidence.mjs'
       - 'tools/development-job-inventory.mjs'
       - '.github/workflows/**'
@@ -19,6 +21,7 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test tests/8656-m0-workflow-matrix.test.mjs
+      - run: node --experimental-vm-modules --test tests/event-orchestration.test.mjs
       - name: Audit removed checkpoint references
         shell: bash
         run: |
