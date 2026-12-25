@@ -69,3 +69,19 @@ test('extract all twelve pinned public zgmini workflow blobs', {timeout:120000},
    for(const job of result.rows){assert.ok(job.eventSource,row.file);assert.ok(job.jobSource,row.file);}
  }
 });
+
+import {verifyCompletedRun,advanceCheckpoint} from '../tools/8656-event-state.mjs';
+test('M1 completed run rejects foreign, stale, failed and non-PR evidence',()=>{
+ const expected={repositoryId:1442936296,workflowId:1,runId:2,attempt:1,pr:8659,headSha:'a'.repeat(40)};
+ const observed={...expected,status:'completed',conclusion:'success',event:'pull_request'};
+ assert.equal(verifyCompletedRun(expected,observed),true);
+ for(const change of [{repositoryId:2},{workflowId:2},{runId:3},{attempt:2},{pr:1},{headSha:'b'.repeat(40)},{conclusion:'failure'},{event:'push'},{status:'in_progress'}]) assert.equal(verifyCompletedRun(expected,{...observed,...change}),false);
+});
+test('M1 advisory checkpoint rejects skipped stages and repeated evidence',()=>{
+ const start={stage:'SOURCE_READY',seen:[]};
+ const next=advanceCheckpoint(start,'CI_PENDING','source:1');
+ assert.equal(next.status,'ADVISORY_ONLY');
+ assert.equal(advanceCheckpoint(next.checkpoint,'CI_VERIFIED','source:1').status,'DUPLICATE');
+ assert.throws(()=>advanceCheckpoint(start,'APPROVAL_VERIFIED','other'),/INVALID_TRANSITION/);
+ assert.deepEqual(start.seen,[]);
+});
