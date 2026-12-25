@@ -43,3 +43,21 @@ test('2727 returns only selected coverage and passes exact subset',async()=>{
  const result=await executeCommoditiesFred(input,{...r,partition:11,asOf:'2026-12-25'});
  assert.equal(result.partition,11);assert.deepEqual(Object.keys(result.coverage),['PRUBBUSDM']);assert.equal(result.providerAttempts,1);assert.equal(result.verifiedFreshCount,1);assert.equal(result.publicationAllowed,false);
 });
+
+test('2727 #8676 observed coverage produces explicit Engine result without live network',async()=>{
+ for(const incomplete of [false,true]){
+  const r=runtime(async({seriesIds,quotaFetch})=>{
+   const coverage={};
+   for(const [i,id] of seriesIds.entries()){
+    await quotaFetch(url.replace('DCOILWTICO',id),options);
+    coverage[id]={validCount:[1242,1258][i],firstDate:'2022-01-03',lastDate:'2026-12-22',observedLatest:'2026-12-22',httpStatus:incomplete&&i===1?503:200,recentWithin90Days:true,windowReady:true,stale_flag:false,status:'COLLECTED'};
+   }
+   return {coverage};
+  });
+  const result=await executeCommoditiesFred(input,{...r,asOf:'2026-12-25'});
+  assert.equal(result.status,incomplete?'FAIL':'PASS');
+  assert.equal(result.code,incomplete?'COMMODITIES_FRED_PARTITION_INCOMPLETE':'COMMODITIES_FRED_PARTITION_VERIFIED');
+  assert.equal(result.providerAttempts,2);
+  assert.equal(result.publicationAllowed,false);
+ }
+});

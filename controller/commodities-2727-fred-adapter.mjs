@@ -27,5 +27,6 @@ export async function executeCommoditiesFred(input,{collectFred,createQuotaFetch
   coverage[id]={validCount:c.validCount,firstDate:c.firstDate,lastDate:c.lastDate,observedLatest:c.observedLatest,httpStatus:Number.isInteger(c.httpStatus)?c.httpStatus:null,recentWithin90Days:c.recentWithin90Days===true,windowReady:c.windowReady===true,stale_flag:c.stale_flag===true,status:['COLLECTED','STALE_SOURCE_PRESERVE','FAILED_PRESERVE_EXISTING'].includes(c.status)?c.status:'INVALID'};
  }
  const verifiedFreshCount=Object.values(coverage).filter(c=>c.status==='COLLECTED'&&c.httpStatus===200&&c.recentWithin90Days&&c.validCount>0).length;
- return {sourceSha:spec.sourceSha,partition,asOf,coverage,verifiedFreshCount,providerAttempts:seen.size,publicationAllowed:false};
+ const complete=verifiedFreshCount===selected.length&&seen.size===selected.length&&Object.values(coverage).every(c=>c.windowReady&&!c.stale_flag);
+ return {status:complete?'PASS':'FAIL',code:complete?'COMMODITIES_FRED_PARTITION_VERIFIED':'COMMODITIES_FRED_PARTITION_INCOMPLETE',sourceSha:spec.sourceSha,partition,asOf,coverage,verifiedFreshCount,providerAttempts:seen.size,publicationAllowed:false};
 }
