@@ -56,3 +56,16 @@ test('actual zgmini scheduled fixture declaration covers both provider keys',()=
  const result=verifyScheduledFixtureDelta({rows:[{path:'scripts/pc-writer/example.mjs',change:'A'}],readTarget:p=>Buffer.from(p===SCHEDULED_FIXTURE_PATH?fixture:'env.FSC_API_KEY; env.BOK_API_KEY')});
  assert.equal(result.checkedKeys,2);
 });
+
+import {extractLiteralEnvironmentKeys} from '../orchestration/dependency-and-effect-builder.mjs';
+test('environment destructuring and literal access are recognized',()=>{
+ assert.deepEqual(extractLiteralEnvironmentKeys("const {FSC_API_KEY: key,BOK_API_KEY}=env; process.env['OTHER_KEY'];"),['BOK_API_KEY','FSC_API_KEY','OTHER_KEY']);
+ assert.throws(()=>extractLiteralEnvironmentKeys('env[key]'),/ENV_COMPUTED_ACCESS_UNVERIFIED/);
+});
+test('explicit package entry links named exports without evaluation',async()=>{
+ const files={'lib/a.mjs':"import {value} from 'example';",'node_modules/example/index.mjs':"export const value=1; throw Error('never evaluate');"};
+ const run=()=>verifyRelativeClosure({files:[{path:'lib/a.mjs'}],readTarget:p=>Buffer.from(files[p]),readPackageEntry:s=>s==='example'?'node_modules/example/index.mjs':null});
+ assert.equal((await run()).status,'PASS');
+ files['node_modules/example/index.mjs']='export const other=1;';
+ await assert.rejects(run(),/export/);
+});
