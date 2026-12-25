@@ -110,3 +110,16 @@ export function verifySelectedCoreEffect({effectBytes,approvedEffectSha256,insta
  for(const f of effect.files){const actual=rows.get(f.path.toLowerCase());requireEvidence(actual?.path===f.path&&actual.sha256===f.afterSha256,'CORE_INSTALLED_FILE_HASH_MISMATCH');}
  return {status:'CORE_EFFECT_FILES_VERIFIED',checked:effect.files.length,installedCoreSha,manifestSha256:local.manifestSha256,selectionScope:'SELECTED_NOT_ACTIVE_PROCESS',executionAuthorized:false};
 }
+
+// The authenticated issue reader supplies the existing publisher snapshot.
+// A published result alone does not establish a completion timestamp.
+export async function verifyPublishedInstallationObservation({expected,location,readBytes,readIssue,now,maxAgeMs=900000}){
+ const receipt=await readInstallationSuccessReceipt({expected,location,readBytes});
+ const observation=await readSharedObservation(readIssue);
+ const latest=observation.items.find(x=>x.id===15);
+ const value=latest?.value;
+ requireEvidence(latest?.status==='VALID'&&value?.requestId===receipt.requestId&&value.status==='SUCCEEDED'&&value.code===receipt.result.code&&value.installedSha===receipt.result.actualControllerSha&&Number.isFinite(timestamp(value.completedAt)),'OBSERVATION_RECEIPT_MISMATCH');
+ requireEvidence(receipt.completedAt===null||timestamp(receipt.completedAt)===timestamp(value.completedAt),'OBSERVATION_RECEIPT_MISMATCH');
+ const bound={...receipt,completedAt:value.completedAt};
+ return {...verifyControllerObservation({expected,receipt:bound,items:observation.items,now,maxAgeMs}),completedAt:bound.completedAt,completionSource:'SHARED_OBSERVATION_ITEM_15',observationSha256:observation.sha256};
+}
