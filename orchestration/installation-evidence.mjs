@@ -93,3 +93,20 @@ export async function verifyInstalledCoreFiles({effectBytes,approvedEffectSha256
  }
  return {status:'CORE_EFFECT_FILES_VERIFIED',checked:seen.size,installedCoreSha,executionAuthorized:false};
 }
+
+import {readNativeCoreSnapshotSync} from '../controller/core-native-readonly.mjs';
+// Local authenticated execution context only; selected release is not active-process proof.
+export function verifySelectedCoreEffect({effectBytes,approvedEffectSha256,installedCoreSha,readSnapshot=readNativeCoreSnapshotSync}){
+ requireEvidence(Buffer.isBuffer(effectBytes)&&/^[a-f0-9]{64}$/.test(approvedEffectSha256??'')&&createHash('sha256').update(effectBytes).digest('hex')===approvedEffectSha256,'CORE_EFFECT_HASH_MISMATCH');
+ const effect=validateNativeCoreEffect(JSON.parse(effectBytes.toString('utf8')));
+ requireEvidence(effect.mode==='ACTIVATE'&&effect.candidateSourceSha===installedCoreSha&&effect.files.length>0,'CORE_EFFECT_SCOPE_MISMATCH');
+ const snapshot=readSnapshot({includeInventory:true}),selected=snapshot?.nativeCore?.selected,local=snapshot?.selectedReleaseInventory;
+ requireEvidence(snapshot?.nativeCore?.status==='PASS'&&selected?.status==='VERIFIED'&&selected.sourceSha===installedCoreSha&&local?.status==='PASS'&&local.scope==='NATIVE_RELEASE_MANIFEST_ONLY'&&local.sourceSha===installedCoreSha&&/^[a-f0-9]{64}$/.test(selected.manifestSha256??'')&&local.manifestSha256===selected.manifestSha256&&Array.isArray(local.files)&&local.fileCount===local.files.length&&createHash('sha256').update(JSON.stringify(local.files)).digest('hex')===local.inventorySha256,'CORE_SELECTED_INVENTORY_UNVERIFIED');
+ const rows=new Map();
+ for(const f of local.files){
+  requireEvidence(typeof f.path==='string'&&/^[a-f0-9]{64}$/.test(f.sha256??'')&&!rows.has(f.path.toLowerCase()),'CORE_SELECTED_INVENTORY_INVALID');
+  rows.set(f.path.toLowerCase(),f);
+ }
+ for(const f of effect.files){const actual=rows.get(f.path.toLowerCase());requireEvidence(actual?.path===f.path&&actual.sha256===f.afterSha256,'CORE_INSTALLED_FILE_HASH_MISMATCH');}
+ return {status:'CORE_EFFECT_FILES_VERIFIED',checked:effect.files.length,installedCoreSha,manifestSha256:local.manifestSha256,selectionScope:'SELECTED_NOT_ACTIVE_PROCESS',executionAuthorized:false};
+}
