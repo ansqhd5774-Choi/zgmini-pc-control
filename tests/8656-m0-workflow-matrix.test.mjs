@@ -59,10 +59,11 @@ test('extract all twelve pinned public zgmini workflow blobs', {timeout:120000},
  const rows=['01','02'].flatMap(n=>JSON.parse(read('8656-m0-job-evidence-zgmini-'+n+'.json')).rows);
  assert.equal(rows.length,12);
  for(const row of rows){
-   const response=await fetch('https://api.github.com/repos/ansqhd5774-Choi/zgmini/git/blobs/'+row.blob,{headers:{Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(10000)});
-   assert.equal(response.status,200,row.file);
-   const blob=await response.json();
-   const bytes=Buffer.from(blob.content,'base64');
+   const fixtures=JSON.parse(read('8656-zgmini-workflow-fixtures.json'));
+   assert.equal(fixtures.length,12);
+   const fixture=fixtures.find(f=>f.file===row.file&&f.sha===row.blob);
+   assert.ok(fixture,row.file);
+   const bytes=Buffer.from(fixture.source,'utf8');
    assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),row.blob,row.file);
    const result=extractWorkflowEvidence(bytes.toString('utf8'),row.file);
    assert.ok(result.rows.length,row.file);
