@@ -2,6 +2,7 @@
 // Independent, pull-only PC maintainer. Never imported by the Core supervisor.
 // GitHub Issues are requests, not executable commands or approval manifests.
 import crypto from "node:crypto";
+import {decodeIndependentWriterApprovalBlob} from "./writer-approval-blob.mjs";
 import {execFile as nodeExecFile,execFileSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -638,19 +639,7 @@ export async function createIndependentWriterSourceCheckout({installed,requestId
   sourceSha:installed?.sourceSha,requestId},options);
  return verifyIndependentWriterCheckout(checkout,installed);
 }
-export function decodeIndependentWriterApprovalBlob(file,relative){
- if(!/^approvals\/writer-(?:preimage|effects)\/[a-z0-9][a-z0-9-]{3,79}\.json$/.test(relative)||
-  file?.path!==relative||file.type!=='file'||file.encoding!=='base64'||
-  !isSha(file.sha)||typeof file.content!=='string'||file.content.length>MAX_MANIFEST_BYTES*2)
-  throw coded('WRITER_B_APPROVAL_BLOB_STOP');
- const encoded=file.content.replace(/\s/g,'');
- if(!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded))throw coded('WRITER_B_APPROVAL_BLOB_STOP');
- const bytes=Buffer.from(encoded,'base64');
- if(!bytes.length||bytes.length>MAX_MANIFEST_BYTES||
-  crypto.createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex')!==file.sha)
-  throw coded('WRITER_B_APPROVAL_BLOB_STOP');
- return bytes;
-}
+export {decodeIndependentWriterApprovalBlob};
 
 // Stage only the exact manifest already authenticated at immutable Main.
 // The existing installer reads this fixed path. Never overwrite different
