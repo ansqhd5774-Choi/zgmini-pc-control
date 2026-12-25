@@ -32,3 +32,42 @@ for(const mode of ['public','no-push','conflict'])test('reject '+mode,async()=>{
 test('previous fixed request rejected',()=>assert.throws(()=>verifyFscReport(bytes({...report,requestId:'25350000-2535-4e7c-9a51-202612230017'}),hash),/FSC_LEDGER_MISMATCH/));
 
 test('previous December recovery rejected',()=>assert.throws(()=>verifyFscReport(bytes({...report,requestId:'25350000-2535-4e7c-9a51-202612230024'}),hash),/FSC_LEDGER_MISMATCH/));
+
+const hash8667='10e79271f2191f33cd37d7526f1a9bde4e001ffbe3b39c992beaf130533f9126';
+const id8667='25350000-2535-4e7c-9a51-202612251934';
+const endpoint8667='repos/ansqhd5774-Choi/zgmini-private-results/contents/fsc-recovery/'+id8667+'/'+hash8667+'.json';
+test('8667 rejects legacy report and substituted hash',()=>{
+ assert.throws(()=>verifyFscReport(bytes(report),hash8667,'8667'),/FSC_LEDGER_MISMATCH/);
+ assert.throws(()=>verifyFscReport(bytes(report),hash,'8667'),/FSC_TARGET/);
+ assert.throws(()=>verifyFscReport(bytes(report),hash,'unknown'),/FSC_TARGET/);
+});
+test('8667 rejects synthetic report with matching identity but wrong digest',()=>{
+ const candidate={...report,requestId:id8667,requestedSourceSha:'27a70094e85590be49e9188e3196a5d23577457e',actualExecutionSha:'f688bcf688e3af342d73a62f24ea74494fdc5730',startedAt:'2026-12-25T10:35:10.640Z',finishedAt:'2026-12-25T10:35:20.691Z',durationMs:10051};
+ assert.throws(()=>verifyFscReport(bytes(candidate),hash8667,'8667'),/FSC_LEDGER_MISMATCH/);
+});
+test('8667 client permits only pinned artifact and forbids overwrite',async()=>{
+ let calls=0;
+ const api=createFscDeliveryApi(()=>{calls++;return '{}';},'8667');
+ await api(endpoint8667);
+ await assert.rejects(api(endpoint8667.replace(id8667,id)),/FSC_ENDPOINT/);
+ await assert.rejects(api(endpoint8667,{method:'PUT',body:{sha:'existing'}}),/FSC_ENDPOINT/);
+ await assert.rejects(api('repos/other'),/FSC_ENDPOINT/);
+ assert.equal(calls,1);
+});
+
+import {selectFscRecoveryTarget} from '../controller/fsc-2535-private-ledger-recovery.mjs';
+const recoveryRequest={operation:'fsc-2535-private-ledger-recovery',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'feat/2535-konex-sample-20261225',sourceSha:'27a70094e85590be49e9188e3196a5d23577457e'};
+test('recovery selects independent fixed targets',()=>{
+ assert.equal(selectFscRecoveryTarget(recoveryRequest),'8667');
+ assert.equal(selectFscRecoveryTarget({...recoveryRequest,sourceSha:report.requestedSourceSha}),'legacy');
+});
+test('8667 rejects mismatched branch or repository',()=>{
+ for(const patch of [{sourceBranch:'main'},{sourceRepository:'other/repo'},{operation:'other'}])
+ assert.throws(()=>selectFscRecoveryTarget({...recoveryRequest,...patch}),/FSC_TARGET/);
+});
+test('worker and engine share exclusive target selection',()=>{
+ const worker=fs.readFileSync(new URL('../controller/operations.mjs',import.meta.url),'utf8');
+ const engine=fs.readFileSync(new URL('../controller/engine.mjs',import.meta.url),'utf8');
+ assert.match(worker,/const target=selectFscRecoveryTarget\(request\);\s*if\(target==='8667'\)readVerifiedFsc8667\([^\n]+\);\s*else readVerifiedFscLedger/);
+ assert.match(engine,/const target=selectFscRecoveryTarget\(request\);\s*const delivery=target==='8667'\?/);
+});
