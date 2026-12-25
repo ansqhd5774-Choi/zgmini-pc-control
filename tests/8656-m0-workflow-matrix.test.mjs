@@ -24,3 +24,32 @@ test('M0 inventory and evidence index have exact repository-qualified coverage',
   assert.equal(new Set(evidence).size,112);
   assert.deepEqual(evidence.sort(),inventory.sort());
 });
+
+import {extractWorkflowEvidence} from '../tools/8656-workflow-job-evidence.mjs';
+import {readdirSync} from 'node:fs';
+test('job overrides, inheritance, multiline commands and events retain source evidence',()=>{
+ const source = 'on:\n  workflow_run:\n    workflows: [Build]\n    types: [completed]\npermissions:\n  contents: read\njobs:\n  first:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: |\n          echo first\n          echo second\n  second:\n    permissions: {}\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo third\n';
+ const result=extractWorkflowEvidence(source,'fixture.yml');
+ assert.equal(result.rows.length,2);
+ assert.equal(result.rows[0].permissionOrigin,'workflow');
+ assert.match(result.rows[0].permissionSource,/contents: read/);
+ assert.equal(result.rows[1].permissionOrigin,'job');
+ assert.match(result.rows[1].permissionSource,/permissions: \{\}/);
+ assert.match(result.rows[0].jobSource,/echo first\n          echo second/);
+ assert.match(result.eventSource,/workflow_run/);
+ assert.equal(extractWorkflowEvidence(source.replace('permissions:\n  contents: read\n',''),'fixture.yml').rows[0].permissionOrigin,'repository-default-unresolved');
+});
+test('extract evidence from every current Controller workflow',()=>{
+ const dir=new URL('../.github/workflows/',import.meta.url);
+ const files=readdirSync(dir).filter(n=>/\.ya?ml$/.test(n));
+ assert.ok(files.length>=100);
+ for(const file of files){
+   const result=extractWorkflowEvidence(readFileSync(new URL(file,dir),'utf8'),file);
+   assert.ok(result.rows.length,file);
+   for(const row of result.rows){
+     assert.ok(row.jobSource.includes(row.job+':'),file);
+     assert.ok(row.eventSource,file);
+     assert.ok(['job','workflow','repository-default-unresolved'].includes(row.permissionOrigin),file);
+   }
+ }
+});
