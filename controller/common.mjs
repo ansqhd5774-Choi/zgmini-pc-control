@@ -1,5 +1,5 @@
 import {CORE8_PROBE_SOURCE} from './core8-2490-probe-contract.mjs';
-import {bindFscProbe} from './fsc-2535-probe-contract.mjs';
+import {bindFscProbe,fscApprovedBranch} from './fsc-2535-probe-contract.mjs';
 import {PUBLIC_READBACK_OPERATION, PUBLIC_READBACK_EXTRA, validPublicReadbackScope} from './public-readback-request-contract.mjs';
 import {projectCoreSourcePublicSummary} from './core-source-context.mjs';
 import {validateIsolatedVerifyRequest} from './cline-development-isolated-verify.mjs';
@@ -305,7 +305,7 @@ export function validateRequest(request,policy){
  }
 
  if(fscScoped){
-  need(request.sourceBranch==='feat/2535-kr-fear-greed-commercial-data-20261222','FSC_SOURCE_BRANCH');
+  need(fscApprovedBranch(request.sourceSha)!==null&&request.sourceBranch===fscApprovedBranch(request.sourceSha),'FSC_SOURCE_BRANCH');
   bindFscProbe({sourceSha:request.sourceSha,date:request.fscDate,...(Object.hasOwn(request,'fscHistory')?{history:request.fscHistory}:{})});
  }
  if(corePublicationScoped){

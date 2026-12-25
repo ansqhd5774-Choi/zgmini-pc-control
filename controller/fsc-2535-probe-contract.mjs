@@ -1,5 +1,11 @@
 // Fixed-source, bounded FSC probe contract. No generic command or credential input.
 export const FSC_PROBE_SOURCE='4effb416ba590078fe46ffcad2935676520e9e97';
+export const FSC_KONEX_SOURCE='27a70094e85590be49e9188e3196a5d23577457e';
+export function fscApprovedBranch(sourceSha){
+ if(sourceSha===FSC_PROBE_SOURCE)return 'feat/2535-kr-fear-greed-commercial-data-20261222';
+ if(sourceSha===FSC_KONEX_SOURCE)return 'feat/2535-konex-sample-20261225';
+ return null;
+}
 export const FSC_PROBE_OPERATION='fsc-2535-isolated-probe';
 const dateOk=s=>{
  if(typeof s!=='string'||!/^\d{8}$/.test(s))return false;
@@ -7,7 +13,7 @@ const dateOk=s=>{
  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10).replaceAll('-','')===s;
 };
 export function bindFscProbe(input){
- if(!input||Object.keys(input).some(k=>!['sourceSha','date','history'].includes(k))||input.sourceSha!==FSC_PROBE_SOURCE||!dateOk(input.date))throw Error('FSC_PROBE_CONTRACT');
+ if(!input||Object.keys(input).some(k=>!['sourceSha','date','history'].includes(k))||!fscApprovedBranch(input.sourceSha)||!dateOk(input.date))throw Error('FSC_PROBE_CONTRACT');
  const args=['--fsc-probe',input.date];
  if(input.history!==undefined){
   const h=input.history;
@@ -15,7 +21,7 @@ export function bindFscProbe(input){
   if(h.kind==='extended'&&(h.idxNm!=='equities-options'||(Date.parse(h.endBasDt.slice(0,4)+'-'+h.endBasDt.slice(4,6)+'-'+h.endBasDt.slice(6,8))-Date.parse(h.beginBasDt.slice(0,4)+'-'+h.beginBasDt.slice(4,6)+'-'+h.beginBasDt.slice(6,8)))/86400000>28))throw Error('FSC_PROBE_CONTRACT');
   args.push(h.kind,h.idxNm,h.beginBasDt,h.endBasDt);
  }
- return {sourceSha:FSC_PROBE_SOURCE,entry:'scripts/pc-writer/fsc-2535-cli.mjs',args,timeoutSeconds:180,publicationAllowed:false};
+ return {sourceSha:input.sourceSha,entry:'scripts/pc-writer/fsc-2535-cli.mjs',args,timeoutSeconds:180,publicationAllowed:false};
 }
 // Runner must be supplied by the approved isolated-source execution adapter.
 export async function executeFscProbe(input,{runVerifiedSource}={}){
