@@ -152,3 +152,12 @@ export async function verifyOperationalInstallation({expected,location,readBytes
  requireEvidence(native.selectedDiffersFromActive===false&&(activeVerified||idleVerified),'CORE_ACTIVE_SOURCE_UNVERIFIED');
  return {...observed,status:'OPERATIONAL_INSTALLATION_VERIFIED',coreFileIntegrityVerified:true,activeCoreSha:activeVerified?native.active.sourceSha:null,completedCoreSha:idleVerified?completed.sourceSha:null,checked:files.checked,manifestSha256:files.manifestSha256,executionAuthorized:false};
 }
+
+ // Restricted projection for an authenticated read-only caller. No full inventory delivery.
+ export function projectApprovedCoreFileEvidence({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha,readSnapshot=readNativeCoreSnapshotSync}){
+  const snapshot=readSnapshot({includeInventory:true});
+  const verified=verifySelectedCoreEffect({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha,readSnapshot:()=>snapshot});
+  const effect=validateNativeCoreEffect(JSON.parse(effectBytes.toString('utf8')));
+  const rows=new Map(snapshot.selectedReleaseInventory.files.map(f=>[f.path,f]));
+  return {...verified,approvedEffectSha256,files:effect.files.map(f=>({path:f.path,afterSha256:rows.get(f.path).sha256,status:'MATCH'})),operationalWrites:0};
+ }
