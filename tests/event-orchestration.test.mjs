@@ -395,7 +395,7 @@ test('8653 Controller fixed approval projection and import boundary',()=>{
  assert.throws(()=>controllerProjection({...args,effectBytes:Buffer.concat([bytes,Buffer.from(' ')])}),/CORE_EFFECT_HASH_MISMATCH/);
  files[0].sha256='f'.repeat(64);rehash();assert.throws(()=>controllerProjection(args),/CORE_INSTALLED_FILE_HASH_MISMATCH/);
  const relative='approvals/writer-effects/korea-kofia-migration-2535-20261225.json';
- const blob={path:relative,type:'file',encoding:'base64',content:bytes.toString('base64'),sha:receiptHash('sha1').update(Buffer.from('blob '+bytes.length+'\\0')).update(bytes).digest('hex')};
+ const blob={path:relative,type:'file',encoding:'base64',content:bytes.toString('base64'),sha:receiptHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex')};
  assert.deepEqual(controllerDecode(blob,relative),bytes);
  assert.throws(()=>controllerDecode({...blob,sha:'f'.repeat(40)},relative),/WRITER_B_APPROVAL_BLOB_STOP/);
 });
