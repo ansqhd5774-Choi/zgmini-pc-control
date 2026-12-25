@@ -122,3 +122,26 @@ test('M1 persistent checkpoint reopens and rejects concurrent revision publicati
   assert.equal((await persistCheckpoint({...args,store:reopened,expectedRevision:1,next:'CI_VERIFIED',evidenceKey:'ci:1'})).status,'CHECKPOINT_SAVED');
  }finally{await checkpointRemove(dir,{recursive:true,force:true});}
 });
+
+import {createGithubCheckpointStore} from '../tools/8656-github-checkpoint-store.mjs';
+test('M1 GitHub checkpoint adapter rejects conflicts and restores verified state across clients',async()=>{
+ let blob=null;
+ const get=async()=>blob?{status:200,...blob}:{status:404};
+ const put=async({sha,content})=>{
+  if(sha!==blob?.sha)return {status:409};
+  const bytes=Buffer.from(content,'base64');
+  blob={content,sha:createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')};
+  return {status:201};
+ };
+ const ports={get,put,repository:'fixture/state',ref:'checkpoint-state'};
+ const first=createGithubCheckpointStore(ports);
+ assert.equal(await first.compareAndSwap('case',-1,{revision:0,checkpoint:{stage:'SOURCE_READY',seen:[]}}),true);
+ const second=createGithubCheckpointStore(ports);
+ const args={key:'case',expectedRevision:0,next:'CI_PENDING',evidenceKey:'source:1'};
+ const results=await Promise.all([persistCheckpoint({...args,store:first}),persistCheckpoint({...args,store:second})]);
+ assert.deepEqual(results.map(x=>x.status).sort(),['CHECKPOINT_SAVED','RECONCILE_REQUIRED']);
+ assert.equal((await createGithubCheckpointStore(ports).read('case')).revision,1);
+ blob.sha='0'.repeat(40);
+ await assert.rejects(second.read('case'),/STATE_BLOB_MISMATCH/);
+ assert.throws(()=>createGithubCheckpointStore({...ports,ref:'main'}),/INVALID_STATE_PORT/);
+});
