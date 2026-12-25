@@ -953,6 +953,21 @@ export async function runOperation(request,context){
     status:'STATE_UNKNOWN',code:'NATIVE_CORE_SELECTED_MANIFEST_PREIMAGE_UNAVAILABLE',
     manifestInventoryVerified:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
   }
+  if(request.operation==='core-native-8653-effect-readonly'){
+   const {decodeIndependentWriterApprovalBlob}=await import('../tools/writer-approval-blob.mjs');
+   const {projectApprovedCoreFileEvidence}=await import('../orchestration/installation-evidence.mjs');
+   const relative='approvals/writer-effects/korea-kofia-migration-2535-20261225.json';
+   const approvedEffectSha256='9a331403e5b3c343af2586ffb398a5e6360dc4ee572246f5ee2ff7ece1d080b4';
+   const candidateSourceSha='757f9176e7a60b9f11ba014ff7fe4e257f1d1ea7';
+   const installedCoreSha='7557450c7e22b6e688bd81d5430446a1855a248a';
+   need(request.sourceRepository==='ansqhd5774-Choi/zgmini'&&request.sourceSha===candidateSourceSha,'CORE_8653_SCOPE_INVALID');
+   const token=process.env.GITHUB_TOKEN||process.env.GH_TOKEN;
+   need(token,'CORE_8653_AUTH_UNAVAILABLE');
+   const res=await fetch('https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/contents/'+relative+'?ref=main',{headers:{accept:'application/vnd.github+json','user-agent':'zgmini-pc-control',authorization:'Bearer '+token},signal:AbortSignal.timeout(20000)});
+   need(res.ok,'CORE_8653_APPROVAL_UNAVAILABLE');
+   const effectBytes=decodeIndependentWriterApprovalBlob(await res.json(),relative);
+   return projectApprovedCoreFileEvidence({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha});
+  }
   if(request.operation==='core-native-release-comparison-readonly'){
    const comparison=await compareSelectedNativeReleaseReadonly({sourceSha:request.sourceSha,token:process.env.GITHUB_TOKEN||process.env.GH_TOKEN||undefined});
    return comparison.status==='PASS'?projectComparisonReport(comparison):comparison;
