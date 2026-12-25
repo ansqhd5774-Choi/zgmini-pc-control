@@ -71,3 +71,19 @@ export async function readSharedObservation(readIssue){
   requireEvidence(sha(expected?.targetControllerSha)&&typeof expected.requestId==='string'&&receipt.requestId===expected.requestId&&receipt.status==='SUCCEEDED'&&receipt.result?.actualControllerSha===expected.targetControllerSha&&receipt.result?.code==='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'&&Number.isFinite(timestamp(receipt.completedAt)),'INSTALLATION_SUCCESS_RECEIPT_REQUIRED');
   return receipt;
  }
+
+import {validateNativeCoreEffect} from '../writer-b/native-core-release.mjs';
+// Read-only port must read actual installed Core files, not candidate checkout bytes.
+export async function verifyInstalledCoreFiles({effectBytes,approvedEffectSha256,installedCoreSha,readInstalledBytes}){
+ requireEvidence(Buffer.isBuffer(effectBytes)&&/^[a-f0-9]{64}$/.test(approvedEffectSha256??'')&&createHash('sha256').update(effectBytes).digest('hex')===approvedEffectSha256,'CORE_EFFECT_HASH_MISMATCH');
+ const effect=validateNativeCoreEffect(JSON.parse(effectBytes.toString('utf8')));
+ requireEvidence(effect.mode==='ACTIVATE'&&effect.candidateSourceSha===installedCoreSha&&effect.files.length>0,'CORE_EFFECT_SCOPE_MISMATCH');
+ const seen=new Set();
+ for(const file of effect.files){
+  const key=file.path.toLowerCase();
+  requireEvidence(!seen.has(key),'CORE_EFFECT_DUPLICATE_PATH');seen.add(key);
+  const bytes=await readInstalledBytes(file.path,installedCoreSha);
+  requireEvidence(Buffer.isBuffer(bytes)&&createHash('sha256').update(bytes).digest('hex')===file.afterSha256,'CORE_INSTALLED_FILE_HASH_MISMATCH');
+ }
+ return {status:'CORE_EFFECT_FILES_VERIFIED',checked:seen.size,installedCoreSha,executionAuthorized:false};
+}
