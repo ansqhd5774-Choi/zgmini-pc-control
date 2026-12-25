@@ -1,0 +1,1025 @@
+{
+  "scope": "Selected source lines; not full YAML validation",
+  "rows": [
+    {
+      "file": "native-writer-b-source-review.yml",
+      "blob": "bbb7bf1d630879b369b88211bfcb1cd88c09953e",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 9,
+          "text": "      - 'ci-approval/native-*.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'tests/ci-native-*.test.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tests/writer-b-git-environment.test.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_V3.ps1'"
+        },
+        {
+          "line": 15,
+          "text": "permissions:"
+        },
+        {
+          "line": 16,
+          "text": "  contents: read"
+        },
+        {
+          "line": 18,
+          "text": "  source-review:"
+        },
+        {
+          "line": 31,
+          "text": "    runs-on: ${{ matrix.os }}"
+        },
+        {
+          "line": 35,
+          "text": "        run: git config --global core.autocrlf false"
+        },
+        {
+          "line": 45,
+          "text": "        run: >-"
+        },
+        {
+          "line": 46,
+          "text": "          node --test --test-concurrency=1"
+        },
+        {
+          "line": 47,
+          "text": "          tests/ci-native-dispatch.test.mjs"
+        },
+        {
+          "line": 48,
+          "text": "          tests/ci-native-publisher-entry.test.mjs"
+        },
+        {
+          "line": 49,
+          "text": "          tests/ci-native-4773-publisher-route.test.mjs"
+        },
+        {
+          "line": 50,
+          "text": "          tests/ci-native-receiver-contract.test.mjs"
+        },
+        {
+          "line": 51,
+          "text": "          tests/ci-native-receiver-observe.test.mjs"
+        },
+        {
+          "line": 52,
+          "text": "          tests/ci-native-writer-b-execute.test.mjs"
+        },
+        {
+          "line": 53,
+          "text": "          tests/ci-native-policy-generation2.test.mjs"
+        },
+        {
+          "line": 54,
+          "text": "          tests/ci-native-policy-successor-owner.test.mjs"
+        },
+        {
+          "line": 55,
+          "text": "          tests/writer-b-git-environment.test.mjs"
+        },
+        {
+          "line": 56,
+          "text": "          writer-b/contract.test.mjs"
+        },
+        {
+          "line": 57,
+          "text": "          writer-b/native-core-release.test.mjs"
+        },
+        {
+          "line": 58,
+          "text": "          writer-b/insert-only-patch.test.mjs"
+        },
+        {
+          "line": 59,
+          "text": "          writer-b/installer.test.mjs"
+        },
+        {
+          "line": 60,
+          "text": "          writer-b/config-source-cas.test.mjs"
+        },
+        {
+          "line": 61,
+          "text": "          writer-b/release-worktree.test.mjs"
+        },
+        {
+          "line": 62,
+          "text": "          writer-b/release-activation-journal.test.mjs"
+        },
+        {
+          "line": 63,
+          "text": "          writer-b/import-availability.test.mjs"
+        },
+        {
+          "line": 64,
+          "text": "          writer-b/single-pc-owner-once.test.mjs"
+        },
+        {
+          "line": 65,
+          "text": "          writer-b/preparation-task-evidence.test.mjs"
+        },
+        {
+          "line": 66,
+          "text": "          writer-b/independent-effect-claim.test.mjs"
+        },
+        {
+          "line": 67,
+          "text": "          tests/independent-writer-receiver.test.mjs"
+        },
+        {
+          "line": 68,
+          "text": "          writer-b/us-breadth-r2-guarded-fourfile-approval.test.mjs"
+        },
+        {
+          "line": 71,
+          "text": "        run: node --test --test-concurrency=1 tests/ci-native-policy-generation2-windows.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "pc-er1-dec31-symbol-pair-contract-tests.yml",
+      "blob": "84d77e42542ec9dfc6ba520398ce6adc1639bc69",
+      "lines": [
+        {
+          "line": 5,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 8,
+          "text": "      - 'er1-dec31-symbol-batch-a-entry.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'er1-dec31-symbol-pair-resume-entry.test.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'tests/ci-er1-workflow-pr-boundary.test.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "permissions:"
+        },
+        {
+          "line": 15,
+          "text": "  contents: read"
+        },
+        {
+          "line": 18,
+          "text": "  group: er1-pair-contract-pr-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 19,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 22,
+          "text": "  pair-contract-tests:"
+        },
+        {
+          "line": 23,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 27,
+          "text": "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "line": 32,
+          "text": "        run: |"
+        },
+        {
+          "line": 33,
+          "text": "          node --version"
+        },
+        {
+          "line": 34,
+          "text": "          node -e \"if (Number(process.versions.node.split('.')[0]) < 22) process.exit(1)\""
+        },
+        {
+          "line": 36,
+          "text": "        run: |"
+        },
+        {
+          "line": 37,
+          "text": "          node --check er1-dec31-symbol-batch-a-entry.mjs"
+        },
+        {
+          "line": 38,
+          "text": "          node --test er1-dec31-symbol-pair-resume-entry.test.mjs tests/ci-er1-workflow-pr-boundary.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "pc-host-inventory-public-source-ci.yml",
+      "blob": "23e2d9002f46264150b7530fef2f0a433562d797",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tools/pc-host-inventory-readonly.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tests/pc-host-inventory-readonly.test.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/pc-volume-identity-readonly.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'tools/pc-volume-identity-readonly.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'tools/pc-winpe-vm-firmware-readonly.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tests/pc-winpe-vm-firmware-readonly.test.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'writer-config-b/result-pair-atomic.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "      - 'tests/pc-host-inventory-public-source-ci.test.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "permissions:"
+        },
+        {
+          "line": 18,
+          "text": "  contents: read"
+        },
+        {
+          "line": 20,
+          "text": "  group: zgmini-pc-host-public-source-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 21,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 23,
+          "text": "  hosted-source:"
+        },
+        {
+          "line": 37,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 49,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 50,
+          "text": "        run: |"
+        },
+        {
+          "line": 52,
+          "text": "          node --test --test-concurrency=1 tests/pc-host-inventory-readonly.test.mjs tests/pc-volume-identity-readonly.test.mjs tests/pc-winpe-vm-firmware-readonly.test.mjs tests/pc-host-inventory-public-source-ci.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "pc-process-inventory-public-source-ci.yml",
+      "blob": "ca46be1a79c4196267e7db3ae66da632b2200673",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tools/pc-process-inventory-readonly.mjs'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tools/supervisor-orphan-six-birth-bound-readonly.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "      - 'tests/supervisor-orphan-six-birth-bound-readonly.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "      - 'controller/w06-cnn-task-cadence-readonly.mjs'"
+        },
+        {
+          "line": 10,
+          "text": "      - 'tests/w06-cnn-task-cadence-readonly.test.mjs'"
+        },
+        {
+          "line": 11,
+          "text": "      - 'tools/ci-controller-b-receipt-root-readonly.mjs'"
+        },
+        {
+          "line": 12,
+          "text": "      - 'tools/ci-controller-b-c-operator-readonly.mjs'"
+        },
+        {
+          "line": 13,
+          "text": "      - 'tests/ci-controller-b-c-operator-readonly.test.mjs'"
+        },
+        {
+          "line": 14,
+          "text": "      - 'tools/ci-controller-b-receipt-proof.mjs'"
+        },
+        {
+          "line": 15,
+          "text": "      - 'tools/ci-controller-b-activation-readonly.mjs'"
+        },
+        {
+          "line": 16,
+          "text": "      - 'tools/ci-native-publisher-local-readonly.mjs'"
+        },
+        {
+          "line": 17,
+          "text": "      - 'tests/ci-native-publisher-local-readonly.test.mjs'"
+        },
+        {
+          "line": 18,
+          "text": "      - 'tests/ci-controller-b-activation-readonly.test.mjs'"
+        },
+        {
+          "line": 19,
+          "text": "      - 'tests/ci-controller-b-receipt-proof.test.mjs'"
+        },
+        {
+          "line": 20,
+          "text": "      - 'tools/w03-paid-private-readonly.mjs'"
+        },
+        {
+          "line": 21,
+          "text": "      - 'tools/w03-paid-source-coverage-readonly.mjs'"
+        },
+        {
+          "line": 22,
+          "text": "      - 'tests/w03-paid-source-coverage-readonly.test.mjs'"
+        },
+        {
+          "line": 23,
+          "text": "      - 'tests/w03-paid-private-readonly.test.mjs'"
+        },
+        {
+          "line": 24,
+          "text": "      - 'tools/runner-job-history-readonly.mjs'"
+        },
+        {
+          "line": 25,
+          "text": "      - 'tests/runner-job-history-readonly.test.mjs'"
+        },
+        {
+          "line": 26,
+          "text": "      - 'tests/pc-process-inventory-readonly.test.mjs'"
+        },
+        {
+          "line": 27,
+          "text": "      - 'controller/process-inventory-readonly.mjs'"
+        },
+        {
+          "line": 28,
+          "text": "      - 'controller/cline-fixed-communication.mjs'"
+        },
+        {
+          "line": 29,
+          "text": "      - 'tests/controller-cline-fixed-communication.test.mjs'"
+        },
+        {
+          "line": 30,
+          "text": "      - 'controller/cline-communication-readonly.mjs'"
+        },
+        {
+          "line": 31,
+          "text": "      - 'tests/controller-cline-communication-readonly.test.mjs'"
+        },
+        {
+          "line": 32,
+          "text": "      - 'controller/active-task-action-fingerprint-readonly.mjs'"
+        },
+        {
+          "line": 33,
+          "text": "      - 'tests/active-task-action-fingerprint-readonly.test.mjs'"
+        },
+        {
+          "line": 34,
+          "text": "      - 'tests/controller-process-inventory-readonly.test.mjs'"
+        },
+        {
+          "line": 35,
+          "text": "      - 'controller/cnn-sidecar-git-predicates-readonly.mjs'"
+        },
+        {
+          "line": 36,
+          "text": "      - 'controller/cnn-r10-guard-replay-readonly.mjs'"
+        },
+        {
+          "line": 37,
+          "text": "      - 'tests/cnn-r10-guard-replay-readonly.test.mjs'"
+        },
+        {
+          "line": 38,
+          "text": "      - 'writer-config-b/result-pair-atomic.mjs'"
+        },
+        {
+          "line": 39,
+          "text": "      - 'writer-config-b/result-pair-atomic.test.mjs'"
+        },
+        {
+          "line": 41,
+          "text": "      - 'controller/s6-journal-readonly.mjs'"
+        },
+        {
+          "line": 42,
+          "text": "      - 'tools/runner-watchdog.mjs'"
+        },
+        {
+          "line": 43,
+          "text": "      - 'tools/independent-recovery-lane.mjs'"
+        },
+        {
+          "line": 44,
+          "text": "      - 'tools/install-recovery-lane.mjs'"
+        },
+        {
+          "line": 45,
+          "text": "      - 'tests/independent-recovery-lane.test.mjs'"
+        },
+        {
+          "line": 46,
+          "text": "      - 'watchdog-b/activation-first-fail-readonly.mjs'"
+        },
+        {
+          "line": 47,
+          "text": "      - 'tools/pc-host-inventory-readonly.mjs'"
+        },
+        {
+          "line": 48,
+          "text": "      - 'tools/automation-status.mjs'"
+        },
+        {
+          "line": 49,
+          "text": "      - 'tools/maintenance-contract.mjs'"
+        },
+        {
+          "line": 50,
+          "text": "      - 'tools/maintenance-recovery.mjs'"
+        },
+        {
+          "line": 52,
+          "text": "      - 'tests/maintenance-recovery-5259.test.mjs'"
+        },
+        {
+          "line": 53,
+          "text": "      - 'tools/ci-controller-b-c-operator-readonly.mjs'"
+        },
+        {
+          "line": 54,
+          "text": "      - 'controller/provider-activity-runtime-readonly.mjs'"
+        },
+        {
+          "line": 55,
+          "text": "      - 'controller/http32-two-host-checkpoints-readonly.mjs'"
+        },
+        {
+          "line": 56,
+          "text": "      - 'controller/fear-greed-archive-readonly.mjs'"
+        },
+        {
+          "line": 57,
+          "text": "      - 'controller/cnn-public-d1-api-readback-readonly.mjs'"
+        },
+        {
+          "line": 58,
+          "text": "      - 'controller/growth-public-d1-api-readback-readonly.mjs'"
+        },
+        {
+          "line": 59,
+          "text": "      - 'tests/cnn-public-d1-api-readback-readonly.test.mjs'"
+        },
+        {
+          "line": 60,
+          "text": "      - 'tests/growth-public-d1-api-readback-readonly.test.mjs'"
+        },
+        {
+          "line": 61,
+          "text": "      - 'sidecar-b/operating-probe.mjs'"
+        },
+        {
+          "line": 62,
+          "text": "      - 'tools/maintenance-lock.mjs'"
+        },
+        {
+          "line": 63,
+          "text": "      - 'tools/update.mjs'"
+        },
+        {
+          "line": 64,
+          "text": "      - 'controller/fixed-readonly-bytes.mjs'"
+        },
+        {
+          "line": 65,
+          "text": "      - 'watchdog-b/standby-r6-contract.mjs'"
+        },
+        {
+          "line": 66,
+          "text": "      - 'tools/marketparquet-task-source-readonly.mjs'"
+        },
+        {
+          "line": 67,
+          "text": "      - 'shared-resource/issue-admission.mjs'"
+        },
+        {
+          "line": 68,
+          "text": "      - 'shared-resource/issue-admission-report.mjs'"
+        },
+        {
+          "line": 69,
+          "text": "      - 'tests/shared-resource-issue-admission.test.mjs'"
+        },
+        {
+          "line": 70,
+          "text": "      - 'tools/gmh-task-retire-once.mjs'"
+        },
+        {
+          "line": 71,
+          "text": "      - 'tools/gmh-task-retire-report.mjs'"
+        },
+        {
+          "line": 72,
+          "text": "      - 'tests/gmh-task-retire.test.mjs'"
+        },
+        {
+          "line": 75,
+          "text": "      - 'tools/w04-3409-source-preflight-readonly.mjs'"
+        },
+        {
+          "line": 76,
+          "text": "      - 'tools/supervisor-orphan-seat-readonly.mjs'"
+        },
+        {
+          "line": 77,
+          "text": "      - 'tools/supervisor-orphan-console-readonly.mjs'"
+        },
+        {
+          "line": 78,
+          "text": "      - 'tools/supervisor-orphan-owner-preimage-readonly.mjs'"
+        },
+        {
+          "line": 79,
+          "text": "      - 'tools/supervisor-orphan-runner-self-nonce-readonly.mjs'"
+        },
+        {
+          "line": 80,
+          "text": "      - 'tools/supervisor-orphan-six-runner-binary-readonly.mjs'"
+        },
+        {
+          "line": 81,
+          "text": "      - 'tools/w04-3409-archive-receipt-readonly.mjs'"
+        },
+        {
+          "line": 82,
+          "text": "      - 'tools/w04-3516-archive-receipt-readonly.mjs'"
+        },
+        {
+          "line": 83,
+          "text": "      - 'tools/w04-3409-operator-file-safety-readonly.mjs'"
+        },
+        {
+          "line": 84,
+          "text": "      - 'tests/w04-3409-source-preflight-readonly.test.mjs'"
+        },
+        {
+          "line": 85,
+          "text": "      - 'tests/w04-3516-archive-receipt-readonly.test.mjs'"
+        },
+        {
+          "line": 86,
+          "text": "      - 'tests/supervisor-orphan-owner-preimage-readonly.test.mjs'"
+        },
+        {
+          "line": 87,
+          "text": "      - 'tests/supervisor-orphan-runner-self-nonce-readonly.test.mjs'"
+        },
+        {
+          "line": 88,
+          "text": "      - 'tests/supervisor-orphan-seat-readonly.test.mjs'"
+        },
+        {
+          "line": 90,
+          "text": "      - 'tests/pc-process-inventory-public-source-ci.test.mjs'"
+        },
+        {
+          "line": 96,
+          "text": "      - 'tools/publication-contract.mjs'"
+        },
+        {
+          "line": 97,
+          "text": "      - 'tools/publication-preflight.mjs'"
+        },
+        {
+          "line": 98,
+          "text": "      - 'tools/publication-executor.mjs'"
+        },
+        {
+          "line": 99,
+          "text": "      - 'tests/publication-contract.test.mjs'"
+        },
+        {
+          "line": 100,
+          "text": "      - 'tests/publication-preflight.test.mjs'"
+        },
+        {
+          "line": 101,
+          "text": "      - 'tests/public-migration-job-inventory.test.mjs'"
+        },
+        {
+          "line": 104,
+          "text": "permissions:"
+        },
+        {
+          "line": 105,
+          "text": "  contents: read"
+        },
+        {
+          "line": 107,
+          "text": "  group: zgmini-pc-process-public-source-${{ github.event.pull_request.number }}"
+        },
+        {
+          "line": 108,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 110,
+          "text": "  hosted-source:"
+        },
+        {
+          "line": 124,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 136,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 137,
+          "text": "        run: |"
+        },
+        {
+          "line": 138,
+          "text": "          node --test tests/controller-cline-communication-readonly.test.mjs tests/controller-cline-fixed-communication.test.mjs"
+        },
+        {
+          "line": 141,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 142,
+          "text": "        run: |"
+        },
+        {
+          "line": 144,
+          "text": "          node --test --test-concurrency=1 tests/pc-process-inventory-readonly.test.mjs tests/controller-process-inventory-readonly.test.mjs tests/w06-cnn-task-cadence-readonly.test.mjs tests/growth-public-d1-api-readback-readonly.test.mjs tests/runner-job-history-readonly.test.mjs tests/w03-paid-private-readonly.test.mjs tests/w03-paid-source-coverage-readonly.test.mjs tests/cnn-r10-guard-replay-readonly.test.mjs writer-config-b/result-pair-atomic.test.mjs tests/maintenance-recovery-5259.test.mjs tests/maintenance-recovery.test.mjs tests/independent-recovery-lane.test.mjs"
+        },
+        {
+          "line": 147,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 148,
+          "text": "        run: |"
+        },
+        {
+          "line": 149,
+          "text": "          node --test tests/independent-writer-fixed-readonly-bytes.test.mjs"
+        },
+        {
+          "line": 152,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 153,
+          "text": "        run: |"
+        },
+        {
+          "line": 154,
+          "text": "          node --test --test-concurrency=1 tests/shared-resource-issue-admission.test.mjs"
+        },
+        {
+          "line": 157,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 158,
+          "text": "        run: |"
+        },
+        {
+          "line": 159,
+          "text": "          node --test --test-concurrency=1 tests/gmh-task-retire.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs"
+        },
+        {
+          "line": 162,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 163,
+          "text": "        run: |"
+        },
+        {
+          "line": 164,
+          "text": "          node --test tests/ci-controller-b-activation-readonly.test.mjs"
+        },
+        {
+          "line": 167,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 168,
+          "text": "        run: |"
+        },
+        {
+          "line": 169,
+          "text": "          node --test tests/ci-native-publisher-local-readonly.test.mjs"
+        },
+        {
+          "line": 172,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 173,
+          "text": "        run: |"
+        },
+        {
+          "line": 174,
+          "text": "          node --test tests/ci-controller-b-receipt-proof.test.mjs"
+        },
+        {
+          "line": 177,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 178,
+          "text": "        run: |"
+        },
+        {
+          "line": 179,
+          "text": "          node --test tests/ci-controller-b-c-operator-readonly.test.mjs"
+        },
+        {
+          "line": 182,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 183,
+          "text": "        run: |"
+        },
+        {
+          "line": 184,
+          "text": "          node --test tests/cnn-public-d1-api-readback-readonly.test.mjs"
+        },
+        {
+          "line": 187,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 188,
+          "text": "        run: |"
+        },
+        {
+          "line": 189,
+          "text": "          node --test qfr-r2-public-b/contract.test.mjs"
+        },
+        {
+          "line": 192,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 193,
+          "text": "        run: |"
+        },
+        {
+          "line": 194,
+          "text": "          node --test qfr-r4-public-preflight/contract.test.mjs"
+        },
+        {
+          "line": 197,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 198,
+          "text": "        run: |"
+        },
+        {
+          "line": 199,
+          "text": "          node --test tests/publication-contract.test.mjs tests/publication-preflight.test.mjs"
+        },
+        {
+          "line": 202,
+          "text": "        shell: pwsh"
+        },
+        {
+          "line": 203,
+          "text": "        run: |"
+        },
+        {
+          "line": 204,
+          "text": "          node --test --test-concurrency=1 tests/public-migration-job-inventory.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "pc-work-monitor-windows-regression.yml",
+      "blob": "150aa304bb47b0a9173f21104001f717e092dce0",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tools/pc-work-monitor.ps1'"
+        },
+        {
+          "line": 7,
+          "text": "      - 'tests/pc-work-monitor.test.ps1'"
+        },
+        {
+          "line": 9,
+          "text": "permissions:"
+        },
+        {
+          "line": 10,
+          "text": "  contents: read"
+        },
+        {
+          "line": 12,
+          "text": "  group: pc-work-monitor-windows-regression-${{ github.event.pull_request.number }}-${{ github.sha }}"
+        },
+        {
+          "line": 13,
+          "text": "  cancel-in-progress: true"
+        },
+        {
+          "line": 15,
+          "text": "  windows-powershell:"
+        },
+        {
+          "line": 21,
+          "text": "    runs-on: windows-latest"
+        },
+        {
+          "line": 33,
+          "text": "        shell: powershell"
+        },
+        {
+          "line": 34,
+          "text": "        run: |"
+        },
+        {
+          "line": 36,
+          "text": "          powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tests/pc-work-monitor.test.ps1"
+        }
+      ]
+    },
+    {
+      "file": "policy-cas-windows.yml",
+      "blob": "586623dfa9b33f2e4a6f5431e275c1d4644e5237",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'controller/policy-cas-readonly.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tests/policy-cas*.test.mjs'"
+        },
+        {
+          "line": 8,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 9,
+          "text": "permissions:"
+        },
+        {
+          "line": 10,
+          "text": "  contents: read"
+        },
+        {
+          "line": 12,
+          "text": "  windows-cas:"
+        },
+        {
+          "line": 13,
+          "text": "    runs-on: windows-2025"
+        },
+        {
+          "line": 24,
+          "text": "        run: node --test tests/policy-cas-readonly.test.mjs tests/policy-cas-windows.test.mjs"
+        }
+      ]
+    },
+    {
+      "file": "pr-review-risk-policy-source-ci.yml",
+      "blob": "40201b73146a0c83b4a79df320e646d2adc7b2b2",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 5,
+          "text": "      - 'ci-approval/pr-review-risk.mjs'"
+        },
+        {
+          "line": 6,
+          "text": "      - 'tests/pr-review-risk.test.mjs'"
+        },
+        {
+          "line": 9,
+          "text": "permissions:"
+        },
+        {
+          "line": 10,
+          "text": "  contents: read"
+        },
+        {
+          "line": 12,
+          "text": "  regression:"
+        },
+        {
+          "line": 14,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 25,
+          "text": "      - run: node --test tests/pr-review-risk.test.mjs"
+        },
+        {
+          "line": 29,
+          "text": "        run: |"
+        },
+        {
+          "line": 30,
+          "text": "          node --input-type=module -e 'import {observePullRequestRisk} from \"./ci-approval/pr-review-risk.mjs\"; const result=await observePullRequestRisk({repository:\"ansqhd5774-Choi/zgmini-pc-control\",number:Number(process.env.PR_NUMBER)}); console.log(JSON.stringify(result));'"
+        }
+      ]
+    },
+    {
+      "file": "provider-flags-b-source-ci.yml",
+      "blob": "b5512c38736cad73ad3c798305ef05864699634d",
+      "lines": [
+        {
+          "line": 3,
+          "text": "  pull_request:"
+        },
+        {
+          "line": 9,
+          "text": "  workflow_dispatch:"
+        },
+        {
+          "line": 10,
+          "text": "permissions:"
+        },
+        {
+          "line": 11,
+          "text": "  contents: read"
+        },
+        {
+          "line": 13,
+          "text": "  provider-flags-contract:"
+        },
+        {
+          "line": 14,
+          "text": "    runs-on: ubuntu-24.04"
+        },
+        {
+          "line": 25,
+          "text": "        run: node --test provider-flags-b/provider-flags-b.test.mjs"
+        }
+      ]
+    }
+  ]
+}
