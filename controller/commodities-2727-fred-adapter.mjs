@@ -17,7 +17,7 @@ export async function executeCommoditiesFred(input,{collectFred,createQuotaFetch
  for(const id of IDS){
   const c=r?.coverage?.[id];
   if(!c||!Number.isSafeInteger(c.validCount)||c.validCount<0)throw Error('COMMODITIES_FRED_RESULT');
-  const date=v=>v===null||typeof v==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(v);
+  const date=v=>v===null||typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
   if(!date(c.firstDate)||!date(c.lastDate)||!date(c.observedLatest))throw Error('COMMODITIES_FRED_RESULT');
   coverage[id]={validCount:c.validCount,firstDate:c.firstDate,lastDate:c.lastDate,observedLatest:c.observedLatest,httpStatus:Number.isInteger(c.httpStatus)?c.httpStatus:null,recentWithin90Days:c.recentWithin90Days===true,windowReady:c.windowReady===true,stale_flag:c.stale_flag===true,status:['COLLECTED','STALE_SOURCE_PRESERVE','FAILED_PRESERVE_EXISTING'].includes(c.status)?c.status:'INVALID'};
  }
