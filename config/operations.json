@@ -529,6 +529,11 @@
       "timeoutSeconds": 90,
       "resource": "light"
     },
+    "commodities-2727-isolated-probe-12": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
     "core8-2490-isolated-probe": {
       "grade": "A",
       "timeoutSeconds": 240,

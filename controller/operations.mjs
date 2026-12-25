@@ -837,7 +837,7 @@ export async function runOperation(request,context){
   readVerifiedFscLedger('E:/ZGmini/automation/pc-control');
   return {status:'PASS',code:'FSC_LEDGER_VERIFIED',operationalWrites:0,providerCalls:0,d1Writes:0};
  }
- if(/^commodities-2727-isolated-probe-(?:0[0-9]|1[01])$/.test(request.operation)){
+ if(/^commodities-2727-isolated-probe-(?:0[0-9]|1[012])$/.test(request.operation)){
   const {runApprovedCommoditiesFred}=await import('./commodities-2727-fred-runner.mjs');
   return await runApprovedCommoditiesFred({sourceSha:request.sourceSha,partition:Number(request.operation.slice(-2))},{host,workspace,dataRoot});
  }
