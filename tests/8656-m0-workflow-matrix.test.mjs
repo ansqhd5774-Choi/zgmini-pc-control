@@ -91,3 +91,154 @@ import {verifyDualApproval} from '../tools/8656-approval-checkpoint.mjs';
 test('M1 dual approval fails closed without verified owner scope',async()=>{
  await assert.rejects(verifyDualApproval({getJson:async()=>[],installedSourceSha:'a'.repeat(40),targetSha:'b'.repeat(40),workflowId:1,workflowBlobSha:'c'.repeat(40)}),/CI_OWNER_SUBMISSION_SCOPE_UNVERIFIED/);
 });
+
+import { manifestFingerprint } from '../tools/maintenance-contract.mjs';
+const sha256 = (text) => createHash('sha256').update(Buffer.from(text, 'utf8')).digest('hex');
+
+const INSTALLED_SHA = '1'.repeat(40);
+const TARGET_SHA = '2'.repeat(40);
+const MAIN_SHA = '3'.repeat(40);
+const OTHER_SHA = '4'.repeat(40);
+
+function makeRepoFixture({
+  parents = [TARGET_SHA, INSTALLED_SHA],
+  diffPaths = ['controller/operations.mjs'],
+  targetFiles = {
+    'controller/entry.mjs': "import { run } from './operations.mjs';\nexport { run };\n",
+    'controller/operations.mjs': "import { check } from './helper.mjs';\nexport function run(){ return check(); }\n",
+    'controller/helper.mjs': 'export function check(){ return true; }\n',
+    'controller/a.mjs': 'export const a = 1;\n',
+    'controller/b.mjs': 'export const b = 2;\n',
+    'config/operations.json': '{"operations":{}}\n',
+  },
+  allowFileHashes,
+  manifestPath = `approvals/controller-updates/${TARGET_SHA}.json`,
+  manifestOverrides = {},
+  approvalRef = `https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/${MAIN_SHA}`,
+  pinOverride,
+  readPullRequest = null,
+  readPinAtRef = null,
+} = {}) {
+  const files = targetFiles;
+  const opBytes = Buffer.from(files['controller/operations.mjs'] ?? '', 'utf8');
+  const allowFiles = allowFileHashes ?? [
+    { path: 'controller/operations.mjs', sha256: sha256(files['controller/operations.mjs'] ?? '') },
+  ];
+
+  const checksManifestSha = allowFiles.length <= 32
+    ? manifestFingerprint(allowFiles).sha256
+    : 'a'.repeat(64);
+  const manifest = {
+    schema: 'ZGMINI_PC_UPDATE_V1',
+    installedSha: INSTALLED_SHA,
+    targetSha: TARGET_SHA,
+    allowFiles,
+    purpose: 'pc-controller-heavy-readonly',
+    approval: { grade: 'B', scope: 'PC_CONTROL_HEAVY_READONLY_UPDATE', ref: approvalRef },
+    checks: { targetSha: TARGET_SHA, status: 'PASS', manifestSha256: checksManifestSha },
+    backup: {
+      strategy: 'VERSIONED_SNAPSHOT',
+      rollback: { kind: 'RESTORE_INSTALLED_SHA', sha: INSTALLED_SHA },
+    },
+    postOperation: 'core-status',
+    postSourceBranch: 'main',
+    postSourceSha: MAIN_SHA,
+    controllerOnlyInstall: true,
+    selectiveSource: {
+      schema: 'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',
+      branch: 'codex/test-overlay',
+      mainSha: MAIN_SHA,
+      customPaths: ['controller/operations.mjs'],
+    },
+    ...manifestOverrides,
+  };
+  const pinPath = `approvals/controller-selective-targets/${TARGET_SHA}.json`;
+  const defaultPin = {
+    schema: 'ZGMINI_CONTROLLER_SELECTIVE_PIN_V1',
+    installedSha: manifest.installedSha,
+    targetSha: manifest.targetSha,
+    sourceMainSha: manifest.selectiveSource?.mainSha ?? MAIN_SHA,
+    targetBranch: manifest.selectiveSource?.branch ?? 'codex/test-overlay',
+    customPaths: manifest.selectiveSource?.customPaths ?? ['controller/operations.mjs'],
+    allowFiles: manifest.allowFiles,
+    approvalRef: manifest.approval?.ref ?? approvalRef,
+  };
+  const readRepoFile = (rel) => {
+    if (rel !== pinPath) throw new Error(`Missing repo file ${rel}`);
+    if (pinOverride === null) throw new Error('ENOENT');
+    return JSON.stringify(pinOverride ?? defaultPin);
+  };
+
+  const git = (args, opts = {}) => {
+    const cmd = args[0];
+    if (cmd === 'cat-file' && args[1] === '-t') {
+      return 'commit\n';
+    }
+    if (cmd === 'merge-base' && args[1] === '--is-ancestor') {
+      return '';
+    }
+    if (cmd === 'rev-list' && args[1] === '--parents') {
+      return `${parents.join(' ')}\n`;
+    }
+    if (cmd === 'diff' && args[1] === '--name-only') {
+      return `${diffPaths.join('\n')}\n`;
+    }
+    if (cmd === 'ls-tree') {
+      return `${Object.keys(files).join('\n')}\n`;
+    }
+    if (cmd === 'show') {
+      const spec = args[1];
+      const prefix = `${TARGET_SHA}:`;
+      if (!spec.startsWith(prefix)) throw new Error(`Unknown commit in spec ${spec}`);
+      const rel = spec.slice(prefix.length);
+      if (!(rel in files)) throw new Error(`Missing file ${rel}`);
+      return opts.encoding === null ? Buffer.from(files[rel], 'utf8') : files[rel];
+    }
+    throw new Error(`Unexpected git args: ${args.join(' ')}`);
+  };
+
+  const gitBuffer = (args) => git(args, { encoding: null });
+  return { manifestPath, manifest, git, gitBuffer, readRepoFile, readPullRequest, readPinAtRef, opBytes };
+}
+
+
+function dualFixture({missing=false,wrongOwner=false,badSource=false}={}){
+ const preflight=makeRepoFixture(badSource?{allowFileHashes:[{path:'controller/operations.mjs',sha256:'0'.repeat(64)}]}:{});
+ const manifestBytes=Buffer.from(JSON.stringify(preflight.manifest));
+ const handoff='5'.repeat(40), workflowBlobSha='6'.repeat(40);
+ const repo='ansqhd5774-Choi/zgmini-pc-control';
+ const file='approvals/maintenance-handoffs/'+handoff+'.json';
+ const owner={id:327938088,login:'ansqhd5774-Choi',type:'User'};
+ const bytes=Buffer.from(JSON.stringify({
+ schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SEVEN_TO_SEVEN',approved:true,
+ installedSha:INSTALLED_SHA,targetSha:handoff,scope:'STOPPED_RECEIVER_IN_PLACE_ONLY',
+ files:Object.fromEntries(['maintenance-contract.mjs','maintenance-apply.mjs','maintenance-agent.mjs','maintenance-lock.mjs','update.mjs','maintenance-ancestry.vbs','source-bundle-register.mjs','bootstrap-maintenance.mjs','handoff-maintenance.mjs'].map(n=>['tools/'+n,'a'.repeat(64)])),
+ publisherApprovalRef:'https://github.com/'+repo+'/pull/123',
+ ciControllerBPolicy:{schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',enabled:true,workflowId:7,workflowBlobSha,workflowPath:'.github/workflows/ci-approval-controller-b.yml',repositoryVisibility:'public',installedSha:INSTALLED_SHA,targetSha:TARGET_SHA,manifestSha256:createHash('sha256').update(manifestBytes).digest('hex')}
+ }));
+ const blob={type:'file',path:file,encoding:'base64',content:bytes.toString('base64'),sha:createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')};
+ const getJson=async p=>{
+ if(p==='contents/approvals/maintenance-handoffs?ref=main')return missing?[]:[blob];
+ if(p==='contents/'+file+'?ref=main'||p==='contents/'+file+'?ref='+MAIN_SHA)return blob;
+ if(p==='pulls/123')return {number:123,merged:true,user:owner,merged_by:wrongOwner?{...owner,id:1}:owner,merge_commit_sha:MAIN_SHA,base:{ref:'main',repo:{full_name:repo}},head:{repo:{full_name:repo}}};
+ throw Error('unexpected fixture request');
+ };
+ return {getJson,installedSourceSha:INSTALLED_SHA,targetSha:TARGET_SHA,workflowId:7,workflowBlobSha,manifestBytes,preflight};
+}
+test('M1 positive dual approval invokes real scope and preflight validators',async()=>{
+ const result=await verifyDualApproval(dualFixture());
+ assert.equal(result.approvalPrNumber,123);
+ assert.equal(result.targetSha,TARGET_SHA);
+ assert.equal(result.executionAuthorized,false);
+ assert.ok(Object.isFrozen(result));
+});
+test('M1 rejects missing owner approval and foreign merging actor',async()=>{
+ for(const options of [{missing:true},{wrongOwner:true}])await assert.rejects(verifyDualApproval(dualFixture(options)),/CI_OWNER_SUBMISSION_SCOPE_UNVERIFIED/);
+});
+test('M1 rejects tampered manifest bytes',async()=>{
+ const fx=dualFixture();fx.manifestBytes=Buffer.concat([fx.manifestBytes,Buffer.from(' ')]);
+ await assert.rejects(verifyDualApproval(fx),/APPROVAL_PIN_MISMATCH/);
+});
+test('M1 rejects valid owner scope with failed actual source preflight',async()=>{
+ await assert.rejects(verifyDualApproval(dualFixture({badSource:true})),{code:'APPROVAL_MANIFEST_HASH_MISMATCH'});
+});
