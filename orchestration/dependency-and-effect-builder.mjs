@@ -32,7 +32,7 @@ export function repositoryGit(repoRoot){
 // Node's ESM linker validates actual named/default exports and reexports without
 // evaluating source. External packages, CJS, TS and computed imports are not
 // silently accepted: unsupported dependency types stop this initial gate.
-export async function verifyRelativeClosure({files,readTarget}){
+export async function verifyRelativeClosure({files,readTarget,readPackageEntry=null}){
  need(typeof SourceTextModule==='function','VM_MODULES_REQUIRED');
  const context=createContext(Object.create(null)),cache=new Map(),visited=new Set();
  const read=file=>{need(safe(file),'IMPORT_PATH_INVALID');const bytes=readTarget(file);need(Buffer.isBuffer(bytes),'IMPORT_MISSING');return bytes;};
@@ -69,6 +69,12 @@ export async function verifyRelativeClosure({files,readTarget}){
      cache.set(key,new SyntheticModule(Object.keys(ns),()=>{}, {context,identifier:key}));
     }
     return cache.get(key);
+   }
+   if(!spec.startsWith('./')&&!spec.startsWith('../')){
+    need(typeof readPackageEntry==='function','EXTERNAL_IMPORT_UNVERIFIED');
+    const entry=readPackageEntry(spec,from.identifier);
+    need(typeof entry==='string'&&entry.startsWith('node_modules/')&&safe(entry),'EXTERNAL_IMPORT_UNVERIFIED');
+    return load(entry);
    }
    return load(resolve(from.identifier,spec));
   });
@@ -110,6 +116,15 @@ export function extractLiteralEnvironmentKeys(source){
  need(typeof source==='string','ENV_SOURCE_REQUIRED');
  const keys=new Set();
  for(const m of source.matchAll(/\b(?:process\.env|env)\s*(?:\.\s*([A-Z][A-Z0-9_]*)|\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\])/g))keys.add(m[1]??m[2]);
+ for(const m of source.matchAll(/\{([^{}]+)\}\s*=\s*(?:process\.env|env)\b/g)){
+  for(const field of m[1].split(',')){
+   const key=field.trim().match(/^([A-Z][A-Z0-9_]*)(?:\s*[:=].*)?$/);
+   need(key,'ENV_DESTRUCTURING_UNVERIFIED');keys.add(key[1]);
+  }
+ }
+ for(const m of source.matchAll(/\b(?:process\.env|env)\s*\[([^\]]+)\]/g)){
+  need(/^\s*['"][A-Z][A-Z0-9_]*['"]\s*$/.test(m[1]),'ENV_COMPUTED_ACCESS_UNVERIFIED');
+ }
  return [...keys].sort();
 }
 export function verifyScheduledFixtureDelta({rows,readBase,readTarget}){
