@@ -85,10 +85,10 @@ export async function readSharedObservation(readIssue){
 
 import {validateNativeCoreEffect} from '../writer-b/native-core-release.mjs';
 // Read-only port must read actual installed Core files, not candidate checkout bytes.
-export async function verifyInstalledCoreFiles({effectBytes,approvedEffectSha256,installedCoreSha,readInstalledBytes}){
+export async function verifyInstalledCoreFiles({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha=installedCoreSha,readInstalledBytes}){
  requireEvidence(Buffer.isBuffer(effectBytes)&&/^[a-f0-9]{64}$/.test(approvedEffectSha256??'')&&createHash('sha256').update(effectBytes).digest('hex')===approvedEffectSha256,'CORE_EFFECT_HASH_MISMATCH');
  const effect=validateNativeCoreEffect(JSON.parse(effectBytes.toString('utf8')));
- requireEvidence(effect.mode==='ACTIVATE'&&effect.candidateSourceSha===installedCoreSha&&effect.files.length>0,'CORE_EFFECT_SCOPE_MISMATCH');
+ requireEvidence(effect.mode==='ACTIVATE'&&sha(installedCoreSha)&&sha(candidateSourceSha)&&effect.candidateSourceSha===candidateSourceSha&&effect.files.length>0,'CORE_EFFECT_SCOPE_MISMATCH');
  const seen=new Set();
  for(const file of effect.files){
   const key=file.path.toLowerCase();
@@ -101,10 +101,10 @@ export async function verifyInstalledCoreFiles({effectBytes,approvedEffectSha256
 
 import {readNativeCoreSnapshotSync} from '../controller/core-native-readonly.mjs';
 // Local authenticated execution context only; selected release is not active-process proof.
-export function verifySelectedCoreEffect({effectBytes,approvedEffectSha256,installedCoreSha,readSnapshot=readNativeCoreSnapshotSync}){
+export function verifySelectedCoreEffect({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha=installedCoreSha,readSnapshot=readNativeCoreSnapshotSync}){
  requireEvidence(Buffer.isBuffer(effectBytes)&&/^[a-f0-9]{64}$/.test(approvedEffectSha256??'')&&createHash('sha256').update(effectBytes).digest('hex')===approvedEffectSha256,'CORE_EFFECT_HASH_MISMATCH');
  const effect=validateNativeCoreEffect(JSON.parse(effectBytes.toString('utf8')));
- requireEvidence(effect.mode==='ACTIVATE'&&effect.candidateSourceSha===installedCoreSha&&effect.files.length>0,'CORE_EFFECT_SCOPE_MISMATCH');
+ requireEvidence(effect.mode==='ACTIVATE'&&sha(installedCoreSha)&&sha(candidateSourceSha)&&effect.candidateSourceSha===candidateSourceSha&&effect.files.length>0,'CORE_EFFECT_SCOPE_MISMATCH');
  const snapshot=readSnapshot({includeInventory:true}),selected=snapshot?.nativeCore?.selected,local=snapshot?.selectedReleaseInventory;
  requireEvidence(snapshot?.nativeCore?.status==='PASS'&&selected?.status==='VERIFIED'&&selected.sourceSha===installedCoreSha&&local?.status==='PASS'&&local.scope==='NATIVE_RELEASE_MANIFEST_ONLY'&&local.sourceSha===installedCoreSha&&/^[a-f0-9]{64}$/.test(selected.manifestSha256??'')&&local.manifestSha256===selected.manifestSha256&&Array.isArray(local.files)&&local.fileCount===local.files.length&&createHash('sha256').update(JSON.stringify(local.files)).digest('hex')===local.inventorySha256,'CORE_SELECTED_INVENTORY_UNVERIFIED');
  const rows=new Map();
@@ -133,7 +133,7 @@ export async function verifyPublishedInstallationObservation({expected,location,
 export async function verifyOperationalInstallation({expected,location,readBytes,readIssue,now,maxAgeMs,effectBytes,approvedEffectSha256,readSnapshot=readNativeCoreSnapshotSync}){
  const observed=await verifyPublishedInstallationObservation({expected,location,readBytes,readIssue,now,maxAgeMs});
  const snapshot=readSnapshot({includeInventory:true});
- const files=verifySelectedCoreEffect({effectBytes,approvedEffectSha256,installedCoreSha:expected.coreSha,readSnapshot:()=>snapshot});
+ const files=verifySelectedCoreEffect({effectBytes,approvedEffectSha256,installedCoreSha:expected.coreSha,candidateSourceSha:expected.candidateSourceSha??expected.coreSha,readSnapshot:()=>snapshot});
  const native=snapshot.nativeCore;
  const activeVerified=native.active?.verified===true&&native.active.sourceSha===expected.coreSha;
  const completed=native.completed;
