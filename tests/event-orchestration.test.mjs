@@ -152,3 +152,24 @@ test('actual shared issue snapshot hash and tamper rejection',async()=>{
  const result=await read(actualSnapshot);assert.equal(result.items.length,31);
  await assert.rejects(read(actualSnapshot.replace('최종 운영 Controller SHA','changed title')),/OBSERVATION_HASH_MISMATCH/);
 });
+
+import {readInstallationSuccessReceipt} from '../orchestration/installation-evidence.mjs';
+import {createHash as receiptHash} from 'node:crypto';
+function receiptFixture(status='SUCCEEDED'){
+ const expected={requestId:'test-8656-install',targetControllerSha:'a'.repeat(40)};
+ const receipt={requestId:expected.requestId,status,completedAt:'2026-12-25T10:00:00Z',result:{actualControllerSha:expected.targetControllerSha,code:'APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'}};
+ const bytes=Buffer.from(JSON.stringify(receipt));
+ const location={repository:'ansqhd5774-Choi/zgmini-pc-control',path:'results/maintenance-test-8656-install.json',commitSha:'b'.repeat(40),sha256:receiptHash('sha256').update(bytes).digest('hex')};
+ return {expected,location,readBytes:async(repo,path,ref)=>{assert.deepEqual([repo,path,ref],[location.repository,location.path,location.commitSha]);return bytes;}};
+}
+test('installation receipt reader binds immutable location and original bytes',async()=>{
+ const f=receiptFixture();assert.equal((await readInstallationSuccessReceipt(f)).requestId,f.expected.requestId);
+});
+test('installation receipt reader rejects changed bytes and invalid location',async()=>{
+ const f=receiptFixture();f.location.sha256='c'.repeat(64);await assert.rejects(readInstallationSuccessReceipt(f),/INSTALLATION_RECEIPT_HASH_MISMATCH/);
+ const g=receiptFixture();g.location.commitSha='main';await assert.rejects(readInstallationSuccessReceipt(g),/INSTALLATION_RECEIPT_LOCATION_INVALID/);
+});
+test('installation receipt reader rejects failed or foreign success receipt',async()=>{
+ await assert.rejects(readInstallationSuccessReceipt(receiptFixture('FAILED')),/INSTALLATION_SUCCESS_RECEIPT_REQUIRED/);
+ const f=receiptFixture();f.expected.targetControllerSha='c'.repeat(40);await assert.rejects(readInstallationSuccessReceipt(f),/INSTALLATION_SUCCESS_RECEIPT_REQUIRED/);
+});
