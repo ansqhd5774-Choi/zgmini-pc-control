@@ -1,0 +1,24 @@
+{
+  "schema": "ZGMINI_PC_SOURCE_BUNDLE_B_APPROVAL_V2",
+  "operation": "pc-source-bundle-register",
+  "scope": "HOST_APPROVED_SOURCES_SINGLE_CAS_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "feat/2727-commodities-v11-redesign-20261225",
+  "sourceSha": "77fdacfbac5e3935d667bb084802f5d2f7fce604",
+  "sourceManifestPath": "approvals/source-bundles/manifests/77fdacfbac5e3935d667bb084802f5d2f7fce604.json",
+  "sourceManifestSha256": "0c8c916a56c24dac9c3eb8aa2176681b040cf61abbee24edf2437b1b858a7c6f",
+  "entrypoint": "scripts/pc-writer/commodities-v11-isolated-probe.mjs",
+  "installedControllerSha": "aa569baa972e50cc1f727db59589c81424ac2637",
+  "hostPath": "E:/ZGmini/automation/pc-control/host.json",
+  "stageBundle": "E:/ZGmini/automation/pc-control/source-bundles/source-77fdacfbac5e3935d667bb084802f5d2f7fce604",
+  "backupDirectory": "E:/ZGmini/automation/pc-control/backups/source-pc-update-27270000-2727-4e7c-9a51-202612252024",
+  "approval": {
+    "grade": "B",
+    "scope": "HOST_APPROVED_SOURCES_SINGLE_CAS_ONLY",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8674"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": "RESTORE_HOST_SHA256"
+  }
+}
