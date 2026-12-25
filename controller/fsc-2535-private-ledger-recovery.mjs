@@ -8,12 +8,14 @@ const source='4effb416ba590078fe46ffcad2935676520e9e97';
 const expected='5a7e42be679f216bf48fb6a8e096c5bd6f07626a25e09fa3aa5ca8089d9f36d1';
 const targets=Object.freeze({
  legacy:Object.freeze({id,source,expected,execution:'ef1dfeda4177987d36e1fed9f7c8daa856ff37dc',finalTime:'2026-12-23T10:43:00.503Z'}),
- '8667':Object.freeze({id:'25350000-2535-4e7c-9a51-202612251934',source:'27a70094e85590be49e9188e3196a5d23577457e',expected:'10e79271f2191f33cd37d7526f1a9bde4e001ffbe3b39c992beaf130533f9126',execution:'f688bcf688e3af342d73a62f24ea74494fdc5730',finalTime:'2026-12-25T10:35:20.691Z'})
+ '8667':Object.freeze({id:'25350000-2535-4e7c-9a51-202612251934',source:'27a70094e85590be49e9188e3196a5d23577457e',expected:'10e79271f2191f33cd37d7526f1a9bde4e001ffbe3b39c992beaf130533f9126',execution:'f688bcf688e3af342d73a62f24ea74494fdc5730',finalTime:'2026-12-25T10:35:20.691Z'}),
+ '8722':Object.freeze({id:'25350000-2535-4e7c-9a51-202612252340',source:'069678a88604b894e1389c36c95a17ff20f35f14',expected:'a3c6dff1c63a34f358491484d07bca987a889c9feefea4e350b0450b41df00ed',execution:'625a45d548eccbe251b9fd0903499c3f407b4de7',finalTime:'2026-12-25T14:41:08.690Z'})
 });
 function fixedTarget(target){if(!Object.hasOwn(targets,target))throw coded('FSC_TARGET');return targets[target];}
 export function selectFscRecoveryTarget(request){
  if(request?.operation!=='fsc-2535-private-ledger-recovery')throw coded('FSC_TARGET');
- const target=request.sourceSha===fixedTarget('8667').source?'8667':'legacy';
+ const target=request.sourceSha===fixedTarget('8722').source?'8722':request.sourceSha===fixedTarget('8667').source?'8667':'legacy';
+ if(target==='8722'&&(request.sourceRepository!=='ansqhd5774-Choi/zgmini'||request.sourceBranch!=='feat/2535-kr-fear-greed-commercial-data-20261222'))throw coded('FSC_TARGET');
  if(target==='8667'&&(request.sourceRepository!=='ansqhd5774-Choi/zgmini'||request.sourceBranch!=='feat/2535-konex-sample-20261225'))throw coded('FSC_TARGET');
  return target;
 }
@@ -78,3 +80,5 @@ export function createFscDeliveryApi(run=execFileSync,target='legacy'){
 }
 
 export function readVerifiedFsc8667(root){return readVerifiedFscLedger(root,targets['8667'].expected,'8667');}
+
+export function readVerifiedFsc8722(root){return readVerifiedFscLedger(root,targets['8722'].expected,'8722');}
