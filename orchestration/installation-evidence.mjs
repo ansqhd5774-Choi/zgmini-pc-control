@@ -25,7 +25,7 @@ const timestamp=s=>typeof s==='string'?Date.parse(s):NaN;
 // readers. A summary is not an authentication mechanism or a Core file proof.
 export function verifyControllerObservation({expected,receipt,items,now,maxAgeMs=900000}){
  requireEvidence(sha(expected?.targetControllerSha)&&sha(expected?.coreSha)&&typeof expected.requestId==='string'&&expected.requestId.length>0,'OBSERVATION_PINS_INVALID');
- requireEvidence(receipt?.status==='SUCCEEDED'&&receipt.requestId===expected.requestId&&receipt.result?.actualControllerSha===expected.targetControllerSha&&(receipt.result?.code==='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'||(receipt.result?.code==='WRITER_NATIVE_CORE_REGISTERED'&&receipt.nativeRegistrationVerified===true&&receipt.writerSourceSha===expected.coreSha&&receipt.writerCandidateSourceSha===expected.candidateSourceSha&&receipt.writerEffectSha256===expected.approvedEffectSha256)),'INSTALLATION_SUCCESS_RECEIPT_REQUIRED');
+ requireEvidence(receipt?.status==='SUCCEEDED'&&receipt.requestId===expected.requestId&&receipt.result?.actualControllerSha===expected.targetControllerSha&&receipt.result?.code==='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED','INSTALLATION_SUCCESS_RECEIPT_REQUIRED');
  requireEvidence(Array.isArray(items)&&Number.isFinite(now)&&Number.isSafeInteger(maxAgeMs)&&maxAgeMs>0&&maxAgeMs<=900000,'OBSERVATION_INPUT_INVALID');
  const item=id=>{const found=items.filter(x=>x.id===id);requireEvidence(found.length===1&&found[0].status==='VALID','OBSERVATION_ITEM_INVALID');return found[0].value;};
  const completed=timestamp(receipt.completedAt),observed=timestamp(item(2));
@@ -121,6 +121,16 @@ export function verifySelectedCoreEffect({effectBytes,approvedEffectSha256,insta
 export async function verifyPublishedInstallationObservation({expected,location,readBytes,readIssue,now,maxAgeMs=900000}){
  const receipt=await readInstallationSuccessReceipt({expected,location,readBytes});
  const observation=await readSharedObservation(readIssue);
+ if(receipt.result.code==='WRITER_NATIVE_CORE_REGISTERED'){
+  const item=id=>{const row=observation.items.find(x=>x.id===id);requireEvidence(row?.status==='VALID','OBSERVATION_ITEM_INVALID');return row.value;};
+  const observed=timestamp(item(2)),registered=timestamp(receipt.writerExecutionIdentity.observedAt),writer=item(7),core=item(8),integrity=item(18),c=integrity?.controller;
+  requireEvidence(Number.isFinite(now)&&Number.isSafeInteger(maxAgeMs)&&maxAgeMs>0&&maxAgeMs<=900000&&Number.isFinite(registered)&&observed>=registered&&observed<=now&&now-observed<=maxAgeMs,'OBSERVATION_STALE');
+  requireEvidence(writer?.requestId===receipt.requestId&&writer.manifestSha256===receipt.writerManifestSha256,'OBSERVATION_RECEIPT_MISMATCH');
+  requireEvidence(c?.state==='VERIFIED'&&Number.isSafeInteger(c.checked)&&c.checked>0&&c.matched===c.checked&&c.mismatched===0&&integrity.coreReleaseDirPresent===true&&integrity.receiverStatusPresent===true,'OBSERVATION_INTEGRITY_FAILED');
+  requireEvidence(core?.repository==='ansqhd5774-Choi/zgmini'&&core.coreReleaseSha===expected.coreSha&&core.lastCompletedCheckoutSha===expected.coreSha,'OBSERVATION_CORE_SHA_MISMATCH');
+  requireEvidence(timestamp(core.lastCompletedAt)>=registered&&timestamp(core.lastCompletedAt)<=observed&&core.lastCompletedStatus==='COMPLETE'&&core.collectionStatus==='COMPLETE'&&core.publicationExit===0&&typeof expected.marketStatus==='string'&&expected.marketStatus.length>0&&core.marketStatus===expected.marketStatus&&Array.isArray(core.marketValidationIssues)&&core.marketValidationIssues.length===0&&Array.isArray(core.marketFailures)&&core.marketFailures.length===0,'OBSERVATION_PUBLICATION_FAILED');
+  return {status:'NATIVE_CORE_OBSERVATION_VERIFIED',executionAuthorized:false,coreFileIntegrityVerified:false,requestId:receipt.requestId,completedAt:core.lastCompletedAt,completionSource:'SHARED_OBSERVATION_ITEM_8',observationSha256:observation.sha256,registeredManifestSha256:receipt.writerManifestSha256,registeredEffectSha256:receipt.writerEffectSha256};
+ }
  const latest=observation.items.find(x=>x.id===15);
  const value=latest?.value;
  requireEvidence(latest?.status==='VALID'&&value?.requestId===receipt.requestId&&value.status==='SUCCEEDED'&&value.code===receipt.result.code&&value.installedSha===receipt.result.actualControllerSha&&Number.isFinite(timestamp(value.completedAt)),'OBSERVATION_RECEIPT_MISMATCH');
@@ -134,6 +144,7 @@ export async function verifyOperationalInstallation({expected,location,readBytes
  const observed=await verifyPublishedInstallationObservation({expected,location,readBytes,readIssue,now,maxAgeMs});
  const snapshot=readSnapshot({includeInventory:true});
  const files=verifySelectedCoreEffect({effectBytes,approvedEffectSha256,installedCoreSha:expected.coreSha,candidateSourceSha:expected.candidateSourceSha??expected.coreSha,readSnapshot:()=>snapshot});
+ if(observed.status==='NATIVE_CORE_OBSERVATION_VERIFIED')requireEvidence(approvedEffectSha256===observed.registeredEffectSha256&&files.manifestSha256===observed.registeredManifestSha256&&snapshot.nativeCore.selected.requestId===expected.requestId,'CORE_EFFECT_SCOPE_MISMATCH');
  const native=snapshot.nativeCore;
  const activeVerified=native.active?.verified===true&&native.active.sourceSha===expected.coreSha;
  const completed=native.completed;
