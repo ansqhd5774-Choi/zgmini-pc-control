@@ -62,12 +62,10 @@ test('environment destructuring and literal access are recognized',()=>{
  assert.deepEqual(extractLiteralEnvironmentKeys("const {FSC_API_KEY: key,BOK_API_KEY}=env; process.env['OTHER_KEY'];"),['BOK_API_KEY','FSC_API_KEY','OTHER_KEY']);
  assert.throws(()=>extractLiteralEnvironmentKeys('env[key]'),/ENV_COMPUTED_ACCESS_UNVERIFIED/);
 });
-test('explicit package entry links named exports without evaluation',async()=>{
+test('explicit unverified package entry is rejected',async()=>{
  const files={'lib/a.mjs':"import {value} from 'example';",'node_modules/example/index.mjs':"export const value=1; throw Error('never evaluate');"};
  const run=()=>verifyRelativeClosure({files:[{path:'lib/a.mjs'}],readTarget:p=>Buffer.from(files[p]),readPackageEntry:s=>s==='example'?'node_modules/example/index.mjs':null});
- assert.equal((await run()).status,'PASS');
- files['node_modules/example/index.mjs']='export const other=1;';
- await assert.rejects(run(),/export/);
+ await assert.rejects(run(),/UNVERIFIED_PACKAGE_ENTRY_FORBIDDEN/);
 });
 
 import {gzipSync} from 'node:zlib';
@@ -93,4 +91,8 @@ test('locked package missing named export is rejected',async()=>{await assert.re
 test('locked version and module type mismatch are rejected',async()=>{
  await assert.rejects(lockedCheck({version:'2.0.0'}),/PACKAGE_VERSION_MISMATCH/);
  await assert.rejects(lockedCheck({meta:{type:'commonjs'}}),/PACKAGE_TYPE_UNSUPPORTED/);
+});
+
+test('relative node_modules access cannot bypass lock verification',async()=>{
+ await assert.rejects(check({'lib/a.mjs':"import '../node_modules/example/index.mjs';",'node_modules/example/index.mjs':'export const value=1;'}),/EXTERNAL_IMPORT_UNVERIFIED/);
 });
