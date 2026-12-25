@@ -340,3 +340,22 @@ test('8673 completed lineage fields permit idle Core and reject tampering',async
  const result=await verifyOperationalInstallation(f.args);assert.equal(result.completedCoreSha,f.args.expected.coreSha);assert.equal(result.activeCoreSha,null);
  f.snapshot.nativeCore.completed.lineageVerified=false;await assert.rejects(verifyOperationalInstallation(f.args),/CORE_ACTIVE_SOURCE_UNVERIFIED/);
 });
+
+test('8653 native observation survives subsequent 2727 Controller install and rejects changed pins',async()=>{
+ const raw={schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId:'25350000-2535-4e7c-9a51-202612250018',status:'SUCCEEDED',code:'WRITER_NATIVE_CORE_REGISTERED',writerStatus:'WRITER_NATIVE_CORE_REGISTERED',coreReleaseMode:'ACTIVATE',nativeRegistrationVerified:true,firstFail:'NONE',lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',writerSourceSha:'7557450c7e22b6e688bd81d5430446a1855a248a',writerCandidateSourceSha:'757f9176e7a60b9f11ba014ff7fe4e257f1d1ea7',writerEffectSha256:'9a331403e5b3c343af2586ffb398a5e6360dc4ee572246f5ee2ff7ece1d080b4',writerManifestSha256:'564b5330f1b7a9ec839f60ec4621e11412f6c033c8be091ec18d18d33ea7a23f'};
+ raw.writerExecutionIdentity={schema:'ZGMINI_WRITER_EXECUTION_IDENTITY_V1',requestId:raw.requestId,effectSha256:raw.writerEffectSha256,lane:'WriterB',executionVerified:true,executionRepository:'ansqhd5774-Choi/zgmini-pc-control',executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER',executionSha:'2a49ac3784d9dc04299b741b157854e9c37fa2af',observedAt:'2026-12-25T02:17:57.026Z'};
+ const f=operationalFixture(),observedAt='2026-12-25T12:24:46.984Z',completedAt='2026-12-25T10:29:34.724Z',current='7e3f753229330c6fd9075cfa5f834a167c953978';
+ const set=(id,value)=>{f.items[id-1].value=value;};
+ set(2,observedAt);set(5,{repository:raw.writerExecutionIdentity.executionRepository,installedSha:current,scope:'INSTALLED'});
+ set(7,{requestId:raw.requestId,manifestSha256:raw.writerManifestSha256,receiverStatus:'PUBLIC_SOURCE_ONLY'});
+ set(8,{repository:'ansqhd5774-Choi/zgmini',coreReleaseSha:raw.writerSourceSha,lastCompletedCheckoutSha:raw.writerSourceSha,lastCompletedStatus:'COMPLETE',lastCompletedAt:completedAt,collectionStatus:'COMPLETE',publicationExit:0,marketStatus:'VERIFIED',marketValidationIssues:[],marketFailures:[]});
+ set(15,{requestId:'pc-update-27270000-2727-4e7c-9a51-202612252215',status:'SUCCEEDED',code:'APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED',installedSha:current,completedAt:'2026-12-25T12:22:28.827Z'});
+ set(18,{controller:{state:'VERIFIED',checked:171,matched:171,mismatched:0},coreReleaseDirPresent:true,receiverStatusPresent:true});
+ const bytes=Buffer.from(JSON.stringify(raw));
+ const args={...f.args,expected:{requestId:raw.requestId,coreSha:raw.writerSourceSha,candidateSourceSha:raw.writerCandidateSourceSha,approvedEffectSha256:raw.writerEffectSha256,targetControllerSha:raw.writerExecutionIdentity.executionSha,marketStatus:'VERIFIED'},location:{...f.args.location,sha256:receiptHash('sha256').update(bytes).digest('hex')},readBytes:async()=>bytes,now:Date.parse(observedAt),readIssue:async()=>{const digest=receiptHash('sha256').update(JSON.stringify(f.items.filter(x=>x.id!==2))).digest('hex');return {number:8074,user:{id:327938088},body:'<!-- shared-ops-snapshot:start -->\n<!-- shared-ops-meta:'+digest+':'+observedAt+' -->\n'+f.items.map(x=>x.id+'. '+x.title+' — '+x.status+' — '+JSON.stringify(x.value)+' — 출처 "pc-local-publisher" — 관측 '+observedAt).join('\n')+'\n<!-- shared-ops-snapshot:end -->'};}};
+ const result=await verifyPublishedInstallationObservation(args);assert.equal(result.status,'NATIVE_CORE_OBSERVATION_VERIFIED');assert.equal(result.completedAt,completedAt);assert.equal(result.executionAuthorized,false);assert.equal(result.coreFileIntegrityVerified,false);
+ const writer=f.items[6].value;
+ for(const patch of [{requestId:'foreign'},{manifestSha256:'f'.repeat(64)}]){set(7,{...writer,...patch});await assert.rejects(verifyPublishedInstallationObservation(args),/OBSERVATION_RECEIPT_MISMATCH/);}
+ set(7,writer);
+ await assert.rejects(verifyPublishedInstallationObservation({...args,expected:{...args.expected,approvedEffectSha256:'f'.repeat(64)}}),/INSTALLATION_SUCCESS_RECEIPT_REQUIRED/);
+});
