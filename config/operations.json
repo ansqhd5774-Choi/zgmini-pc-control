@@ -469,6 +469,11 @@
       "resource": "heavy",
       "minimumFreeMiB": 1536
     },
+    "commodities-2727-isolated-probe": {
+      "grade": "A",
+      "timeoutSeconds": 530,
+      "resource": "light"
+    },
     "core8-2490-isolated-probe": {
       "grade": "A",
       "timeoutSeconds": 240,
