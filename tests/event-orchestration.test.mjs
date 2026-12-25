@@ -305,3 +305,22 @@ test('historical Writer evidence accepts open and closed requests without execut
  assert.throws(()=>readIndependentWriterRequest(closed),/WRITER_B_INDEPENDENT_OWNER_STOP/);
  assert.throws(()=>readIndependentWriterEvidence({...closed,issue:{...closed.issue,user:{id:0,login:ACTOR}}}),/WRITER_B_INDEPENDENT_OWNER_STOP/);
 });
+
+import * as cliFs from 'node:fs';
+import * as cliOs from 'node:os';
+import * as cliPath from 'node:path';
+test('operational CLI verifies closed Writer evidence using only authenticated reads',async()=>{
+ const f=operationalFixture(),a=f.args,identity={id:SINGLE_PC_WRITER.ownerId,login:ACTOR};
+ const repository={id:SINGLE_PC_WRITER.repositoryId,full_name:a.location.repository,private:false,owner:identity};
+ const effect=JSON.parse(a.effectBytes);
+ const request={schema:INDEPENDENT_WRITER_REQUEST_SCHEMA,requestId:'86560000-8656-4e7c-9a51-202612250001',chatId:'86560000-8656-4e7c-9a51-202612250002',operation:'pc-writer-source-install',controlRepository:repository.full_name,preimageIssueNumber:effect.preimageIssueNumber,effectSha256:a.approvedEffectSha256};
+ const issue={number:8658,user:identity,state:'closed',title:'pc-writer-source-install',labels:['pc-maintenance','pc-independent','pc-writer-b-install'].map(name=>({name})),body:JSON.stringify(request)};
+ const routes=new Map([['user',identity],['repos/'+repository.full_name,repository],['repos/'+repository.full_name+'/issues/8658',issue],['repos/'+repository.full_name+'/issues/8074',await a.readIssue()],['repos/'+repository.full_name+'/contents/'+a.location.path+'?ref='+a.location.commitSha,{encoding:'base64',content:(await a.readBytes()).toString('base64')}]]);
+ const dir=cliFs.mkdtempSync(cliPath.join(cliOs.tmpdir(),'8656-cli-'));
+ try{
+  const file=cliPath.join(dir,'evidence.json');
+  cliFs.writeFileSync(file,JSON.stringify({expected:a.expected,location:a.location,writerIssueNumber:8658,approvedEffectSha256:a.approvedEffectSha256,effectBase64:a.effectBytes.toString('base64')}));
+  const result=await maintenanceMain(['verify-operation','--evidence-file',file],{githubApi:(route,...rest)=>{assert.equal(rest.length,0);assert.ok(routes.has(route),route);return routes.get(route);},readOperationalSnapshot:a.readSnapshot,operationalNow:()=>a.now});
+  assert.equal(result.status,'OPERATIONAL_INSTALLATION_VERIFIED');assert.equal(result.executionAuthorized,false);
+ }finally{cliFs.rmSync(dir,{recursive:true,force:true});}
+});
