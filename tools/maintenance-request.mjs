@@ -569,14 +569,14 @@ function github(endpoint,{body}={}){
 }
 function argsOf(argv){
  const [mode,...rest]=argv;
- if(!['prepare','submit','submit-prepared','submit-ci-prepared','reconcile','verify'].includes(mode)||rest.length%2)fail('MAINTENANCE_REQUEST_USAGE');
+ if(!['prepare','submit','submit-prepared','submit-ci-prepared','reconcile','verify','verify-operation'].includes(mode)||rest.length%2)fail('MAINTENANCE_REQUEST_USAGE');
  const options={};
  for(let i=0;i<rest.length;i+=2){
-  if(!['--manifest-file','--target-sha','--installed-sha','--chat-id','--receipt-file','--issue-number','--prepared-file','--run-id'].includes(rest[i])||
+  if(!['--manifest-file','--target-sha','--installed-sha','--chat-id','--receipt-file','--issue-number','--prepared-file','--run-id','--evidence-file'].includes(rest[i])||
    Object.hasOwn(options,rest[i])||!rest[i+1]||rest[i+1].startsWith('--'))fail('MAINTENANCE_REQUEST_USAGE');
   options[rest[i]]=rest[i+1];
  }
- const allowed=mode==='verify'?['--issue-number']:mode==='reconcile'?['--receipt-file']:
+ const allowed=mode==='verify-operation'?['--evidence-file']:mode==='verify'?['--issue-number']:mode==='reconcile'?['--receipt-file']:
   mode==='submit-ci-prepared'?['--prepared-file','--installed-sha','--receipt-file','--run-id']:
   mode==='submit-prepared'?['--prepared-file','--installed-sha','--receipt-file']:
   ['--manifest-file','--target-sha','--installed-sha','--chat-id',...(mode==='submit'?['--receipt-file']:[])];
@@ -585,6 +585,19 @@ function argsOf(argv){
 }
 export async function main(argv=process.argv.slice(2),{githubApi=github}={}){
  const {mode,options:o}=argsOf(argv);
+ if(mode==='verify-operation'){
+  if(!o['--evidence-file'])fail('MAINTENANCE_REQUEST_USAGE');
+  const evidence=JSON.parse(fs.readFileSync(path.resolve(o['--evidence-file']),'utf8'));
+  requireOwnerSubmission(githubApi('user'),githubApi(`repos/${CONTROL_REPOSITORY}`));
+  const {verifyOperationalInstallation}=await import('../orchestration/installation-evidence.mjs');
+  const readBytes=(repository,p,sha)=>{
+   if(repository!==CONTROL_REPOSITORY||!/^results\/maintenance-[a-z0-9-]+\.json$/.test(p)||!/^[a-f0-9]{40}$/.test(sha))fail('MAINTENANCE_REQUEST_USAGE');
+   const found=githubApi(`repos/${repository}/contents/${p}?ref=${sha}`);
+   if(found.encoding!=='base64'||typeof found.content!=='string')fail('MAINTENANCE_REMOTE_MANIFEST_BYTES_MISSING');
+   return Buffer.from(found.content,'base64');
+  };
+  return verifyOperationalInstallation({expected:evidence.expected,location:evidence.location,approvedEffectSha256:evidence.approvedEffectSha256,effectBytes:Buffer.from(evidence.effectBase64??'','base64'),readBytes,readIssue:(repository,n)=>githubApi(`repos/${repository}/issues/${n}`),now:Date.now()});
+ }
  if(mode==='verify'){
   if(!/^[1-9]\d*$/.test(o['--issue-number']??''))fail('MAINTENANCE_REQUEST_USAGE');
   const actual=githubApi(`repos/${CONTROL_REPOSITORY}/issues/${o['--issue-number']}`);
