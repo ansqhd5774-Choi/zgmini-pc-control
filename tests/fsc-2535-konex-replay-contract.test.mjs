@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FSC_KONEX_REPLAY_SOURCE,bindFscProbe,executeFscProbe} from '../controller/fsc-2535-probe-contract.mjs';
+import {FSC_KONEX_STAGED_SOURCE,FSC_KONEX_REPLAY_SOURCE,bindFscProbe,executeFscProbe} from '../controller/fsc-2535-probe-contract.mjs';
 import {copyApprovedFscSource} from '../controller/fsc-2535-isolated-source.mjs';
 const input={sourceSha:FSC_KONEX_REPLAY_SOURCE,date:'20261223'};
 test('KONEX replay admits exact SHA and fixed command only',()=>{
@@ -33,4 +33,12 @@ test('KONEX replay rejects tampered approved manifest before copying source',()=
   assert.throws(()=>copyApprovedFscSource({host,workspace:root,sourceSha:input.sourceSha}),/FSC_MANIFEST_DRIFT/);
   assert.equal(fs.existsSync(path.join(root,'fsc-source')),false);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('staged KONEX replay binds fixed source, date and command',async()=>{
+ const staged={sourceSha:FSC_KONEX_STAGED_SOURCE,date:'20261223'};
+ assert.deepEqual(bindFscProbe(staged).args,['--konex-staged-replay-readonly']);
+ for(const bad of [{...staged,date:'20261222'},{...staged,history:{}},{...staged,path:'other'},{...staged,command:'other'}])assert.throws(()=>bindFscProbe(bad),/FSC_PROBE_CONTRACT/);
+ assert.throws(()=>copyApprovedFscSource({host:{approvedSources:{}},sourceSha:staged.sourceSha}),/FSC_SOURCE_NOT_APPROVED/);
+ await assert.rejects(executeFscProbe(staged,{runVerifiedSource:async()=>({status:'PASS',operationalWrites:1,publicationAllowed:false,result:{publicationAllowed:false}})}),/FSC_PROBE_RESULT_REJECTED/);
 });

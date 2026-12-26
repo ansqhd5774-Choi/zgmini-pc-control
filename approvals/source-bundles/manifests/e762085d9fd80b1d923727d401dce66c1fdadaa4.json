@@ -1,0 +1,21 @@
+{
+  "schema": "ZGMINI_PC_SOURCE_BUNDLE_MANIFEST_V1",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceSha": "e762085d9fd80b1d923727d401dce66c1fdadaa4",
+  "sourceBranch": "feat/2535-kr-fear-greed-commercial-data-20261222",
+  "entrypoint": "scripts/pc-writer/fsc-2535-cli.mjs",
+  "files": {
+    "scripts/pc-writer/fsc-2535-cli.mjs": "f41528007d1ad334e1974a326df97d5e217e2b739036f2599531cc8e7fe98f04",
+    "scripts/pc-writer/fsc-2535-probe-local.mjs": "a06b3cdca1ee59e44e285b31d0c77cbd8b95d1c53e9f2e0d2ff5b9a7c5c5ebe2",
+    "scripts/pc-writer/fsc-2535-probe.mjs": "bffdf5e5d019bc2a5831cb7217f08c1f87e87e3354f97ed08c72691c8902208a",
+    "scripts/pc-writer/konex-backfill-input.mjs": "431650c8b595f6c065849d52eceb76a9caffe5b428719e3fbe363545ede6fe47",
+    "scripts/pc-writer/konex-replay-readonly.mjs": "8a2d1f7c90c3842888e937a715710fd8d16ef93d2e8bcf68a30e9684e590a7f7",
+    "scripts/pc-writer/local-env.mjs": "c291b76ac14dcd07d6ccbfe9289e803956656c024880e1edf912f0070aa4feba",
+    "worker/korea-rev7-engine.mjs": "e4583961938432fda47c22f2b4400e8a25004b3d8739880ddccedbeb1bfd7970",
+    "worker/korea-rev7-fsc-store.mjs": "8bc5dacfcc51dffdbd4aae175720a3b66a2d4715859c0f5806a2ea023505c067",
+    "worker/korea-rev7-fsc.mjs": "e779a6d8839c5263ffef8a9c6ebe5d6a58ba8c9f878c0d6508741040b03f4d26",
+    "worker/korea-rev7-konex-index.mjs": "b251327ad2afe6e379014f7d8ed9274b3092120cf3b9862171974414a7f485b4",
+    "worker/korea-rev7-konex-replay.mjs": "e93ba48260b66103a401f19a10a96e6f169acf59620998d7a75af196f961d9a6",
+    "worker/korea-rev7-market-engine.mjs": "7086bf64e00d3ba0450d44c40aeece35ee25577dec91ac7b833f99ab64362c10"
+  }
+}
