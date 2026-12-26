@@ -8,6 +8,23 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
 const stages=['CI','MERGE','EFFECT','INSTALL','VERIFY','COMPLETE'];
 export const marker=id=>`<!-- zgmini-event-orchestration:${id} -->`;
+// Native jobs use a separate schema and fail closed until their approved ports are connected.
+export function validateNativeContinuousJob(j){
+ need(j?.schema==='ZGMINI_NATIVE_ORCHESTRATION_JOB_V1'&&Number.isSafeInteger(j.issue)&&j.issue>0&&Number.isSafeInteger(j.approvalPr)&&j.approvalPr>0,'NATIVE_JOB_SCOPE_INVALID');
+ const s=j.source,i=j.installation;
+ need(s?.repository==='ansqhd5774-Choi/zgmini'&&Number.isSafeInteger(s.pr)&&s.pr>0&&sha(s.headSha)&&sha(s.mergeSha),'NATIVE_SOURCE_SCOPE_INVALID');
+ need(Number.isSafeInteger(i?.issue)&&i.issue>0&&Number.isSafeInteger(i.preimageIssueNumber)&&i.preimageIssueNumber>0&&sha(i.effectSha256,64)&&/^approvals\/writer-effects\/[a-z0-9-]+\.json$/.test(i.effectPath??'')&&/^[a-z0-9][a-z0-9-]{7,79}$/.test(i.requestId??''),'NATIVE_INSTALLATION_SCOPE_INVALID');
+ need(sha(j.workflowBlobSha)&&j.verification?.marketStatus==='VERIFIED'&&j.closeOnSuccess===true,'NATIVE_VERIFICATION_SCOPE_INVALID');
+ return j;
+}
+export function validateNativeRegistrationReceipt(j,r){
+ validateNativeContinuousJob(j);
+ need(r?.schema==='ZGMINI_PC_MAINTENANCE_RESULT_V1'&&r.requestId===j.installation.requestId&&r.writerEffectSha256===j.installation.effectSha256&&r.writerCandidateSourceSha===j.source.mergeSha,'NATIVE_RECEIPT_SCOPE_MISMATCH');
+ need(r.status==='SUCCEEDED'&&r.code==='WRITER_NATIVE_CORE_REGISTERED'&&r.nativeRegistrationVerified===true&&r.coreReleaseMode==='ACTIVATE'&&sha(r.writerSourceSha)&&sha(r.writerManifestSha256,64)&&r.automaticRetryAllowed===false,'NATIVE_REGISTRATION_UNVERIFIED');
+ const x=r.writerExecutionIdentity;
+ need(x?.schema==='ZGMINI_WRITER_EXECUTION_IDENTITY_V1'&&x.requestId===r.requestId&&x.effectSha256===r.writerEffectSha256&&x.lane==='WriterB'&&x.executionRepository===REPO&&x.executionRoute==='INDEPENDENT_MAINTENANCE_RECEIVER'&&x.executionVerified===true&&sha(x.executionSha)&&sha(x.evidenceSha256,64),'NATIVE_EXECUTION_IDENTITY_UNVERIFIED');
+ return {coreSha:r.writerSourceSha,manifestSha256:r.writerManifestSha256,registrationVerified:true,runtimeVerified:false};
+}
 export function validateContinuousJob(j){
  need(j?.schema==='ZGMINI_EVENT_ORCHESTRATION_JOB_V1'&&Number.isSafeInteger(j.issue)&&j.issue>0&&Number.isSafeInteger(j.approvalPr)&&j.approvalPr>0,'JOB_SCOPE_INVALID');
  need(j.source?.repository===REPO&&Number.isSafeInteger(j.source.pr)&&j.source.pr>0&&sha(j.source.headSha)&&sha(j.source.baseSha)&&Number.isSafeInteger(j.source.workflowId)&&j.source.workflowId>0&&Array.isArray(j.source.files)&&j.source.files.length>0&&j.source.files.length<=32,'SOURCE_SCOPE_INVALID');
