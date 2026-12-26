@@ -14,6 +14,10 @@ export function validateContinuousJob(j){
  need(j.source.files.every(f=>/^controller\/[a-z0-9-]+\.mjs$/.test(f.path)&&['A','M'].includes(f.change)&&sha(f.afterSha256,64)&&(f.change==='A'?f.beforeSha256===null:sha(f.beforeSha256,64)))&&new Set(j.source.files.map(f=>f.path)).size===j.source.files.length,'SOURCE_FILES_INVALID');
  const i=j.installation;
  need(Number.isSafeInteger(i?.issue)&&i.issue>0&&sha(i.installedSha)&&sha(i.targetSha)&&sha(i.manifestSha256,64)&&i.manifestPath===`approvals/controller-updates/${i.targetSha}.json`&&typeof i.requestId==='string'&&i.requestId.startsWith('pc-update-'),'INSTALLATION_SCOPE_INVALID');
+ if(i.files!==undefined){
+  need(Array.isArray(i.files)&&i.files.length>0&&i.files.length<=32&&i.files.every(f=>/^controller\/[a-z0-9-]+\.mjs$/.test(f.path)&&['A','M'].includes(f.change)&&sha(f.afterSha256,64)&&(f.change==='A'?f.beforeSha256===null:sha(f.beforeSha256,64)))&&new Set(i.files.map(f=>f.path)).size===i.files.length,'INSTALLATION_FILES_INVALID');
+  need(j.source.files.every(f=>i.files.some(a=>a.path===f.path&&a.afterSha256===f.afterSha256)),'INSTALLATION_SOURCE_BINDING_INVALID');
+ }
  need(sha(j.workflowBlobSha)&&sha(j.verification?.coreSha)&&j.verification.marketStatus==='VERIFIED'&&j.closeOnSuccess===true,'VERIFICATION_SCOPE_INVALID');
  return j;
 }
@@ -64,7 +68,13 @@ export async function continueJob(j,{get,bytes,merge,activate,buildSource,publis
   need(hash(manifestBytes)===j.installation.manifestSha256,'APPROVED_MANIFEST_CHANGED');
   const manifest=JSON.parse(manifestBytes);
   need(manifest.targetSha===j.installation.targetSha&&manifest.installedSha===j.installation.installedSha&&manifest.controllerOnlyInstall===true&&manifest.purpose==='pc-controller-maintenance','APPROVAL_SCOPE_MISMATCH');
-  need(j.source.files.every(f=>manifest.allowFiles.some(a=>a.path===f.path&&a.sha256===f.afterSha256))&&manifest.allowFiles.length===j.source.files.length,'MANIFEST_FILES_MISMATCH');
+  const installFiles=j.installation.files??j.source.files;
+  if(j.installation.files!==undefined){
+   need(built.installation?.imports?.status==='PASS'&&Array.isArray(built.installation.files)&&JSON.stringify(normalize(built.installation.files))===JSON.stringify(normalize(installFiles)),'INSTALLATION_EFFECT_MISMATCH');
+   need(built.installation.installedSha===j.installation.installedSha&&built.installation.targetSha===j.installation.targetSha,'INSTALLATION_PINS_MISMATCH');
+   need(built.installation.dependenciesVerified===true,'INSTALLATION_DEPENDENCIES_UNVERIFIED');
+  }
+  need(installFiles.every(f=>manifest.allowFiles.some(a=>a.path===f.path&&a.sha256===f.afterSha256))&&manifest.allowFiles.length===installFiles.length,'MANIFEST_FILES_MISMATCH');
   const approval=await get(`pulls/${Number(manifest.approval.ref.split('/').at(-1))}`);
   need(approval.merged===true&&approval.user?.id===OWNER&&approval.merged_by?.id===OWNER&&approval.base?.ref==='main'&&approval.base?.repo?.full_name===REPO&&sha(approval.merge_commit_sha),'OWNER_INSTALL_APPROVAL_REQUIRED');
   need((await bytes(j.installation.manifestPath,approval.merge_commit_sha)).equals(manifestBytes),'INSTALL_APPROVAL_BYTES_MISMATCH');
