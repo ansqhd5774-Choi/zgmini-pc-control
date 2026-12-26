@@ -668,8 +668,10 @@ export async function main(argv=process.argv.slice(2),{githubApi=github,readOper
   createIssue:e=>githubApi(`repos/${CONTROL_REPOSITORY}/issues`,{body:{title:e.title,labels:e.labels,body:e.body}})});
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- try{const result=await main();console.log(JSON.stringify(result));
+ // Finish evaluating this module before the CLI imports installation-evidence,
+ // which reuses its pure envelope helpers. Top-level await deadlocks that cycle.
+ Promise.resolve().then(()=>main()).then(result=>{console.log(JSON.stringify(result));
   if(['STATE_UNKNOWN','AUTOMATION_BLOCKED'].includes(result.status))process.exitCode=1;
- }catch(error){const raw=error?.code??error?.message;
-  console.log(JSON.stringify({status:'AUTOMATION_BLOCKED',code:/^[A-Z0-9_]{1,96}$/.test(raw??'')?raw:'MAINTENANCE_REQUEST_TOOL_FAILED',next:'INSPECT_EXISTING_RECEIPT_NO_BLIND_RETRY'}));process.exitCode=1;}
+ }).catch(error=>{const raw=error?.code??error?.message;
+  console.log(JSON.stringify({status:'AUTOMATION_BLOCKED',code:/^[A-Z0-9_]{1,96}$/.test(raw??'')?raw:'MAINTENANCE_REQUEST_TOOL_FAILED',next:'INSPECT_EXISTING_RECEIPT_NO_BLIND_RETRY'}));process.exitCode=1;});
 }
