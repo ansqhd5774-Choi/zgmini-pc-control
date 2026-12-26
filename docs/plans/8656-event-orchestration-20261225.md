@@ -1,3 +1,5 @@
+> 최신 상태 (2026-12-26): M0~M6 완료. 단일 승인 Controller-only 운영 시범에서 자동 병합·설치·운영 검증·원장·종결을 확인했다. [현행 실행 지침 및 실제 증거](../operations/event-orchestration.md)를 재사용한다. 아래 최초 계획과 착수 지시는 이력이다.
+
 # #8656 작업 계획서 및 운영 지침 — GitHub 이벤트 기반 개발 연속 실행 오케스트레이션
 
 - **이슈**: `https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8656`

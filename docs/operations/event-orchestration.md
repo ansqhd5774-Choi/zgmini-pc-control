@@ -40,3 +40,14 @@ Writer/Native Core 효과 생성기는 기존 M2 모듈을 재사용하되, 임�
 
 실제 npm archive 검증에는 기존 CI와 동일하게 `HYPARQUET_TEST_ARCHIVE`를 지정한다.
 Source/fixture 통과는 운영 적용 증거가 아니다. 실제 pilot의 CI Run·설치 request·결과·#8074 관측을 업무 원장에 남겨야 한다.
+
+## 실제 운영 완료 증거 (2026-12-26)
+
+- 구현 PR #8737, 정책 PR #8739 Main 반영 후 [Run 51901232394](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/51901232394)가 SUCCESS로 완료됐다.
+- 원본 PR #8738은 GitHub Actions가 exact HEAD로 병합했고, 기존 Owner 요청 #8740의 본문을 보존한 채 실행 라벨을 활성화했다.
+- 기존 Receiver 설치 결과: `APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`, target `2d11e2888e714711f06412e4837e42f82c272b4d`, protectedStateUnchanged=true, workflowEnabled=true.
+- #8074에서 Controller 무결성 173/173 및 변경 없는 Core `7557450c7e22b6e688bd81d5430446a1855a248a`의 기존 성공 게시 증거를 확인했다. Core 재실행은 하지 않았다.
+- [관리 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8656#issuecomment-8085266771)은 `SUCCESS / COMPLETE / APPROVED_JOB_COMPLETED`로 갱신됐다. 업무 #8656은 자동으로 2026-12-26T05:17:32Z에 COMPLETED 종결됐다.
+- [고정 증거 JSON](../evidence/8656/live-orchestration-20261226.json)에 실제 Run·CI·원본/설치 SHA·영수증·관측 hash를 보존했다.
+
+이 증거는 Controller-only 단일 시범의 완료이며 Writer/Native Core의 임의 효과 자동 실행 권한을 의미하지 않는다. M2의 해당 효과 생성기는 기존 계약의 준비·검증 기능으로 유지한다.
