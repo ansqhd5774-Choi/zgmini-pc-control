@@ -105,7 +105,11 @@ export function buildPreimageCandidate({rows,manifestPath}){
 }
 export async function buildNativeEffectCandidate({rows,target,preimage}){
  const {validateNativeCoreEffect}=await import('../writer-b/native-core-release.mjs');
- const effect={schema:'ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1',mode:'ACTIVATE',sourceRepository:'ansqhd5774-Choi/zgmini',candidateSourceSha:target,preimageIssueNumber:preimage.issueNumber,preimageRequestId:preimage.requestId,preimageManifestPath:preimage.manifestPath,preimageManifestSha256:preimage.manifestSha256,preimageExecutionSha:preimage.executionSha,files:rows.map(({path,change,afterSha256})=>({path,change,afterSha256}))};
+ const effect={schema:'ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1',mode:'ACTIVATE',sourceRepository:'ansqhd5774-Choi/zgmini',candidateSourceSha:target,preimageIssueNumber:preimage.issueNumber,preimageRequestId:preimage.requestId,preimageManifestPath:preimage.manifestPath,preimageManifestSha256:preimage.manifestSha256,preimageExecutionSha:preimage.executionSha,files:rows.map(({path,change,afterSha256,insertions,candidateSha256})=>{
+  const composite=insertions!==undefined||candidateSha256!==undefined;
+  if(composite)need(change==='M'&&Array.isArray(insertions)&&/^[a-f0-9]{64}$/.test(candidateSha256??''),'NATIVE_EFFECT_COMPOSITE_SCOPE_INVALID');
+  return {path,change,afterSha256,...(composite?{insertions,candidateSha256}:{})};
+ })};
  validateNativeCoreEffect(effect);
  const bytes=Buffer.from(JSON.stringify(effect,null,2)+'\n');
  return {bytes,sha256:hash(bytes),executionAuthorized:false};
