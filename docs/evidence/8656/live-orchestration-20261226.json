@@ -1,0 +1,65 @@
+{
+  "evidenceKind": "OBSERVED_PRODUCTION_ORCHESTRATION",
+  "runUrl": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/51901232394",
+  "businessIssue": 8656,
+  "sourcePr": 8738,
+  "policyPr": 8739,
+  "requestIssue": 8740,
+  "managedCommentId": 8085266771,
+  "managedCommentUpdatedAt": "2026-12-26T05:17:31Z",
+  "installationResultBlobSha": "39f1ec23584099de632a1f0b2fb611584ca7efd9",
+  "receipt": {
+    "schema": "ZGMINI_EVENT_ORCHESTRATION_RECEIPT_V1",
+    "issue": 8656,
+    "headSha": "01ec57640100c5f3e665d7cec323fec4ac9b1c61",
+    "status": "SUCCESS",
+    "stage": "COMPLETE",
+    "code": "APPROVED_JOB_COMPLETED",
+    "firstFail": "NONE",
+    "progress": 100,
+    "requestIssue": 8740,
+    "evidence": {
+      "ci": {
+        "runId": 51900613058,
+        "attempt": 1,
+        "headSha": "01ec57640100c5f3e665d7cec323fec4ac9b1c61"
+      },
+      "mergeSha": "944b8dec09c1ffaa4868329be50a8e82c90bc7b2",
+      "sourceManifest": {
+        "schema": "ZGMINI_ORCHESTRATION_SOURCE_MANIFEST_V1",
+        "sourceSha": "01ec57640100c5f3e665d7cec323fec4ac9b1c61",
+        "baseSha": "0846b0d9db8fdbdf387abaf09fbb4a0287b7388f",
+        "files": [
+          {
+            "path": "controller/orchestration-installation-probe.mjs",
+            "change": "A",
+            "beforeSha256": null,
+            "afterSha256": "462983d3caf288b19ae6289968496ba27f3ead984a96d8e6ceb05c748ab19094"
+          }
+        ],
+        "imports": {
+          "status": "PASS",
+          "checkedModules": 1,
+          "missing": 0,
+          "executionAuthorized": false,
+          "evidenceLevel": "LITERAL_RELATIVE_ESM_LINK_ONLY"
+        },
+        "sha256": "cf40cf1dda496c7f580e2df69a0055b12616c78b5f476dfb49ec1ab25986ad68"
+      },
+      "approvalManifestSha256": "1537cbc4b1c4bb180cb5e185e8685528eacefe1403ff7b9e02991ce42474ba36",
+      "installation": {
+        "requestId": "pc-update-f4570d41-e883-4a41-a036-e49b76a12e02",
+        "targetSha": "2d11e2888e714711f06412e4837e42f82c272b4d",
+        "receiptSha256": "941f99f13a55b8faf32cbac5f51a5f168b314db32b172876443039f70e1e3032"
+      },
+      "operation": {
+        "observedAt": "2026-12-26T05:17:08.824Z",
+        "observationSha256": "b082895dc4b7ea8be0d315711729033856d8b9ad55c22e3da3c0a26d6473646c",
+        "coreSha": "7557450c7e22b6e688bd81d5430446a1855a248a",
+        "coreCompletedAt": "2026-12-26T04:26:07.232Z",
+        "coreCompletionReused": true,
+        "controllerFiles": 173
+      }
+    }
+  }
+}

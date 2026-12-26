@@ -42,3 +42,5 @@ test('bounded observation timeout remains RUNNING and does not retry installatio
 
 test('uncertain ledger delivery never retries publication or closes business',async()=>{const f=fixture();let attempts=0;f.ports.publish=async()=>{attempts++;throw Error('network');};const r=await continueJob(f.job,f.ports);assert.equal(r.code,'ORCHESTRATION_LEDGER_DELIVERY_UNVERIFIED');assert.equal(attempts,1);assert.equal(f.state.closed,false);});
 test('already closed business is skipped without asserting execution',async()=>{const f=fixture();f.state.closed=true;const r=await continueJob(f.job,f.ports);assert.equal(r.status,'SKIPPED');assert.equal(r.executionAsserted,false);assert.equal(f.state.publications.length,0);});
+
+test('default event continuation observes once and waits for the next result event',async()=>{const f=fixture();f.state.receipt=null;f.set(5,{installedSha:f.job.installation.installedSha});let waits=0;const r=await runContinuousJob('8656',f.ports,{wait:async()=>{waits++;}});assert.equal(r.status,'RUNNING');assert.equal(r.awaitingEvent,true);assert.equal(waits,0);assert.equal(f.state.publications.length,1);assert.equal(f.state.activations,1);});

@@ -5,7 +5,7 @@ const fail=code=>{throw Object.assign(Error(code),{code});};
 export function createGithubOrchestrationPorts({token=process.env.GITHUB_TOKEN,fetchImpl=fetch,run=execFileSync,environment=process.env}={}){
  const api=async(route,method='GET',body)=>{
   if(!token)fail('ORCHESTRATION_AUTH_UNAVAILABLE');
-  const r=await fetchImpl(`https://api.github.com/repos/${repo}/${route}`,{method,redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(25000)});
+  const r=await fetchImpl(`https://api.github.com/repos/${repo}/${route}`,{method,redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(25000)});
   if(!r.ok)throw Object.assign(Error('GITHUB_HTTP_'+r.status),{code:'GITHUB_HTTP_'+r.status,status:r.status});
   return r.status===204?null:r.json();
  };
@@ -54,7 +54,7 @@ export function createGithubOrchestrationPorts({token=process.env.GITHUB_TOKEN,f
    return {schema:'ZGMINI_ORCHESTRATION_SOURCE_MANIFEST_V1',sourceSha:j.source.headSha,baseSha:j.source.baseSha,files,imports};
   }};
 }
-export async function runContinuousJob(id,ports,{maxPolls=24,delayMs=15000,wait=sleep}={}){
+export async function runContinuousJob(id,ports,{maxPolls=1,delayMs=15000,wait=sleep}={}){
  if(!/^[1-9][0-9]*$/.test(String(id)))fail('JOB_ID_INVALID');
  const raw=await ports.bytes(`approvals/orchestration/${id}.json`,'main'),j=JSON.parse(raw);
  if(String(j.issue)!==String(id))fail('JOB_ID_MISMATCH');
@@ -66,7 +66,7 @@ export async function runContinuousJob(id,ports,{maxPolls=24,delayMs=15000,wait=
   if(result.status!=='RUNNING')return result;
   if(n+1<maxPolls)await wait(delayMs);
  }
- return {...result,observationWindowEnded:true,automaticEffectRetries:0};
+ return {...result,observationWindowEnded:true,awaitingEvent:true,automaticEffectRetries:0};
 }
 async function main(){
  const [mode,arg]=process.argv.slice(2),ports=createGithubOrchestrationPorts();
