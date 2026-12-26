@@ -8,7 +8,14 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
 const stages=['CI','MERGE','EFFECT','INSTALL','VERIFY','COMPLETE'];
 export const marker=id=>`<!-- zgmini-event-orchestration:${id} -->`;
+// Native jobs are explicitly distinguished from the deployed Controller V1 contract.
+// Until the authenticated cross-repository and Writer B ports are connected,
+// reject Native execution before any merge, activation or installation effect.
+export function isNativeCoreJob(j){
+ return j?.schema==='ZGMINI_EVENT_ORCHESTRATION_NATIVE_JOB_V1';
+}
 export function validateContinuousJob(j){
+ need(!isNativeCoreJob(j),'NATIVE_CORE_ORCHESTRATION_PORTS_REQUIRED');
  need(j?.schema==='ZGMINI_EVENT_ORCHESTRATION_JOB_V1'&&Number.isSafeInteger(j.issue)&&j.issue>0&&Number.isSafeInteger(j.approvalPr)&&j.approvalPr>0,'JOB_SCOPE_INVALID');
  need(j.source?.repository===REPO&&Number.isSafeInteger(j.source.pr)&&j.source.pr>0&&sha(j.source.headSha)&&sha(j.source.baseSha)&&Number.isSafeInteger(j.source.workflowId)&&j.source.workflowId>0&&Array.isArray(j.source.files)&&j.source.files.length>0&&j.source.files.length<=32,'SOURCE_SCOPE_INVALID');
  need(j.source.files.every(f=>/^controller\/[a-z0-9-]+\.mjs$/.test(f.path)&&['A','M'].includes(f.change)&&sha(f.afterSha256,64)&&(f.change==='A'?f.beforeSha256===null:sha(f.beforeSha256,64)))&&new Set(j.source.files.map(f=>f.path)).size===j.source.files.length,'SOURCE_FILES_INVALID');
