@@ -43,6 +43,30 @@ export async function authenticateContinuousJob(j,raw,{get,bytes,workflowBlobSha
 }
 // Ledger is evidence, never authority. Every continuation re-reads the exact PR,
 // original owner request, approved bytes and receiver result before any write.
+// Native continuation is observation-only until a separately approved activation
+// port is available. Registration alone never authorizes publication or closure.
+export async function continueNativeJob(j,{readNativeReceipt,verifyNativeApproval,verifyNativeRuntime,publishNative}={}){
+ let stage='EFFECT';
+ const report=async(status,code,evidence={})=>{
+  const result={schema:'ZGMINI_EVENT_ORCHESTRATION_RECEIPT_V1',issue:j.issue,headSha:j.source.headSha,status,stage,code,firstFail:status==='BLOCKED'?stage:'NONE',automaticEffectRetries:0,evidence};
+  if(typeof publishNative==='function')await publishNative(result);
+  return result;
+ };
+ try{
+  validateNativeContinuousJob(j);
+  need(typeof verifyNativeApproval==='function'&&typeof readNativeReceipt==='function'&&typeof verifyNativeRuntime==='function'&&typeof publishNative==='function','NATIVE_PORTS_UNAVAILABLE');
+  need(await verifyNativeApproval(j)===true,'NATIVE_APPROVAL_UNVERIFIED');
+  stage='INSTALL';
+  const receipt=await readNativeReceipt(j);
+  if(!receipt)return report('RUNNING','NATIVE_RECEIPT_PENDING');
+  const registration=validateNativeRegistrationReceipt(j,receipt);
+  stage='VERIFY';
+  const runtime=await verifyNativeRuntime(j,registration);
+  if(!runtime)return report('RUNNING','NATIVE_RUNTIME_PENDING',registration);
+  need(runtime.coreSha===registration.coreSha&&runtime.lastCompletedCheckoutSha===registration.coreSha&&runtime.lastCompletedStatus==='COMPLETE'&&runtime.publicationExit===0&&runtime.marketStatus==='VERIFIED','NATIVE_RUNTIME_UNVERIFIED');
+  return report('RUNNING','NATIVE_DEPLOYMENT_APPROVAL_PENDING',{...registration,runtimeVerified:true});
+ }catch(e){return report('BLOCKED',/^[A-Z][A-Z0-9_]{1,95}$/.test(e.code??'')?e.code:'NATIVE_CONTINUATION_UNVERIFIED');}
+}
 export async function continueJob(j,{get,bytes,merge,activate,buildSource,publish,close,now=Date.now}){
  let stage='CI',deliveryFailed=false;const evidence={};
  const report=async(status,code,extra={})=>{
