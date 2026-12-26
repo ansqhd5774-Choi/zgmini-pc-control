@@ -41,7 +41,20 @@ export const CORE_2258_NATIVE_PREIMAGE_PATHS=Object.freeze([
  'scripts/pc-writer/earnings-r5-reference-refresh-2258.mjs',
  'scripts/pc-writer/earnings-r5-reference-research-2258.mjs',
 ]);
-export function projectCore2258ManifestPreimage({manifest,descriptor,verifiedManifestSha256=null,completeManifestVerified=false,lstat=fs.lstatSync}={}){
+const CORE_2727_NATIVE_PREIMAGE_PATHS=Object.freeze([
+ "scripts/pc-writer/commodities-v11-collector.mjs",
+ "scripts/pc-writer/commodities-v11-storage.mjs",
+ "lib/market-score/commodities-v11-catalog.mjs",
+ "lib/market-score/commodities-v11-engine.mjs",
+ "lib/market-score/commodities-v11-public-domain.mjs",
+ "worker/commodities-v11-public-contract.mjs",
+ "worker/market-input-validation.mjs",
+ "worker/market-retired-public-snapshot-mask.mjs",
+ "worker/market-score-r1.mjs"
+]);
+export function projectCore2258ManifestPreimage(input={}){return projectFixedManifestPreimage(input,CORE_2258_NATIVE_PREIMAGE_PATHS);}
+export function projectCore2727ManifestPreimage(input={}){return projectFixedManifestPreimage(input,CORE_2727_NATIVE_PREIMAGE_PATHS);}
+function projectFixedManifestPreimage({manifest,descriptor,verifiedManifestSha256=null,completeManifestVerified=false,lstat=fs.lstatSync}={},targetPaths){
  const unknown=code=>({status:'STATE_UNKNOWN',code,manifestInventoryVerified:false,
   operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false});
  if(completeManifestVerified!==true)return unknown('NATIVE_CORE_MANIFEST_FULL_VERIFICATION_MISSING');
@@ -58,12 +71,12 @@ export function projectCore2258ManifestPreimage({manifest,descriptor,verifiedMan
  const matches=new Map();
  for(const item of manifest.files){
   if(!item||typeof item.path!=='string')return unknown('NATIVE_CORE_MANIFEST_ENTRY_INVALID');
-  if(CORE_2258_NATIVE_PREIMAGE_PATHS.includes(item.path)){
+  if(targetPaths.includes(item.path)){
    const rows=matches.get(item.path)??[];rows.push(item);matches.set(item.path,rows);
   }
  }
  const files=[];
- for(const relative of CORE_2258_NATIVE_PREIMAGE_PATHS){
+ for(const relative of targetPaths){
   const rows=matches.get(relative)??[];
   if(rows.length>1)return unknown('NATIVE_CORE_MANIFEST_TARGET_DUPLICATE');
   if(rows.length===1){
