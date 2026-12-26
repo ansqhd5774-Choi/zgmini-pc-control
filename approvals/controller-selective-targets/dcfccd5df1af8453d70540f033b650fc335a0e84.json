@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "2d11e2888e714711f06412e4837e42f82c272b4d",
+  "targetSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
+  "sourceMainSha": "cbd898c0f546062f480e9916e5aa490b244307af",
+  "targetBranch": "codex/2535-staged-replay-overlay-20261226",
+  "customPaths": [
+    "controller/fsc-2535-probe-contract.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/fsc-2535-probe-contract.mjs",
+      "sha256": "8646a26f2028abc513bc5e088fa3ac19849cf46691674a8a97def509be61c9de"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8748"
+}
