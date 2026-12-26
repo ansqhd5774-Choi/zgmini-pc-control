@@ -1,0 +1,44 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "2d11e2888e714711f06412e4837e42f82c272b4d",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "b21879620c4541d670a3f3122cc02318a7310b77",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "startedAt": "2026-12-26T07:16:35.631Z",
+  "finishedAt": "2026-12-26T07:16:35.632Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-51914262005-1-seat-2",
+  "requestId": "pc-2727-native-comparison-20261226-01",
+  "operation": "core-native-release-comparison-readonly",
+  "seat": 2,
+  "status": "STATE_UNKNOWN",
+  "code": "REMOTE_SOURCE_UNVERIFIED",
+  "result": {
+    "status": "STATE_UNKNOWN",
+    "code": "REMOTE_SOURCE_UNVERIFIED",
+    "operationalWrites": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 0,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_WORKER_STARTED",
+  "firstFail": "ALLOWLISTED_OPERATION",
+  "actualExecutionSha": "2d11e2888e714711f06412e4837e42f82c272b4d",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "7dca2f72951300a48dd6ce527b93c6811a469cf456990502acf0dbc4f970463c",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
