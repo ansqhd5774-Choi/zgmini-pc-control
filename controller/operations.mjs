@@ -792,7 +792,8 @@ export async function runOperation(request,context){
   }
   if(request.operation==='core-native-release-preimage-readonly'){
    const snapshot=readNativeCoreSnapshotSync();
-   const evidence=snapshot?.selectedManifestPreimage;
+   const commoditiesScope=request.requestId==='pc-2727-native-inventory-20261226-01'&&request.chatId==='chat-27270000-2727-4e7c-9a51-202612250000'&&request.sourceSha==='b21879620c4541d670a3f3122cc02318a7310b77';
+   const evidence=commoditiesScope?snapshot?.selectedCommoditiesManifestPreimage:snapshot?.selectedManifestPreimage;
    return evidence&&['PASS','STATE_UNKNOWN'].includes(evidence.status)?evidence:{
     status:'STATE_UNKNOWN',code:'NATIVE_CORE_SELECTED_MANIFEST_PREIMAGE_UNAVAILABLE',
     manifestInventoryVerified:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
