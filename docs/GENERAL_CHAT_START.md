@@ -1,6 +1,6 @@
-## 승인된 업무의 자동 후속 처리 (#8656)
+## 승인된 업무의 자동 후속 처리 (#8656 · 공용 v2 확장)
 
-CI 이후 설치·운영 검증·업무 종결이 필요한 경우 [기존 연속 실행 경로](operations/event-orchestration.md)를 먼저 재사용한다. 준비된 Owner 요청과 고정 정책을 사용하며 관찰 timeout을 실행 실패로 바꾸거나 새 요청으로 반복하지 않는다. 상세 진행과 실패 원인은 원래 업무 이슈의 관리 댓글에서 확인한다.
+CI 이후 **Controller 업데이트(`controller-update`) · `zgmini` 본체 Native Core B 설치(`native-core-b`) · 웹/Cloudflare 배포 검증(`web-cloudflare`)**이 필요한 모든 작업은 [공용 연속 실행 경로](operations/event-orchestration.md)(`ZGMINI_EVENT_ORCHESTRATION_JOB_V2` / 기존 `V1`)를 우선 재사용한다. 동시 설치 잠금 시 `WAITING_INSTALL_LOCK`으로 대기하며, 동일 종결 실패의 반복 `exit 1` 스팸을 자동 억제한다. 상세 진행과 실패 원인은 원래 업무 이슈의 관리 댓글에서 확인한다.
 
 ## 공통 스킬 재사용 — 2026-12-17 (#6869)
 

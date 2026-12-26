@@ -50,4 +50,22 @@ Source/fixture 통과는 운영 적용 증거가 아니다. 실제 pilot의 CI R
 - [관리 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/8656#issuecomment-8085266771)은 `SUCCESS / COMPLETE / APPROVED_JOB_COMPLETED`로 갱신됐다. 업무 #8656은 자동으로 2026-12-26T05:17:32Z에 COMPLETED 종결됐다.
 - [고정 증거 JSON](../evidence/8656/live-orchestration-20261226.json)에 실제 Run·CI·원본/설치 SHA·영수증·관측 hash를 보존했다.
 
-이 증거는 Controller-only 단일 시범의 완료이며 Writer/Native Core의 임의 효과 자동 실행 권한을 의미하지 않는다. M2의 해당 효과 생성기는 기존 계약의 준비·검증 기능으로 유지한다.
+이 증거는 Controller-only 단일 시범의 완료이다.
+
+## 공용 v2 확장 (`ZGMINI_EVENT_ORCHESTRATION_JOB_V2`) — 2026-12-26
+
+단일 `.github/workflows/event-orchestration.yml`이 **모든 주요 작업 유형**을 공용으로 연속 실행하도록 확장했다 (`orchestration/universal-job-v2.mjs`). 기존 `V1` 정책 파일과 하위 호환을 100% 유지한다.
+
+| 작업 유형 (`kind`) | 대상 | 자동 연속 실행 단계 |
+|---|---|---|
+| **`controller-update`** | `zgmini-pc-control` | CI → 병합 → 잠금 확인 → `pc-controller-update` → `#8074` 검증 → 종결 (기존 V1 위임) |
+| **`native-core-b`** | `zgmini` 본체 · PC Writer (`#2727`, `#2731`, `#2535`, `#2490` 등) | staged Preimage(A) 활성화·영수증 검증 → Effect/Preimage **1:1 경로 일치 사전 검증** → 잠금 확인(`WAITING_INSTALL_LOCK`) → Native Core B 활성화·`WRITER_NATIVE_CORE_REGISTERED` → `#8074` + Cloudflare + 라이브 API 확인 → 종결 |
+| **`web-cloudflare`** | `zgmini` UI · Worker 전용 | PR CI → 병합(또는 기존 `mergeSha`) → Cloudflare Workers Build PASS → 라이브 API 확인 → 종결 |
+
+### 운영 결함 보완 (2026-12-26)
+1. **동시 설치 잠금 완충 (`#8761` 재발 방지)**: `#8074` 20번(`activeInstallProcessCount > 0`) 또는 `WRITER_NATIVE_CONTROLLER_INSTALL_ACTIVE` 수신 시 실패로 끊지 않고 `RUNNING / WAITING_INSTALL_LOCK`으로 대기한다.
+2. **반복 `FAILED`/`BLOCKED` 스팸 방지 (`#8750` 재발 방지)**: 동일한 종결 실패 영수증이 이미 관리 댓글에 기록된 상태(`publish().changed === false`)면 `repeatedTerminalSuppressed: true`로 표시하고 후속 `#8074` 이벤트에서 `exit 1`을 반복하지 않는다(최초 실패 1회만 `exit 1`).
+3. **크로스 저장소 토큰**: `zgmini` PR/check-runs 조회·병합 시 `ZGMINI_ORCHESTRATION_TOKEN` 시크릿이 있으면 우선 사용하고, 없으면 `GITHUB_TOKEN`으로 폴백한다.
+
+### 공용 v2 검증
+`node --experimental-vm-modules --test tests/continuous-orchestration.test.mjs tests/universal-orchestration-v2.test.mjs`
