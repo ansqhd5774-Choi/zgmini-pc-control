@@ -14,6 +14,15 @@ export const marker=id=>`<!-- zgmini-event-orchestration:${id} -->`;
 export function isNativeCoreJob(j){
  return j?.schema==='ZGMINI_EVENT_ORCHESTRATION_NATIVE_JOB_V1';
 }
+export function validateNativeCoreJob(j){
+ need(isNativeCoreJob(j)&&Number.isSafeInteger(j.issue)&&j.issue>0&&Number.isSafeInteger(j.approvalPr)&&j.approvalPr>0,'NATIVE_JOB_SCOPE_INVALID');
+ const s=j.source,i=j.installation;
+ need(s?.repository==='ansqhd5774-Choi/zgmini'&&Number.isSafeInteger(s.pr)&&s.pr>0&&sha(s.headSha)&&sha(s.baseSha),'NATIVE_SOURCE_SCOPE_INVALID');
+ need(Array.isArray(s.workflowIds)&&s.workflowIds.length>0&&s.workflowIds.every(n=>Number.isSafeInteger(n)&&n>0)&&new Set(s.workflowIds).size===s.workflowIds.length,'NATIVE_CI_SCOPE_INVALID');
+ need(Number.isSafeInteger(i?.issue)&&i.issue>0&&Number.isSafeInteger(i.preimageIssueNumber)&&i.preimageIssueNumber>0&&i.issue!==i.preimageIssueNumber&&sha(i.effectSha256,64)&&typeof i.requestId==='string'&&i.requestId.length>0,'NATIVE_INSTALLATION_SCOPE_INVALID');
+ need(sha(j.workflowBlobSha)&&j.verification?.marketStatus==='VERIFIED'&&j.closeOnSuccess===true,'NATIVE_VERIFICATION_SCOPE_INVALID');
+ return j;
+}
 export function validateContinuousJob(j){
  need(!isNativeCoreJob(j),'NATIVE_CORE_ORCHESTRATION_PORTS_REQUIRED');
  need(j?.schema==='ZGMINI_EVENT_ORCHESTRATION_JOB_V1'&&Number.isSafeInteger(j.issue)&&j.issue>0&&Number.isSafeInteger(j.approvalPr)&&j.approvalPr>0,'JOB_SCOPE_INVALID');
