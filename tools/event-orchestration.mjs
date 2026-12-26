@@ -68,6 +68,11 @@ export function createGithubOrchestrationPorts({token=process.env.GITHUB_TOKEN,f
     for(const f of files)visit(f.path);
     for(const f of installFiles){
      if(!reachable.has(f.path))fail('INSTALLATION_DEPENDENCY_UNRELATED');
+     if(!files.some(source=>source.path===f.path)){
+      if(f.change!=='A'||f.beforeSha256!==null)fail('INSTALLATION_DEPENDENCY_NOT_ABSENT');
+      const prior=git(['ls-tree','-z',installedSha,'--',f.path]);
+      if(prior.length!==0)fail('INSTALLATION_DEPENDENCY_NOT_ABSENT');
+     }
      if(!readTarget(f.path).equals(git(['show',j.source.headSha+':'+f.path])))fail('INSTALLATION_SOURCE_BYTES_MISMATCH');
     }
     const installImports=await verifyRelativeClosure({files:installFiles,readTarget});
