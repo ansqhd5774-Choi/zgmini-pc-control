@@ -1,0 +1,39 @@
+{
+  "schema": "ZGMINI_EVENT_ORCHESTRATION_JOB_V2",
+  "kind": "native-core-b",
+  "issue": 8773,
+  "approvalPr": 8775,
+  "workflowBlobSha": "4574153e78644b3751d679a7d5cdffeb6a45eb5a",
+  "closeOnSuccess": true,
+  "source": {
+    "repository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "ab9bb86b766df11f834fa14938c437a7975dba04"
+  },
+  "preimage": {
+    "issue": 8772,
+    "requestId": "27270000-2727-4e7c-9a51-202612262145",
+    "manifestPath": "approvals/writer-preimage/commodities-2727-mask-2files-20261226.json",
+    "manifestSha256": "08444361ca67667f307deea8551c5f06a5624e9cfe2b08bc06a8d0fddeb9a7ec"
+  },
+  "effect": {
+    "path": "approvals/writer-effects/commodities-2727-mask-2files-20261226.json",
+    "sha256": "b3d35dd90f8a15bd4b2f1adec5324e6d4ebc36cdc41b90e5032633c55ec0c805"
+  },
+  "install": {
+    "issue": 8774,
+    "requestId": "27270000-2727-4e7c-9a51-202612262150"
+  },
+  "files": [
+    {
+      "path": "worker/market-input-validation.mjs",
+      "change": "M"
+    },
+    {
+      "path": "worker/market-retired-public-snapshot-mask.mjs",
+      "change": "M"
+    }
+  ],
+  "verification": {
+    "requireCoreRun": false
+  }
+}
