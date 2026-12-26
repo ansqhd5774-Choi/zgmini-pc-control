@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectCore2258ManifestPreimage,CORE_2258_NATIVE_PREIMAGE_PATHS} from '../controller/core-native-readonly.mjs';
+import {projectCore2727ManifestPreimage,projectCore2258ManifestPreimage,CORE_2258_NATIVE_PREIMAGE_PATHS} from '../controller/core-native-readonly.mjs';
 import {projectTechnicalEvidence} from '../controller/core-source-context.mjs';
 
 const source='a'.repeat(40),manifestSha='b'.repeat(64),closureSha='c'.repeat(64),taskSha='d'.repeat(64);
@@ -71,4 +71,20 @@ test('technical evidence projection preserves only bounded hashes, relative path
  assert.equal(projected.value.files.length,CORE_2258_NATIVE_PREIMAGE_PATHS.length);
  assert.equal(JSON.stringify(projected).includes('E:/ZGmini'),false);
  assert.equal(projected.value.manifestInventoryVerified,true);
+});
+
+const commoditiesPaths=["scripts/pc-writer/commodities-v11-collector.mjs","scripts/pc-writer/commodities-v11-storage.mjs","lib/market-score/commodities-v11-catalog.mjs","lib/market-score/commodities-v11-engine.mjs","lib/market-score/commodities-v11-public-domain.mjs","worker/commodities-v11-public-contract.mjs","worker/market-input-validation.mjs","worker/market-retired-public-snapshot-mask.mjs","worker/market-score-r1.mjs"];
+test('#2727 fixed projection preserves all nine paths and hashes',()=>{
+ const f=fixture(commoditiesPaths),r=projectCore2727ManifestPreimage({...f,completeManifestVerified:true});
+ assert.equal(r.status,'PASS');assert.deepEqual(r.files.map(x=>x.path),commoditiesPaths);assert.ok(r.files.every(x=>x.state==='PRESENT'));assert.equal(projectTechnicalEvidence(r).returnContract.status,'COMPLETE');
+});
+test('#2727 missing file requires verified absence',()=>{
+ const f=fixture(commoditiesPaths.slice(0,-1));const input={...f,completeManifestVerified:true};
+ assert.equal(projectCore2727ManifestPreimage(input).files.at(-1).state,'ABSENT');
+ assert.equal(projectCore2727ManifestPreimage({...input,lstat:()=>({})}).status,'STATE_UNKNOWN');
+});
+test('#2727 malformed hash, duplicate and manifest mismatch fail closed',()=>{
+ for(const mutate of [f=>f.manifest.files[0].sha256='bad',f=>f.manifest.files.push({...f.manifest.files[0]}),f=>f.descriptor.manifestSha256='f'.repeat(64)]){
+ const f=fixture(commoditiesPaths);mutate(f);assert.equal(projectCore2727ManifestPreimage({...f,completeManifestVerified:true}).status,'STATE_UNKNOWN');}
+ assert.equal(projectCore2727ManifestPreimage({...fixture(commoditiesPaths),completeManifestVerified:false}).status,'STATE_UNKNOWN');
 });
