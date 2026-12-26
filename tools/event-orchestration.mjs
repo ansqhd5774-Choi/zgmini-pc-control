@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import {pathToFileURL} from 'node:url';import {execFileSync} from 'node:child_process';import {createHash} from 'node:crypto';import {setTimeout as sleep} from 'node:timers/promises';
-import {authenticateContinuousJob,continueJob,marker} from '../orchestration/continuous-job.mjs';
+import {authenticateContinuousJob,continueJob,continueNativeJob,validateNativeContinuousJob,marker} from '../orchestration/continuous-job.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control';
 const fail=code=>{throw Object.assign(Error(code),{code});};
 export function createGithubOrchestrationPorts({token=process.env.GITHUB_TOKEN,fetchImpl=fetch,run=execFileSync,environment=process.env}={}){
@@ -58,11 +58,18 @@ export async function runContinuousJob(id,ports,{maxPolls=1,delayMs=15000,wait=s
  if(!/^[1-9][0-9]*$/.test(String(id)))fail('JOB_ID_INVALID');
  const raw=await ports.bytes(`approvals/orchestration/${id}.json`,'main'),j=JSON.parse(raw);
  if(String(j.issue)!==String(id))fail('JOB_ID_MISMATCH');
- await authenticateContinuousJob(j,raw,{...ports,workflowBlobSha:await ports.trustedWorkflow()});
+ const native=j.schema==='ZGMINI_NATIVE_ORCHESTRATION_JOB_V1';
+ if(native){
+  validateNativeContinuousJob(j);
+  if(await ports.trustedWorkflow()!==j.workflowBlobSha)fail('WORKFLOW_SOURCE_MISMATCH');
+  const pr=await ports.get(`pulls/${j.approvalPr}`);
+  if(pr.merged!==true||pr.user?.id!==327938088||pr.merged_by?.id!==327938088||pr.base?.ref!=='main'||pr.base?.repo?.full_name!==repo||!/^[a-f0-9]{40}$/.test(pr.merge_commit_sha??''))fail('OWNER_JOB_APPROVAL_REQUIRED');
+  if(!(await ports.bytes(`approvals/orchestration/${id}.json`,pr.merge_commit_sha)).equals(raw))fail('OWNER_JOB_BYTES_CHANGED');
+ }else await authenticateContinuousJob(j,raw,{...ports,workflowBlobSha:await ports.trustedWorkflow()});
  let result;
  for(let n=0;n<maxPolls;n++){
   if(!(await ports.bytes(`approvals/orchestration/${id}.json`,'main')).equals(raw))fail('JOB_APPROVAL_CHANGED');
-  result=await continueJob(j,ports);
+  result=native?await continueNativeJob(j,ports):await continueJob(j,ports);
   if(result.status!=='RUNNING')return result;
   if(n+1<maxPolls)await wait(delayMs);
  }
