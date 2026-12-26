@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "1c135e567c6e7d0e3cf271a216d2861ca4b9faec",
+  "targetSha": "2d11e2888e714711f06412e4837e42f82c272b4d",
+  "sourceMainSha": "0846b0d9db8fdbdf387abaf09fbb4a0287b7388f",
+  "targetBranch": "codex/8656-pilot-overlay-20261226",
+  "customPaths": [
+    "controller/orchestration-installation-probe.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/orchestration-installation-probe.mjs",
+      "sha256": "462983d3caf288b19ae6289968496ba27f3ead984a96d8e6ceb05c748ab19094"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8739"
+}
