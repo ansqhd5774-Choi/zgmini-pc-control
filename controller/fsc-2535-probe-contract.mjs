@@ -2,7 +2,9 @@
 export const FSC_PROBE_SOURCE='4effb416ba590078fe46ffcad2935676520e9e97';
 export const FSC_KONEX_SOURCE='27a70094e85590be49e9188e3196a5d23577457e';
 export const FSC_KONEX_REPLAY_SOURCE='069678a88604b894e1389c36c95a17ff20f35f14';
+export const FSC_KONEX_STAGED_SOURCE='e762085d9fd80b1d923727d401dce66c1fdadaa4';
 export function fscApprovedBranch(sourceSha){
+ if(sourceSha===FSC_KONEX_STAGED_SOURCE)return 'feat/2535-kr-fear-greed-commercial-data-20261222';
  if(sourceSha===FSC_KONEX_REPLAY_SOURCE)return 'feat/2535-kr-fear-greed-commercial-data-20261222';
  if(sourceSha===FSC_PROBE_SOURCE)return 'feat/2535-kr-fear-greed-commercial-data-20261222';
  if(sourceSha===FSC_KONEX_SOURCE)return 'feat/2535-konex-sample-20261225';
@@ -16,6 +18,10 @@ const dateOk=s=>{
 };
 export function bindFscProbe(input){
  if(!input||Object.keys(input).some(k=>!['sourceSha','date','history'].includes(k))||!fscApprovedBranch(input.sourceSha)||!dateOk(input.date))throw Error('FSC_PROBE_CONTRACT');
+ if(input.sourceSha===FSC_KONEX_STAGED_SOURCE){
+  if(input.history!==undefined||input.date!=='20261223')throw Error('FSC_PROBE_CONTRACT');
+  return {sourceSha:input.sourceSha,entry:'scripts/pc-writer/fsc-2535-cli.mjs',args:['--konex-staged-replay-readonly'],timeoutSeconds:180,publicationAllowed:false};
+ }
  if(input.sourceSha===FSC_KONEX_REPLAY_SOURCE){
   if(input.history!==undefined)throw Error('FSC_PROBE_CONTRACT');
   return {sourceSha:input.sourceSha,entry:'scripts/pc-writer/fsc-2535-cli.mjs',args:['--konex-replay-readonly'],timeoutSeconds:180,publicationAllowed:false};
