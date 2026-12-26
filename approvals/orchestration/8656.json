@@ -1,0 +1,34 @@
+{
+  "schema": "ZGMINI_EVENT_ORCHESTRATION_JOB_V1",
+  "issue": 8656,
+  "approvalPr": 8739,
+  "source": {
+    "repository": "ansqhd5774-Choi/zgmini-pc-control",
+    "pr": 8738,
+    "headSha": "01ec57640100c5f3e665d7cec323fec4ac9b1c61",
+    "baseSha": "0846b0d9db8fdbdf387abaf09fbb4a0287b7388f",
+    "workflowId": 434245006,
+    "files": [
+      {
+        "path": "controller/orchestration-installation-probe.mjs",
+        "change": "A",
+        "beforeSha256": null,
+        "afterSha256": "462983d3caf288b19ae6289968496ba27f3ead984a96d8e6ceb05c748ab19094"
+      }
+    ]
+  },
+  "installation": {
+    "issue": 8740,
+    "installedSha": "1c135e567c6e7d0e3cf271a216d2861ca4b9faec",
+    "targetSha": "2d11e2888e714711f06412e4837e42f82c272b4d",
+    "manifestPath": "approvals/controller-updates/2d11e2888e714711f06412e4837e42f82c272b4d.json",
+    "manifestSha256": "1537cbc4b1c4bb180cb5e185e8685528eacefe1403ff7b9e02991ce42474ba36",
+    "requestId": "pc-update-f4570d41-e883-4a41-a036-e49b76a12e02"
+  },
+  "workflowBlobSha": "9b277c01b7fd3ed99c4433c22c88605b5fdd8971",
+  "verification": {
+    "coreSha": "7557450c7e22b6e688bd81d5430446a1855a248a",
+    "marketStatus": "VERIFIED"
+  },
+  "closeOnSuccess": true
+}
