@@ -399,3 +399,28 @@ test('8653 Controller fixed approval projection and import boundary',()=>{
  assert.deepEqual(controllerDecode(blob,relative),bytes);
  assert.throws(()=>controllerDecode({...blob,sha:'f'.repeat(40)},relative),/WRITER_B_APPROVAL_BLOB_STOP/);
 });
+
+
+import {validateContinuousJob as validateSelectiveJob} from '../orchestration/continuous-job.mjs';
+function selectiveScopeFixture(){
+ const row={path:'controller/a.mjs',change:'M',beforeSha256:'a'.repeat(64),afterSha256:'b'.repeat(64)};
+ const targetSha='3'.repeat(40);
+ return {schema:'ZGMINI_EVENT_ORCHESTRATION_JOB_V1',issue:1,approvalPr:2,source:{repository:'ansqhd5774-Choi/zgmini-pc-control',pr:3,headSha:'1'.repeat(40),baseSha:'2'.repeat(40),workflowId:4,files:[row]},installation:{issue:5,installedSha:'4'.repeat(40),targetSha,manifestSha256:'c'.repeat(64),manifestPath:'approvals/controller-updates/'+targetSha+'.json',requestId:'pc-update-test',files:[{...row},{path:'controller/b.mjs',change:'A',beforeSha256:null,afterSha256:'d'.repeat(64)}]},workflowBlobSha:'5'.repeat(40),verification:{coreSha:'6'.repeat(40),marketStatus:'VERIFIED'},closeOnSuccess:true};
+}
+test('selective scope and legacy policy both validate',()=>{
+ const j=selectiveScopeFixture();assert.equal(validateSelectiveJob(j),j);
+ delete j.installation.files;assert.equal(validateSelectiveJob(j),j);
+});
+test('selective scope rejects missing source and altered source digest',()=>{
+ const j=selectiveScopeFixture();j.installation.files.shift();assert.throws(()=>validateSelectiveJob(j),/INSTALLATION_SOURCE_BINDING_INVALID/);
+ const k=selectiveScopeFixture();k.installation.files[0].afterSha256='e'.repeat(64);assert.throws(()=>validateSelectiveJob(k),/INSTALLATION_SOURCE_BINDING_INVALID/);
+});
+test('selective scope rejects duplicate, foreign and oversized paths',()=>{
+ for(const change of [j=>j.installation.files.push(j.installation.files[0]),j=>j.installation.files[1].path='config/operations.json',j=>j.installation.files.push(...Array.from({length:31},(_,i)=>({...j.installation.files[1],path:'controller/x-'+i+'.mjs'})))]){
+  const j=selectiveScopeFixture();change(j);assert.throws(()=>validateSelectiveJob(j),/INSTALLATION_FILES_INVALID/);
+ }
+});
+test('selective scope rejects malformed hashes and installation pins',()=>{
+ const j=selectiveScopeFixture();j.installation.files[1].afterSha256='bad';assert.throws(()=>validateSelectiveJob(j),/INSTALLATION_FILES_INVALID/);
+ const k=selectiveScopeFixture();k.installation.targetSha='bad';assert.throws(()=>validateSelectiveJob(k),/INSTALLATION_SCOPE_INVALID/);
+});
