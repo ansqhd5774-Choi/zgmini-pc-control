@@ -431,7 +431,7 @@ function selectiveBuildFixture(mode='normal'){
  const j=selectiveScopeFixture(),a='controller/a.mjs',b='controller/b.mjs',c='controller/c.mjs';
  const old='export const a=0;',next="import {b} from './b.mjs'; export const a=b;",dep='export const b=1;';
  const trees={
- [j.source.baseSha]:{[a]:old,[b]:dep},
+ [j.source.baseSha]:{[a]:old,[b]:dep,[c]:dep},
  [j.source.headSha]:{[a]:next,[b]:dep,[c]:dep},
  [j.installation.installedSha]:{[a]:old},
  [j.installation.targetSha]:{[a]:next,[b]:dep}};
