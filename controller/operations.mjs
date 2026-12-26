@@ -780,8 +780,7 @@ export async function runOperation(request,context){
    const installedCoreSha='7557450c7e22b6e688bd81d5430446a1855a248a';
    need(request.sourceRepository==='ansqhd5774-Choi/zgmini'&&request.sourceSha===candidateSourceSha,'CORE_8653_SCOPE_INVALID');
    const token=process.env.GITHUB_TOKEN||process.env.GH_TOKEN;
-   need(token,'CORE_8653_AUTH_UNAVAILABLE');
-   const res=await fetch('https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/contents/'+relative+'?ref=main',{headers:{accept:'application/vnd.github+json','user-agent':'zgmini-pc-control',authorization:'Bearer '+token},signal:AbortSignal.timeout(20000)});
+   const res=await fetch('https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/contents/'+relative+'?ref=main',{headers:{accept:'application/vnd.github+json','user-agent':'zgmini-pc-control',...(token?{authorization:'Bearer '+token}:{})},signal:AbortSignal.timeout(20000)});
    need(res.ok,'CORE_8653_APPROVAL_UNAVAILABLE');
    const effectBytes=decodeIndependentWriterApprovalBlob(await res.json(),relative);
    return projectApprovedCoreFileEvidence({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha});
