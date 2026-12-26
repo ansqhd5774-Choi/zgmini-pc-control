@@ -51,7 +51,29 @@ export function createGithubOrchestrationPorts({token=process.env.GITHUB_TOKEN,f
    git(['fetch','--no-tags','origin',j.source.baseSha,j.source.headSha]);
    const files=collectChangedFiles({base:j.source.baseSha,target:j.source.headSha,gitBuffer:git});
    const imports=await verifyRelativeClosure({files,readTarget:p=>git(['show',j.source.headSha+':'+p])});
-   return {schema:'ZGMINI_ORCHESTRATION_SOURCE_MANIFEST_V1',sourceSha:j.source.headSha,baseSha:j.source.baseSha,files,imports};
+   const result={schema:'ZGMINI_ORCHESTRATION_SOURCE_MANIFEST_V1',sourceSha:j.source.headSha,baseSha:j.source.baseSha,files,imports};
+   if(j.installation.files!==undefined){
+    const {installedSha,targetSha}=j.installation;
+    git(['fetch','--no-tags','origin',installedSha,targetSha]);
+    const installFiles=collectChangedFiles({base:installedSha,target:targetSha,gitBuffer:git});
+    const readTarget=p=>git(['show',targetSha+':'+p]);
+    const {relativeModuleReferences}=await import('../writer-b/import-availability.mjs');
+    const reachable=new Set();
+    function visit(p){
+     if(reachable.has(p))return;
+     if(reachable.size>=1024)fail('INSTALLATION_DEPENDENCY_LIMIT');
+     reachable.add(p);
+     for(const dep of relativeModuleReferences(p,readTarget(p)))visit(dep);
+    }
+    for(const f of files)visit(f.path);
+    for(const f of installFiles){
+     if(!reachable.has(f.path))fail('INSTALLATION_DEPENDENCY_UNRELATED');
+     if(!readTarget(f.path).equals(git(['show',j.source.headSha+':'+f.path])))fail('INSTALLATION_SOURCE_BYTES_MISMATCH');
+    }
+    const installImports=await verifyRelativeClosure({files:installFiles,readTarget});
+    result.installation={installedSha,targetSha,files:installFiles,imports:installImports,dependenciesVerified:true};
+   }
+   return result;
   }};
 }
 export async function runContinuousJob(id,ports,{maxPolls=1,delayMs=15000,wait=sleep}={}){
