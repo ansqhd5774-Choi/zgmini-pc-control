@@ -424,3 +424,44 @@ test('selective scope rejects malformed hashes and installation pins',()=>{
  const j=selectiveScopeFixture();j.installation.files[1].afterSha256='bad';assert.throws(()=>validateSelectiveJob(j),/INSTALLATION_FILES_INVALID/);
  const k=selectiveScopeFixture();k.installation.targetSha='bad';assert.throws(()=>validateSelectiveJob(k),/INSTALLATION_SCOPE_INVALID/);
 });
+
+
+import {createGithubOrchestrationPorts as selectivePorts} from '../tools/event-orchestration.mjs';
+function selectiveBuildFixture(mode='normal'){
+ const j=selectiveScopeFixture(),a='controller/a.mjs',b='controller/b.mjs',c='controller/c.mjs';
+ const old='export const a=0;',next="import {b} from './b.mjs'; export const a=b;",dep='export const b=1;';
+ const trees={
+ [j.source.baseSha]:{[a]:old,[b]:dep},
+ [j.source.headSha]:{[a]:next,[b]:dep,[c]:dep},
+ [j.installation.installedSha]:{[a]:old},
+ [j.installation.targetSha]:{[a]:next,[b]:dep}};
+ if(mode==='missing')delete trees[j.installation.targetSha][b];
+ if(mode==='tamper')trees[j.installation.targetSha][b]='export const b=2;';
+ if(mode==='unrelated')trees[j.installation.targetSha][c]=dep;
+ if(mode==='existing')trees[j.installation.installedSha][b]='export const b=0;';
+ const run=(_cmd,args)=>{
+  const i=args.indexOf('--no-optional-locks'),[cmd,...p]=args.slice(i+1);
+  if(cmd==='fetch')return Buffer.alloc(0);
+  if(cmd==='diff'){
+   const [base,target]=p.slice(p.indexOf('-z')+1,p.indexOf('--'));
+   const before=trees[base],after=trees[target];
+   return Buffer.from(Object.keys(after).filter(k=>before[k]!==after[k]).map(k=>(Object.hasOwn(before,k)?'M':'A')+'\0'+k+'\0').join(''));
+  }
+  if(cmd==='ls-tree'){
+   const ref=p[p.indexOf('--')-1],file=p.at(-1);
+   return Buffer.from(Object.hasOwn(trees[ref],file)?'100644 blob '+'3'.repeat(40)+'\t'+file+'\0':'');
+  }
+  if(cmd==='show'){
+   const [ref,file]=p[0].split(':');if(!Object.hasOwn(trees[ref],file))throw Error('fixture missing');
+   return Buffer.from(trees[ref][file]);
+  }
+  throw Error('unexpected git '+cmd);
+ };
+ return ()=>selectivePorts({run}).buildSource(j);
+}
+test('actual selective buildSource validates reachable absent dependency',async()=>{
+ const result=await selectiveBuildFixture()();assert.equal(result.installation.dependenciesVerified,true);assert.equal(result.installation.files.length,2);
+});
+test('actual selective buildSource rejects missing, tampered, unrelated and existing dependencies',async()=>{
+ for(const [mode,pattern] of [['missing',/fixture missing|IMPORT_MISSING/],['tamper',/INSTALLATION_SOURCE_BYTES_MISMATCH/],['unrelated',/INSTALLATION_DEPENDENCY_UNRELATED/],['existing',/INSTALLATION_DEPENDENCY_NOT_ABSENT/]])await assert.rejects(selectiveBuildFixture(mode)(),pattern);
+});
