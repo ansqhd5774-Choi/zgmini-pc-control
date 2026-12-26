@@ -1,6 +1,11 @@
 name: ZGMINI Approved Event Orchestration
 on:
   workflow_dispatch:
+    inputs:
+      job:
+        description: 'Optional single orchestration issue number to run'
+        required: false
+        type: string
   issues:
     types: [edited]
   workflow_run:
@@ -8,7 +13,7 @@ on:
     types: [completed]
   push:
     branches: [main]
-    paths: ['approvals/orchestration/*.json', 'results/maintenance-*.json']
+    paths: ['approvals/orchestration/*.json', 'approvals/writer-preimage/*.json', 'approvals/writer-effects/*.json', 'results/maintenance-*.json', 'results/*-seat-*.json']
 permissions:
   contents: read
 jobs:
@@ -63,5 +68,6 @@ jobs:
       - name: Continue exact Owner-approved business job
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          ZGMINI_ORCHESTRATION_TOKEN: ${{ secrets.ZGMINI_ORCHESTRATION_TOKEN || '' }}
           ORCHESTRATION_JOB: ${{ matrix.job }}
         run: node --experimental-vm-modules tools/event-orchestration.mjs run "$ORCHESTRATION_JOB"

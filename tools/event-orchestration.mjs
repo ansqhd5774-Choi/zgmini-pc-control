@@ -1,16 +1,20 @@
 import fs from 'node:fs';import path from 'node:path';import {pathToFileURL} from 'node:url';import {execFileSync} from 'node:child_process';import {createHash} from 'node:crypto';import {setTimeout as sleep} from 'node:timers/promises';
 import {authenticateContinuousJob,continueJob,marker} from '../orchestration/continuous-job.mjs';
+import {UNIVERSAL_JOB_SCHEMA_V2,authenticateUniversalJobV2,continueUniversalJobV2} from '../orchestration/universal-job-v2.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control';
+const sourceRepo='ansqhd5774-Choi/zgmini';
 const fail=code=>{throw Object.assign(Error(code),{code});};
-export function createGithubOrchestrationPorts({token=process.env.GITHUB_TOKEN,fetchImpl=fetch,run=execFileSync,environment=process.env}={}){
- const api=async(route,method='GET',body)=>{
-  if(!token)fail('ORCHESTRATION_AUTH_UNAVAILABLE');
-  const r=await fetchImpl(`https://api.github.com/repos/${repo}/${route}`,{method,redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(25000)});
+export function createGithubOrchestrationPorts({token=process.env.GITHUB_TOKEN,sourceToken=process.env.ZGMINI_ORCHESTRATION_TOKEN||process.env.GITHUB_TOKEN,fetchImpl=fetch,run=execFileSync,environment=process.env}={}){
+ const apiFor=(targetRepo,authToken)=>async(route,method='GET',body)=>{
+  if(!authToken)fail('ORCHESTRATION_AUTH_UNAVAILABLE');
+  const r=await fetchImpl(`https://api.github.com/repos/${targetRepo}/${route}`,{method,redirect:'error',headers:{Authorization:'Bearer '+authToken,Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(25000)});
   if(!r.ok)throw Object.assign(Error('GITHUB_HTTP_'+r.status),{code:'GITHUB_HTTP_'+r.status,status:r.status});
   return r.status===204?null:r.json();
  };
+ const api=apiFor(repo,token);
+ const sourceApi=apiFor(sourceRepo,sourceToken);
  const content=async(p,ref)=>{
-  if(!/^(?:approvals\/orchestration\/[1-9][0-9]*\.json|approvals\/controller-updates\/[a-f0-9]{40}\.json|results\/maintenance-[a-z0-9-]+\.json|\.github\/workflows\/event-orchestration\.yml)$/.test(p)||!(ref==='main'||/^[a-f0-9]{40}$/.test(ref)))fail('ORCHESTRATION_READ_SCOPE_DENIED');
+  if(!/^(?:approvals\/orchestration\/[1-9][0-9]*\.json|approvals\/controller-updates\/[a-f0-9]{40}\.json|approvals\/writer-(?:preimage|effects)\/[a-z0-9-]+\.json|results\/maintenance-[a-z0-9-]+\.json|\.github\/workflows\/event-orchestration\.yml)$/.test(p)||!(ref==='main'||/^[a-f0-9]{40}$/.test(ref)))fail('ORCHESTRATION_READ_SCOPE_DENIED');
   const f=await api(`contents/${p}?ref=${ref}`);
   if(f.type!=='file'||f.encoding!=='base64'||typeof f.content!=='string')fail('ORCHESTRATION_BLOB_UNVERIFIED');
   const b=Buffer.from(f.content.replace(/\s/g,''),'base64');
@@ -36,14 +40,19 @@ export function createGithubOrchestrationPorts({token=process.env.GITHUB_TOKEN,f
    if(rows.length<100)break;if(p===20)fail('ORCHESTRATION_LEDGER_DISCOVERY_INCOMPLETE');
   }
   if(matches.length>1)fail('ORCHESTRATION_LEDGER_AMBIGUOUS');
-  if(matches[0]?.body===body)return;
+  if(matches[0]?.body===body)return {changed:false};
   const written=matches[0]?await api(`issues/comments/${matches[0].id}`,'PATCH',{body}):await api(`issues/${receipt.issue}/comments`,'POST',{body});
   const verified=await api(`issues/comments/${written.id}`);
   if(verified.body!==body||![41898282,327938088].includes(verified.user?.id))fail('ORCHESTRATION_LEDGER_READBACK_UNVERIFIED');
+  return {changed:true};
  };
- return {get:api,bytes,content,discover,trustedWorkflow,publish,
+ return {get:api,getSourceRepo:sourceApi,bytes,content,discover,trustedWorkflow,publish,
   merge:async(n,head)=>{const r=await api(`pulls/${n}/merge`,'PUT',{sha:head,merge_method:'merge'});if(!r.merged)fail('SOURCE_MERGE_NOT_VERIFIED');},
+  mergeSource:async(n,head)=>{const r=await sourceApi(`pulls/${n}/merge`,'PUT',{sha:head,merge_method:'merge'});if(!r.merged)fail('SOURCE_MERGE_NOT_VERIFIED');},
   activate:n=>api(`issues/${n}`,'PATCH',{title:'pc-controller-update',labels:['pc-maintenance','pc-independent']}),
+  activatePreimage:n=>api(`issues/${n}`,'PATCH',{title:'pc-job',labels:['pc-job']}),
+  activateNativeB:n=>api(`issues/${n}`,'PATCH',{title:'pc-writer-source-install',labels:['pc-maintenance','pc-writer-b-install','pc-independent']}),
+  fetchJson:async url=>{const r=await fetchImpl(url,{redirect:'error',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Object.assign(Error('LIVE_HTTP_'+r.status),{code:'LIVE_HTTP_'+r.status});return r.json();},
   close:n=>api(`issues/${n}`,'PATCH',{state:'closed',state_reason:'completed'}),
   buildSource:async j=>{
    const {collectChangedFiles,verifyRelativeClosure}=await import('../orchestration/dependency-and-effect-builder.mjs');
@@ -58,11 +67,14 @@ export async function runContinuousJob(id,ports,{maxPolls=1,delayMs=15000,wait=s
  if(!/^[1-9][0-9]*$/.test(String(id)))fail('JOB_ID_INVALID');
  const raw=await ports.bytes(`approvals/orchestration/${id}.json`,'main'),j=JSON.parse(raw);
  if(String(j.issue)!==String(id))fail('JOB_ID_MISMATCH');
- await authenticateContinuousJob(j,raw,{...ports,workflowBlobSha:await ports.trustedWorkflow()});
+ const isV2=j.schema===UNIVERSAL_JOB_SCHEMA_V2;
+ const wfSha=await ports.trustedWorkflow();
+ if(isV2)await authenticateUniversalJobV2(j,raw,{...ports,workflowBlobSha:wfSha});
+ else await authenticateContinuousJob(j,raw,{...ports,workflowBlobSha:wfSha});
  let result;
  for(let n=0;n<maxPolls;n++){
   if(!(await ports.bytes(`approvals/orchestration/${id}.json`,'main')).equals(raw))fail('JOB_APPROVAL_CHANGED');
-  result=await continueJob(j,ports);
+  result=isV2?await continueUniversalJobV2(j,ports):await continueJob(j,ports);
   if(result.status!=='RUNNING')return result;
   if(n+1<maxPolls)await wait(delayMs);
  }
@@ -75,5 +87,5 @@ async function main(){
  fail('ORCHESTRATION_USAGE');
 }
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url){
- main().then(r=>{console.log(JSON.stringify(r));if(['FAILED','BLOCKED'].includes(r.status))process.exitCode=1;}).catch(e=>{console.log(JSON.stringify({status:'BLOCKED',code:/^[A-Z][A-Z0-9_]{1,95}$/.test(e.code??'')?e.code:'ORCHESTRATION_ENTRY_UNVERIFIED',automaticEffectRetries:0}));process.exitCode=1;});
+ main().then(r=>{console.log(JSON.stringify(r));if(['FAILED','BLOCKED'].includes(r.status)&&!r.repeatedTerminalSuppressed)process.exitCode=1;}).catch(e=>{console.log(JSON.stringify({status:'BLOCKED',code:/^[A-Z][A-Z0-9_]{1,95}$/.test(e.code??'')?e.code:'ORCHESTRATION_ENTRY_UNVERIFIED',automaticEffectRetries:0}));process.exitCode=1;});
 }

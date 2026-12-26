@@ -31,7 +31,9 @@ export async function continueJob(j,{get,bytes,merge,activate,buildSource,publis
  const report=async(status,code,extra={})=>{
   const safeCode=/^[A-Z][A-Z0-9_]{1,95}$/.test(code??'')?code:'ORCHESTRATION_RESULT_UNVERIFIED';
   const r={schema:'ZGMINI_EVENT_ORCHESTRATION_RECEIPT_V1',issue:j.issue,headSha:j.source.headSha,status,stage,code:safeCode,firstFail:status==='FAILED'||status==='BLOCKED'?stage:'NONE',progress:status==='SUCCESS'?100:Math.min(90,Math.round(stages.indexOf(stage)*100/(stages.length-1))),...extra,evidence};
-  try{await publish(r);}catch(e){deliveryFailed=true;throw e;}return r;
+  let pub;try{pub=await publish(r);}catch(e){deliveryFailed=true;throw e;}
+  const suppressed=(status==='FAILED'||status==='BLOCKED')&&pub?.changed===false;
+  return {...r,...(suppressed?{repeatedTerminalSuppressed:true}:{})};
  };
  try{
   validateContinuousJob(j);
