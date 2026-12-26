@@ -25,7 +25,7 @@
     "manifestSha256": "1537cbc4b1c4bb180cb5e185e8685528eacefe1403ff7b9e02991ce42474ba36",
     "requestId": "pc-update-f4570d41-e883-4a41-a036-e49b76a12e02"
   },
-  "workflowBlobSha": "b725a5a896b33f4a751b46eaac92b33532545aa6",
+  "workflowBlobSha": "9b277c01b7fd3ed99c4433c22c88605b5fdd8971",
   "verification": {
     "coreSha": "7557450c7e22b6e688bd81d5430446a1855a248a",
     "marketStatus": "VERIFIED"

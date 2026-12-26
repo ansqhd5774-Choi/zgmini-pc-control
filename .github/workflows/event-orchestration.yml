@@ -1,6 +1,8 @@
 name: ZGMINI Approved Event Orchestration
 on:
   workflow_dispatch:
+  issues:
+    types: [edited]
   workflow_run:
     workflows: ['Intake focused regression']
     types: [completed]
@@ -11,7 +13,7 @@ permissions:
   contents: read
 jobs:
   discover:
-    if: github.repository == 'ansqhd5774-Choi/zgmini-pc-control' && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088
+    if: (github.event_name != 'issues' || github.event.issue.number == 8074) && github.repository == 'ansqhd5774-Choi/zgmini-pc-control' && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
