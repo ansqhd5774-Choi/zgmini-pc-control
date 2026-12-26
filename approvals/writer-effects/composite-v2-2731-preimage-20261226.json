@@ -1,0 +1,48 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "ab9bb86b766df11f834fa14938c437a7975dba04",
+  "preimageIssueNumber": 8753,
+  "preimageRequestId": "27310000-2731-4e7c-9a51-202612261640",
+  "preimageManifestPath": "approvals/writer-preimage/composite-v2-2731-preimage-20261226.json",
+  "preimageManifestSha256": "5df200774d631454fb3314d0aeff3abfb7ff633c9b5b86497b508569c69b8e17",
+  "preimageExecutionSha": "2d11e2888e714711f06412e4837e42f82c272b4d",
+  "files": [
+    {
+      "path": "lib/market-score/commodities-v11-catalog.mjs",
+      "change": "A",
+      "afterSha256": "516777b59f20ba57cfdbcc15d833a9f4e8b652537d943612cb6f0bcfe5c59d6d"
+    },
+    {
+      "path": "lib/market-score/commodities-v11-engine.mjs",
+      "change": "A",
+      "afterSha256": "b5975ed103a2245935fa610118a6f5ebc8e007a0659ff5e8a7cb65278a5e0824"
+    },
+    {
+      "path": "lib/market-score/commodities-v11-public-domain.mjs",
+      "change": "A",
+      "afterSha256": "e00f97bdede7612495d44156405c053f1dfc541304f8b453d9bea6ba5c2255f3"
+    },
+    {
+      "path": "lib/market-score/composite-model-v2.mjs",
+      "change": "A",
+      "afterSha256": "45fe70061eeb1a32fd883e5de6ee4ac7c89bced2691ff2763080c27a2f3fd48b"
+    },
+    {
+      "path": "lib/market-score/market-regime-2525.mjs",
+      "change": "M",
+      "afterSha256": "c777584bbb83639ad3a2d243dde83baa204f61b5a167868ccffe42924f004a23"
+    },
+    {
+      "path": "worker/market-publication-validation.mjs",
+      "change": "M",
+      "afterSha256": "e4deb1b465a22b37703660b496ee4cd7786a29364b610573606d3ffd45b235c8"
+    },
+    {
+      "path": "worker/market-score-r1.mjs",
+      "change": "M",
+      "afterSha256": "5aafdac2bb542a10ab2d5139aaa6343bb89270d950a310cda25a79d8870b441a"
+    }
+  ]
+}
