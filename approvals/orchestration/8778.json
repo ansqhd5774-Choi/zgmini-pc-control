@@ -1,0 +1,35 @@
+{
+  "schema": "ZGMINI_EVENT_ORCHESTRATION_JOB_V2",
+  "kind": "native-core-b",
+  "issue": 8778,
+  "approvalPr": 8780,
+  "workflowBlobSha": "4574153e78644b3751d679a7d5cdffeb6a45eb5a",
+  "closeOnSuccess": true,
+  "source": {
+    "repository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "fb5bf40ba64cb2519ed220b467c0bc60d2fe41ac"
+  },
+  "preimage": {
+    "issue": 8777,
+    "requestId": "27270000-2727-4e7c-9a51-202612262336",
+    "manifestPath": "approvals/writer-preimage/commodities-2727-engine-1file-20261226.json",
+    "manifestSha256": "9b4e0b87eaecf29b315cbac49c73c081ff1db0690a1f463b79c81aede8c3bba4"
+  },
+  "effect": {
+    "path": "approvals/writer-effects/commodities-2727-engine-1file-20261226.json",
+    "sha256": "be5a1f1cae67279030e39328fffa6e518f7ff36d213119de61c4d38f846e9aae"
+  },
+  "install": {
+    "issue": 8779,
+    "requestId": "27270000-2727-4e7c-9a51-202612262340"
+  },
+  "files": [
+    {
+      "path": "lib/market-score/commodities-v11-engine.mjs",
+      "change": "M"
+    }
+  ],
+  "verification": {
+    "requireCoreRun": false
+  }
+}
