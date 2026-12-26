@@ -1,0 +1,34 @@
+{
+  "schema": "ZGMINI_EVENT_ORCHESTRATION_JOB_V1",
+  "issue": 8750,
+  "approvalPr": 8748,
+  "source": {
+    "repository": "ansqhd5774-Choi/zgmini-pc-control",
+    "pr": 8749,
+    "headSha": "bad7484d75eb2de8a3523d1a9e3775b53bec799a",
+    "baseSha": "cbd898c0f546062f480e9916e5aa490b244307af",
+    "workflowId": 434245006,
+    "files": [
+      {
+        "path": "controller/fsc-2535-probe-contract.mjs",
+        "change": "M",
+        "beforeSha256": "672b7cd80befa7442289eecb6e0ceb2e7fb2dbb824590cb2b36b1587bc23df1e",
+        "afterSha256": "8646a26f2028abc513bc5e088fa3ac19849cf46691674a8a97def509be61c9de"
+      }
+    ]
+  },
+  "installation": {
+    "issue": 8751,
+    "installedSha": "2d11e2888e714711f06412e4837e42f82c272b4d",
+    "targetSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
+    "manifestPath": "approvals/controller-updates/dcfccd5df1af8453d70540f033b650fc335a0e84.json",
+    "manifestSha256": "02d0b11e9a8fd4c28b3cb795bdd7ff09357d67c74d37b500c4cb46596f452638",
+    "requestId": "pc-update-87500000-2535-4e7c-9a51-202612260738"
+  },
+  "workflowBlobSha": "9b277c01b7fd3ed99c4433c22c88605b5fdd8971",
+  "verification": {
+    "coreSha": "7557450c7e22b6e688bd81d5430446a1855a248a",
+    "marketStatus": "VERIFIED"
+  },
+  "closeOnSuccess": true
+}
