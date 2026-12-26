@@ -1,0 +1,44 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
+import {continueJob,authenticateContinuousJob} from '../orchestration/continuous-job.mjs';
+import {runContinuousJob} from '../tools/event-orchestration.mjs';
+import {manifestFingerprint} from '../tools/maintenance-contract.mjs';
+const hash=x=>createHash('sha256').update(x).digest('hex'),repo='ansqhd5774-Choi/zgmini-pc-control';
+function fixture(){
+ const h='a'.repeat(40),base='b'.repeat(40),target='c'.repeat(40),core='d'.repeat(40),workflow='e'.repeat(40),file={path:'controller/approved-canary.mjs',change:'A',beforeSha256:null,afterSha256:'f'.repeat(64)};
+ const manifest={schema:'ZGMINI_PC_UPDATE_V1',installedSha:base,targetSha:target,allowFiles:[{path:file.path,sha256:file.afterSha256}],purpose:'pc-controller-maintenance',controllerOnlyInstall:true,approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',ref:'https://github.com/'+repo+'/pull/20'},checks:{status:'PASS',targetSha:target,manifestSha256:manifestFingerprint([{path:file.path,sha256:file.afterSha256}]).sha256},backup:{strategy:'VERSIONED_SNAPSHOT',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:base}},postOperation:'core-status',postSourceBranch:'main',postSourceSha:h};
+ const mb=Buffer.from(JSON.stringify(manifest));
+ const job={schema:'ZGMINI_EVENT_ORCHESTRATION_JOB_V1',issue:8656,approvalPr:30,source:{repository:repo,pr:10,headSha:h,baseSha:base,workflowId:55,files:[file]},installation:{issue:40,installedSha:base,targetSha:target,manifestPath:`approvals/controller-updates/${target}.json`,manifestSha256:hash(mb),requestId:'pc-update-86560000-8656-4e7c-9a51-202612260099'},workflowBlobSha:workflow,verification:{coreSha:core,marketStatus:'VERIFIED'},closeOnSuccess:true};
+ const request={schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId:job.installation.requestId,chatId:'chat-8656',operation:'controller-update',controlRepository:repo,targetControllerSha:target,approvalManifestSha256:hash(mb)};
+ const sourcePr={number:10,user:{id:327938088},state:'open',merged:false,head:{sha:h,repo:{full_name:repo}},base:{ref:'main',repo:{full_name:repo}}};
+ const execution={number:40,user:{id:327938088},state:'open',title:'orchestration-staged-8656',body:JSON.stringify(request),labels:[]};
+ const completed={requestId:request.requestId,targetControllerSha:target,status:'SUCCEEDED',code:'APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED',actualControllerSha:target,protectedStateUnchanged:true,workflowEnabled:true};
+ const at='2026-12-26T05:00:00.000Z',items=Array.from({length:31},(_,i)=>({id:i+1,title:'item',status:'VALID',value:null}));
+ const set=(n,value)=>{items[n-1].value=value;};set(2,at);set(5,{installedSha:target});set(8,{coreReleaseSha:core,lastCompletedCheckoutSha:core,lastCompletedStatus:'COMPLETE',collectionStatus:'COMPLETE',publicationExit:0,marketStatus:'VERIFIED',marketFailures:[],marketValidationIssues:[],lastCompletedAt:'2026-12-26T02:00:00Z'});set(15,{requestId:request.requestId,status:'SUCCEEDED',code:completed.code});set(18,{controller:{state:'VERIFIED',checked:172,matched:172,mismatched:0}});
+ const shared=()=>({number:8074,user:{id:327938088},body:'<!-- shared-ops-snapshot:start -->\n<!-- shared-ops-meta:'+hash(JSON.stringify(items.filter(x=>x.id!==2)))+':'+at+' -->\n'+items.map(x=>x.id+'. item — VALID — '+JSON.stringify(x.value)+' — 출처 "pc-local-publisher" — 관측 '+at).join('\n')+'\n<!-- shared-ops-snapshot:end -->'});
+ const state={receipt:completed,ci:'success',closed:false,merges:0,activations:0,publications:[],sourcePr,execution};
+ const ports={now:()=>Date.parse(at),get:async route=>{
+  if(route==='issues/8656')return {state:state.closed?'closed':'open'};
+  if(route==='pulls/10')return sourcePr;
+  if(route==='pulls/20'||route==='pulls/30')return {merged:true,user:{id:327938088},merged_by:{id:327938088},base:{ref:'main',repo:{full_name:repo}},merge_commit_sha:h};
+  if(route.startsWith('actions/workflows/'))return {total_count:1,workflow_runs:[{id:60,run_attempt:1,head_sha:h,workflow_id:55,event:'pull_request',head_repository:{id:1442936296},status:'completed',conclusion:state.ci}]};
+  if(route==='actions/runs/60/attempts/1')return {head_sha:h,workflow_id:55,event:'pull_request',status:'completed',conclusion:state.ci};
+  if(route==='issues/40')return execution;if(route==='issues/8074')return shared();throw Error('unexpected '+route);
+ },bytes:async p=>{if(p.startsWith('results/')){if(!state.receipt)throw Object.assign(Error('missing'),{status:404});return Buffer.from(JSON.stringify(state.receipt));}if(p.startsWith('approvals/orchestration'))return Buffer.from(JSON.stringify(job));return mb;},
+ merge:async()=>{state.merges++;Object.assign(sourcePr,{merged:true,merge_commit_sha:h});},activate:async()=>{state.activations++;execution.title='pc-controller-update';execution.labels=['pc-maintenance','pc-independent'].map(name=>({name}));},buildSource:async()=>({files:[file],imports:{status:'PASS'}}),publish:async r=>{state.publications.push(structuredClone(r));},close:async()=>{state.closed=true;},trustedWorkflow:async()=>workflow};
+ return {job,ports,state,set,items,mb,shared};
+}
+test('approved pipeline merges, validates and closes using unchanged successful Core evidence',async()=>{const f=fixture();const r=await continueJob(f.job,f.ports);assert.equal(r.status,'SUCCESS');assert.equal(f.state.merges,1);assert.equal(f.state.activations,0);assert.equal(f.state.closed,true);assert.equal(f.state.publications.at(-1).evidence.operation.coreCompletionReused,true);});
+test('duplicate completed event never merges or activates twice',async()=>{const f=fixture();await continueJob(f.job,f.ports);await continueJob(f.job,f.ports);assert.equal(f.state.merges,1);assert.equal(f.state.activations,0);});
+test('pending original request activates once, waits, then resumes without a new issue',async()=>{const f=fixture();f.state.receipt=null;f.set(5,{installedSha:f.job.installation.installedSha});assert.equal((await continueJob(f.job,f.ports)).status,'RUNNING');assert.equal((await continueJob(f.job,f.ports)).status,'RUNNING');assert.equal(f.state.activations,1);f.state.receipt={requestId:f.job.installation.requestId,targetControllerSha:f.job.installation.targetSha,status:'SUCCEEDED',code:'APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED',actualControllerSha:f.job.installation.targetSha,protectedStateUnchanged:true,workflowEnabled:true};f.set(5,{installedSha:f.job.installation.targetSha});assert.equal((await continueJob(f.job,f.ports)).status,'SUCCESS');assert.equal(f.state.activations,1);});
+for(const [name,change,expected] of [
+ ['stale HEAD',f=>{f.state.sourcePr.head.sha='0'.repeat(40);},'STALE_OR_FOREIGN_SOURCE_PR'],
+ ['failed CI',f=>{f.state.ci='failure';},'SOURCE_CI_FAILED'],
+ ['foreign owner request',f=>{f.state.execution.user.id=1;},'OWNER_REQUEST_SCOPE_MISMATCH'],
+ ['receipt mismatch',f=>{f.state.receipt.requestId='foreign';},'RECEIPT_SCOPE_MISMATCH'],
+ ['changed Core',f=>{f.set(8,{coreReleaseSha:'0'.repeat(40)});},'CORE_RUNTIME_UNVERIFIED'],
+])test(name+' stops only this job without closing',async()=>{const f=fixture();change(f);const r=await continueJob(f.job,f.ports);assert.equal(r.code,expected);assert.equal(f.state.closed,false);assert.equal(f.state.activations,0);});
+test('owner approval provenance and exact policy bytes are independently required',async()=>{const f=fixture(),raw=Buffer.from(JSON.stringify(f.job));assert.equal(await authenticateContinuousJob(f.job,raw,{...f.ports,workflowBlobSha:f.job.workflowBlobSha}),true);await assert.rejects(authenticateContinuousJob(f.job,raw,{...f.ports,workflowBlobSha:'0'.repeat(40)}),/WORKFLOW_SOURCE_MISMATCH/);await assert.rejects(authenticateContinuousJob(f.job,Buffer.from('{}'),{...f.ports,workflowBlobSha:f.job.workflowBlobSha}),/OWNER_JOB_BYTES_CHANGED/);});
+test('bounded observation timeout remains RUNNING and does not retry installation',async()=>{const f=fixture();f.state.receipt=null;f.set(5,{installedSha:f.job.installation.installedSha});const r=await runContinuousJob('8656',f.ports,{maxPolls:2,wait:async()=>{}});assert.equal(r.status,'RUNNING');assert.equal(r.observationWindowEnded,true);assert.equal(f.state.activations,1);assert.equal(f.state.closed,false);});
+
+test('uncertain ledger delivery never retries publication or closes business',async()=>{const f=fixture();let attempts=0;f.ports.publish=async()=>{attempts++;throw Error('network');};const r=await continueJob(f.job,f.ports);assert.equal(r.code,'ORCHESTRATION_LEDGER_DELIVERY_UNVERIFIED');assert.equal(attempts,1);assert.equal(f.state.closed,false);});
+test('already closed business is skipped without asserting execution',async()=>{const f=fixture();f.state.closed=true;const r=await continueJob(f.job,f.ports);assert.equal(r.status,'SKIPPED');assert.equal(r.executionAsserted,false);assert.equal(f.state.publications.length,0);});
