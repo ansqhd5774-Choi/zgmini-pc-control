@@ -1,0 +1,46 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "ab9bb86b766df11f834fa14938c437a7975dba04",
+  "preimageIssueNumber": 8764,
+  "preimageRequestId": "27270000-2727-4e7c-9a51-202612261805",
+  "preimageManifestPath": "approvals/writer-preimage/commodities-2727-residual-20261226.json",
+  "preimageManifestSha256": "b8da847ab87efba66c3aca76802f66f53ea11a16975adfea38daf082f81c447c",
+  "preimageExecutionSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
+  "files": [
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M",
+      "afterSha256": "d24397494ee07aeef2d2be60f1b38e5b72f53111020407fb451b1e3da6a029cc",
+      "insertions": [
+        {
+          "position": "before",
+          "anchor": "  let core8Tic={status:'SKIPPED_NON_MACRO'};",
+          "text": "  let commoditiesV11={status:'SKIPPED_NON_MACRO'};\n  if(ranMacroComplete){\n   try{\n    const {marketOperationalStore}=await import('../../worker/market-operational-store.mjs');\n    const {collectAndStoreCommodities}=await import('./commodities-v11-storage.mjs');\n    commoditiesV11=await collectAndStoreCommodities({store:marketOperationalStore(core),base,quotaFetch:globalThis.fetch,fredApiKey:env.FRED_API_KEY});\n   }catch{commoditiesV11={status:'FAILED_PRESERVE_EXISTING'};}\n  }\n"
+        },
+        {
+          "position": "after",
+          "anchor": "  report.core8Fred=core8Fred;",
+          "text": "  report.commoditiesV11=commoditiesV11;\n"
+        }
+      ],
+      "candidateSha256": "d24397494ee07aeef2d2be60f1b38e5b72f53111020407fb451b1e3da6a029cc"
+    },
+    {
+      "path": "scripts/pc-writer/commodities-v11-collector.mjs",
+      "change": "A",
+      "afterSha256": "10900d33446ed3e4a39d795cd66cf6e083af34e81573534aadd24427bb407f0c"
+    },
+    {
+      "path": "scripts/pc-writer/commodities-v11-storage.mjs",
+      "change": "A",
+      "afterSha256": "b304f39ef9b66080640983edaa5b023a4008b07c28ee936d9799d8302f597dd3"
+    },
+    {
+      "path": "worker/commodities-v11-public-contract.mjs",
+      "change": "A",
+      "afterSha256": "8a5daaef09f63e8801a2269279669f4a0b3d5835db610e7d63f74f96fa3c7a73"
+    }
+  ]
+}

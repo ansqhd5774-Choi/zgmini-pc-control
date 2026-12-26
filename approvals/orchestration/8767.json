@@ -1,0 +1,47 @@
+{
+  "schema": "ZGMINI_EVENT_ORCHESTRATION_JOB_V2",
+  "kind": "native-core-b",
+  "issue": 8767,
+  "approvalPr": 8765,
+  "workflowBlobSha": "4574153e78644b3751d679a7d5cdffeb6a45eb5a",
+  "closeOnSuccess": true,
+  "source": {
+    "repository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "ab9bb86b766df11f834fa14938c437a7975dba04"
+  },
+  "preimage": {
+    "issue": 8764,
+    "requestId": "27270000-2727-4e7c-9a51-202612261805",
+    "manifestPath": "approvals/writer-preimage/commodities-2727-residual-20261226.json",
+    "manifestSha256": "b8da847ab87efba66c3aca76802f66f53ea11a16975adfea38daf082f81c447c"
+  },
+  "effect": {
+    "path": "approvals/writer-effects/commodities-2727-residual-20261226.json",
+    "sha256": "6b2a5c54537ea0c3a8fa0b1c72cc48c67ea33368a2ca21bc1146aa21a12eb4ac"
+  },
+  "install": {
+    "issue": 8768,
+    "requestId": "27270000-2727-4e7c-9a51-202612261850"
+  },
+  "files": [
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/commodities-v11-collector.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/commodities-v11-storage.mjs",
+      "change": "A"
+    },
+    {
+      "path": "worker/commodities-v11-public-contract.mjs",
+      "change": "A"
+    }
+  ],
+  "verification": {
+    "requireCoreRun": false
+  }
+}
