@@ -1,0 +1,23 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "ab9bb86b766df11f834fa14938c437a7975dba04",
+  "preimageIssueNumber": 8772,
+  "preimageRequestId": "27270000-2727-4e7c-9a51-202612262145",
+  "preimageManifestPath": "approvals/writer-preimage/commodities-2727-mask-2files-20261226.json",
+  "preimageManifestSha256": "08444361ca67667f307deea8551c5f06a5624e9cfe2b08bc06a8d0fddeb9a7ec",
+  "preimageExecutionSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
+  "files": [
+    {
+      "path": "worker/market-input-validation.mjs",
+      "change": "M",
+      "afterSha256": "08f1d09fd1daedc26fdea9ea34195c24ce2deef979cebb24c1c58e53028b68af"
+    },
+    {
+      "path": "worker/market-retired-public-snapshot-mask.mjs",
+      "change": "M",
+      "afterSha256": "90c37645f04961ea93b5fcbf91215b688a878ed48edf9747335e61c8c6553970"
+    }
+  ]
+}
