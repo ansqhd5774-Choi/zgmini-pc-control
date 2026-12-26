@@ -1,3 +1,7 @@
+## 승인된 개발 업무 연속 실행 (#8656)
+
+CI·병합·정확한 설치 요청·운영 검증·원장·종결은 [이벤트 연속 실행 지침](event-orchestration.md)을 재사용한다. 최초 고정 정책 이후에는 기존 Workflow와 Owner 요청을 재사용하며 동일 설치를 중복 요청하지 않는다. Controller-only 범위, 정확한 SHA/manifest, 실제 영수증과 #8074 검증은 유지한다.
+
 ## 개발·운영·복구 경로 분리
 
 기능별 API·HTTP 집계는 [#1980 실제 운영 정본](functional-provider-health-1980.md)의 기존 A/B, Native 실행, SQLite→D1→API, PC·모바일 증거와 재사용 가능한 검증 스크립트를 따른다. 동일 source·설정의 완료 증거를 재사용하고 설치·미확인 데이터·공개 조회 도구 한계를 전체 장애로 확대하지 않는다.
