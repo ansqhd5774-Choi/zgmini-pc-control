@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {validateUniversalJobV2,authenticateUniversalJobV2,continueUniversalJobV2} from '../orchestration/universal-job-v2.mjs';
-import {runContinuousJob} from '../tools/event-orchestration.mjs';
+import {runContinuousJob,formatOrchestrationGuidance} from '../tools/event-orchestration.mjs';
 
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const C_REPO='ansqhd5774-Choi/zgmini-pc-control';
@@ -153,4 +153,15 @@ test('runContinuousJob dispatches V2 schema cleanly',async()=>{
  const f=nativeFixture();
  const r=await runContinuousJob('2727',f.ports);
  assert.equal(r.status,'RUNNING');assert.equal(r.code,'PREIMAGE_PENDING');assert.equal(r.awaitingEvent,true);
+});
+
+test('formatOrchestrationGuidance emits clear Korean worker banners for every state',()=>{
+ const running=formatOrchestrationGuidance({issue:8767,kind:'native-core-b',status:'RUNNING',stage:'INSTALL',code:'NATIVE_B_PENDING',progress:50,requestIssue:8768});
+ assert.match(running,/공용 자동화 진행 중/);assert.match(running,/수동 개입 금지/);assert.match(running,/issues\/8768/);assert.match(running,/results\/maintenance-\*\.json/);
+ const waiting=formatOrchestrationGuidance({issue:8767,kind:'native-core-b',status:'RUNNING',stage:'INSTALL',code:'WAITING_INSTALL_LOCK',progress:50,requestIssue:8768});
+ assert.match(waiting,/설치 잠금 대기 중/);assert.match(waiting,/수동 개입 금지/);
+ const failed=formatOrchestrationGuidance({issue:8767,kind:'native-core-b',status:'BLOCKED',stage:'EFFECT',firstFail:'EFFECT',code:'EFFECT_PREIMAGE_SCOPE_MISMATCH',progress:25});
+ assert.match(failed,/작업자 개입 필요/);assert.match(failed,/EFFECT_PREIMAGE_SCOPE_MISMATCH/);
+ const ok=formatOrchestrationGuidance({issue:8767,kind:'native-core-b',status:'SUCCESS',stage:'COMPLETE',code:'APPROVED_JOB_COMPLETED',progress:100,installedCoreSha:'e'.repeat(40)});
+ assert.match(ok,/공용 자동화 완료/);assert.match(ok,/e{40}/);
 });

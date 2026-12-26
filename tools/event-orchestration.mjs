@@ -4,6 +4,24 @@ import {UNIVERSAL_JOB_SCHEMA_V2,authenticateUniversalJobV2,continueUniversalJobV
 const repo='ansqhd5774-Choi/zgmini-pc-control';
 const sourceRepo='ansqhd5774-Choi/zgmini';
 const fail=code=>{throw Object.assign(Error(code),{code});};
+export function formatOrchestrationGuidance(receipt){
+ const wfUrl=`https://github.com/${repo}/actions/workflows/event-orchestration.yml`;
+ const reqLine=receipt.requestIssue?`\n- 연결 실행 이슈: https://github.com/${repo}/issues/${receipt.requestIssue}`:'';
+ const stage=receipt.stage??'UNKNOWN',code=receipt.code??'UNKNOWN',progress=receipt.progress??0,kind=receipt.kind??'controller-update';
+ const firstFail=receipt.firstFail&&receipt.firstFail!=='NONE'?receipt.firstFail:null;
+ if(receipt.status==='SUCCESS'){
+  const sha=receipt.installedCoreSha??receipt.headSha??'확인 필요';
+  return `> **✅ 공용 자동화 완료 (\`event-orchestration.yml\`, ${progress}%)**\n>\n> - 유형: \`${kind}\` · 단계: \`${stage}\` · 코드: \`${code}\`\n> - 반영 SHA: \`${sha}\`${reqLine}\n> - 실행 이력: ${wfUrl}\n> - 안내: 자동 후속 처리가 완료되었습니다. 동일 작업을 재실행하지 마세요.\n`;
+ }
+ if(receipt.status==='FAILED'||receipt.status==='BLOCKED'){
+  return `> **🔴 공용 자동화 중단 — 작업자 개입 필요 (\`event-orchestration.yml\`, ${progress}%)**\n>\n> - 유형: \`${kind}\` · 중단 단계(\`firstFail\`): \`${firstFail??stage}\` · 코드: \`${code}\`${reqLine}\n> - 실행 이력: ${wfUrl}\n> - 조치: 아래 JSON의 \`firstFail\`·\`code\` 원인을 확인해 수정한 뒤 실패 단계부터 재개하세요. 원인 해결 전 중복 요청·임의 해제는 금지됩니다.\n`;
+ }
+ if(code==='WAITING_INSTALL_LOCK'){
+  return `> **⏳ 공용 자동화 설치 잠금 대기 중 — 작업자 수동 개입 금지 (\`event-orchestration.yml\`, ${progress}%)**\n>\n> - 유형: \`${kind}\` · 단계: \`${stage}\` · 코드: \`${code}\`${reqLine}\n> - 실행 이력: ${wfUrl}\n> - 다음 자동 트리거: 선행 설치 잠금이 해제되면 \`event-orchestration.yml\`이 자동으로 이어서 실행합니다.\n> - **금지 사항**: 누락으로 오인해 중복 이슈/PR 생성, 라벨·제목 수동 변경, 설치 재요청, 승인 JSON 해제·수정을 하지 마세요.\n`;
+ }
+ const nextTrigger=stage==='PREIMAGE'?'Preimage(A) 검증 댓글 등록 시 자동 재개':stage==='INSTALL'?'`results/maintenance-*.json` 결과 커밋 시 자동 재개':stage==='VERIFY'?'`#8074` 관측·배포 확인 시 자동 재개':'다음 GitHub 이벤트 도착 시 자동 재개';
+ return `> **🟢 공용 자동화 진행 중 — 작업자 수동 개입 금지 (\`event-orchestration.yml\`, ${progress}%)**\n>\n> - 유형: \`${kind}\` · 현재 단계: \`${stage}\` · 코드: \`${code}\`${reqLine}\n> - 다음 자동 트리거: ${nextTrigger}\n> - 실행 이력: ${wfUrl}\n> - **금지 사항**: \`observationWindowEnded: true\` 또는 \`RUNNING\` 상태는 정상 대기입니다. 중복 이슈/PR 생성, 라벨·제목 수동 변경, 재설치, 승인 JSON 해제·수정을 하지 마세요. \`FAILED\`/\`BLOCKED\`일 때만 개입합니다.\n`;
+}
 export function createGithubOrchestrationPorts({token=process.env.GITHUB_TOKEN,sourceToken=process.env.ZGMINI_ORCHESTRATION_TOKEN||process.env.GITHUB_TOKEN,fetchImpl=fetch,run=execFileSync,environment=process.env}={}){
  const apiFor=(targetRepo,authToken)=>async(route,method='GET',body)=>{
   if(!authToken)fail('ORCHESTRATION_AUTH_UNAVAILABLE');
@@ -31,7 +49,7 @@ export function createGithubOrchestrationPorts({token=process.env.GITHUB_TOKEN,s
   catch(e){if(e.status===404)return [];throw e;}
  };
  const publish=async receipt=>{
-  const prefix=marker(receipt.issue),body=prefix+'\n```json\n'+JSON.stringify(receipt,null,2)+'\n```';
+  const prefix=marker(receipt.issue),body=prefix+'\n'+formatOrchestrationGuidance(receipt)+'\n```json\n'+JSON.stringify(receipt,null,2)+'\n```';
   if(body.length>60000)fail('ORCHESTRATION_LEDGER_TOO_LARGE');
   const matches=[];
   for(let p=1;p<=20;p++){

@@ -1,3 +1,10 @@
+## 공용 이벤트 오케스트레이션(`event-orchestration.yml`) 진행 중 개입 금지 규칙 (#8656)
+
+- 이슈에 `<!-- zgmini-event-orchestration:<번호> -->` 관리 댓글이 있고 상태가 **`RUNNING` 또는 `WAITING_INSTALL_LOCK`**이면 **정상 자동 대기 상태**다.
+- `observationWindowEnded: true`나 `awaitingEvent: true`를 누락·실패로 오인하여 **중복 이슈/PR 생성, 라벨·제목 수동 변경, 설치 재요청, 승인 JSON(`approvals/orchestration/*.json`) 해제·수정**을 하지 않는다.
+- **`orchestration-preimage-*` / `orchestration-native-b-*` 제목의 라벨 없는 이슈**는 오케스트레이터가 자동 활성화하기 전 스테이징 이슈다. 수동으로 라벨을 붙이거나 닫지 않는다.
+- 작업자는 **`FAILED` / `BLOCKED`** 배너가 표시된 경우에만 `firstFail`·`code` 기준으로 원인을 확인·조치한다.
+
 ## Selective Controller Update `approval.ref` 및 실패 확인 규칙 (2026-12-22)
 
 - `approvals/controller-updates/<targetSha>.json`에서 `selectiveSource`를 사용할 때 `approval.ref`는 반드시 **`.../commit/<selectiveSource.mainSha>`** 또는 **`approvals/controller-selective-targets/<targetSha>.json`이 실제로 포함된 승인 PR**을 가리켜야 한다 (`#8327`처럼 코드 PR만 가리키면 `SELECTIVE_PIN_NOT_IN_APPROVAL_PR`로 차단됨).
