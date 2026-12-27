@@ -40,6 +40,9 @@ export const CORE_2258_NATIVE_PREIMAGE_PATHS=Object.freeze([
  'scripts/pc-writer/earnings-r5-reference-native-supervisor-2258.mjs',
  'scripts/pc-writer/earnings-r5-reference-refresh-2258.mjs',
  'scripts/pc-writer/earnings-r5-reference-research-2258.mjs',
+ 'scripts/pc-writer/earnings-r5-sec-history-backfill.mjs',
+ 'scripts/pc-writer/earnings-r5-sec-history-backfill-r3.mjs',
+ 'scripts/pc-writer/earnings-r5-forward-prospective-cycle-r1.mjs',
 ]);
 export function projectCore2258ManifestPreimage({manifest,descriptor,verifiedManifestSha256=null,completeManifestVerified=false,lstat=fs.lstatSync}={}){
  const unknown=code=>({status:'STATE_UNKNOWN',code,manifestInventoryVerified:false,
