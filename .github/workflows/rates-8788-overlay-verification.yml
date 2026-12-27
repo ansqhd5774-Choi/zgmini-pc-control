@@ -77,7 +77,7 @@ jobs:
       - name: Exact V2 source effect
         run: |
           git fetch --no-tags origin 94d3140b7f823c93447395bf542730df57ee3937
-          node --input-type=module <<'EOF'
+          node --experimental-vm-modules --input-type=module <<'EOF'
           import {execFileSync} from 'node:child_process';
           import assert from 'node:assert/strict';
           import {collectChangedFiles,verifyRelativeClosure} from './orchestration/dependency-and-effect-builder.mjs';
