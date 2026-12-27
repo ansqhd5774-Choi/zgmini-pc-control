@@ -2,7 +2,7 @@
   "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
   "installedSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
   "targetSha": "63c828dd91538ee78d3a62c7a4615704e16dc8f3",
-  "sourceMainSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
+  "sourceMainSha": "5fca396408923fe936b0986e3757caa860d384fe",
   "targetBranch": "codex/8788-rates-overlay-20261227",
   "customPaths": [
     "controller/public-readback-registry.mjs",
