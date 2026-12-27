@@ -12,5 +12,6 @@
       "path": "scripts/pc-writer/market-snapshot-comparisons.mjs",
       "change": "M"
     }
-  ]
+  ],
+  "allowOtherPaths": false
 }
