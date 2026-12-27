@@ -1,0 +1,67 @@
+{
+  "schema": "ZGMINI_PUBLIC_READBACK_SPEC_V1",
+  "version": 1,
+  "target": "rates",
+  "fields": [
+    {
+      "id": "asOfDate",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "status",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "modelVersion",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "score",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "trend",
+      "operator": "ordered-series-digest",
+      "required": true
+    },
+    {
+      "id": "trendLastDate",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "trendLastScore",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "week",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "month",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "threeMonth",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "sixMonth",
+      "operator": "equal",
+      "required": true
+    },
+    {
+      "id": "year",
+      "operator": "equal",
+      "required": true
+    }
+  ]
+}
