@@ -40,7 +40,7 @@
     },
     "workflowBlobSha": "4574153e78644b3751d679a7d5cdffeb6a45eb5a",
     "verification": {
-      "coreSha": "747b8e42d771b55af6f355ecf0908a925e3016f7",
+      "coreSha": "a7a0d7502aef8f01065223a2871e071457d490d0",
       "marketStatus": "VERIFIED"
     },
     "closeOnSuccess": true
