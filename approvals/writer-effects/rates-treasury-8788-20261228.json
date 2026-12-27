@@ -1,0 +1,28 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "5316a7ab174305eb89990ffd2295d75f044ae961",
+  "preimageIssueNumber": 8829,
+  "preimageRequestId": "pc-8788-treasury-preimage-20261228-0405",
+  "preimageManifestPath": "approvals/writer-preimage/rates-treasury-8788-20261228.json",
+  "preimageManifestSha256": "0638b211091c77eedd5808c670c14e1e455a5f686b7f8d50449644c0f62bed75",
+  "preimageExecutionSha": "d0aeaa53345c37cdb6b8ad208e908945ac427a2a",
+  "files": [
+    {
+      "path": "lib/market-score/rate-r2-provider.mjs",
+      "change": "M",
+      "afterSha256": "cbbb8996c0bc622da53494230fbd6ea3c24861c2d33ea341a40f8a1681a21d4d"
+    },
+    {
+      "path": "lib/market-score/rate-r3.mjs",
+      "change": "M",
+      "afterSha256": "780e07f96b612990487da713d73f0798c936ab8b2e5f27f8480e302fb0876cab"
+    },
+    {
+      "path": "worker/market-score-r1.mjs",
+      "change": "M",
+      "afterSha256": "810c2601c269e36332bdcc2c704e4449263259369e5ae03bb7f2ca2cfa9bec89"
+    }
+  ]
+}
