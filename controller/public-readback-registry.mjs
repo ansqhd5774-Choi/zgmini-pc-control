@@ -127,7 +127,7 @@ export function selectPublicReadbackDomain(body, target) {
 export function projectPublicReadbackResult(value) {
   const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join('|')===keys.slice().sort().join('|');
   const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
-  const regime=value?.target==='marketRegime';
+  const regime=['marketRegime','rates'].includes(value?.target);
   if(!exact(value,['schema','status','code','target','specSha256','d1StoredAt','apiHttpStatus','fields','providerCalls','d1Writes','operationalWrites',...(regime?['storageEvidence']:[])])||
       value.schema!=='ZGMINI_PUBLIC_READBACK_RESULT_V1'||!Object.hasOwn(registry,value.target)||!hash(value.specSha256)||
       !Number.isSafeInteger(value.d1StoredAt)||value.d1StoredAt<=0||value.apiHttpStatus!==200||

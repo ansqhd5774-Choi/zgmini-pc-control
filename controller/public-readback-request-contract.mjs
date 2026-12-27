@@ -3,7 +3,8 @@
 const paths=Object.freeze({
  consumption:'specs/data/public-readback/consumption-v1.json',
  employment:'specs/data/public-readback/employment-v1.json',
- marketRegime:'specs/data/public-readback/market-regime-v1.json'
+ marketRegime:'specs/data/public-readback/market-regime-v1.json',
+ rates:'specs/data/public-readback/rates-v1.json'
 });
 export const PUBLIC_READBACK_OPERATION='public-market-spec-readback-readonly';
 export const PUBLIC_READBACK_EXTRA=Object.freeze(['readbackTarget','readbackSpecPath','readbackSpecSha256']);
