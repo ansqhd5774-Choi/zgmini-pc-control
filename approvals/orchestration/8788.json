@@ -1,0 +1,48 @@
+{
+  "schema": "ZGMINI_EVENT_ORCHESTRATION_JOB_V2",
+  "kind": "controller-update",
+  "issue": 8788,
+  "approvalPr": 8794,
+  "workflowBlobSha": "4574153e78644b3751d679a7d5cdffeb6a45eb5a",
+  "closeOnSuccess": true,
+  "controllerJob": {
+    "schema": "ZGMINI_EVENT_ORCHESTRATION_JOB_V1",
+    "issue": 8788,
+    "approvalPr": 8794,
+    "source": {
+      "repository": "ansqhd5774-Choi/zgmini-pc-control",
+      "pr": 8795,
+      "headSha": "94d3140b7f823c93447395bf542730df57ee3937",
+      "baseSha": "5fca396408923fe936b0986e3757caa860d384fe",
+      "workflowId": 434245006,
+      "files": [
+        {
+          "path": "controller/public-readback-registry.mjs",
+          "change": "M",
+          "beforeSha256": "710411c368dc8e42547962f5c28325c2cb26e4bf0599f57f906bb89e4a7643d9",
+          "afterSha256": "e97a3c67a2bb557bd4d6845bd2d48f07ca22caa0b6c11d08410e15e198c474a1"
+        },
+        {
+          "path": "controller/public-readback-spec.mjs",
+          "change": "M",
+          "beforeSha256": "20acd42e9a47c0621fb6fe99e630ea6e9a9db8a7ec77ac25272103f7c01f4258",
+          "afterSha256": "530898a5c58c37ef5cd2c4162c0e7adf007ee815a622775f4bfed50762804849"
+        }
+      ]
+    },
+    "installation": {
+      "issue": 8796,
+      "installedSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
+      "targetSha": "866a492ca5671d5e95195827ef5122cbce1a06b1",
+      "manifestPath": "approvals/controller-updates/866a492ca5671d5e95195827ef5122cbce1a06b1.json",
+      "manifestSha256": "381cb47b82a1797e74fa1c53204738a454270eb2c9db6368b00840bb15b1cb78",
+      "requestId": "pc-update-87880000-2028-4e7c-9a51-202612270425"
+    },
+    "workflowBlobSha": "4574153e78644b3751d679a7d5cdffeb6a45eb5a",
+    "verification": {
+      "coreSha": "747b8e42d771b55af6f355ecf0908a925e3016f7",
+      "marketStatus": "VERIFIED"
+    },
+    "closeOnSuccess": true
+  }
+}
