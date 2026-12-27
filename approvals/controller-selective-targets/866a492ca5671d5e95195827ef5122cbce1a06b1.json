@@ -1,0 +1,22 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
+  "targetSha": "866a492ca5671d5e95195827ef5122cbce1a06b1",
+  "sourceMainSha": "5fca396408923fe936b0986e3757caa860d384fe",
+  "targetBranch": "codex/8788-rates-integrated-overlay-20261227",
+  "customPaths": [
+    "controller/public-readback-registry.mjs",
+    "controller/public-readback-spec.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/public-readback-registry.mjs",
+      "sha256": "e97a3c67a2bb557bd4d6845bd2d48f07ca22caa0b6c11d08410e15e198c474a1"
+    },
+    {
+      "path": "controller/public-readback-spec.mjs",
+      "sha256": "530898a5c58c37ef5cd2c4162c0e7adf007ee815a622775f4bfed50762804849"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8794"
+}
