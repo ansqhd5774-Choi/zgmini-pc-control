@@ -1,0 +1,23 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "e13167c2a2c1814bf5794b630217f7bab4a74685",
+  "preimageIssueNumber": 8809,
+  "preimageRequestId": "pc-8788-rates-preimage-20261227-1621",
+  "preimageManifestPath": "approvals/writer-preimage/rates-service-8788-20261227.json",
+  "preimageManifestSha256": "702f5a2b687df094a96e13488c9bed82517ffb41979faeb215e04b92c0b87403",
+  "preimageExecutionSha": "c74e51c9e2b6dca8710a9ccf5f4a9b3f1b0275c6",
+  "files": [
+    {
+      "path": "lib/market-score/rate-r3.mjs",
+      "change": "M",
+      "afterSha256": "d960dd5bb16a084c78d816cd2c1c60e0227be75534cbc00b032e647a0593c052"
+    },
+    {
+      "path": "scripts/pc-writer/market-snapshot-comparisons.mjs",
+      "change": "M",
+      "afterSha256": "f1791bcacf63c8afcd280b700014c631e1696826fadb1a53e46e1a9348bcf7c9"
+    }
+  ]
+}
