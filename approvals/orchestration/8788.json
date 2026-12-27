@@ -2,13 +2,13 @@
   "schema": "ZGMINI_EVENT_ORCHESTRATION_JOB_V2",
   "kind": "controller-update",
   "issue": 8788,
-  "approvalPr": 8794,
+  "approvalPr": 8798,
   "workflowBlobSha": "4574153e78644b3751d679a7d5cdffeb6a45eb5a",
   "closeOnSuccess": true,
   "controllerJob": {
     "schema": "ZGMINI_EVENT_ORCHESTRATION_JOB_V1",
     "issue": 8788,
-    "approvalPr": 8794,
+    "approvalPr": 8798,
     "source": {
       "repository": "ansqhd5774-Choi/zgmini-pc-control",
       "pr": 8795,
