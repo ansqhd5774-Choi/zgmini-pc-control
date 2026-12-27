@@ -66,3 +66,11 @@ jobs:
           assert(project(result));
           assert.equal(project({...result,storageEvidence:{...result.storageEvidence,d1Sha256:'b'.repeat(64)}}),null);
           EOF
+      - name: Original market regime and RATE_R3 regression suites
+        run: |
+          git fetch --no-tags origin 5fca396408923fe936b0986e3757caa860d384fe 85c7c098b005fafbd1a80ec72ab91f3ae6c83aea
+          git checkout --detach 5fca396408923fe936b0986e3757caa860d384fe
+          git checkout 866a492ca5671d5e95195827ef5122cbce1a06b1 -- controller/public-readback-registry.mjs controller/public-readback-spec.mjs
+          node --test tests/market-regime-readback-adapter.test.mjs tests/market-regime-storage-comparator.test.mjs tests/market-regime-2525-annual-d1-readonly.test.mjs tests/public-readback-*.test.mjs
+          git checkout 85c7c098b005fafbd1a80ec72ab91f3ae6c83aea -- tests/public-readback-engine.test.mjs tests/public-readback-return.test.mjs
+          node --test tests/public-readback-engine.test.mjs tests/public-readback-return.test.mjs
