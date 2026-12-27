@@ -1,0 +1,66 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "866a492ca5671d5e95195827ef5122cbce1a06b1",
+  "targetSha": "c74e51c9e2b6dca8710a9ccf5f4a9b3f1b0275c6",
+  "allowFiles": [
+    {
+      "path": "controller/market-regime-storage-comparator.mjs",
+      "sha256": "b9f26a2d790616b7441c70111146dd73f3c5a7039dacb377aab0a4cd622b2649"
+    },
+    {
+      "path": "controller/public-readback-adapter.mjs",
+      "sha256": "4f3cc63214c0e15391a1e9ab667feaa67c8dcad66047c8ab53a1c18f8e4b6889"
+    },
+    {
+      "path": "controller/public-readback-registry.mjs",
+      "sha256": "455c1e8a631868b5eca1492320fe9d99ff2a05ab3dc089a191e30a284a0311d5"
+    },
+    {
+      "path": "controller/public-readback-request-contract.mjs",
+      "sha256": "89b92ba3cefb800991cab83b8cf7f38e094c0d37652b0217c10ba9fb4233f0ea"
+    },
+    {
+      "path": "controller/public-readback-spec-loader.mjs",
+      "sha256": "897c22bf518decbe91be5fa6cdf8f1b04df7902980150a8d1f8429e4f405a7ab"
+    },
+    {
+      "path": "controller/writer-publication-evidence-readonly.mjs",
+      "sha256": "cccd164f3f010a2c65fcd73a4198e3bb4c13e2dafb3bf32e1b656746769549c4"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8804"
+  },
+  "checks": {
+    "status": "PASS",
+    "targetSha": "c74e51c9e2b6dca8710a9ccf5f4a9b3f1b0275c6",
+    "manifestSha256": "05ec0bc6ff305883cf5692208be072fbae03f17a98a91a8f87db118172feae98"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "866a492ca5671d5e95195827ef5122cbce1a06b1"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "a7a0d7502aef8f01065223a2871e071457d490d0",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/8788-rates-readback-completion-overlay-20261227",
+    "mainSha": "c0ba3354dc087b6329eff2a08d1d8d1419543100",
+    "customPaths": [
+      "controller/market-regime-storage-comparator.mjs",
+      "controller/public-readback-adapter.mjs",
+      "controller/public-readback-registry.mjs",
+      "controller/public-readback-request-contract.mjs",
+      "controller/public-readback-spec-loader.mjs",
+      "controller/writer-publication-evidence-readonly.mjs"
+    ]
+  }
+}
