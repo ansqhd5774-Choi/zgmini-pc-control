@@ -104,3 +104,27 @@ test('accept canonical decimal stored timestamp',()=>{
  const x=fixture();x.d1Row.stored_at='123';
  assert.equal(compare(x).d1StoredAt,123);
 });
+
+function ratesHistory(){
+ const x=fixture('rates',[field('score'),field('modelVersion'),field('trend',true,'ordered-series-digest'),field('trendLastDate'),field('trendLastScore'),field('week'),field('year',false)]);
+ for(const side of ['d1Row','apiResponse'])change(x,side,b=>{
+ const d=b.domains[0];d.modelVersion='RATE_R3';d.score=13.03779752471656;
+ d.trend=Array.from({length:520},(_,i)=>({label:new Date(Date.parse('2026-12-12')-(519-i)*86400000).toISOString().slice(0,10),value:13.036809276007304}));
+ d.scoreComparisons={week:-0.4,year:null};
+ });
+ return x;
+}
+test('rates accepts 520 observations with separate evaluation date and score',()=>{
+ const r=compare(ratesHistory());assert.equal(r.status,'PARTIAL');
+ assert.equal(r.fields[2].d1.value.count,520);assert.equal(r.fields[3].d1.value,'2026-12-12');
+ assert.equal(r.fields[6].status,'MISSING');
+});
+for(const [name,mutate,expected] of [
+ ['oversize',d=>d.trend.unshift({label:'2020-01-01',value:42}),'INVALID'],
+ ['conflict',d=>d.trend[0].date='2020-01-01','INVALID'],
+ ['future',d=>d.trend.at(-1).label='2027-01-01','INVALID'],
+ ['changed score',d=>d.trend[0].value=14,'MISMATCH'],
+])test('rates '+name,()=>{
+ const x=ratesHistory();change(x,'apiResponse',b=>mutate(b.domains[0]));
+ const r=compare(x);assert.equal(r.status,'FAIL');assert.equal(r.fields[2].status,expected);
+});
