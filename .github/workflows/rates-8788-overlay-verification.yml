@@ -1,0 +1,39 @@
+name: Rates 8788 overlay read-only verification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/rates-8788-overlay-verification.yml'
+      - 'approvals/controller-updates/abef1e213797f13fab9d0c25a34616c800629b89.json'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: abef1e213797f13fab9d0c25a34616c800629b89
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
+      - name: Read-only exact overlay hashes
+        run: |
+          test "$(git rev-parse HEAD)" = abef1e213797f13fab9d0c25a34616c800629b89
+          node --input-type=module <<'EOF'
+          import {execFileSync} from 'node:child_process';
+          import {createHash} from 'node:crypto';
+          import {manifestFingerprint} from './tools/maintenance-contract.mjs';
+          import assert from 'node:assert/strict';
+          const base='dcfccd5df1af8453d70540f033b650fc335a0e84';
+          const target='abef1e213797f13fab9d0c25a34616c800629b89';
+          const paths=['controller/public-readback-registry.mjs','controller/public-readback-spec.mjs'];
+          const git=args=>execFileSync('git',args);
+          assert.deepEqual(git(['diff','--name-only',base,target]).toString().trim().split('\n').sort(),paths);
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          const files=paths.map(path=>({path,sha256:hash(git(['show',target+':'+path]))}));
+          console.log('RATES_8788_HASHES '+JSON.stringify({base,target,files,before:paths.map(path=>({path,sha256:hash(git(['show',base+':'+path]))})),manifestFingerprint:manifestFingerprint(files).sha256}));
+          EOF
