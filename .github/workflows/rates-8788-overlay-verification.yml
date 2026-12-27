@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/rates-8788-overlay-verification.yml'
-      - 'approvals/controller-updates/abef1e213797f13fab9d0c25a34616c800629b89.json'
+      - 'approvals/controller-updates/63c828dd91538ee78d3a62c7a4615704e16dc8f3.json'
 permissions:
   contents: read
 jobs:
@@ -13,23 +13,30 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: abef1e213797f13fab9d0c25a34616c800629b89
+          ref: 63c828dd91538ee78d3a62c7a4615704e16dc8f3
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '24.19.0'
           package-manager-cache: false
+      - name: Read-only approval manifest raw hash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVAL_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "$APPROVAL_HEAD"
+          git show "$APPROVAL_HEAD:approvals/controller-updates/63c828dd91538ee78d3a62c7a4615704e16dc8f3.json" | sha256sum
       - name: Read-only exact overlay hashes
         run: |
-          test "$(git rev-parse HEAD)" = abef1e213797f13fab9d0c25a34616c800629b89
+          test "$(git rev-parse HEAD)" = 63c828dd91538ee78d3a62c7a4615704e16dc8f3
           node --input-type=module <<'EOF'
           import {execFileSync} from 'node:child_process';
           import {createHash} from 'node:crypto';
           import {manifestFingerprint} from './tools/maintenance-contract.mjs';
           import assert from 'node:assert/strict';
           const base='dcfccd5df1af8453d70540f033b650fc335a0e84';
-          const target='abef1e213797f13fab9d0c25a34616c800629b89';
+          const target='63c828dd91538ee78d3a62c7a4615704e16dc8f3';
           const paths=['controller/public-readback-registry.mjs','controller/public-readback-spec.mjs'];
           const git=args=>execFileSync('git',args);
           assert.deepEqual(git(['diff','--name-only',base,target]).toString().trim().split('\n').sort(),paths);
