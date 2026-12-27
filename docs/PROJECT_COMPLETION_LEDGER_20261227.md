@@ -65,3 +65,9 @@
 - PR8787 CLOSED merged=true, head f21d1abed93a8079609cf1a315a97c3a8faaedc1, #2535 읽기 범위만 승인, 설치 미실시. #8754 승인 댓글 없음.
 - 8654/8649/8705/8786/8785/8782/8781 PASS 영수증 확인, 진행 프로젝트 보호 및 private 결과 소비/독립 검증 미확인으로 유지. 8759 BLOCKED 유지. 기타 전체 영수증 전수 검증 미완료.
 - 재집계 본체37(34 CI)+1 PR, 보조95(4 CI)+6 PR=139. 직접 종결2, 누적132. CI38(기존 보호 분류35, 별도 미확정3), 기타94, PR7. 코드/설치/CI 재실행 없음.
+
+## 139건 기준 미확정 CI 해소
+- #2512 원본 job157188087181 regression height assertion 확인. 실패 HEAD ef1fbbf6→PR2505 head7be985da ahead4 behind0, UI 회귀 변경 및 Node CI50922290175 SUCCESS. CLOSED not_planned.
+- #2745/#2743 원본 로그 job160106903058/160100888225 각각 finding1, 동일 redacted metadata af8377aee36f030bb60fbf60a64388b579051f2e:worker/market-input-validation.mjs:generic-api-key:13. 원본은 상품 저장 키 비교, Main .gitleaksignore exact fingerprint, PR2730 exact HEAD scan51803712447 SUCCESS. 두 사건 별개 보존, CLOSED not_planned. 비밀값 게시 없음.
+- 기타 12/25 이후 운영 요청 영수증 조사: #8789/8731/8730/8729/8722/8721/8718/8717/8704/8703/8666/8664/8663/8653/8651/8648/8647 성공 또는 등록, #8788 STOP, #8751 UNKNOWN, #8750/#8759/#8701 BLOCKED. 진행 #2535/#2028 보호. 이전 6개 연구 PASS 유지. #8754 승인 없음. 12/22~24 보호 요청 전체 개별 영수증 검증은 미실시.
+- 재조회 본체34(31 CI)+1 PR, 보조96(4 CI)+6 PR=137. 직접 종결3, 누적135, 순감2 차이+1 외부 변동 미확인. CI35 기존 #2535 보호 분류, 기타95 PR7. 본체 PR2746 목록에서 사라지고 2781 등장, 실제 상태 별도 확인 필요. 코드/설치/CI 재실행 없음.
