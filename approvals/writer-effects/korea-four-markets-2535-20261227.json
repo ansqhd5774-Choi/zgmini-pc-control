@@ -1,0 +1,88 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "f87a5e487ce86e39d278f1f9f4dab94d971632a9",
+  "preimageIssueNumber": 8789,
+  "preimageRequestId": "pc-2535-four-market-preimage-20261227-1155",
+  "preimageManifestPath": "approvals/writer-preimage/korea-four-markets-2535-20261227.json",
+  "preimageManifestSha256": "d1e0994e4720e598e5f728c79ed4f79117adbcec615401e3945066e68c7991a3",
+  "preimageExecutionSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
+  "files": [
+    {
+      "path": "scripts/pc-writer/korea.mjs",
+      "change": "M",
+      "afterSha256": "7b057617103ab975394f1611524161d2e33def54c70b008dca3ce72d99e6e0c9"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": "2603da48d87325843d319b4f8e939ef939e3eb5775398fb34b53edc77a91ad46"
+    },
+    {
+      "path": "worker/korea-rev7-fsc-store.mjs",
+      "change": "M",
+      "afterSha256": "c9d55725004462d9d34a552ac7c707049fe92a0a4e58286dc4eb69502573d2b4"
+    },
+    {
+      "path": "worker/korea-rev7-provider.mjs",
+      "change": "M",
+      "afterSha256": "e8e16b4788390d4281f98e6fc4160af8e0b47ec1e3a89e95f432e66be43151be"
+    },
+    {
+      "path": "worker/korea-rev7-public-projection.mjs",
+      "change": "M",
+      "afterSha256": "0fbdef08db4c097159180e40f2401ce5d5bda817253c8bbbcb7880f30a283613"
+    },
+    {
+      "path": "worker/projection-builders/koreaFearGreed.mjs",
+      "change": "M",
+      "afterSha256": "0daeb68deeb0402ea54267b692c62e2f71a4568a64d4993ea87f337f270db3fc"
+    },
+    {
+      "path": "worker/korea-rev7-engine.mjs",
+      "change": "M",
+      "afterSha256": "462b26e44ffa0a198101995c31379a16056041d779be79759e177a3ec72b8d3e"
+    },
+    {
+      "path": "worker/korea-rev7-market-engine.mjs",
+      "change": "M",
+      "afterSha256": "7086bf64e00d3ba0450d44c40aeece35ee25577dec91ac7b833f99ab64362c10"
+    },
+    {
+      "path": "scripts/pc-writer/korea-four-market-inputs.mjs",
+      "change": "A",
+      "afterSha256": "ebe77e55361ac89c1a8b99976a9cf252c916f81a37ca211e08628d63d65d9b3a"
+    },
+    {
+      "path": "scripts/pc-writer/konex-backfill-input.mjs",
+      "change": "A",
+      "afterSha256": "431650c8b595f6c065849d52eceb76a9caffe5b428719e3fbe363545ede6fe47"
+    },
+    {
+      "path": "worker/korea-four-market-calculation.mjs",
+      "change": "A",
+      "afterSha256": "a6723efb30ba0e1fd0778d282fae49dc7ffd4b9274ce004e5eca91935df88ad5"
+    },
+    {
+      "path": "worker/korea-konex-profile.mjs",
+      "change": "A",
+      "afterSha256": "f8da086036b2e695b2082894d50c9b6ddf87ce1fe90fb5243031e61769e258a4"
+    },
+    {
+      "path": "worker/korea-rev7-konex-research.mjs",
+      "change": "A",
+      "afterSha256": "88dfa6c750f398e39cc2d3726201fefa6df04f6d5058c9950dcb1517cec4bb9f"
+    },
+    {
+      "path": "worker/korea-rev7-konex-replay.mjs",
+      "change": "A",
+      "afterSha256": "11fad43693979795d3f50528581b9e57c38676631d4a6fe2f623d6141ec127a0"
+    },
+    {
+      "path": "worker/korea-rev7-konex-index.mjs",
+      "change": "A",
+      "afterSha256": "dc1fd53b9d5bd40ef4b19d6be871352833b8033cff682917ea10f8c7583c6d64"
+    }
+  ]
+}
