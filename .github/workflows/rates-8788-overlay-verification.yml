@@ -90,3 +90,22 @@ jobs:
           for(const f of files) assert.deepEqual(git(['show',target+':'+f.path]),git(['show','866a492ca5671d5e95195827ef5122cbce1a06b1:'+f.path]));
           console.log('RATES_8788_V2_EFFECT '+JSON.stringify({base,target,files,imports}));
           EOF
+      - name: Exact completion overlay source effect
+        run: |
+          git fetch --no-tags origin 866a492ca5671d5e95195827ef5122cbce1a06b1 c74e51c9e2b6dca8710a9ccf5f4a9b3f1b0275c6
+          node --experimental-vm-modules --input-type=module <<'EOF'
+          import {execFileSync} from 'node:child_process';
+          import assert from 'node:assert/strict';
+          import {collectChangedFiles,verifyRelativeClosure} from './orchestration/dependency-and-effect-builder.mjs';
+          import {manifestFingerprint} from './tools/maintenance-contract.mjs';
+          const base='866a492ca5671d5e95195827ef5122cbce1a06b1',target='c74e51c9e2b6dca8710a9ccf5f4a9b3f1b0275c6';
+          const git=args=>execFileSync('git',args,{maxBuffer:32*1024*1024});
+          const files=collectChangedFiles({base,target,gitBuffer:git});
+          const expected=['market-regime-storage-comparator','public-readback-adapter','public-readback-registry','public-readback-request-contract','public-readback-spec-loader','writer-publication-evidence-readonly'].map(p=>'controller/'+p+'.mjs');
+          assert.deepEqual(files.map(f=>f.path).sort(),expected.sort());
+          assert.equal(files.filter(f=>f.change==='A').length,1);
+          assert.equal(files.find(f=>f.change==='A').path,'controller/market-regime-storage-comparator.mjs');
+          const imports=await verifyRelativeClosure({files,readTarget:p=>git(['show',target+':'+p])});
+          assert.equal(imports.status,'PASS');
+          console.log('RATES_8788_COMPLETION_EFFECT '+JSON.stringify({base,target,files,imports,manifestFingerprint:manifestFingerprint(files.map(f=>({path:f.path,sha256:f.afterSha256}))).sha256}));
+          EOF
