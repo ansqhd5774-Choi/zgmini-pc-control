@@ -1,0 +1,58 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "511947a1b9bf1f5425b16a2d9ed44978e2bb2eb1",
+  "preimageIssueNumber": 8837,
+  "preimageRequestId": "pc-2535-national-preimage-20261228",
+  "preimageManifestPath": "approvals/writer-preimage/korea-national-2535-20261228.json",
+  "preimageManifestSha256": "2bf10d775d5cd14d239f930c01c3f471522d15ea0ce360c7b906643eb4a6ff61",
+  "preimageExecutionSha": "d0aeaa53345c37cdb6b8ad208e908945ac427a2a",
+  "files": [
+    {
+      "path": "worker/korea-national-market.mjs",
+      "change": "A",
+      "afterSha256": "79988768d3f1ee21eec317ea8a088a776871b59bbd3cabd027cb95a2c727a32c"
+    },
+    {
+      "path": "worker/korea-four-market-calculation.mjs",
+      "change": "M",
+      "afterSha256": "518aba6c91cc9ab977c50f6e47f4db54a648f7cfde9e759500f6b6c9cb2dfa66"
+    },
+    {
+      "path": "worker/korea-rev7-fsc-store.mjs",
+      "change": "M",
+      "afterSha256": "9d867ec38a6f165ae0fa787f581eaf23f81e77ea455756aa9f22e6f67997675f"
+    },
+    {
+      "path": "worker/korea-rev7-provider.mjs",
+      "change": "M",
+      "afterSha256": "69297f0cd0a5bfe4e312c4ad17fcf62f501e35998c42fb8812af8103fadd2de1"
+    },
+    {
+      "path": "worker/korea-rev7-public-projection.mjs",
+      "change": "M",
+      "afterSha256": "d943b2567294cd2c246d3df4ac6c847dd9e3d01a4820dcad4fd69109dba60b51"
+    },
+    {
+      "path": "worker/projection-builders/koreaFearGreed.mjs",
+      "change": "M",
+      "afterSha256": "92d886862f161e055a9ef956c7a24d9f67e8cda507ce04945f6696a322f947cf"
+    },
+    {
+      "path": "scripts/pc-writer/korea-four-market-inputs.mjs",
+      "change": "M",
+      "afterSha256": "8536f1b6c51598eb1c599e49ee5d79ef10b74584e71c92ebdb9780cb898ab913"
+    },
+    {
+      "path": "scripts/pc-writer/korea.mjs",
+      "change": "M",
+      "afterSha256": "ea2262bd692234f005ff8a2dbb8aad4536e0d82ea9cc73db7767d69171e0c19f"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": "c444b6250ac34a38ec7b39da5d4c3f3cd1b7061dbf53911f555fc9a7b9a0dd95"
+    }
+  ]
+}
