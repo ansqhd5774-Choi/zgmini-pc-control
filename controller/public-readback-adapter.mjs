@@ -21,7 +21,7 @@ export async function inspectPublicReadback({request,approvedSource,readApproved
   if (typeof queryFixedCurrent !== 'function' || typeof fetchFixedPublic !== 'function')
     return unknown('FIXED_READBACK_UNAVAILABLE');
   let row, api, before, after;
-  const regime=checked.spec.target==='marketRegime';
+  const regime=['marketRegime','rates'].includes(checked.spec.target);
   if(regime){try{before=await readLocal();}catch{return unknown('MARKET_STORAGE_MISSING');}}
   try { row = await queryFixedCurrent(); }
   catch { return unknown('D1_READ_UNVERIFIED'); }
@@ -33,7 +33,7 @@ export async function inspectPublicReadback({request,approvedSource,readApproved
   if(!regime)return result;
   try{after=await readLocal();}catch{return unknown('MARKET_STORAGE_MISSING');}
   const {compareMarketRegimeStorage}=await import('./market-regime-storage-comparator.mjs');
-  const storage=compareMarketRegimeStorage(before,row,after);
+  const storage=compareMarketRegimeStorage(before,row,after,checked.spec.target);
   if(storage.status==='STATE_UNKNOWN')return unknown(storage.code);
   return {...result,...(storage.status==='FAIL'?{status:'FAIL',code:storage.code}:{}),storageEvidence:storage};
 }
