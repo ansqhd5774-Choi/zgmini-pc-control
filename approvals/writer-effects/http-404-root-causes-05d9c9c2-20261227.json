@@ -1,0 +1,33 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "05d9c9c257b05a6127095189c9755c151bcae424",
+  "preimageIssueNumber": 8823,
+  "preimageRequestId": "pc-http-404-05d9c9c2-20261227-192925",
+  "preimageManifestPath": "approvals/writer-preimage/http-404-root-causes-05d9c9c2-20261227.json",
+  "preimageManifestSha256": "3426178602503d05c65898ed3d164ae97db7e9a435cbb798a706886431fde8f0",
+  "preimageExecutionSha": "d0aeaa53345c37cdb6b8ad208e908945ac427a2a",
+  "files": [
+    {
+      "path": "lib/market-score/employment-r6-scheduler.mjs",
+      "change": "M",
+      "afterSha256": "06ebc4f8047623e3028b8d0a9401c48968c6981b509adcddcaa324297dc7ac5a"
+    },
+    {
+      "path": "lib/market-score/sec-earnings-e1-r4-provider.mjs",
+      "change": "M",
+      "afterSha256": "2bd42c97e35844c32073fe080b74d6115581f1d2f1aed272cf287713d3dd90fb"
+    },
+    {
+      "path": "scripts/pc-writer/local-data-alert.mjs",
+      "change": "M",
+      "afterSha256": "1ed046a9cfb91cc477aa942915f31274a7d08b796529057527ce5268a75c9290"
+    },
+    {
+      "path": "scripts/pc-writer/release-calendar.mjs",
+      "change": "M",
+      "afterSha256": "0b7f683082553fd6364c8dfc7be7f13f37b9332254177227d8934fe7d834c55b"
+    }
+  ]
+}
