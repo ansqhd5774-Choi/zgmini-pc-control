@@ -14,6 +14,27 @@ const common = {
   score: scalar((b,d) => d.score, score),
 };
 const registry = Object.freeze({
+  rates: Object.freeze({
+    ...common,
+    status: scalar((b,d) => d.status, oneOf('READY')),
+    modelVersion: scalar((b,d) => d.modelVersion, oneOf('RATE_R3')),
+    trend: Object.freeze({
+      operator: 'ordered-series-digest',
+      read: (b,d) => {
+        if (d.trend == null) return d.trend;
+        if (!Array.isArray(d.trend) || d.trend.length > 520) return false;
+        return d.trend.map(p => ({date:p?.label ?? p?.date,value:p?.value,
+          conflictingDate:p?.label != null && p?.date != null && p.label !== p.date}));
+      },
+      valid: (v,b) => Array.isArray(v) && v.length > 0 && v.length <= 520 &&
+        v.every((p,i) => !p.conflictingDate && day(p.date) && score(p.value) &&
+          p.date <= b.asOfDate && (i === 0 || v[i-1].date < p.date)),
+    }),
+    trendLastDate: scalar((b,d) => Array.isArray(d.trend) ? (d.trend.at(-1)?.label ?? d.trend.at(-1)?.date) : undefined, day),
+    trendLastScore: scalar((b,d) => Array.isArray(d.trend) ? d.trend.at(-1)?.value : undefined, score),
+    ...Object.fromEntries(['week','month','threeMonth','sixMonth','year'].map(id =>
+      [id,scalar((b,d) => d.scoreComparisons?.[id],v => Number.isFinite(v) && v >= -100 && v <= 100)])),
+  }),
   consumption: Object.freeze({
     ...common,
     status: scalar((b,d) => d.status, oneOf('READY','PARTIAL')),
@@ -96,7 +117,7 @@ export function projectPublicReadbackResult(value) {
     if(!exact(v,['status','value'])||v.status!=='VALID')return null;
     if(field.operator==='ordered-series-digest'){
       const x=v.value;
-      if(!exact(x,['count','firstDate','lastDate','sha256'])||!Number.isSafeInteger(x.count)||x.count<1||x.count>370||!day(x.firstDate)||!day(x.lastDate)||x.firstDate>x.lastDate||!hash(x.sha256))return null;
+      if(!exact(x,['count','firstDate','lastDate','sha256'])||!Number.isSafeInteger(x.count)||x.count<1||x.count>(value.target==='rates'?520:370)||!day(x.firstDate)||!day(x.lastDate)||x.firstDate>x.lastDate||!hash(x.sha256))return null;
       return {status:'VALID',value:{count:x.count,firstDate:x.firstDate,lastDate:x.lastDate,sha256:x.sha256}};
     }
     if(!field.valid(v.value))return null;
