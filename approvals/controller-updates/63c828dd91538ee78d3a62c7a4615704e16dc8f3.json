@@ -37,7 +37,7 @@
   "selectiveSource": {
     "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
     "branch": "codex/8788-rates-overlay-20261227",
-    "mainSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
+    "mainSha": "5fca396408923fe936b0986e3757caa860d384fe",
     "customPaths": [
       "controller/public-readback-registry.mjs",
       "controller/public-readback-spec.mjs"
