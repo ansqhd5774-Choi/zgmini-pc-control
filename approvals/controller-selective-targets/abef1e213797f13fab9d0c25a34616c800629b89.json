@@ -1,0 +1,22 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
+  "targetSha": "abef1e213797f13fab9d0c25a34616c800629b89",
+  "sourceMainSha": "dcfccd5df1af8453d70540f033b650fc335a0e84",
+  "targetBranch": "release/2028-rates-readback-overlay-20261227",
+  "customPaths": [
+    "controller/public-readback-registry.mjs",
+    "controller/public-readback-spec.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/public-readback-registry.mjs",
+      "sha256": "5c6bfafae4df4f2499d8bc3137a3fa7496d2b88a6a114dff8a4cbca251c2d343"
+    },
+    {
+      "path": "controller/public-readback-spec.mjs",
+      "sha256": "b3be8385a566ae76bf3d545532aad8965b1e3d008d28238a84ffddba8459e7f3"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/8794"
+}
