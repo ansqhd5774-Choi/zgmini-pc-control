@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/rates-8788-overlay-verification.yml'
-      - 'approvals/controller-updates/63c828dd91538ee78d3a62c7a4615704e16dc8f3.json'
+      - 'approvals/controller-updates/866a492ca5671d5e95195827ef5122cbce1a06b1.json'
 permissions:
   contents: read
 jobs:
@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 63c828dd91538ee78d3a62c7a4615704e16dc8f3
+          ref: 866a492ca5671d5e95195827ef5122cbce1a06b1
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
@@ -26,21 +26,43 @@ jobs:
           APPROVAL_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags origin "$APPROVAL_HEAD"
-          git show "$APPROVAL_HEAD:approvals/controller-updates/63c828dd91538ee78d3a62c7a4615704e16dc8f3.json" | sha256sum
+          if git cat-file -e "$APPROVAL_HEAD:approvals/controller-updates/866a492ca5671d5e95195827ef5122cbce1a06b1.json"; then git show "$APPROVAL_HEAD:approvals/controller-updates/866a492ca5671d5e95195827ef5122cbce1a06b1.json" | sha256sum; fi
       - name: Read-only exact overlay hashes
         run: |
-          test "$(git rev-parse HEAD)" = 63c828dd91538ee78d3a62c7a4615704e16dc8f3
+          test "$(git rev-parse HEAD)" = 866a492ca5671d5e95195827ef5122cbce1a06b1
           node --input-type=module <<'EOF'
           import {execFileSync} from 'node:child_process';
           import {createHash} from 'node:crypto';
           import {manifestFingerprint} from './tools/maintenance-contract.mjs';
           import assert from 'node:assert/strict';
           const base='dcfccd5df1af8453d70540f033b650fc335a0e84';
-          const target='63c828dd91538ee78d3a62c7a4615704e16dc8f3';
+          const target='866a492ca5671d5e95195827ef5122cbce1a06b1';
           const paths=['controller/public-readback-registry.mjs','controller/public-readback-spec.mjs'];
           const git=args=>execFileSync('git',args);
           assert.deepEqual(git(['diff','--name-only',base,target]).toString().trim().split('\n').sort(),paths);
           const hash=b=>createHash('sha256').update(b).digest('hex');
           const files=paths.map(path=>({path,sha256:hash(git(['show',target+':'+path]))}));
           console.log('RATES_8788_HASHES '+JSON.stringify({base,target,files,before:paths.map(path=>({path,sha256:hash(git(['show',base+':'+path]))})),manifestFingerprint:manifestFingerprint(files).sha256}));
+          EOF
+      - name: Integrated registry regression
+        run: |
+          node --input-type=module <<'EOF'
+          import assert from 'node:assert/strict';
+          import {getPublicReadbackField as field,selectPublicReadbackDomain as select,projectPublicReadbackResult as project} from './controller/public-readback-registry.mjs';
+          const date='2026-12-26', h='a'.repeat(64);
+          const regime={current:{date},status:'READY'};
+          const rates={id:'rates',modelVersion:'RATE_R3',trend:[{date,value:50}]};
+          const body={status:'SUCCESS',asOfDate:date,marketRegime:regime,domains:[rates]};
+          assert.equal(select(body,'marketRegime'),regime);
+          assert.equal(select(body,'rates'),rates);
+          assert(field('rates','modelVersion').valid('RATE_R3'));
+          assert(field('rates','trend').valid(field('rates','trend').read(body,rates),body));
+          assert(field('marketRegime','points'));
+          const side={status:'VALID',value:{count:520,firstDate:'2025-01-01',lastDate:date,sha256:h}};
+          const common={schema:'ZGMINI_PUBLIC_READBACK_RESULT_V1',status:'PASS',code:'PUBLIC_FIELDS_MATCHED',specSha256:h,d1StoredAt:1,apiHttpStatus:200,providerCalls:0,d1Writes:0,operationalWrites:0};
+          assert(project({...common,target:'rates',fields:[{id:'trend',required:true,status:'MATCH',d1:side,api:side}]}));
+          const scalar={status:'VALID',value:'READY'};
+          const result={...common,target:'marketRegime',fields:[{id:'status',required:true,status:'MATCH',d1:scalar,api:scalar}],storageEvidence:{status:'PASS',code:'MARKET_STORAGE_MATCHED',storedAt:1,sqliteSha256:h,jsonSha256:h,d1Sha256:h,providerCalls:0,d1Writes:0,operationalWrites:0}};
+          assert(project(result));
+          assert.equal(project({...result,storageEvidence:{...result.storageEvidence,d1Sha256:'b'.repeat(64)}}),null);
           EOF
