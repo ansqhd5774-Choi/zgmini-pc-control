@@ -1,0 +1,69 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "scripts/pc-writer/korea.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M"
+    },
+    {
+      "path": "worker/korea-rev7-fsc-store.mjs",
+      "change": "M"
+    },
+    {
+      "path": "worker/korea-rev7-provider.mjs",
+      "change": "M"
+    },
+    {
+      "path": "worker/korea-rev7-public-projection.mjs",
+      "change": "M"
+    },
+    {
+      "path": "worker/projection-builders/koreaFearGreed.mjs",
+      "change": "M"
+    },
+    {
+      "path": "worker/korea-rev7-engine.mjs",
+      "change": "M"
+    },
+    {
+      "path": "worker/korea-rev7-market-engine.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/korea-four-market-inputs.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/konex-backfill-input.mjs",
+      "change": "A"
+    },
+    {
+      "path": "worker/korea-four-market-calculation.mjs",
+      "change": "A"
+    },
+    {
+      "path": "worker/korea-konex-profile.mjs",
+      "change": "A"
+    },
+    {
+      "path": "worker/korea-rev7-konex-research.mjs",
+      "change": "A"
+    },
+    {
+      "path": "worker/korea-rev7-konex-replay.mjs",
+      "change": "A"
+    },
+    {
+      "path": "worker/korea-rev7-konex-index.mjs",
+      "change": "A"
+    }
+  ],
+  "allowOtherPaths": false
+}
