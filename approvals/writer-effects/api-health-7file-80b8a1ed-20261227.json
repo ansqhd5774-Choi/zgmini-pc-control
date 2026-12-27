@@ -1,0 +1,48 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "80b8a1ed324d7eeac230ed2974a43d6cb75b1efb",
+  "preimageIssueNumber": 8821,
+  "preimageRequestId": "pc-api-health-7file-80b8a1ed-20261227-190103",
+  "preimageManifestPath": "approvals/writer-preimage/api-health-7file-80b8a1ed-20261227.json",
+  "preimageManifestSha256": "2cd6d7f69e0d9e6d83ddcbb194d42340aaf62ecf6507c2a03b930d914884d2ce",
+  "preimageExecutionSha": "d0aeaa53345c37cdb6b8ad208e908945ac427a2a",
+  "files": [
+    {
+      "path": "lib/release-calendar.mjs",
+      "change": "M",
+      "afterSha256": "aff34580413a5f800507daea72c984fcb17e34d2af2c998f935b35973a55aeb7"
+    },
+    {
+      "path": "scripts/pc-writer/api-connection-health.mjs",
+      "change": "M",
+      "afterSha256": "6bd91124c8a21678bc66f1a7a8d3bd593d703a2fa3879fdf970c6036cce0c7ab"
+    },
+    {
+      "path": "scripts/pc-writer/functional-provider-receipt-join-1980.mjs",
+      "change": "M",
+      "afterSha256": "737f4517a2ead3707fb12106f3171a51b97b4a21bd1f0f0a07247f87c153f016"
+    },
+    {
+      "path": "scripts/pc-writer/local-data-alert.mjs",
+      "change": "M",
+      "afterSha256": "a36a8bea40a19e2f325cb4c377a5b3177caab3fcecb9ab2477d054c19b040ab1"
+    },
+    {
+      "path": "scripts/pc-writer/release-calendar-history-timing.mjs",
+      "change": "M",
+      "afterSha256": "e24c9f66ac3cecb7ff94bfc3b8673167a36f1c267e24f4d19c006ef1867d87fe"
+    },
+    {
+      "path": "scripts/pc-writer/release-calendar.mjs",
+      "change": "M",
+      "afterSha256": "f003595e3710352d9e1245dffebfd8e0933b2f089e7a0b5ffd991150686272a8"
+    },
+    {
+      "path": "worker/api-connection-health.mjs",
+      "change": "M",
+      "afterSha256": "e857c170d81777ebbbc912259f6fd9a5d3568d462ffc855ace3967394dfe79e4"
+    }
+  ]
+}
