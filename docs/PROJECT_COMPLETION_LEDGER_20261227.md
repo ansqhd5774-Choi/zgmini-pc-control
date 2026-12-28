@@ -161,3 +161,8 @@
 - Temporary PR8661 exact db2260a4 CI51745970487 PASS; PR8329 exact69016b17 CI51084842627 PASS; no merge authorization or explicit role-end evidence, retain.
 - Protected 2535 receipts sampled10: 8642/8638/8635/8632/8626/8621 PASS markers; 8640/8637/8628/8624 require settlement verification. Remaining72 not audited.
 - Fixed baseline248 / cumulative103 / remaining145 /41.53%. Original ID inventory reconciliation pending. No operational changes.
+
+## 2026-12-28 보호 요청 82건 영수증 전수 조회
+- 82/82 issue comment receipts queried (prior10 +72). Additional PASS markers: 8617,8611,8464,8463,8451,8449,8436,8435,8425,8424,8421,8410,8408,8407,8404,8365,8364,8363,8362,8361,8360,8350,8344,8334,8731,8730,8722,8718,8705,8704,8664,8654,8651,8649,8648. FAIL markers8351/8345; UNKNOWN8751. Other receipts require settlement checks. No closure based solely on marker.
+- Main original result JSON 8/8 retrieved: 8640 BLOCKED WRITER_B_SCOPED_BYTES_STOP; 8637/8628/8624/8833/8826/8824/8822 nativeRegistrationVerified=true runtimeVerified=false. Preserve all pending runtime/protection evidence.
+- Fixed baseline248 / cumulative103 / remaining145 /41.53%. No closures or operational changes. Initial exact ID inventory not established; reconciliation pending.
