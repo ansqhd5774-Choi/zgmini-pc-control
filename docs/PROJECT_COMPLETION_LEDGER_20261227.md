@@ -166,3 +166,8 @@
 - 82/82 issue comment receipts queried (prior10 +72). Additional PASS markers: 8617,8611,8464,8463,8451,8449,8436,8435,8425,8424,8421,8410,8408,8407,8404,8365,8364,8363,8362,8361,8360,8350,8344,8334,8731,8730,8722,8718,8705,8704,8664,8654,8651,8649,8648. FAIL markers8351/8345; UNKNOWN8751. Other receipts require settlement checks. No closure based solely on marker.
 - Main original result JSON 8/8 retrieved: 8640 BLOCKED WRITER_B_SCOPED_BYTES_STOP; 8637/8628/8624/8833/8826/8824/8822 nativeRegistrationVerified=true runtimeVerified=false. Preserve all pending runtime/protection evidence.
 - Fixed baseline248 / cumulative103 / remaining145 /41.53%. No closures or operational changes. Initial exact ID inventory not established; reconciliation pending.
+
+## 2026-12-28 FSC 완료 요청 종결
+- #8361/8424/8436/8464/8705/8731 CLOSED completed: exact original PASS FSC_PRIVATE_DELIVERY_VERIFIED, private result fetched and Git blob SHA matched 6/6, parent zgmini2535 CLOSED. No replay or operation changes.
+- #8640 basename old effect cause, merged corrective PR8641 exact5839348; new A8642 and B8647 registered, runtimeVerified=false. #8351 FSC_DELIVERY_PENDING and #8345 INTERNAL_EXECUTION_ERROR followed by successful same-operation8361 (same source SHA, private delivery of original 230002); retain failed requests until settlement policy verified. #8751 UNKNOWN, #8759 BLOCKED, #8750 explicit preserve. #8839 later Native094b7b0/Core99a9f13c Writer VERIFIED does not prove seven historical runtimes. #8074 latest observed 10:23Z not historical settlement.
+- Fixed baseline248 / cumulative109 / remaining139 /43.95%. Initial exact ID inventory not established; reconciliation pending.
