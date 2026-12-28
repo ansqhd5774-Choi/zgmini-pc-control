@@ -191,3 +191,8 @@
 - Open search protected 58: preimage9, Writer8, controller update17, bundle7, probe10, recovery3, process2, recovery inspect1, management1. #8339/#8330 CLOSED completed: dedicated operating inventory JSON exact request/issue identity PASS, zero writes/calls/retries; observation only, no drain authorization. #8339 generic intake rejection preserved.
 - Five redacted probes remain without linked private result; no new recovery submitted. Historical runtime and failed settlement policy unresolved; retain. Proposed closure rule (not approved policy): exact replacement scope and terminal evidence, no pending recovery/dependency, preserve failure and distinguish administrative supersession from PASS.
 - Fixed baseline248 / cumulative129 / remaining119 /52.02%; protected original82 remaining56. No operational changes. Independent SHA256 recomputation pending.
+
+## 2026-12-28 Controller update and bundle audit
+- Controller 17 receipts reviewed; 13 CLOSED completed #8462/8448/8433/8419/8402/8359/8349/8343/8333/8729/8717/8703/8663: original JSON exact request, target/actual SHA match, SUCCEEDED, protected unchanged, workflow enabled. #8457/8327/8701 BLOCKED, #8751 UNKNOWN retained; four original JSON not fetched this round.
+- Bundle original JSON 7/7: #8442/8390/8318/8721/8666 SUCCEEDED HOST_CAS_READBACK; #8388/8374 BLOCKED approval contract. Exact downstream manifest usage and protection not established; retain all seven.
+- Fixed baseline248 / cumulative142 / remaining106 /57.26%; protected original82 remaining43. Latest search zgmini8 issues/3 PR, PC108 issues/9 PR, total128. No operational changes. Independent SHA256 recomputation pending.
