@@ -181,3 +181,8 @@
 - #8360/8350/8344/8334/8730/8718/8704/8664 CLOSED completed: original main JSON, receipt report hash and request identity matched; PASS, protected unchanged, zero writes/calls. #8654/8649 CLOSED completed: Research PASS, private result exact Git blob SHA matched 2/2.
 - Preimage originals #8642/8638/8635/8632/8626/8621/8617/8611/8651 PASS, protected unchanged and receipt hash matched; downstream dependency unresolved, tenth ID not established. FSC probes #8451/8410/8408/8407/8364/8362/8722 PASS redacted receipts; private result linkage pending. Failed request settlement policy not established. Independent SHA256 recomputation not performed.
 - Fixed baseline248 / cumulative125 / remaining123 /50.40%. Protected original82 remaining60. No operational changes.
+
+## 2026-12-28 Probe private delivery and preimage dependencies
+- #8451/#8722 CLOSED completed: exact original request IDs matched private recovery #8464/#8731, private Git blob SHA matched 2/2. Other probes #8410/8408/8407/8364/8362 exact request search yielded no linked recovery; retain.
+- Corrected preimage inventory: nine identified, eight explicit B links 8642->8647,8638->8640,8635->8637,8626->8628,8621->8624,8617->8619,8611->8614,8651->8653. Seven B registered runtime false, one blocked. 8632 no B link established. Tenth not identified. Preserve dependencies. Failed settlement policy not established.
+- Fixed baseline248 / cumulative127 / remaining121 /51.21%; protected original82 remaining58. Latest search zgmini8 issues/4 PR, PC123 issues/9 PR, total144; index scope only. No operational changes. Independent SHA256 recomputation pending.
