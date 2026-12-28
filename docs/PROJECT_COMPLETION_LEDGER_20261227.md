@@ -126,3 +126,9 @@
 ## 2026-12-28 기업 V4 독립 CI 6개 Run 종결 22건
 - zgmini #2802~2803 run52071233560; #2807~2809 run52077381883; #2810~2812 run52077678376; #2813~2815 run52078619008; #2816~2818 run52080878739; #2820~2827 run52083209185. All CLOSED completed. Independent logs verified: IONQ module, TS7053 axis indexing, JSX/Vite/regex, CSS/Workers dist failures. All six failed HEADs -> merged PR2785 exact HEAD 37f2f57c ahead behind0. CI52171126774 6/6 PASS including original regression equivalents. Original evidence preserved.
 - 기준248 / 누적73 / 잔여175 / 29.44%. 다음 #2828/#2829 run52083662872, #2832~2834 run52086019397, #2835/#2836 run52090121855. 운영 변경 없음. 실시간 OPEN 재집계 아님.
+
+## 2026-12-28 독립 CI 5개 Run 종결 12건
+- #2828~2829 run52083662872 TS7053; #2835~2836 run52090121855 browser parse; #2843~2845 run52154171598 readonly invalid character: PR2785 exact HEAD37f2f57c ahead behind0, CI52171126774 PASS and browser52171126881 PASS.
+- #2832~2834 run52086019397 NASS/Alpaca/FRED guards: PR2831 exact HEAD9e317f53 ahead behind0, CI52086485738 PASS, squash80b8a1ed; Main52246522083 job161567738125 exact three tests PASS.
+- #2841~2842 run52154138592 Korea independent API refresh: Main1642a82a ahead behind0, CI52246522083 job161567738125 exact test PASS. All 12 CLOSED completed; original evidence preserved.
+- 기준248 / 누적85 / 잔여163 / 34.27%. 다음 #2850/#2851, #2856/#2857, #2861~2866. 운영 변경 없음; 실시간 OPEN 재집계 아님.
