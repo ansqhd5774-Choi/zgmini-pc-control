@@ -154,3 +154,10 @@
 - Seven previously nonmergeable PR patches inventoried: zgmini2883(2 files),2837(31),2875(16); PC8793(91),8661(1),8472(4),8329(1). File-level conflict/supersession not established; preserve.
 - PC open search now140 (prior139): requestId/body preliminary classification 2535=82,2782=15,2783=10,2784=11,2028=4,2882=1,standing=4,other=13. No completed-project requestId matches. Individual receipts not yet audited. No closures.
 - Fixed baseline248 / cumulative101 / remaining147 /40.73%. Prior search159 vs147 difference12 is net inventory difference, not proven new IDs; current PC count +1, full identity reconciliation pending. No operational changes.
+
+## 2026-12-28 영수증 및 잔여 CI 검증
+- #2885/#2886 CLOSED completed: failed271ffd0e -> PR2893 exact85bcb340 ahead behind0; all four workflows PASS; Node52273120483 job161654737250 exact new session test PASS.
+- Other 13 receipts read: preimage8851/8831/8825/8823/8821/8820 PASS; Writer8833/8826/8824/8822 execution identity verified but protected state UNVERIFIED; research8786/8785 PASS delivered; core8806 PASS. Preserve dependencies.
+- Temporary PR8661 exact db2260a4 CI51745970487 PASS; PR8329 exact69016b17 CI51084842627 PASS; no merge authorization or explicit role-end evidence, retain.
+- Protected 2535 receipts sampled10: 8642/8638/8635/8632/8626/8621 PASS markers; 8640/8637/8628/8624 require settlement verification. Remaining72 not audited.
+- Fixed baseline248 / cumulative103 / remaining145 /41.53%. Original ID inventory reconciliation pending. No operational changes.
