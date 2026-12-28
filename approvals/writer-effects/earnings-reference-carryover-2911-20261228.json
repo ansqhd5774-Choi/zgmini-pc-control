@@ -1,0 +1,23 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "ba6864316cc29f72c7198989dca906e010c3a86e",
+  "preimageIssueNumber": 8884,
+  "preimageRequestId": "07919d8d-f37c-4763-b902-ac556afb5308",
+  "preimageManifestPath": "approvals/writer-preimage/earnings-reference-carryover-2911-20261228.json",
+  "preimageManifestSha256": "813162a4257098ab4bf06f785aac395209425b3c7a6941eb969eb1fef330395f",
+  "preimageExecutionSha": "d0aeaa53345c37cdb6b8ad208e908945ac427a2a",
+  "files": [
+    {
+      "path": "scripts/pc-writer/earnings-r5-reference-display-2258.mjs",
+      "change": "M",
+      "afterSha256": "75bf571382b892454ff985370d38430b07186e8ea080029f8ada88544afc1ad9"
+    },
+    {
+      "path": "lib/economic-earnings-stored-display-r4.mjs",
+      "change": "M",
+      "afterSha256": "3dd5ffba5ef4809671e2aaa41f13b2f2f3b6ccfc8d9d31a827cd632fdccbc38f"
+    }
+  ]
+}
