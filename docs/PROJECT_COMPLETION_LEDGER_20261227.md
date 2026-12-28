@@ -186,3 +186,8 @@
 - #8451/#8722 CLOSED completed: exact original request IDs matched private recovery #8464/#8731, private Git blob SHA matched 2/2. Other probes #8410/8408/8407/8364/8362 exact request search yielded no linked recovery; retain.
 - Corrected preimage inventory: nine identified, eight explicit B links 8642->8647,8638->8640,8635->8637,8626->8628,8621->8624,8617->8619,8611->8614,8651->8653. Seven B registered runtime false, one blocked. 8632 no B link established. Tenth not identified. Preserve dependencies. Failed settlement policy not established.
 - Fixed baseline248 / cumulative127 / remaining121 /51.21%; protected original82 remaining58. Latest search zgmini8 issues/4 PR, PC123 issues/9 PR, total144; index scope only. No operational changes. Independent SHA256 recomputation pending.
+
+## 2026-12-28 protected inventory and process observation closures
+- Open search protected 58: preimage9, Writer8, controller update17, bundle7, probe10, recovery3, process2, recovery inspect1, management1. #8339/#8330 CLOSED completed: dedicated operating inventory JSON exact request/issue identity PASS, zero writes/calls/retries; observation only, no drain authorization. #8339 generic intake rejection preserved.
+- Five redacted probes remain without linked private result; no new recovery submitted. Historical runtime and failed settlement policy unresolved; retain. Proposed closure rule (not approved policy): exact replacement scope and terminal evidence, no pending recovery/dependency, preserve failure and distinguish administrative supersession from PASS.
+- Fixed baseline248 / cumulative129 / remaining119 /52.02%; protected original82 remaining56. No operational changes. Independent SHA256 recomputation pending.
