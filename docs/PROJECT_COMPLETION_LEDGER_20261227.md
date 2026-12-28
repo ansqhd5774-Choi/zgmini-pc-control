@@ -106,3 +106,7 @@
 ## 2026-12-28 ECOS CI 종결 2건
 - zgmini #2665/#2666 CLOSED completed. Run 51541647673 BOK_PAGE_CONTRACT; failed HEAD -> PR2663 exact HEAD d7944e409e1272e21034cd3699c04ccd0ee2a514 ahead behind0; squash 240c3a8f diverged. PR CI 51542344892 job159294050109 original FSC/BOK, date, duplicate and pagination tests PASS. Main KOFIA transition 96f94f00 and CI52246522083 PASS. CI only, operational gap not asserted resolved.
 - 기준248 / 누적28 / 잔여220 / 11.29%. 다음 #2671/#2672/#2673 run51586752569.
+
+## 2026-12-28 KOFIA 전환 CI 종결 3건
+- zgmini #2671/#2672/#2673 CLOSED completed. Run51586752569; methodology/fixture mismatch, FSC_NETWORK_ERROR, SQLite KOREA_SCORE_NOT_READY. Failed HEAD 8eea6bfd -> PR2668 exact HEAD facd1efc ahead behind0; merged 96f94f00. CI51589475302 6/6 PASS, ten corresponding tests job159450993926 and SQLite round trip job159450993950 PASS. https://github.com/ansqhd5774-Choi/zgmini/actions/runs/51589475302 .
+- 기준248 / 누적31 / 잔여217 / 12.50%. 다음 #2721/#2722/#2723/#2724 run51704647896. 운영 변경 없음.
