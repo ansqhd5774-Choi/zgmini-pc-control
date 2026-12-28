@@ -98,3 +98,7 @@
 ## 2026-12-28 추가 CI 종결 4건
 - zgmini #2622/#2623/#2624/#2625 CLOSED completed. Run 51423854035, missing closing brace in collect-local.mjs, fix 9608cf2420291c3da2f5c464c2469980ebfa6b5f. Failed HEAD -> fix -> Main verified; ESLint, FSC, CNN, CLI syntax and all 6 gates PASS: https://github.com/ansqhd5774-Choi/zgmini/actions/runs/52246522083 .
 - 신규 기준248 / 누적22 / 잔여226 / 8.87%. 실시간 OPEN 재집계 아님. 다음 #2627~#2630 run 51428460701. 운영 변경 없음.
+
+## 2026-12-28 추가 CI 종결 4건 (독립 Run)
+- zgmini #2627/#2628/#2629/#2630 CLOSED completed. Run 51428460701, collect-local.mjs line 323 missing closing brace; failed HEAD 63696e65587751104e7de653401eac3cf10d682d -> fix 9608cf2420291c3da2f5c464c2469980ebfa6b5f -> Main verified. Exact FSC/CNN/CLI tests and all gates PASS run 52246522083. Original independent failure preserved.
+- 기준248 / 누적26 / 잔여222 / 10.48%. 실시간 OPEN 재집계 아님. 다음 #2665/#2666 run 51541647673. 운영 변경 없음.
