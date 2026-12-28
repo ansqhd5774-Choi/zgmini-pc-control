@@ -122,3 +122,7 @@
 ## 2026-12-28 독립 기업 V4 CI 종결 8건
 - zgmini #2794~#2801 CLOSED completed. Independent run52068523429 logs verified, JSX/Vite and missing dist/IONQ/CSS/Workers failures. Failed HEAD fb777f00 -> PR2785 exact HEAD 37f2f57c ahead behind0; CI52171126774 6/6 PASS and corresponding tests PASS.
 - 기준248 / 누적51 / 잔여197 / 20.56%. PC-control CI 검색 결과 없음(검색 범위 한정). 다음 zgmini #2802/#2803 run52071233560. 운영 변경 없음.
+
+## 2026-12-28 기업 V4 독립 CI 6개 Run 종결 22건
+- zgmini #2802~2803 run52071233560; #2807~2809 run52077381883; #2810~2812 run52077678376; #2813~2815 run52078619008; #2816~2818 run52080878739; #2820~2827 run52083209185. All CLOSED completed. Independent logs verified: IONQ module, TS7053 axis indexing, JSX/Vite/regex, CSS/Workers dist failures. All six failed HEADs -> merged PR2785 exact HEAD 37f2f57c ahead behind0. CI52171126774 6/6 PASS including original regression equivalents. Original evidence preserved.
+- 기준248 / 누적73 / 잔여175 / 29.44%. 다음 #2828/#2829 run52083662872, #2832~2834 run52086019397, #2835/#2836 run52090121855. 운영 변경 없음. 실시간 OPEN 재집계 아님.
