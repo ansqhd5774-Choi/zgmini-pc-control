@@ -204,3 +204,6 @@
 ## 2026-12-28 Research receipt audit
 - 47 research search candidates excluding standing #68: 32 completed, 12 failed, 2 blocked, 1 separate diagnostic. Private original blob match 6/6 (#8879/8878/8877/8876/8869/8868). First five CLOSED completed after exact request/source identity and zero operational writes; #8868 pending identity check. No parent completion inferred. Independent SHA256 pending.
 - Five direct closures after original baseline snapshot; cumulative session closures147, arithmetic baseline remainder101 (not exact cohort count; new requests included). Protected43 unchanged. CI2899/2900 and bundle/controller replacement evidence pending. No operational changes.
+
+## 2026-12-28 independent byte verification
+- #8868 CLOSED completed: base64 decoded original bytes, independent SHA256 0db6646478d8de2ce83c71636a9ae81bec8bb256914e0f41331cb227e73e0450 and Git blob SHA1 0cea19396af3f99ee09e81a6148c6bb4d105de3b matched; request/source matched. directoryEndMatches=false preserved; execution only. Session closures148; arithmetic remainder100; research remaining26. No operating changes.
