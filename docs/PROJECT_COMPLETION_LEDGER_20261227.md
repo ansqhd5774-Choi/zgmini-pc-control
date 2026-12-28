@@ -118,3 +118,7 @@
 ## 2026-12-28 기업 V4 빌드 CI 종결 8건
 - zgmini #2786~#2793 CLOSED completed. Run52068104659; extra JSX braces in both company routes, build artifacts missing, IONQ/CSS/Workers failures. Failed HEAD daadcfc3 -> merged PR2785 exact HEAD 37f2f57c ahead behind0. Both source files compared; CI52171126774 6/6 PASS, three dist builds PASS, IONQ/CSS/Workers SEO tests PASS. https://github.com/ansqhd5774-Choi/zgmini/actions/runs/52171126774 .
 - 기준248 / 누적43 / 잔여205 / 17.34%. 운영 변경 없음. 실시간 OPEN 재집계 아님.
+
+## 2026-12-28 독립 기업 V4 CI 종결 8건
+- zgmini #2794~#2801 CLOSED completed. Independent run52068523429 logs verified, JSX/Vite and missing dist/IONQ/CSS/Workers failures. Failed HEAD fb777f00 -> PR2785 exact HEAD 37f2f57c ahead behind0; CI52171126774 6/6 PASS and corresponding tests PASS.
+- 기준248 / 누적51 / 잔여197 / 20.56%. PC-control CI 검색 결과 없음(검색 범위 한정). 다음 zgmini #2802/#2803 run52071233560. 운영 변경 없음.
