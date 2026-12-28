@@ -88,3 +88,9 @@
 - 완료 프로젝트 7/7 CLOSED 및 기존 완료 댓글 대조. 기타 OPEN 이슈 97/97 소속 분류: #2535 85(본체1, 보조84; #8792는 #8789 preimage 연결), #2028/#8788 4, 기업실적 연구2(#8785/#8786), #2782 1, #1883 1, 공통 상시 운영4(#8074/#6869/#1743/#68). 기술 재검증 없음.
 - CI35 보호(본체31/보조4, 고유 HEAD16 원본 조회). 최종 OPEN 재조회 본체35 이슈/0 PR, 보조97 이슈/8 PR, 합계140. 이슈132 모두 진행/공통 보호. PR7 진행 프로젝트 보호, PR8754 독립 승인 대기(댓글2, review0 실제 조회). 완료 프로젝트 의존성 종료 댓글8109469291에 따라 별도 검토 유지. 추가 종결 적격0, 이번 신규 종결0, 누적 직접135. 미분류0.
 - 범위 내 행정 감사 완료100%; 모든 프로젝트 완료 또는 모든 OPEN 종결을 뜻하지 않음. PR8754 승인 후 별도 담당 검토. 검색 인덱스 및 조회 시점 제한, 전체 역사 페이지 순회 미지원. 기존 실패 증거와 원장 제한 보존. Main 변경, 설치, CI 재실행 없음.
+
+## 2026-12-28 신규 CI 장애 처리 원장
+- 별도 신규 기준 스냅샷 248건(이슈234/PR14). 직접 종결18, 기준 잔여230, 7.26%. 현재 실시간 OPEN 수와 구분. 전일 누적135와 별도 집계(합산 재검증 미실시).
+- zgmini 14건 CLOSED completed: #2573/#2574 (dependency fix 6225bfad), #2603/#2604 (FSC CLI 4effb416), #2608/#2609/#2610/#2611 (architecture 278bf17a), #2614/#2615 (canary fd5e0202), #2616/#2617 (FSC fixture 07de1837), #2619/#2620 (publication fence 2988792e). Main CI https://github.com/ansqhd5774-Choi/zgmini/actions/runs/52246522083 .
+- zgmini-pc-control 4건 CLOSED completed: #8298/#8299 (intake workflow 7709e6be, https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/51045859255), #8417/#8431 (temporary workflow removal 3071d8b0, https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/51318293953). 각 이슈 본문에 원본 실패와 후속 성공 증거 보존.
+- 다음 #2622~#2625 run 51423854035. 운영 설치/재실행 및 Main 변경 없음. 상시 원장 보호.
