@@ -137,3 +137,9 @@
 - #2850~2851 run52160898687 React effect setState; PR2785 exact HEAD37f2f57c ahead behind0 CI52171126774 PASS. #2856~2857 run52183277296 company list effect; PR2855 exact HEAD1d84032e ahead behind0 CI52183738883 6/6 PASS, squash604d765a.
 - #2861~2863 run52196020062 Korea SEO/Workers; #2864~2866 run52196775454 sitemap/inspector; fixes e930de55/752b0078, failed HEADs -> Main1642a82a ahead behind0; Main CI52246522083 exact six tests PASS jobs161567738125/166/199. All 10 CLOSED completed; original evidence preserved.
 - 기준248 / 누적95 / 잔여153 / 38.31%. 운영 변경 없음; 실시간 OPEN 재집계 아님. 다음 양 저장소 잔여 CI 및 PR 재조회.
+
+## 2026-12-28 잔여 CI 및 PR 재감사
+- zgmini #2873/#2874 run52202226689 gauge/store refresh; failed ec950a82 -> Main1642a82a ahead behind0, CI52246522083 exact tests PASS. #2877/#2878 run52240866198 earnings missing month; failed16560da1 -> merged PR2876 exact e7305225 ahead behind0, CI52241318442 PASS and Main exact test PASS. Four CLOSED completed.
+- Hold #2880/#2881 run52246659344 protected fetch Core hook, PR2875 exact HEAD CI pending; #2885/#2886 run52250134544 Breadth new session, PR2893 CI pending. PC CI search zero, search scope only.
+- 13 open PRs checked: zgmini2893/2883/2875/2837; PC8802/8801/8793/8783/8754/8746/8661/8472/8329. Two mergeable, eleven not mergeable; eleven draft. Preserve active projects, independent approval and temporary verification PRs pending explicit supersession evidence. No PR merged or closed.
+- 기준248 / 누적99 / 잔여149 / 39.92%. 운영 변경 없음; 실시간 전체 재집계 아님.
