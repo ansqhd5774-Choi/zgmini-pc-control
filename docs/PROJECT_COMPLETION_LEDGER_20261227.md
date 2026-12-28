@@ -196,3 +196,7 @@
 - Controller 17 receipts reviewed; 13 CLOSED completed #8462/8448/8433/8419/8402/8359/8349/8343/8333/8729/8717/8703/8663: original JSON exact request, target/actual SHA match, SUCCEEDED, protected unchanged, workflow enabled. #8457/8327/8701 BLOCKED, #8751 UNKNOWN retained; four original JSON not fetched this round.
 - Bundle original JSON 7/7: #8442/8390/8318/8721/8666 SUCCEEDED HOST_CAS_READBACK; #8388/8374 BLOCKED approval contract. Exact downstream manifest usage and protection not established; retain all seven.
 - Fixed baseline248 / cumulative142 / remaining106 /57.26%; protected original82 remaining43. Latest search zgmini8 issues/3 PR, PC108 issues/9 PR, total128. No operational changes. Independent SHA256 recomputation pending.
+
+## 2026-12-28 resumed audit
+- Controller failure originals 4/4 fetched: 8457/8701 UPDATE_INSTALLED_SOURCE_DRIFT, 8327 UPDATE_VALIDATE_FAILED, 8751 BACKLOG_PUBLIC_ENVELOPE_UNVERIFIED. No exact replacement settlement established. Bundle approval digest search 5/5 returned only original requests; downstream manifest linkage unresolved. Writer/preimage historical runtime evidence still pending.
+- zgmini2899/2900 run52276696764 HEAD049ecde8 regression1 log retrieved: CREDIT_R2 separate calendar adapter retentionSegments regex assertion failed. PR2893 merged exact85bcb340 CI52273120483 PASS but later failed HEAD not proven fixed; retain both. PR2902 documentation only, active. No closures or operational changes. Fixed baseline248 / cumulative142 / remaining106 /57.26%; protected43.
