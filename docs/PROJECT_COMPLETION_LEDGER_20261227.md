@@ -200,3 +200,7 @@
 ## 2026-12-28 resumed audit
 - Controller failure originals 4/4 fetched: 8457/8701 UPDATE_INSTALLED_SOURCE_DRIFT, 8327 UPDATE_VALIDATE_FAILED, 8751 BACKLOG_PUBLIC_ENVELOPE_UNVERIFIED. No exact replacement settlement established. Bundle approval digest search 5/5 returned only original requests; downstream manifest linkage unresolved. Writer/preimage historical runtime evidence still pending.
 - zgmini2899/2900 run52276696764 HEAD049ecde8 regression1 log retrieved: CREDIT_R2 separate calendar adapter retentionSegments regex assertion failed. PR2893 merged exact85bcb340 CI52273120483 PASS but later failed HEAD not proven fixed; retain both. PR2902 documentation only, active. No closures or operational changes. Fixed baseline248 / cumulative142 / remaining106 /57.26%; protected43.
+
+## 2026-12-28 Research receipt audit
+- 47 research search candidates excluding standing #68: 32 completed, 12 failed, 2 blocked, 1 separate diagnostic. Private original blob match 6/6 (#8879/8878/8877/8876/8869/8868). First five CLOSED completed after exact request/source identity and zero operational writes; #8868 pending identity check. No parent completion inferred. Independent SHA256 pending.
+- Five direct closures after original baseline snapshot; cumulative session closures147, arithmetic baseline remainder101 (not exact cohort count; new requests included). Protected43 unchanged. CI2899/2900 and bundle/controller replacement evidence pending. No operational changes.
