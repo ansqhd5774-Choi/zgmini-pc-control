@@ -148,3 +148,9 @@
 - #2880/#2881 CLOSED completed: failed7c519a37 -> PR2875 exact efb5e10f ahead behind0, Node CI52271849668 PASS, exact protected Core hook job161650533841 PASS. PR remains protected. #2885/#2886 hold Node CI52271538575 pending.
 - 13 PR base/head comparisons: zgmini2883 diverged5/2,2837 diverged9/40,2875 ahead24,2893 diverged4/4. PC8802/8801/8783/8746/8661/8329 head ahead of base by2/9/4/4/1/1 respectively; 8793/8754/8472 diverged. Current mergeable false 7, true6. No proof of complete supersession for temporary PRs; preserve. No completed-project title matches in partitioned open issue search; body-level exhaustive audit pending.
 - Search snapshot after closures: zgmini issues7 PR4; PC issues139 PR9; total159 (issues146 PR13). Search index scope, not authoritative live inventory. Fixed baseline248 / cumulative101 / remaining147 /40.73%; separate from search snapshot. No operational changes.
+
+## 2026-12-28 잔여 CI 및 요청 본문 분류
+- #2885/#2886 hold PR2893 exact85bcb340, ancestry ahead behind0, viewport/secret PASS, Node52273120483 and CodeQL52273120436 pending.
+- Seven previously nonmergeable PR patches inventoried: zgmini2883(2 files),2837(31),2875(16); PC8793(91),8661(1),8472(4),8329(1). File-level conflict/supersession not established; preserve.
+- PC open search now140 (prior139): requestId/body preliminary classification 2535=82,2782=15,2783=10,2784=11,2028=4,2882=1,standing=4,other=13. No completed-project requestId matches. Individual receipts not yet audited. No closures.
+- Fixed baseline248 / cumulative101 / remaining147 /40.73%. Prior search159 vs147 difference12 is net inventory difference, not proven new IDs; current PC count +1, full identity reconciliation pending. No operational changes.
