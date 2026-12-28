@@ -207,3 +207,7 @@
 
 ## 2026-12-28 independent byte verification
 - #8868 CLOSED completed: base64 decoded original bytes, independent SHA256 0db6646478d8de2ce83c71636a9ae81bec8bb256914e0f41331cb227e73e0450 and Git blob SHA1 0cea19396af3f99ee09e81a6148c6bb4d105de3b matched; request/source matched. directoryEndMatches=false preserved; execution only. Session closures148; arithmetic remainder100; research remaining26. No operating changes.
+
+## 2026-12-28 research independent SHA256 batch
+- #8880/8875/8872/8867/8866/8864 CLOSED completed 6/6: Base64 original decoded, independent SHA256 matched receipt, Git blob metadata matched, request/source identity matched, original status COMPLETED. Four quarter inventory checks had zero finite values; execution-only settlement, not analytical or parent completion.
+- Session closures154; arithmetic remainder94; research reported remaining20 (inventory reconciliation pending). No operational changes.
