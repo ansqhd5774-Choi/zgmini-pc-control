@@ -102,3 +102,7 @@
 ## 2026-12-28 추가 CI 종결 4건 (독립 Run)
 - zgmini #2627/#2628/#2629/#2630 CLOSED completed. Run 51428460701, collect-local.mjs line 323 missing closing brace; failed HEAD 63696e65587751104e7de653401eac3cf10d682d -> fix 9608cf2420291c3da2f5c464c2469980ebfa6b5f -> Main verified. Exact FSC/CNN/CLI tests and all gates PASS run 52246522083. Original independent failure preserved.
 - 기준248 / 누적26 / 잔여222 / 10.48%. 실시간 OPEN 재집계 아님. 다음 #2665/#2666 run 51541647673. 운영 변경 없음.
+
+## 2026-12-28 ECOS CI 종결 2건
+- zgmini #2665/#2666 CLOSED completed. Run 51541647673 BOK_PAGE_CONTRACT; failed HEAD -> PR2663 exact HEAD d7944e409e1272e21034cd3699c04ccd0ee2a514 ahead behind0; squash 240c3a8f diverged. PR CI 51542344892 job159294050109 original FSC/BOK, date, duplicate and pagination tests PASS. Main KOFIA transition 96f94f00 and CI52246522083 PASS. CI only, operational gap not asserted resolved.
+- 기준248 / 누적28 / 잔여220 / 11.29%. 다음 #2671/#2672/#2673 run51586752569.
