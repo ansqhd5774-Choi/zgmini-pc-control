@@ -94,3 +94,7 @@
 - zgmini 14건 CLOSED completed: #2573/#2574 (dependency fix 6225bfad), #2603/#2604 (FSC CLI 4effb416), #2608/#2609/#2610/#2611 (architecture 278bf17a), #2614/#2615 (canary fd5e0202), #2616/#2617 (FSC fixture 07de1837), #2619/#2620 (publication fence 2988792e). Main CI https://github.com/ansqhd5774-Choi/zgmini/actions/runs/52246522083 .
 - zgmini-pc-control 4건 CLOSED completed: #8298/#8299 (intake workflow 7709e6be, https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/51045859255), #8417/#8431 (temporary workflow removal 3071d8b0, https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/51318293953). 각 이슈 본문에 원본 실패와 후속 성공 증거 보존.
 - 다음 #2622~#2625 run 51423854035. 운영 설치/재실행 및 Main 변경 없음. 상시 원장 보호.
+
+## 2026-12-28 추가 CI 종결 4건
+- zgmini #2622/#2623/#2624/#2625 CLOSED completed. Run 51423854035, missing closing brace in collect-local.mjs, fix 9608cf2420291c3da2f5c464c2469980ebfa6b5f. Failed HEAD -> fix -> Main verified; ESLint, FSC, CNN, CLI syntax and all 6 gates PASS: https://github.com/ansqhd5774-Choi/zgmini/actions/runs/52246522083 .
+- 신규 기준248 / 누적22 / 잔여226 / 8.87%. 실시간 OPEN 재집계 아님. 다음 #2627~#2630 run 51428460701. 운영 변경 없음.
