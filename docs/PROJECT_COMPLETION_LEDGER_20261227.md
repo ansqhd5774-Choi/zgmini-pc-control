@@ -114,3 +114,7 @@
 ## 2026-12-28 KOFIA 동일일 마이그레이션 CI 종결 4건
 - zgmini #2721/#2722/#2723/#2724 CLOSED completed. Run51704647896; ready history status, publication fence, SQLite eligibility. Failed HEAD d7de658f -> PR2720 exact HEAD 6433f988 ahead behind0; merged fix 757f9176. Exact CI51705231744 6/6 PASS, original tests PASS jobs159835946260/159835946244/159835945959. https://github.com/ansqhd5774-Choi/zgmini/actions/runs/51705231744 .
 - 기준248 / 누적35 / 잔여213 / 14.11%. 운영 변경 없음. 실시간 OPEN 재집계 아님.
+
+## 2026-12-28 기업 V4 빌드 CI 종결 8건
+- zgmini #2786~#2793 CLOSED completed. Run52068104659; extra JSX braces in both company routes, build artifacts missing, IONQ/CSS/Workers failures. Failed HEAD daadcfc3 -> merged PR2785 exact HEAD 37f2f57c ahead behind0. Both source files compared; CI52171126774 6/6 PASS, three dist builds PASS, IONQ/CSS/Workers SEO tests PASS. https://github.com/ansqhd5774-Choi/zgmini/actions/runs/52171126774 .
+- 기준248 / 누적43 / 잔여205 / 17.34%. 운영 변경 없음. 실시간 OPEN 재집계 아님.
