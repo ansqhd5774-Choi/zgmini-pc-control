@@ -176,3 +176,8 @@
 - #8421/8648/8463/8449/8435/8404 CLOSED completed. Original main result JSON retrieved, report hash matched receipt, request identity matched, PASS, protected unchanged, zero operational writes/provider calls/D1 writes. Diagnostic only; no historical runtime success inferred. Independent report digest recomputation not performed.
 - Remaining PASS marker classification: preimage, core-status, redacted probes, research; LEASE_BUSY not completion. Historical recovery policy reviewed in part; failed request settlement and seven runtime identities remain unresolved.
 - Fixed baseline248 / cumulative115 / remaining133 /46.37%. Protected original82 remaining70. Latest partitioned search zgmini6 issues/4 PR; PC132 issues/9 PR; total151, not authoritative live inventory. Initial ID reconciliation pending. No operational changes.
+
+## 2026-12-28 추가 진단 및 Research 종결
+- #8360/8350/8344/8334/8730/8718/8704/8664 CLOSED completed: original main JSON, receipt report hash and request identity matched; PASS, protected unchanged, zero writes/calls. #8654/8649 CLOSED completed: Research PASS, private result exact Git blob SHA matched 2/2.
+- Preimage originals #8642/8638/8635/8632/8626/8621/8617/8611/8651 PASS, protected unchanged and receipt hash matched; downstream dependency unresolved, tenth ID not established. FSC probes #8451/8410/8408/8407/8364/8362/8722 PASS redacted receipts; private result linkage pending. Failed request settlement policy not established. Independent SHA256 recomputation not performed.
+- Fixed baseline248 / cumulative125 / remaining123 /50.40%. Protected original82 remaining60. No operational changes.
