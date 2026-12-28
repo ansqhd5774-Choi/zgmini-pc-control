@@ -132,3 +132,8 @@
 - #2832~2834 run52086019397 NASS/Alpaca/FRED guards: PR2831 exact HEAD9e317f53 ahead behind0, CI52086485738 PASS, squash80b8a1ed; Main52246522083 job161567738125 exact three tests PASS.
 - #2841~2842 run52154138592 Korea independent API refresh: Main1642a82a ahead behind0, CI52246522083 job161567738125 exact test PASS. All 12 CLOSED completed; original evidence preserved.
 - 기준248 / 누적85 / 잔여163 / 34.27%. 다음 #2850/#2851, #2856/#2857, #2861~2866. 운영 변경 없음; 실시간 OPEN 재집계 아님.
+
+## 2026-12-28 독립 CI 4개 Run 종결 10건
+- #2850~2851 run52160898687 React effect setState; PR2785 exact HEAD37f2f57c ahead behind0 CI52171126774 PASS. #2856~2857 run52183277296 company list effect; PR2855 exact HEAD1d84032e ahead behind0 CI52183738883 6/6 PASS, squash604d765a.
+- #2861~2863 run52196020062 Korea SEO/Workers; #2864~2866 run52196775454 sitemap/inspector; fixes e930de55/752b0078, failed HEADs -> Main1642a82a ahead behind0; Main CI52246522083 exact six tests PASS jobs161567738125/166/199. All 10 CLOSED completed; original evidence preserved.
+- 기준248 / 누적95 / 잔여153 / 38.31%. 운영 변경 없음; 실시간 OPEN 재집계 아님. 다음 양 저장소 잔여 CI 및 PR 재조회.
