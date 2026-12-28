@@ -110,3 +110,7 @@
 ## 2026-12-28 KOFIA 전환 CI 종결 3건
 - zgmini #2671/#2672/#2673 CLOSED completed. Run51586752569; methodology/fixture mismatch, FSC_NETWORK_ERROR, SQLite KOREA_SCORE_NOT_READY. Failed HEAD 8eea6bfd -> PR2668 exact HEAD facd1efc ahead behind0; merged 96f94f00. CI51589475302 6/6 PASS, ten corresponding tests job159450993926 and SQLite round trip job159450993950 PASS. https://github.com/ansqhd5774-Choi/zgmini/actions/runs/51589475302 .
 - 기준248 / 누적31 / 잔여217 / 12.50%. 다음 #2721/#2722/#2723/#2724 run51704647896. 운영 변경 없음.
+
+## 2026-12-28 KOFIA 동일일 마이그레이션 CI 종결 4건
+- zgmini #2721/#2722/#2723/#2724 CLOSED completed. Run51704647896; ready history status, publication fence, SQLite eligibility. Failed HEAD d7de658f -> PR2720 exact HEAD 6433f988 ahead behind0; merged fix 757f9176. Exact CI51705231744 6/6 PASS, original tests PASS jobs159835946260/159835946244/159835945959. https://github.com/ansqhd5774-Choi/zgmini/actions/runs/51705231744 .
+- 기준248 / 누적35 / 잔여213 / 14.11%. 운영 변경 없음. 실시간 OPEN 재집계 아님.
