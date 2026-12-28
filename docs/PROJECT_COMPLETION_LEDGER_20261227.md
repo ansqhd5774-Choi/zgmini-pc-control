@@ -143,3 +143,8 @@
 - Hold #2880/#2881 run52246659344 protected fetch Core hook, PR2875 exact HEAD CI pending; #2885/#2886 run52250134544 Breadth new session, PR2893 CI pending. PC CI search zero, search scope only.
 - 13 open PRs checked: zgmini2893/2883/2875/2837; PC8802/8801/8793/8783/8754/8746/8661/8472/8329. Two mergeable, eleven not mergeable; eleven draft. Preserve active projects, independent approval and temporary verification PRs pending explicit supersession evidence. No PR merged or closed.
 - 기준248 / 누적99 / 잔여149 / 39.92%. 운영 변경 없음; 실시간 전체 재집계 아님.
+
+## 2026-12-28 CI 후속 및 PR 계보 재감사
+- #2880/#2881 CLOSED completed: failed7c519a37 -> PR2875 exact efb5e10f ahead behind0, Node CI52271849668 PASS, exact protected Core hook job161650533841 PASS. PR remains protected. #2885/#2886 hold Node CI52271538575 pending.
+- 13 PR base/head comparisons: zgmini2883 diverged5/2,2837 diverged9/40,2875 ahead24,2893 diverged4/4. PC8802/8801/8783/8746/8661/8329 head ahead of base by2/9/4/4/1/1 respectively; 8793/8754/8472 diverged. Current mergeable false 7, true6. No proof of complete supersession for temporary PRs; preserve. No completed-project title matches in partitioned open issue search; body-level exhaustive audit pending.
+- Search snapshot after closures: zgmini issues7 PR4; PC issues139 PR9; total159 (issues146 PR13). Search index scope, not authoritative live inventory. Fixed baseline248 / cumulative101 / remaining147 /40.73%; separate from search snapshot. No operational changes.
