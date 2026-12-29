@@ -1,0 +1,2 @@
+# Batch 14
+Closed #8862 #8863 after independent chunked Base64 SHA256 and request/source/blob matches; zero writes, publication forbidden. #8861 #8865 RESEARCH_FUNCTION_FAILED; #8870 #8871 ERR_ACCESS_DENIED retained. Prior nine unresolved retained; follow-up evidence not yet checked. Six remaining unverified #8873 #8874 #8881 #8882 #8883 #8887. Cumulative direct closures 48. Recount [{"repo":"zgmini","issues":21,"prs":2,"research":0},{"repo":"zgmini-pc-control","issues":68,"prs":7,"research":19}].
