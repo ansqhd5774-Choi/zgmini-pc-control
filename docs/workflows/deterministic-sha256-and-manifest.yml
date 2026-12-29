@@ -1,0 +1,119 @@
+# Ready-to-activate workflow template.
+# Copy to .github/workflows/deterministic-sha256-and-manifest.yml via GitHub Web UI
+# (or push after running `gh auth refresh -s workflow`).
+name: ZGMINI Deterministic SHA256 & Manifest
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "manifest (Preimage/Effect JSON + SHA256) or compare (Steps 1-6 SHA256 verification)"
+        required: true
+        type: choice
+        default: manifest
+        options:
+          - manifest
+          - compare
+      source_repo:
+        description: "Source GitHub repository (owner/repo)"
+        required: true
+        default: "ansqhd5774-Choi/zgmini"
+      source_sha:
+        description: "Immutable 40-char commit SHA (or ref for compare)"
+        required: true
+      files:
+        description: "Comma-separated paths (e.g. lib/market-score/rate-r3.mjs:M,lib/market-score/domain-adapter-r1.mjs:M)"
+        required: true
+      slug:
+        description: "Manifest slug for mode=manifest (lowercase/digits/hyphens, 4-80 chars)"
+        required: false
+        default: ""
+      preimage_issue:
+        description: "Optional passed pc-job preimage issue number (to mark Effect ready)"
+        required: false
+        default: ""
+      preimage_request_id:
+        description: "Optional passed pc-job requestId UUID"
+        required: false
+        default: ""
+      preimage_exec_sha:
+        description: "Optional passed pc-job actualExecutionSha (40-hex)"
+        required: false
+        default: ""
+      target_repo:
+        description: "Target repository for mode=compare (optional)"
+        required: false
+        default: ""
+      target_ref:
+        description: "Target ref/SHA for mode=compare (optional)"
+        required: false
+        default: ""
+      target_path:
+        description: "Target path for mode=compare (optional)"
+        required: false
+        default: ""
+      expected_sha256:
+        description: "Expected SHA256 for mode=compare (optional)"
+        required: false
+        default: ""
+      post_issue_number:
+        description: "Optional zgmini-pc-control issue number to post the Markdown receipt comment"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  compute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run deterministic SHA256 & manifest generator
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_SOURCE_REPO: ${{ inputs.source_repo }}
+          INPUT_SOURCE_SHA: ${{ inputs.source_sha }}
+          INPUT_FILES: ${{ inputs.files }}
+          INPUT_SLUG: ${{ inputs.slug }}
+          INPUT_PREIMAGE_ISSUE: ${{ inputs.preimage_issue }}
+          INPUT_PREIMAGE_REQUEST_ID: ${{ inputs.preimage_request_id }}
+          INPUT_PREIMAGE_EXEC_SHA: ${{ inputs.preimage_exec_sha }}
+          INPUT_TARGET_REPO: ${{ inputs.target_repo }}
+          INPUT_TARGET_REF: ${{ inputs.target_ref }}
+          INPUT_TARGET_PATH: ${{ inputs.target_path }}
+          INPUT_EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+        run: |
+          ARGS=(
+            "--mode=${INPUT_MODE}"
+            "--source-repo=${INPUT_SOURCE_REPO}"
+            "--source-sha=${INPUT_SOURCE_SHA}"
+            "--files=${INPUT_FILES}"
+            "--summary-file=${GITHUB_STEP_SUMMARY}"
+            "--json-out=${RUNNER_TEMP}/deterministic-sha256-result.json"
+          )
+          [ -n "${INPUT_SLUG}" ] && ARGS+=("--slug=${INPUT_SLUG}")
+          [ -n "${INPUT_PREIMAGE_ISSUE}" ] && ARGS+=("--preimage-issue=${INPUT_PREIMAGE_ISSUE}")
+          [ -n "${INPUT_PREIMAGE_REQUEST_ID}" ] && ARGS+=("--preimage-request-id=${INPUT_PREIMAGE_REQUEST_ID}")
+          [ -n "${INPUT_PREIMAGE_EXEC_SHA}" ] && ARGS+=("--preimage-exec-sha=${INPUT_PREIMAGE_EXEC_SHA}")
+          [ -n "${INPUT_TARGET_REPO}" ] && ARGS+=("--target-repo=${INPUT_TARGET_REPO}")
+          [ -n "${INPUT_TARGET_REF}" ] && ARGS+=("--target-ref=${INPUT_TARGET_REF}")
+          [ -n "${INPUT_TARGET_PATH}" ] && ARGS+=("--target-path=${INPUT_TARGET_PATH}")
+          [ -n "${INPUT_EXPECTED_SHA256}" ] && ARGS+=("--expected-sha256=${INPUT_EXPECTED_SHA256}")
+          node tools/deterministic-sha256-and-manifest.mjs "${ARGS[@]}" > "${RUNNER_TEMP}/deterministic-sha256-report.md"
+
+      - name: Post Markdown receipt comment (optional)
+        if: always() && inputs.post_issue_number != '' && hashFiles(format('{0}/deterministic-sha256-report.md', runner.temp)) != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          POST_ISSUE: ${{ inputs.post_issue_number }}
+        run: |
+          gh issue comment "${POST_ISSUE}" --repo "${{ github.repository }}" --body-file "${RUNNER_TEMP}/deterministic-sha256-report.md"
