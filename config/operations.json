@@ -90,7 +90,7 @@
     },
     "core-native-files-readonly": {
       "grade": "A",
-      "timeoutSeconds": 300,
+      "timeoutSeconds": 90,
       "resource": "light"
     },
     "core-native-release-comparison-readonly": {
