@@ -65,9 +65,11 @@ test('drift cannot be called installation-safe despite readable bytes',()=>{
 
 test('symbolic links or missing files never yield guessed preimage',()=>{
  const f=fixture();try{
-  const outside=path.join(f.temp,'private.mjs');fs.writeFileSync(outside,'secret');
+  const outside=path.join(f.temp,'private.mjs');
+  if(process.platform==='win32')fs.mkdirSync(outside);
+  else fs.writeFileSync(outside,'secret');
   const relative=CALENDAR_PREIMAGE_FILES[2];const file=path.join(f.source,...relative.split('/'));
-  fs.mkdirSync(path.dirname(file),{recursive:true});fs.symlinkSync(outside,file);
+  fs.mkdirSync(path.dirname(file),{recursive:true});fs.symlinkSync(outside,file,process.platform==='win32'?'junction':'file');
   const r=inspectWriterInstallPreimage(f.data,{strictPlatform:false,
    inspectSource:f.trace});
   assert.equal(r.calendar[2].exists,null);assert.equal(r.calendar[2].sha256,null);
