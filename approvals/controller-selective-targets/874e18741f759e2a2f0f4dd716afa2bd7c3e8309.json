@@ -1,0 +1,42 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "d0aeaa53345c37cdb6b8ad208e908945ac427a2a",
+  "targetSha": "874e18741f759e2a2f0f4dd716afa2bd7c3e8309",
+  "sourceMainSha": "fa97c5cea081f5001b44afa126e6f117a6bf41fd",
+  "targetBranch": "codex/8895-controller-runtime-only-20261229",
+  "customPaths": [
+    "config/operations.json",
+    "controller/common.mjs",
+    "controller/native-core-files-readonly.mjs",
+    "controller/operations.mjs",
+    "controller/preimage-manifest-contract.mjs",
+    "controller/writer-install-preimage-readonly.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "9e1df77ad7010ad5bb5a6fae839427acd1489fbb50d1b70763ca2881cc587782"
+    },
+    {
+      "path": "controller/common.mjs",
+      "sha256": "502acb882cca43bf002b763c1b1d5036148c853271670d2a2c81a2f2df3928c7"
+    },
+    {
+      "path": "controller/native-core-files-readonly.mjs",
+      "sha256": "70f897e73cc6ea90482cf267188f8cf6b8ac18fff826384a3d3d3af9a07e4390"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "07d652c51852b04103138b2bef6bcda49c19bde4d31420f465f9bbbed442d2c8"
+    },
+    {
+      "path": "controller/preimage-manifest-contract.mjs",
+      "sha256": "45f30531751373fb094270fa54ceddb96dded99f5c5277f070df4892e6619372"
+    },
+    {
+      "path": "controller/writer-install-preimage-readonly.mjs",
+      "sha256": "766db334995c07e620330fb18e6187c1c54ee48eac31bb33beefc6e47742f068"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/fa97c5cea081f5001b44afa126e6f117a6bf41fd"
+}

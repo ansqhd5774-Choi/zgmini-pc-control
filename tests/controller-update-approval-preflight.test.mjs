@@ -295,3 +295,10 @@ test('disallowed postOperation fails with UPDATE_POST_OPERATION_NOT_ALLOWED', ()
     }
   );
 });
+
+for (const extra of ['tests/extra.test.mjs', 'writer-b/report.mjs', 'docs/extra.md']) {
+  test(`selective overlay rejects undeclared ${extra} before submission`, () => {
+    const fx = makeRepoFixture({diffPaths: ['controller/operations.mjs', extra]});
+    assert.throws(() => verifyApprovalManifest(fx), {code: 'SELECTIVE_NONSCOPED_DIFF'});
+  });
+}

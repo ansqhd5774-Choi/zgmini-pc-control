@@ -122,13 +122,27 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 437a2a761bf9e7a09590d7aab3cfe2f8893e04fa
+          ref: 874e18741f759e2a2f0f4dd716afa2bd7c3e8309
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '24.19.0'
           package-manager-cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d0754376194cab66ad97a3828c09bff89324efe7
+          path: regression-fixtures
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /controller/native-core-files-readonly.test.mjs
+            /tests/writer-install-preimage-readonly.test.mjs
+            /tests/preimage-manifest-contract.test.mjs
       - name: Verify exact overlay and three independent regression suites
         run: |
-          test "$(git rev-parse HEAD)" = 437a2a761bf9e7a09590d7aab3cfe2f8893e04fa
+          test "$(git rev-parse HEAD)" = 874e18741f759e2a2f0f4dd716afa2bd7c3e8309
+          git diff --exit-code -- controller config
+          cp regression-fixtures/controller/native-core-files-readonly.test.mjs controller/
+          cp regression-fixtures/tests/writer-install-preimage-readonly.test.mjs tests/
+          cp regression-fixtures/tests/preimage-manifest-contract.test.mjs tests/
           node --test controller/native-core-files-readonly.test.mjs tests/writer-install-preimage-readonly.test.mjs tests/preimage-manifest-contract.test.mjs

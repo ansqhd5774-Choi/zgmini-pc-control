@@ -305,6 +305,14 @@ export function verifyApprovalManifest({
   }
 
   const diffPaths = normalizeGitLines(git(['diff', '--name-only', manifest.installedSha, manifest.targetSha, '--']));
+  // Match the installed Receiver: selective mode permits no extra source/test paths.
+  if (selective) {
+    const declared = manifest.allowFiles.map(item => item.path).sort();
+    if (JSON.stringify([...diffPaths].sort()) !== JSON.stringify(declared)) {
+      throw fail('SELECTIVE_NONSCOPED_DIFF', 'Selective target changes must exactly match allowFiles',
+        { declaredPaths: declared, actualPaths: [...diffPaths].sort() });
+    }
+  }
   if (manifest.controllerOnlyInstall === true) {
     validateControllerOnlyInstallDelta(diffPaths, manifest.allowFiles);
   }
