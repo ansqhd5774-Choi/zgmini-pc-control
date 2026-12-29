@@ -1,0 +1,2 @@
+# Batch 12
+Closed #8848 #8850 after independent chunked Base64 SHA256 and request/source/blob matches; zero writes, publication forbidden. #8846 #8849 #8852 RESEARCH_FUNCTION_FAILED retained; #8847 no RESEARCH_RESULT receipt retained. Earlier #8830 #8845 failures retained. Cumulative direct closures 43. Recount [{"repo":"zgmini","issues":21,"prs":2,"research":0},{"repo":"zgmini-pc-control","issues":73,"prs":7,"research":24}]. Remaining research not yet verified.
