@@ -967,6 +967,11 @@ export async function runOperation(request,context){
    const effectBytes=decodeIndependentWriterApprovalBlob(await res.json(),relative);
    return projectApprovedCoreFileEvidence({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha});
   }
+  if(request.operation==='native-8917-private-evidence-readonly'){
+   need(request.sourceRepository==='ansqhd5774-Choi/zgmini'&&request.sourceBranch==='main'&&request.sourceSha==='956fed4d3e3804f229c5a82374e6fdd582cc0ab5','NATIVE_8917_SCOPE_INVALID');
+   const {deliverFixed8917Evidence}=await import('./native-8917-private-delivery.mjs');
+   return await deliverFixed8917Evidence();
+  }
   if(request.operation==='core-native-files-readonly'){
    const {inspectNativeCoreFiles}=await import('./native-core-files-readonly.mjs');
    return inspectNativeCoreFiles({approvedPreimageScope:context.approvedPreimageScope});
