@@ -17,8 +17,12 @@ export function create8917DeliveryApi(run=execFileSync){
  };
 }
 export async function deliverFixed8917Evidence({api=create8917DeliveryApi()}={}){
+ return deliver8917EvidenceInternal({api,collect:collectFixed8917Evidence});
+}
+// Dependency injection for isolated tests; runtime dispatch uses only the fixed wrapper.
+export async function deliver8917EvidenceInternal({api,collect}){
  try{
-  const evidence=collectFixed8917Evidence();
+  const evidence=collect();
   const bytes=Buffer.from(JSON.stringify(evidence)),digest=sha(bytes);
   if(bytes.length>512*1024)stop();
   const destination=await api(BASE);
