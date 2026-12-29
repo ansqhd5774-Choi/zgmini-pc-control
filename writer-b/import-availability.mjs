@@ -143,7 +143,7 @@ const DIAGNOSTIC_REASONS=new Set([
 // multiple approved imports are unavailable. This stays within reporter's
 // 8 KiB raw-result limit even for maximum-length allowed relative paths.
 const MAX_IMPORT_DIAGNOSTICS=8;
-const SAFE_RELATIVE=/^(?:scripts\/pc-writer|lib|worker)\/[A-Za-z0-9_./-]+$/;
+const SAFE_RELATIVE=/^(?:scripts\/pc-writer|scripts\/research|lib|worker)\/[A-Za-z0-9_./-]+$/;
 const safeDiagnosticPath=value=>typeof value==='string'&&value.length>=1&&
  value.length<=180&&SAFE_RELATIVE.test(value)&&
  !value.split('/').some(part=>part===''||part==='.'||part==='..');

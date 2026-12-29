@@ -9,7 +9,7 @@ export function writerImportDiagnosticProjection(value){
  const v=value?.importDiagnostics,code='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP';
  if(v?.code!==code)return {};
  const reasons=new Set(['NOT_FOUND','SYMLINK','NOT_FILE','SIZE','OUTSIDE_ROOT','READ_ERROR','UNAVAILABLE_OR_UNSAFE']);
- const relative=p=>typeof p==='string'&&p.length<=180&&/^(?:scripts\/pc-writer|lib|worker)\/[A-Za-z0-9_./-]+$/.test(p)&&
+ const relative=p=>typeof p==='string'&&p.length<=180&&/^(?:scripts\/pc-writer|scripts\/research|lib|worker)\/[A-Za-z0-9_./-]+$/.test(p)&&
   !p.split('/').some(s=>!s||s==='.'||s==='..');
  const entry=d=>['APPROVED_AFTER','VERIFIED_EXISTING'].includes(d?.sourceKind)&&relative(d.sourcePath)&&relative(d.dependencyPath)&&reasons.has(d.reason)?
   {sourceKind:d.sourceKind,sourcePath:d.sourcePath,dependencyPath:d.dependencyPath,reason:d.reason}:null;
