@@ -79,3 +79,19 @@ export async function executeClaimedFullFilingWorker({request,claim,output,appro
  fs.linkSync(tmp,output);fs.unlinkSync(tmp);
  return {resultSha256:sha(fs.readFileSync(output)),completed:terminal.completed,total:terminal.total};
 }
+
+export function deliverFullFilingResult({receipts,issue,approvedSourceSha,resultSha256,api}){
+ try{
+ const r=authenticateFullFilingIssue(issue,approvedSourceSha),file=path.join(receipts,'full-filing-result-'+r.requestId+'.json'),st=fs.lstatSync(file);
+ need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<=1048576,'FULL_FILING_RESULT_INVALID');
+ const bytes=fs.readFileSync(file),v=JSON.parse(bytes);
+ need(sha(bytes)===resultSha256&&v.requestId===r.requestId&&v.sourceSha===r.sourceSha&&v.issueNumber===issue.number&&v.bodyDigest===sha(issue.body)&&v.planSha256===r.planSha256&&v.publicationAllowed===false,'FULL_FILING_RESULT_INVALID');
+ const repository='ansqhd5774-Choi/zgmini-private-results',repo=api('repos/'+repository);
+ need(repo?.id===1483026037&&repo.private===true&&repo.visibility==='private'&&repo.owner?.id===327938088&&repo.full_name===repository&&repo.permissions?.push===true,'PRIVATE_RESEARCH_DESTINATION_UNVERIFIED');
+ const relative='full-filing/'+issue.number+'/'+resultSha256+'.json',endpoint='repos/'+repository+'/contents/'+relative,blob=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+ let prior;try{prior=api(endpoint)}catch(e){if(e.status!==404)throw e}
+ if(!prior)api(endpoint,{method:'PUT',body:{message:'chore: deliver full filing receipt #'+issue.number,content:bytes.toString('base64')}});
+ const observed=api(endpoint);need(observed?.type==='file'&&observed.sha===blob&&observed.size===bytes.length,'PRIVATE_RESEARCH_RESULT_CONFLICT');
+ return {status:'DELIVERED',repository,path:relative,resultSha256,blobSha:blob};
+ }catch{return {status:'PENDING',code:'FULL_FILING_PRIVATE_DELIVERY_PENDING'}}
+}
