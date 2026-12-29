@@ -22,6 +22,10 @@ const stop=()=>{throw Error('NATIVE_8917_EVIDENCE_UNVERIFIED');};
 export function collectFixed8917Evidence({snapshot=readNativeCoreSnapshotSync,
  root=path.join('E:/ZGmini/projects/core-releases',SOURCE),
  home='E:/ZGmini/data/pc-writer'}={}){
+ return collect8917EvidenceInternal({snapshot,root,home,pins:PINS});
+}
+// Synthetic fixtures only; production wrapper always supplies immutable pins.
+export function collect8917EvidenceInternal({snapshot,root,home,pins}){
  const read=(base,relative,optional=false)=>{
   const canonical=fs.realpathSync.native(base);
   if(fs.lstatSync(base).isSymbolicLink()||path.relative(base,canonical)!=='')stop();
@@ -39,7 +43,7 @@ export function collectFixed8917Evidence({snapshot=readNativeCoreSnapshotSync,
   if(s?.nativeCore?.status!=='PASS'||d?.status!=='VERIFIED'||d.sourceSha!==SOURCE||d.manifestSha256!==MANIFEST||
    i?.status!=='PASS'||i.scope!=='NATIVE_RELEASE_MANIFEST_ONLY'||i.sourceSha!==SOURCE||i.manifestSha256!==MANIFEST||
    !Array.isArray(i.files)||i.fileCount!==i.files.length||sha(JSON.stringify(i.files))!==i.inventorySha256)stop();
-  const files=Object.entries(PINS).map(([leaf,expected])=>{
+  const files=Object.entries(pins).map(([leaf,expected])=>{
    const relative='scripts/pc-writer/'+leaf, rows=i.files.filter(x=>x.path.toLowerCase()===relative.toLowerCase());
    const b=read(root,relative);
    if(rows.length!==1||rows[0].path!==relative||rows[0].sha256!==expected||rows[0].size!==b.length||sha(b)!==expected)stop();
