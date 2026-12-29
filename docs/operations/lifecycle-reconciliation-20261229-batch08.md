@@ -1,0 +1,2 @@
+# Batch 08
+Closed research 8781,8782,8785 after Base64 decoding and independent SHA256 (abc known-answer test passed), request ID/source SHA/blob SHA matched, zero writes and publication forbidden. Individual comments contain hashes. 8786 large payload conversion stack limit; retain open and use chunked conversion. 8818/8819 and other research pending. Tool call limit reached. No CI retries. Cumulative direct closures 31. Recount [{"repo":"zgmini","issues":21,"prs":2},{"repo":"zgmini-pc-control","issues":82,"prs":6}]. Additive ledger.
