@@ -967,6 +967,10 @@ export async function runOperation(request,context){
    const effectBytes=decodeIndependentWriterApprovalBlob(await res.json(),relative);
    return projectApprovedCoreFileEvidence({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha});
   }
+  if(request.operation==='core-native-2782-five-file-readonly'){
+   const {inspect2782NativeFiles}=await import('./native-2782-five-file-readonly.mjs');
+   return inspect2782NativeFiles();
+  }
   if(request.operation==='core-native-release-comparison-readonly'){
    const comparison=await compareSelectedNativeReleaseReadonly({sourceSha:request.sourceSha,token:process.env.GITHUB_TOKEN||process.env.GH_TOKEN||undefined});
    return comparison.status==='PASS'?projectComparisonReport(comparison):comparison;
