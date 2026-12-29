@@ -1,0 +1,228 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "874e18741f759e2a2f0f4dd716afa2bd7c3e8309",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "956fed4d3e3804f229c5a82374e6fdd582cc0ab5",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2026-12-29T11:28:41.865Z",
+  "finishedAt": "2026-12-29T11:28:48.595Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-52510907137-1-seat-4",
+  "requestId": "9f2b6c81-3e74-4a95-b018-7d6c2e8f5031",
+  "operation": "core-native-files-readonly",
+  "seat": 4,
+  "status": "PASS",
+  "code": "NATIVE_CORE_FILES_EVIDENCE_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "NATIVE_CORE_FILES_EVIDENCE_VERIFIED",
+    "sourceSha": "9c5f3bba20bcc00b7caa0d13c3780ee4f3200852",
+    "manifestSha256": "5e292c5b213b6e6472bad9e9e34065f571ae0a1e2101c6ec6f01986886523714",
+    "requestId": "83ad728a-ec34-45e6-a67c-839f92d128de",
+    "manifestPath": "approvals/writer-preimage/core-native-2782-dependencies-r2-20261229.json",
+    "preimageManifestSha256": "d5f6b5e060945b52b964e64b5483efeeeba732c4857495fc0553b3d36108b1a2",
+    "files": [
+      {
+        "path": "scripts/pc-writer/local-env.mjs",
+        "state": "PRESENT",
+        "sha256": "c291b76ac14dcd07d6ccbfe9289e803956656c024880e1edf912f0070aa4feba",
+        "size": 1198
+      },
+      {
+        "path": "scripts/pc-writer/ionq-submissions-intake.mjs",
+        "state": "PRESENT",
+        "sha256": "2806c4560fed810014fdf125b79e48ebde711454ab2cd5141fa9bbdb5f69d804",
+        "size": 6235
+      },
+      {
+        "path": "lib/ionq-submissions-public.mjs",
+        "state": "PRESENT",
+        "sha256": "91c956dfbfe034900d87ba7aa6e78b555626252030a5d779177a0131e238449f",
+        "size": 6400
+      },
+      {
+        "path": "scripts/pc-writer/company-submissions-refresh-store.mjs",
+        "state": "PRESENT",
+        "sha256": "5081f7bac381dee17d4a1903d135ad72e4620d6777cc742af3bcf438cdd9de01",
+        "size": 7445
+      },
+      {
+        "path": "lib/company-registered-work.mjs",
+        "state": "PRESENT",
+        "sha256": "dbb304eb90af601f3f9aaa29b0c0ec00e23b002feb65579e8faa131a6e442656",
+        "size": 2032
+      },
+      {
+        "path": "scripts/pc-writer/company-submissions-publication-store.mjs",
+        "state": "PRESENT",
+        "sha256": "d8f2430f1e3e5c6e74eb96086eb2741b533f27572051212625bd25c9869c264b",
+        "size": 4478
+      },
+      {
+        "path": "scripts/pc-writer/company-directory-publication-store.mjs",
+        "state": "PRESENT",
+        "sha256": "1fa5d0b97f080693196c985051752bd550888960c24f93d4aaf3ae05e333c1d7",
+        "size": 3316
+      },
+      {
+        "path": "scripts/pc-writer/company-submissions-publication.mjs",
+        "state": "PRESENT",
+        "sha256": "f14fa925238087acc8284d6c6e875b5eec2b4f752417416b1cf08027036a542d",
+        "size": 4549
+      },
+      {
+        "path": "lib/company-public-directory.mjs",
+        "state": "PRESENT",
+        "sha256": "d25f0793297788a4df8d95dec1221a7ac2ccdc601128f291099372c27e8666af",
+        "size": 4176
+      },
+      {
+        "path": "scripts/pc-writer/company-directory-publication.mjs",
+        "state": "PRESENT",
+        "sha256": "d070abeb3a56d03b071bfcebf3b0a277cc46e49dcbed0835d4e245585b2cba64",
+        "size": 6296
+      },
+      {
+        "path": "lib/company-detail-route.mjs",
+        "state": "PRESENT",
+        "sha256": "708c06e432610f1ec35c71fd3445013cc93bc3ccdf17a30d2760083ca28b1410",
+        "size": 1204
+      },
+      {
+        "path": "scripts/pc-writer/core-cycle-id.mjs",
+        "state": "PRESENT",
+        "sha256": "a3f3844200cd60cf70f9616e94cfcea7341f55d9d1929cab4ffd16e71d463cc1",
+        "size": 437
+      },
+      {
+        "path": "scripts/pc-writer/local-db.mjs",
+        "state": "PRESENT",
+        "sha256": "7fc5a6dfaf17eb3064770621198900c4e9e425c6eb71c07eb288a2c6a6a194d9",
+        "size": 1365
+      },
+      {
+        "path": "scripts/pc-writer/d1.mjs",
+        "state": "PRESENT",
+        "sha256": "b878a27694021be42de44210320ad7fbb9095576693dd02a9159ab3deff0be1d",
+        "size": 9858
+      },
+      {
+        "path": "scripts/pc-writer/sec-legacy-quota-bridge.mjs",
+        "state": "PRESENT",
+        "sha256": "53373cc6fe837651b8629292e26ce78e33f26ed9b4596039a5a050abeeb793ef",
+        "size": 3106
+      },
+      {
+        "path": "scripts/pc-writer/sec-guard-runtime-config.mjs",
+        "state": "PRESENT",
+        "sha256": "ce30e4d75571abc2feac1dcd04ef46eb972a04f804c2bdf0b3048950bd7b979c",
+        "size": 3404
+      },
+      {
+        "path": "scripts/pc-writer/collection-checks.mjs",
+        "state": "PRESENT",
+        "sha256": "222c2c298d4f82bace85e7e87e278edb02b742ce7337a554ee9886f355405b16",
+        "size": 1663
+      },
+      {
+        "path": "scripts/pc-writer/collection-events.mjs",
+        "state": "PRESENT",
+        "sha256": "c0274d73f035b5c7eacbc0f71a39de4104a5443856793b243fdbaad716af2e8c",
+        "size": 6400
+      },
+      {
+        "path": "scripts/pc-writer/provider-endpoint-fingerprint.mjs",
+        "state": "PRESENT",
+        "sha256": "96f5a2107397b64cf9013453e577289287da78fb064242d44d20b3cd4f92f007",
+        "size": 7137
+      },
+      {
+        "path": "scripts/pc-writer/local-data-alert.mjs",
+        "state": "PRESENT",
+        "sha256": "f2a6dc8c435e5b68d04a179f81f9079394218dceaeff52811048da9892895693",
+        "size": 23052
+      },
+      {
+        "path": "scripts/pc-writer/consumption-r5.mjs",
+        "state": "PRESENT",
+        "sha256": "c9940055fc39050ac2f088423357c167e1a42864509648f4bfd161bed3ed9563",
+        "size": 15024
+      },
+      {
+        "path": "scripts/pc-writer/rate-refresh-priority.mjs",
+        "state": "PRESENT",
+        "sha256": "5323c95c522407f6e82909997d15efeb0b6217fd7246f4b16f5663b945085929",
+        "size": 904
+      },
+      {
+        "path": "scripts/pc-writer/release-calendar.mjs",
+        "state": "PRESENT",
+        "sha256": "0b7f683082553fd6364c8dfc7be7f13f37b9332254177227d8934fe7d834c55b",
+        "size": 49590
+      },
+      {
+        "path": "scripts/pc-writer/market-calendar-deltascreener-input.mjs",
+        "state": "PRESENT",
+        "sha256": "2d5fd0e27b60f5bec308495462b1cd1b65ffb1402421c87aa66d9484d1b8612f",
+        "size": 3249
+      },
+      {
+        "path": "scripts/pc-writer/employment-r6-auto-collection.mjs",
+        "state": "PRESENT",
+        "sha256": "4c3840ea88de2c7ad6ba1ee09813ad1f51fdd981dd4db71e40f13857228c7b3a",
+        "size": 2018
+      },
+      {
+        "path": "scripts/pc-writer/credit-macro-collector.mjs",
+        "state": "PRESENT",
+        "sha256": "2ee3b3efc9dd50d7bce8d76093c84c524a35ea16d4cb2610d61abc7b6ee88a4a",
+        "size": 10042
+      },
+      {
+        "path": "scripts/pc-writer/fund-flow-core8-provider.mjs",
+        "state": "PRESENT",
+        "sha256": "b86ae9b00f2e25cf7c59c5fcb6e8bed51f78eea7ef473f425931ce48c15e82d2",
+        "size": 9121
+      },
+      {
+        "path": "scripts/pc-writer/commodities-v11-storage.mjs",
+        "state": "PRESENT",
+        "sha256": "b304f39ef9b66080640983edaa5b023a4008b07c28ee936d9799d8302f597dd3",
+        "size": 3859
+      },
+      {
+        "path": "scripts/pc-writer/fsc-2535-cli.mjs",
+        "state": "PRESENT",
+        "sha256": "027f1aea65c9311d0717934db829587544673fc92d083800c208a107ad65207b",
+        "size": 2010
+      }
+    ],
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 30,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "874e18741f759e2a2f0f4dd716afa2bd7c3e8309",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "2d442116b341c42359325150f800f4a5322135a70964f800018e4ac8305d7b54",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
