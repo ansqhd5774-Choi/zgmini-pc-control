@@ -1,0 +1,23 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "956fed4d3e3804f229c5a82374e6fdd582cc0ab5",
+  "preimageIssueNumber": 8911,
+  "preimageRequestId": "2635c94e-a55e-4a4e-9e30-13b9a9263e86",
+  "preimageManifestPath": "approvals/writer-preimage/core-native-2914-r3-20261229.json",
+  "preimageManifestSha256": "5ec0ccf0c656d8c4808e7af1c50c2c0542ef9c72510092425ee2a61bbef68ad5",
+  "preimageExecutionSha": "d0aeaa53345c37cdb6b8ad208e908945ac427a2a",
+  "files": [
+    {
+      "path": "lib/market-score/rate-r3.mjs",
+      "change": "M",
+      "afterSha256": "0f3a32a7b6ef66f981bf15f46a896c7097873c1faab93fd0d65c285e6b7502c6"
+    },
+    {
+      "path": "lib/economic-rate-publication-calendar-r1.mjs",
+      "change": "A",
+      "afterSha256": "53eb9e7315953980bcb12a98f95f2636bdeadd1bbff94fb3631fc3c02d0208d9"
+    }
+  ]
+}
