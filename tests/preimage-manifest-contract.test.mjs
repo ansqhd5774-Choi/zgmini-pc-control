@@ -50,6 +50,9 @@ test('approved scope validates hash, exact keys, path, effect, count and case co
  const read=validatePreimageApproval(good,{expectedSha256,manifestPath:MANIFEST});
  assert.equal(read.files.length,2);assert.equal(read.scope,'APPROVED_MANIFEST');
  assert.equal(isSafePreimagePath('scripts/pc-writer/run-local.mjs'),true);
+ assert.equal(isSafePreimagePath('scripts/research/company-v4-targeted.mjs'),true);
+ assert.equal(isSafePreimagePath('scripts/other/foo.mjs'),false);
+ assert.equal(isSafePreimagePath('.env'),false);
  assert.equal(isSafePreimagePath('lib/../../private.mjs'),false);
  assert.equal(isSafePreimagePath('secret/private.mjs'),false);
  assert.throws(()=>validatePreimageApproval(good,{expectedSha256:'f'.repeat(64),
