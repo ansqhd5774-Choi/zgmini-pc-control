@@ -40,7 +40,7 @@ const exact=(value,keys)=>!!value&&typeof value==='object'&&
 export const PREIMAGE_MANIFEST_PREFIX='approvals/writer-preimage/';
 export const PREIMAGE_SOURCE_ROOT='projects/zgmini-earnings-history-pc-release';
 const SCOPE_PATH=/^approvals\/writer-preimage\/[a-z0-9][a-z0-9-]{3,79}\.json$/;
-const RELATIVE_FILE=/^(?:lib|worker|scripts\/pc-writer)\/[a-zA-Z0-9][a-zA-Z0-9_./-]{0,150}\.mjs$/;
+const RELATIVE_FILE=/^(?:lib|worker|scripts\/pc-writer|scripts\/research)\/[a-zA-Z0-9][a-zA-Z0-9_./-]{0,150}\.mjs$/;
 // Only these two W06 .ts dependencies may be attested by the A preimage scope.
 const CNN_TS_DEPENDENCIES=new Set([
  'worker/feed-collectors/fear-greed.ts',

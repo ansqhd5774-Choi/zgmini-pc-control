@@ -9,6 +9,7 @@ import {validatePreimageApproval,readStagedPreimageScope,preimageStageFile,
  stagedPayload,isSafePreimagePath,blockedPayload} from '../controller/preimage-manifest-contract.mjs';
 import {stagePreimageManifest,verifyInstalledStageSource} from '../controller/preimage-manifest-stager.mjs';
 import {executeJob} from '../controller/engine.mjs';
+import {COMMON_READBACK_SOURCE_FILES} from '../controller/public-readback-request-contract.mjs';
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const MANIFEST='approvals/writer-preimage/inflation-candidates-7-r1.json';
@@ -16,7 +17,7 @@ const SOURCE_SHA='a'.repeat(40);
 const base={schema:'ZGMINI_PC_JOB_V1',requestId:'preimage-test-12345',chatId:'preimage-test',
  operation:'writer-install-preimage-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',
  sourceBranch:'main',sourceSha:SOURCE_SHA};
-const policy={sourceRepository:'ansqhd5774-Choi/zgmini',operations:{
+const policy={controlRepository:'ansqhd5774-Choi/zgmini-pc-control',sourceRepository:'ansqhd5774-Choi/zgmini',operations:{
  'writer-install-preimage-readonly':{},'core-status':{}}};
 const approval={schema:'ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1',
  status:'APPROVED_A_READONLY',scope:'PC_WRITER_APPROVED_SOURCE_PREIMAGE',
@@ -29,9 +30,13 @@ const scoped=()=>({...base,preimageManifestPath:MANIFEST,
  preimageManifestSha256:sha(bytes())});
 const env=tmp=>({GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',
  GITHUB_ACTOR:'ansqhd5774-Choi',GITHUB_EVENT_NAME:'issues',GITHUB_RUN_ID:'999333',
+ GITHUB_REF:'refs/heads/main',
+ GITHUB_WORKFLOW_REF:'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-job.yml@refs/heads/main',
  GITHUB_RUN_ATTEMPT:'1',RUNNER_TEMP:tmp,GITHUB_SHA:SOURCE_SHA,GITHUB_TOKEN:'token-test-without-data-leak-123'});
-const event=request=>({action:'opened',repository:{private:true},
- issue:{user:{login:'ansqhd5774-Choi'},labels:[{name:'pc-job'}],
+const event=request=>({action:'opened',repository:{private:true,id:1442936296,
+ full_name:'ansqhd5774-Choi/zgmini-pc-control',owner:{login:'ansqhd5774-Choi',id:327938088}},
+ sender:{login:'ansqhd5774-Choi',id:327938088},
+ issue:{number:123,title:'pc-job',user:{login:'ansqhd5774-Choi',id:327938088},labels:[{name:'pc-job'}],
  body:JSON.stringify(request)}});
 
 test('legacy seven-field A contract unchanged; scope only for fixed preimage operation',()=>{
@@ -50,6 +55,9 @@ test('approved scope validates hash, exact keys, path, effect, count and case co
  const read=validatePreimageApproval(good,{expectedSha256,manifestPath:MANIFEST});
  assert.equal(read.files.length,2);assert.equal(read.scope,'APPROVED_MANIFEST');
  assert.equal(isSafePreimagePath('scripts/pc-writer/run-local.mjs'),true);
+ assert.equal(isSafePreimagePath('scripts/research/company-v4-targeted.mjs'),true);
+ assert.equal(isSafePreimagePath('scripts/other/foo.mjs'),false);
+ assert.equal(isSafePreimagePath('.env'),false);
  assert.equal(isSafePreimagePath('lib/../../private.mjs'),false);
  assert.equal(isSafePreimagePath('secret/private.mjs'),false);
  assert.throws(()=>validatePreimageApproval(good,{expectedSha256:'f'.repeat(64),
@@ -103,7 +111,7 @@ test('credential step checks all installed controller SHA records before token u
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'preimage-host-'));
  const names=['controller/preimage-manifest-stager.mjs',
   'controller/preimage-manifest-contract.mjs','controller/common.mjs',
-  'controller/entry.mjs'];
+  'controller/entry.mjs','config/operations.json',...COMMON_READBACK_SOURCE_FILES];
  try{
   const controllerFiles={};
   for(const rel of names){const file=path.join(root,rel);
