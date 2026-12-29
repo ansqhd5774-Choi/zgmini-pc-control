@@ -1,0 +1,97 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "lib/company-facts-archive-readonly.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/company-stored-registry-readonly.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-core-bridge.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/research/company-v4-targeted.mjs",
+      "change": "A"
+    },
+    {
+      "path": "lib/company-analysis-v4/form4.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-stored-registry.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/research/company-analysis-v4-readonly.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-analysis-v4/inputs.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-analysis-v4/engine.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-analysis-v4/target-price.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-analysis-v4/public-guard.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-analysis-v4/public-read.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/marketparquet-paid-store.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-security-identity.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-submissions-refresh.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-analysis-v4/pit.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-analysis-v4/ttm.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-analysis-v4/registry.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-analysis-v4/metrics.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-analysis-v4/percentile.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-analysis-v4/survival.mjs",
+      "change": "M"
+    }
+  ],
+  "allowOtherPaths": false
+}
