@@ -1,0 +1,2 @@
+# Lifecycle audit
+Closed #8883/#8887 independently verified original SHA256, request/source/blob. #8887 coverage 12, finiteValueCount 0 preserved. Closed #8884/#8888 fixed checkout PASS, #8885 native registration only. #8886 held: manifests differ fifth path targeted.mjs vs form4.mjs; not equivalent. #8889 inline PASS, independent inline digest and request binding not verified, held. No replay. Open counts 17, 3, 33, 6. Next #8891/#8892/#8894/#8896/#8897/#8898 and subsequent open requests.
