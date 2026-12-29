@@ -1,0 +1,2 @@
+# Lifecycle audit
+Closed completed #8851/#8858 original JSON blobs 81367e3844ccd6cf936e166ba1ea83a5101de790 and c50f60b0860f3cc110670702f6b98d49fc385f36. Closed #8830 superseded by #8835 and #8847 by #8848, relying on existing independent private SHA256 closure evidence, not recomputed this turn. #8845/#8846/#8849/#8852/#8857/#8859 held: failures or invalid requests, equivalent success not established. No replay. Open counts 17, 3, 45, 5. Next remaining research replacement lineage and open requests.
