@@ -1,0 +1,27 @@
+import {createHash} from 'node:crypto';
+const need=(v,c)=>{if(!v)throw Error(c)};
+const sha=v=>createHash('sha256').update(v).digest('hex');
+export function validateFullFilingRequest(r,approvedSourceSha){
+ const keys=['schema','requestId','sourceSha','planSha256','requests','maxRequests'];
+ need(r&&Object.keys(r).length===keys.length&&keys.every(k=>Object.hasOwn(r,k))&&r.schema==='ZGMINI_SEC_FULL_FILING_COLLECTION_V1','FULL_FILING_REQUEST_INVALID');
+ need(/^[a-f0-9]{40}$/.test(approvedSourceSha)&&r.sourceSha===approvedSourceSha&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(r.requestId),'FULL_FILING_PIN_INVALID');
+ need(Array.isArray(r.requests)&&r.requests.length>0&&r.requests.length<=1000&&Number.isInteger(r.maxRequests)&&r.maxRequests>=1&&r.maxRequests<=100,'FULL_FILING_SCOPE_INVALID');
+ need(sha(JSON.stringify(r.requests))===r.planSha256,'FULL_FILING_PLAN_HASH_MISMATCH');
+ const seen=new Set();
+ for(const row of r.requests){
+  need(row&&/^\d{10}$/.test(row.cik)&&/^\d{10}-\d{2}-\d{6}$/.test(row.accession),'FULL_FILING_ID_INVALID');
+  const url='https://www.sec.gov/Archives/edgar/data/'+Number(row.cik)+'/'+row.accession.replaceAll('-','')+'/'+row.accession+'.txt';
+  need(row.url===url&&!seen.has(url),'FULL_FILING_URL_INVALID');seen.add(url);
+  need(Number.isFinite(Date.parse(row.acceptedAt))&&Array.isArray(row.cutoffs)&&row.cutoffs.length>0&&row.cutoffs.every(c=>Number.isFinite(Date.parse(c))&&Date.parse(c)>=Date.parse(row.acceptedAt)),'FULL_FILING_PIT_INVALID');
+ }
+ return structuredClone(r);
+}
+export function fullFilingTransport(request,approvedSourceSha,fetchImpl=globalThis.fetch){
+ const r=validateFullFilingRequest(request,approvedSourceSha),allowed=new Set(r.requests.map(x=>x.url)),seen=new Set();let calls=0;
+ return async(input,init={})=>{
+ const url=typeof input==='string'?input:input instanceof URL?input.href:null;
+ need(allowed.has(url)&&!seen.has(url)&&calls<r.maxRequests&&String(init.method??'GET').toUpperCase()==='GET'&&!init.body,'FULL_FILING_TRANSPORT_DENIED');
+ seen.add(url);calls++;
+ return fetchImpl(url,{...init,method:'GET',redirect:'manual',signal:AbortSignal.any([...(init.signal?[init.signal]:[]),AbortSignal.timeout(30000)])});
+ };
+}
