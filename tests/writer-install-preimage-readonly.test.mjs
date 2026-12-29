@@ -184,6 +184,19 @@ test('all real approvals/writer-preimage manifests pass single-source contract a
    // Preserve the rejected historical request as negative evidence, not as
    // an active approval. Pin the exact Git blob; any edited or new invalid
    // manifest must still fail this inventory test.
+   if(name==='core-native-2782-form4-20261229.json'){
+    // Historical #2782 A request was rejected: scripts/research is outside
+    // the fixed Writer preimage allowlist. Preserve exact original Git blob.
+    const canonicalBytes=Buffer.from(bytes.toString('utf8').replace(/\\r\\n/g,'\\n'),'utf8');
+    const historicalBlob=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+canonicalBytes.length+'\\0'),canonicalBytes])).digest('hex');
+    assert.equal(historicalBlob,'3bf81aa2c0133ba8461d69c005a607bfe01a293c',manifestPath);
+    assert.throws(()=>validatePreimageApproval(bytes,{expectedSha256:sha(bytes),manifestPath}),{code:'PREIMAGE_STAGE_MANIFEST_SCOPE_STOP'});
+    const replacementName='core-native-2782-form4-r2-20261229.json';
+    const replacement=fs.readFileSync(path.join(approvalsDir,replacementName));
+    const approved=validatePreimageApproval(replacement,{expectedSha256:sha(replacement),manifestPath:'approvals/writer-preimage/'+replacementName});
+    assert.equal(validateApprovedPreimageScope(approved),approved);
+    continue;
+   }
    if(name==='d249-rpo-1883-20261212.json'){
     const canonicalBytes=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8');
     const historicalBlob=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+canonicalBytes.length+'\0'),canonicalBytes])).digest('hex');
