@@ -39,3 +39,8 @@ export async function runFixedFullFilingCollection(request,{approvedSourceSha,co
  need(result&&Number.isSafeInteger(result.completed)&&result.completed>=0&&result.completed<=r.requests.length&&result.publicationAllowed===false&&result.replayEligible===false,'FULL_FILING_RESULT_INVALID');
  return {requestId:r.requestId,sourceSha:r.sourceSha,planSha256:r.planSha256,completed:result.completed,total:r.requests.length,calls:result.calls,publicationAllowed:false,replayEligible:false};
 }
+
+export function authenticateFullFilingIssue(issue,approvedSourceSha){
+ need(issue?.state==='open'&&!issue.pull_request&&issue.title==='pc-sec-full-filing-collection'&&Number.isSafeInteger(issue.number)&&issue.number>0&&issue.user?.id===327938088&&issue.user.login==='ansqhd5774-Choi'&&issue.labels?.some(x=>x.name==='pc-independent'),'FULL_FILING_ISSUE_UNVERIFIED');
+ return validateFullFilingRequest(JSON.parse(issue.body),approvedSourceSha);
+}
