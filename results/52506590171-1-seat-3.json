@@ -1,0 +1,170 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "874e18741f759e2a2f0f4dd716afa2bd7c3e8309",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "956fed4d3e3804f229c5a82374e6fdd582cc0ab5",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "startedAt": "2026-12-29T11:03:09.600Z",
+  "finishedAt": "2026-12-29T11:03:09.602Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-52506590171-1-seat-3",
+  "requestId": "b8f29c41-7d35-4e62-9a10-6c8f2d47b351",
+  "operation": "core-native-files-readonly",
+  "seat": 3,
+  "status": "PASS",
+  "code": "NATIVE_CORE_FILES_EVIDENCE_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "NATIVE_CORE_FILES_EVIDENCE_VERIFIED",
+    "sourceSha": "9c5f3bba20bcc00b7caa0d13c3780ee4f3200852",
+    "manifestSha256": "5e292c5b213b6e6472bad9e9e34065f571ae0a1e2101c6ec6f01986886523714",
+    "requestId": "83ad728a-ec34-45e6-a67c-839f92d128de",
+    "manifestPath": "approvals/writer-preimage/core-native-2782-dependencies-8917-20261229.json",
+    "preimageManifestSha256": "dee4f10d32ac416f204249adb4a5eab4089014e8a37e2b0dceb65c1aff3a2fe7",
+    "files": [
+      {
+        "path": "lib/company-facts-archive-readonly.mjs",
+        "state": "PRESENT",
+        "sha256": "de83e69c21da1e0c7060ad94dc709bab944f62137d5456b1045ea82a30f00644",
+        "size": 6437
+      },
+      {
+        "path": "scripts/pc-writer/collect-local.mjs",
+        "state": "PRESENT",
+        "sha256": "d24397494ee07aeef2d2be60f1b38e5b72f53111020407fb451b1e3da6a029cc",
+        "size": 24126
+      },
+      {
+        "path": "scripts/pc-writer/company-stored-registry-readonly.mjs",
+        "state": "PRESENT",
+        "sha256": "d0dd28dd2336a3cb968db9a1062cffda98b55fc954fbf7f2ec60bdaa6d846b31",
+        "size": 4114
+      },
+      {
+        "path": "scripts/pc-writer/company-submissions-core-bridge.mjs",
+        "state": "PRESENT",
+        "sha256": "41083a4d10554f85e60de3c2b194a4f809ee07f3da104f0728b3bbee0de5905f",
+        "size": 6820
+      },
+      {
+        "path": "scripts/research/company-v4-targeted.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-analysis-v4/form4.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-stored-registry.mjs",
+        "state": "PRESENT",
+        "sha256": "7888cbbf1796ec786d616bdd2a238367e4dd3cf1e29a8352e839cdde07b46d5e",
+        "size": 5227
+      },
+      {
+        "path": "scripts/research/company-analysis-v4-readonly.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-analysis-v4/inputs.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-analysis-v4/engine.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-analysis-v4/target-price.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-analysis-v4/public-guard.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-analysis-v4/public-read.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "scripts/pc-writer/marketparquet-paid-store.mjs",
+        "state": "PRESENT",
+        "sha256": "ec9e111372a5ffdbcf980a6524117ca031dc54e6c855398d55e1f9ff3e4e8c33",
+        "size": 12186
+      },
+      {
+        "path": "lib/company-security-identity.mjs",
+        "state": "PRESENT",
+        "sha256": "3b12140fb424b24c79af1e4e86549849e2b6f3f292a745e4c9641ef3685c9fea",
+        "size": 2725
+      },
+      {
+        "path": "lib/company-submissions-refresh.mjs",
+        "state": "PRESENT",
+        "sha256": "46988a1f9b56df43f63fb23ddd1cb852fe70ed87c2861d9d18dff223ceee95b7",
+        "size": 8704
+      },
+      {
+        "path": "lib/company-analysis-v4/pit.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-analysis-v4/ttm.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-analysis-v4/registry.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-analysis-v4/metrics.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-analysis-v4/percentile.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      },
+      {
+        "path": "lib/company-analysis-v4/survival.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      }
+    ],
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 23,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "874e18741f759e2a2f0f4dd716afa2bd7c3e8309",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "b6a82014c3173a747f5479c9fa09a8454ba64702ff9fa69ef7e565223fe52395",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
