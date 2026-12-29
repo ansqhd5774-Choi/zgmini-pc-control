@@ -95,3 +95,13 @@ export function deliverFullFilingResult({receipts,issue,approvedSourceSha,result
  return {status:'DELIVERED',repository,path:relative,resultSha256,blobSha:blob};
  }catch{return {status:'PENDING',code:'FULL_FILING_PRIVATE_DELIVERY_PENDING'}}
 }
+
+export async function stageFullFilingSource({sourceRoot,approvedSourceSha,readJson}){
+ need(/^[a-f0-9]{40}$/.test(approvedSourceSha)&&typeof readJson==='function','FULL_FILING_SOURCE_PIN_INVALID');
+ const {stageIndependentResearchSource}=await import('./independent-cas-operation-handlers.mjs');
+ const entry='scripts/research/2784-sec-full-filing.mjs';
+ const manifest=await stageIndependentResearchSource({schema:'ZGMINI_INDEPENDENT_RESEARCH_V1',requestId:'pc-2784-full-filing-source',sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha:approvedSourceSha,entry,exportName:'runApprovedFullFilingCollection',args:[],readPaths:[],packages:[],timeoutSeconds:600,checks:[]},sourceRoot,readJson);
+ need(manifest.sourceSha===approvedSourceSha&&manifest.files.some(f=>f.path===entry),'FULL_FILING_SOURCE_UNVERIFIED');
+ for(const f of manifest.files){const file=path.join(sourceRoot,f.path),st=fs.lstatSync(file);need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&path.relative(file,fs.realpathSync.native(file))===''&&sha(fs.readFileSync(file))===f.sha256,'FULL_FILING_SOURCE_UNVERIFIED')}
+ return manifest;
+}
