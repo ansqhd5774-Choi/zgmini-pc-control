@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {randomUUID} from 'node:crypto';
 import {createHash} from 'node:crypto';
 const need=(v,c)=>{if(!v)throw Error(c)};
 const sha=v=>createHash('sha256').update(v).digest('hex');
@@ -43,4 +46,22 @@ export async function runFixedFullFilingCollection(request,{approvedSourceSha,co
 export function authenticateFullFilingIssue(issue,approvedSourceSha){
  need(issue?.state==='open'&&!issue.pull_request&&issue.title==='pc-sec-full-filing-collection'&&Number.isSafeInteger(issue.number)&&issue.number>0&&issue.user?.id===327938088&&issue.user.login==='ansqhd5774-Choi'&&issue.labels?.some(x=>x.name==='pc-independent'),'FULL_FILING_ISSUE_UNVERIFIED');
  return validateFullFilingRequest(JSON.parse(issue.body),approvedSourceSha);
+}
+
+export async function pollFullFilingIssue(issue,{approvedSourceSha,receipts,startFixedWorker,now=Date.now}={}){
+ const r=authenticateFullFilingIssue(issue,approvedSourceSha);
+ const st=fs.lstatSync(receipts);need(path.isAbsolute(receipts)&&st.isDirectory()&&!st.isSymbolicLink()&&path.relative(receipts,fs.realpathSync.native(receipts))==='','FULL_FILING_RECEIPT_ROOT_INVALID');
+ const claimFile=path.join(receipts,'full-filing-'+r.requestId+'.json'),output=path.join(receipts,'full-filing-result-'+r.requestId+'.json'),bodyDigest=sha(issue.body);
+ const read=p=>{const s=fs.lstatSync(p);need(s.isFile()&&!s.isSymbolicLink()&&s.nlink===1&&s.size<=1048576,'FULL_FILING_STATE_INVALID');return JSON.parse(fs.readFileSync(p,'utf8'))};
+ if(fs.existsSync(claimFile)){
+ const claim=read(claimFile);need(claim.issueNumber===issue.number&&claim.bodyDigest===bodyDigest&&claim.sourceSha===r.sourceSha&&claim.requestId===r.requestId,'FULL_FILING_CLAIM_MISMATCH');
+ if(!fs.existsSync(output))return {status:now()-claim.startedAt<7200000?'QUEUED':'UNKNOWN'};
+ const result=read(output);need(result.nonce===claim.nonce&&result.bodyDigest===bodyDigest&&result.issueNumber===issue.number&&result.sourceSha===r.sourceSha&&result.requestId===r.requestId&&result.planSha256===r.planSha256&&result.publicationAllowed===false&&result.replayEligible===false,'FULL_FILING_RESULT_INVALID');
+ return {status:result.completed===r.requests.length?'PASS':'PARTIAL',result,resultSha256:sha(fs.readFileSync(output))};
+ }
+ need(typeof startFixedWorker==='function','FULL_FILING_WORKER_UNAVAILABLE');
+ const claim={requestId:r.requestId,sourceSha:r.sourceSha,issueNumber:issue.number,bodyDigest,nonce:randomUUID(),startedAt:now()};
+ const fd=fs.openSync(claimFile,'wx',0o600);try{fs.writeFileSync(fd,JSON.stringify(claim));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
+ try{await startFixedWorker({request:r,claim,output})}catch{return {status:'UNKNOWN'}}
+ return {status:'QUEUED'};
 }
