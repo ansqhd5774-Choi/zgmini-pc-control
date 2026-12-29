@@ -25,3 +25,17 @@ export function fullFilingTransport(request,approvedSourceSha,fetchImpl=globalTh
  return fetchImpl(url,{...init,method:'GET',redirect:'manual',signal:AbortSignal.any([...(init.signal?[init.signal]:[]),AbortSignal.timeout(30000)])});
  };
 }
+
+ // Internal adapter only: authenticated receiver must supply trusted context and pinned loader.
+export async function runFixedFullFilingCollection(request,{approvedSourceSha,context,loadPinnedAcquire,fetchImpl=globalThis.fetch}={}){
+ const r=validateFullFilingRequest(request,approvedSourceSha);
+ const {identityCollectionContext}=await import('./independent-cas-operation-handlers.mjs');
+ const ctx=identityCollectionContext(context);
+ need(typeof loadPinnedAcquire==='function','FULL_FILING_SOURCE_LOADER_UNAVAILABLE');
+ const acquire=await loadPinnedAcquire({sourceSha:r.sourceSha,entry:'scripts/research/2784-sec-full-filing.mjs',exportName:'runApprovedFullFilingCollection'});
+ need(typeof acquire==='function','FULL_FILING_SOURCE_UNVERIFIED');
+ const transport=fullFilingTransport(r,approvedSourceSha,fetchImpl);
+ const result=await acquire({base:ctx.workspace,requests:r.requests,expectedPlanSha256:r.planSha256,maxRequests:r.maxRequests,userAgent:context.userAgent},{transport});
+ need(result&&Number.isSafeInteger(result.completed)&&result.completed>=0&&result.completed<=r.requests.length&&result.publicationAllowed===false&&result.replayEligible===false,'FULL_FILING_RESULT_INVALID');
+ return {requestId:r.requestId,sourceSha:r.sourceSha,planSha256:r.planSha256,completed:result.completed,total:r.requests.length,calls:result.calls,publicationAllowed:false,replayEligible:false};
+}
