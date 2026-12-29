@@ -88,6 +88,11 @@
       "timeoutSeconds": 60,
       "resource": "light"
     },
+    "core-native-2782-five-file-readonly": {
+      "grade": "A",
+      "timeoutSeconds": 300,
+      "resource": "light"
+    },
     "core-native-release-comparison-readonly": {
       "grade": "A",
       "timeoutSeconds": 300,
