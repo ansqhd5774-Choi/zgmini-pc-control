@@ -1,0 +1,33 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "956fed4d3e3804f229c5a82374e6fdd582cc0ab5",
+  "preimageIssueNumber": 8906,
+  "preimageRequestId": "7fc95e03-c90c-4a51-9420-d2091eedbae3",
+  "preimageManifestPath": "approvals/writer-preimage/core-native-2914-r2-20261229.json",
+  "preimageManifestSha256": "348d136f88dbb2fe40d92a5067fdc55a651cda9c087f41856c1031b6fac1ba6e",
+  "preimageExecutionSha": "d0aeaa53345c37cdb6b8ad208e908945ac427a2a",
+  "files": [
+    {
+      "path": "lib/market-score/rate-r3.mjs",
+      "change": "M",
+      "afterSha256": "0f3a32a7b6ef66f981bf15f46a896c7097873c1faab93fd0d65c285e6b7502c6"
+    },
+    {
+      "path": "lib/economic-rate-publication-calendar-r1.mjs",
+      "change": "A",
+      "afterSha256": "53eb9e7315953980bcb12a98f95f2636bdeadd1bbff94fb3631fc3c02d0208d9"
+    },
+    {
+      "path": "lib/market-score/domain-adapter-r1.mjs",
+      "change": "M",
+      "afterSha256": "5dae524d7f89a5b57411096c45f149027ded3af0d701766991f64aa7e7686c2e"
+    },
+    {
+      "path": "lib/market-score/composite-model-r1.mjs",
+      "change": "M",
+      "afterSha256": "9b081a8aea2b977102eadeaffee28a88706a246f8493fcc0af0e417245b77469"
+    }
+  ]
+}
