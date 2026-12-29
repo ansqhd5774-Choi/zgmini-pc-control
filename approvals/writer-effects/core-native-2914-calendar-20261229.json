@@ -1,0 +1,16 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "956fed4d3e3804f229c5a82374e6fdd582cc0ab5",
+  "preimageIssueNumber": 8901,
+  "preimageRequestId": "c3b13f77-9678-4a19-a9e5-35c99f08a6b2",
+  "preimageManifestPath": "approvals/writer-preimage/core-native-2914-calendar-20261229.json",
+  "preimageManifestSha256": "4bb0d99975f8daff58df97a6d639e139507beb18b212e6696a90e1beec2b6ccb",
+  "preimageExecutionSha": "d0aeaa53345c37cdb6b8ad208e908945ac427a2a",
+  "files": [
+    { "path": "lib/market-score/rate-r3.mjs", "change": "M", "afterSha256": "0f3a32a7b6ef66f981bf15f46a896c7097873c1faab93fd0d65c285e6b7502c6" },
+    { "path": "lib/economic-rate-publication-calendar-r1.mjs", "change": "A", "afterSha256": "53eb9e7315953980bcb12a98f95f2636bdeadd1bbff94fb3631fc3c02d0208d9" },
+    { "path": "lib/chart-time-window-r1.mjs", "change": "M", "afterSha256": "c90236948d754093cbd865dc973f42470cb8982d03a61bc252c1ceb64252021b" }
+  ]
+}
