@@ -1,0 +1,81 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "874e18741f759e2a2f0f4dd716afa2bd7c3e8309",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "956fed4d3e3804f229c5a82374e6fdd582cc0ab5",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "startedAt": "2026-12-29T06:58:24.121Z",
+  "finishedAt": "2026-12-29T06:58:24.124Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-52468655624-1-seat-1",
+  "requestId": "pc-2782-native-29e4fdf9-279e-415d-a65b-3fd68d94bf23",
+  "operation": "core-native-files-readonly",
+  "seat": 1,
+  "status": "PASS",
+  "code": "NATIVE_CORE_FILES_EVIDENCE_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "NATIVE_CORE_FILES_EVIDENCE_VERIFIED",
+    "sourceSha": "3bf9091ed7427440cd6c64f960171ef362114e42",
+    "manifestSha256": "4acec175874cbfd619d47bc084b9d48e858ea9dbbab875c2da3768d15b1cce7d",
+    "requestId": "f8b73f90-bb63-4a57-9e92-6bc6a63ec44e",
+    "manifestPath": "approvals/writer-preimage/core-native-2782-form4-20261229.json",
+    "preimageManifestSha256": "1616ae68ff160aa0113a21cdc9a9a2d0d5447b45e212984e55a2e4e2b81b07e4",
+    "files": [
+      {
+        "path": "lib/company-facts-archive-readonly.mjs",
+        "state": "PRESENT",
+        "sha256": "de83e69c21da1e0c7060ad94dc709bab944f62137d5456b1045ea82a30f00644",
+        "size": 6437
+      },
+      {
+        "path": "scripts/pc-writer/collect-local.mjs",
+        "state": "PRESENT",
+        "sha256": "d24397494ee07aeef2d2be60f1b38e5b72f53111020407fb451b1e3da6a029cc",
+        "size": 24126
+      },
+      {
+        "path": "scripts/pc-writer/company-stored-registry-readonly.mjs",
+        "state": "PRESENT",
+        "sha256": "d0dd28dd2336a3cb968db9a1062cffda98b55fc954fbf7f2ec60bdaa6d846b31",
+        "size": 4114
+      },
+      {
+        "path": "scripts/pc-writer/company-submissions-core-bridge.mjs",
+        "state": "PRESENT",
+        "sha256": "41083a4d10554f85e60de3c2b194a4f809ee07f3da104f0728b3bbee0de5905f",
+        "size": 6820
+      },
+      {
+        "path": "scripts/research/company-v4-targeted.mjs",
+        "state": "ABSENT",
+        "sha256": null
+      }
+    ],
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 6,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "874e18741f759e2a2f0f4dd716afa2bd7c3e8309",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "3f0b6b5c406f77eeadb9845e2dcad843a2cd790ab947d938700b1f5bf7360fd9",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
