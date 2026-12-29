@@ -20,7 +20,7 @@ const SHA40=/^[0-9a-f]{40}$/i;
 const SHA64=/^[0-9a-f]{64}$/i;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MANIFEST_PATH=/^approvals\/writer-updates\/[a-z0-9][a-z0-9._-]{0,95}\.json$/;
-const RELATIVE=/^(?:scripts\/pc-writer|lib|worker)\/(?:[a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*\.mjs$/i;
+const RELATIVE=/^(?:scripts\/pc-writer|scripts\/research|lib|worker)\/(?:[a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*\.mjs$/i;
 // Exactly two W06 TypeScript source dependencies. No generic .ts grant.
 const CNN_TS_DEPENDENCIES=new Set([
  'worker/feed-collectors/fear-greed.ts',

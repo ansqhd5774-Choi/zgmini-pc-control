@@ -354,7 +354,7 @@ function collectionFailureProjection(raw){
  const location=raw.location&&typeof raw.location==='object'&&!Array.isArray(raw.location)
   ?raw.location:null;
  const moduleName=typeof location?.module==='string'&&
-  /^(worker|lib|scripts\/pc-writer)\/[A-Za-z0-9_./-]{1,180}\.(mjs|js|ts)$/.test(location.module)&&
+  /^(worker|lib|scripts\/pc-writer|scripts\/research)\/[A-Za-z0-9_./-]{1,180}\.(mjs|js|ts)$/.test(location.module)&&
   !location.module.includes('..')?location.module:null;
  const line=Number.isSafeInteger(location?.line)&&location.line>0&&location.line<=100000
   ?location.line:null;
@@ -966,6 +966,10 @@ export async function runOperation(request,context){
    need(res.ok,'CORE_8653_APPROVAL_UNAVAILABLE');
    const effectBytes=decodeIndependentWriterApprovalBlob(await res.json(),relative);
    return projectApprovedCoreFileEvidence({effectBytes,approvedEffectSha256,installedCoreSha,candidateSourceSha});
+  }
+  if(request.operation==='core-native-files-readonly'){
+   const {inspectNativeCoreFiles}=await import('./native-core-files-readonly.mjs');
+   return inspectNativeCoreFiles({approvedPreimageScope:context.approvedPreimageScope});
   }
   if(request.operation==='core-native-release-comparison-readonly'){
    const comparison=await compareSelectedNativeReleaseReadonly({sourceSha:request.sourceSha,token:process.env.GITHUB_TOKEN||process.env.GH_TOKEN||undefined});

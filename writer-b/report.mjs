@@ -78,7 +78,7 @@ export function sanitizeWriterBResult(raw,requestId,runId,approvedManifestSha256
   SHA64.test(raw.provenanceSha256??'')&&
   Array.isArray(raw.changedPaths)&&raw.changedPaths.length>0&&
   raw.changedPaths.length<=32&&raw.changedPaths.every(x=>
-   typeof x==='string'&&/^(?:scripts\/pc-writer|lib|worker)\//.test(x)))
+   typeof x==='string'&&/^(?:scripts\/pc-writer|scripts\/research|lib|worker)\//.test(x)))
   return {...base,status:raw.status,code:'WRITER_B_INSTALL_VERIFIED',
    sourceSha:raw.sourceSha,changedPaths:raw.changedPaths,
    mode:'LOCAL_OVERLAY',localOnly:true,baseHead:raw.baseHead,
