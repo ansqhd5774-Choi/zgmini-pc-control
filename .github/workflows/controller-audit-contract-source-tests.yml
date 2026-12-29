@@ -4,6 +4,7 @@ on:
     types: [opened, synchronize, reopened]
     branches: [main]
     paths:
+      - config/operations.json
       - 'controller/operations.mjs'
       - 'controller/common.mjs'
       - 'tools/maintenance-contract.mjs'
@@ -112,3 +113,22 @@ jobs:
         run: node --test tests/earnings-qfr-snapshot-readonly.test.mjs
       - name: Run annual market regime D1 read-only tests
         run: node --test tests/market-regime-2525-annual-d1-readonly.test.mjs
+
+  native-8895-exact-overlay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 437a2a761bf9e7a09590d7aab3cfe2f8893e04fa
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
+      - name: Verify exact overlay and three independent regression suites
+        run: |
+          test "$(git rev-parse HEAD)" = 437a2a761bf9e7a09590d7aab3cfe2f8893e04fa
+          node --test controller/native-core-files-readonly.test.mjs tests/writer-install-preimage-readonly.test.mjs tests/preimage-manifest-contract.test.mjs

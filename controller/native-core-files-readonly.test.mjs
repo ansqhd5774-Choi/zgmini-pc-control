@@ -124,7 +124,7 @@ test('generic inspector fails closed on selector drift, missing scope, and symli
 
 test('validateRequest accepts core-native-files-readonly with manifest fields and rejects without them',()=>{
  const policy=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
- assert.deepEqual(policy.operations['core-native-files-readonly'],{grade:'A',timeoutSeconds:300,resource:'light'});
+ assert.deepEqual(policy.operations['core-native-files-readonly'],{grade:'A',timeoutSeconds:90,resource:'light'});
  const base={
   schema:'ZGMINI_PC_JOB_V1',
   requestId:'11111111-1111-4111-8111-111111111111',
