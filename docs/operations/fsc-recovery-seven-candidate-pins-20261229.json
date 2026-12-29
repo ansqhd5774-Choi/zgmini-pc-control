@@ -1,0 +1,76 @@
+{
+  "status": "CANDIDATE_NOT_APPROVED",
+  "note": "actual execution SHA must be independently established; controlSource is not a substitute. Public receipt hash is expected original digest, not independently verified original.",
+  "pins": [
+    {
+      "issue": 8362,
+      "id": "25350000-2535-4e7c-9a51-202612230009",
+      "source": "29642dccc513997958b76c0730225c481cd47ace",
+      "expected": "7b267e03e5043213e677e3f19f20f23c64c4b7e2d2487e22d5cb743f0b408969",
+      "execution": "26c1332060e8a19ddcf76ce490870aa93b31141c",
+      "controlSource": "26c1332060e8a19ddcf76ce490870aa93b31141c",
+      "finalTime": "2026-12-23T06:30:16.866Z",
+      "job": "run-51266373081-1-seat-5"
+    },
+    {
+      "issue": 8363,
+      "id": "25350000-2535-4e7c-9a51-202612230010",
+      "source": "29642dccc513997958b76c0730225c481cd47ace",
+      "expected": "6c96de0cc586a66ec09191d27445806b5322da4b936832d796b526a249738891",
+      "execution": "26c1332060e8a19ddcf76ce490870aa93b31141c",
+      "controlSource": "26c1332060e8a19ddcf76ce490870aa93b31141c",
+      "finalTime": "2026-12-23T06:30:39.019Z",
+      "job": "run-51266381746-1-seat-4"
+    },
+    {
+      "issue": 8364,
+      "id": "25350000-2535-4e7c-9a51-202612230011",
+      "source": "29642dccc513997958b76c0730225c481cd47ace",
+      "expected": "bad066693904f14dbb3d592a19c1ecad474287b261bf14c54de917e6acf642ab",
+      "execution": "26c1332060e8a19ddcf76ce490870aa93b31141c",
+      "controlSource": "26c1332060e8a19ddcf76ce490870aa93b31141c",
+      "finalTime": "2026-12-23T06:30:21.210Z",
+      "job": "run-51266386600-1-seat-3"
+    },
+    {
+      "issue": 8365,
+      "id": "25350000-2535-4e7c-9a51-202612230012",
+      "source": "29642dccc513997958b76c0730225c481cd47ace",
+      "expected": "5c3ee52ee5bb8db7679d36fa40598d0d51e4f4da7e263be61d48deeaa3a37c4c",
+      "execution": "26c1332060e8a19ddcf76ce490870aa93b31141c",
+      "controlSource": "26c1332060e8a19ddcf76ce490870aa93b31141c",
+      "finalTime": "2026-12-23T06:30:44.809Z",
+      "job": "run-51266395393-1-seat-2"
+    },
+    {
+      "issue": 8407,
+      "id": "25350000-2535-4e7c-9a51-202612230018",
+      "source": "5e08151076cd6dab1a7ddc3996172812a5752f8b",
+      "expected": "aa54812f8a97f5b678320d02cfff85a605c62892de86afcaf89a00f004b26047",
+      "execution": "be5ccab1558034e8665f09c5bf555e6402477132",
+      "controlSource": "be5ccab1558034e8665f09c5bf555e6402477132",
+      "finalTime": "2026-12-23T08:50:02.113Z",
+      "job": "run-51290714653-1-seat-3"
+    },
+    {
+      "issue": 8408,
+      "id": "25350000-2535-4e7c-9a51-202612230019",
+      "source": "5e08151076cd6dab1a7ddc3996172812a5752f8b",
+      "expected": "27bb44934630dfbfaa2d62cb7fb314c70adc20aff3d8acdc4ec5634fa6553265",
+      "execution": "be5ccab1558034e8665f09c5bf555e6402477132",
+      "controlSource": "be5ccab1558034e8665f09c5bf555e6402477132",
+      "finalTime": "2026-12-23T08:51:28.418Z",
+      "job": "run-51290988094-1-seat-2"
+    },
+    {
+      "issue": 8410,
+      "id": "25350000-2535-4e7c-9a51-202612230020",
+      "source": "5e08151076cd6dab1a7ddc3996172812a5752f8b",
+      "expected": "dd308f0b9514ccf5319b2cca15e69d6210c7e66cbcd6492432672f16a57e26de",
+      "execution": "be5ccab1558034e8665f09c5bf555e6402477132",
+      "controlSource": "be5ccab1558034e8665f09c5bf555e6402477132",
+      "finalTime": "2026-12-23T08:53:21.733Z",
+      "job": "run-51291337006-1-seat-3"
+    }
+  ]
+}
