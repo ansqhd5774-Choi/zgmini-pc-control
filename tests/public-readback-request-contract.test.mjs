@@ -38,7 +38,7 @@ function apiFixture(f,{remote,existing=false,lost=false}={}){
  };
  return {api,calls};
 }
-for(const target of ['consumption','employment'])test('exact '+target+' scope passes syntax only and submits once',()=>{
+for(const target of ['consumption','employment','rates'])test('exact '+target+' scope passes syntax only and submits once',()=>{
  const f=fixture(target);assert.deepEqual(validateRequest(f.request,policy),f.request);
  const out=assessPublicPcJobCandidate(f);assert.equal(out.status,'CANDIDATE_ONLY');noAuthority(out);
  assert.equal(buildPcJobIssue(f.request).body,JSON.stringify(f.request));
