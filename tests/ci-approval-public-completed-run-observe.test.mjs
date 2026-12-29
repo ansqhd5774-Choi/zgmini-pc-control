@@ -71,8 +71,9 @@ const jobs=e=>({total_count:1,jobs:[{id:991,run_id:e.workflow_run.id,name:'regre
   'Run independent CAS install, upgrade and Controller B observer regression',
   'Create regression evidence summary',
   'Upload regression evidence summary',
-  'Run Cline development capability and compatibility regression'
- ].map(name=>({name,status:'completed',conclusion:'success'}))}]});
+  'Run Cline development capability and compatibility regression',
+   'Run fixed Native 8917 evidence and private delivery regression'
+  ].map(name=>({name,status:'completed',conclusion:'success'}))}]});
 const artifact=e=>({total_count:1,artifacts:[{id:1234,name:'regression-evidence-'+e.workflow_run.id+'-'+e.workflow_run.run_attempt,
  expired:false,workflow_run:{id:e.workflow_run.id,repository_id:1442936296,
  head_repository_id:1442936296,head_sha:e.workflow_run.head_sha}}]});
