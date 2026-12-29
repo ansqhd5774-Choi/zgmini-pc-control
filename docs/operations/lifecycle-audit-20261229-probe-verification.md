@@ -1,0 +1,2 @@
+# FSC probe lifecycle audit
+2026-12-29. #8425 closed after independent SHA256 a24d45e49734fced22647cb327913ed4d90219cc752820e2e178fa18d034528b, 22666 bytes, exact request and source SHA, private recovery #8436. #8362 workflow artifacts empty on both runs; #8362–8365, #8407, #8408, #8410 remain open pending full original verification. #8363/#8365 LEASE_BUSY followed by PASS, not retroactive change. Open counts zgmini issues/PRs, control issues/PRs: 21, 2, 67, 5. No operational replay. Next: #8457 and #8640 evidence review; group remaining probe original recovery separately.
