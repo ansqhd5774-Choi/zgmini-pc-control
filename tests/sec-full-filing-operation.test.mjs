@@ -7,3 +7,14 @@ function request(){const requests=[{cik:'0000001800',accession:'0000001800-24-00
 test('valid manifest',()=>assert.deepEqual(validateFullFilingRequest(request(),pin),request()));
 test('wrong pin and plan rejected',()=>{assert.throws(()=>validateFullFilingRequest(request(),'b'.repeat(40)));assert.throws(()=>validateFullFilingRequest({...request(),planSha256:'0'.repeat(64)},pin))});
 test('transport denies other URLs and duplicate GET',async()=>{const r=request();let calls=0;const f=fullFilingTransport(r,pin,async(u,i)=>{calls++;assert.equal(i.redirect,'manual');return new Response('ok')});await assert.rejects(f('https://example.com'));await f(r.requests[0].url);await assert.rejects(f(r.requests[0].url));assert.equal(calls,1)});
+
+test('owner intake and durable claim prevent duplicate launch',async t=>{
+ const fs=await import('node:fs'),os=await import('node:os'),path=await import('node:path');
+ const {pollFullFilingIssue}=await import('../tools/sec-full-filing-operation.mjs');
+ const receipts=fs.mkdtempSync(path.join(os.tmpdir(),'full-filing-'));t.after(()=>fs.rmSync(receipts,{recursive:true,force:true}));
+ const issue={number:1,state:'open',title:'pc-sec-full-filing-collection',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-independent'}],body:JSON.stringify(request())};
+ let launches=0;const opts={approvedSourceSha:pin,receipts,startFixedWorker:async()=>{launches++}};
+ assert.equal((await pollFullFilingIssue(issue,opts)).status,'QUEUED');
+ assert.equal((await pollFullFilingIssue(issue,opts)).status,'QUEUED');assert.equal(launches,1);
+ await assert.rejects(pollFullFilingIssue({...issue,user:{id:1}},opts));
+});
