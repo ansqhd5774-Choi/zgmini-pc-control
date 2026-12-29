@@ -65,3 +65,17 @@ export async function pollFullFilingIssue(issue,{approvedSourceSha,receipts,star
  try{await startFixedWorker({request:r,claim,output})}catch{return {status:'UNKNOWN'}}
  return {status:'QUEUED'};
 }
+
+export async function executeClaimedFullFilingWorker({request,claim,output,approvedSourceSha,context,loadPinnedAcquire,fetchImpl}={}){
+ const r=validateFullFilingRequest(request,approvedSourceSha);
+ need(claim?.requestId===r.requestId&&claim.sourceSha===r.sourceSha&&/^[a-f0-9]{64}$/.test(claim.bodyDigest)&&/^[a-f0-9-]{36}$/.test(claim.nonce)&&Number.isSafeInteger(claim.issueNumber),'FULL_FILING_CLAIM_INVALID');
+ need(path.isAbsolute(output)&&path.basename(output)==='full-filing-result-'+r.requestId+'.json'&&!fs.existsSync(output),'FULL_FILING_OUTPUT_INVALID');
+ const claimPath=path.join(path.dirname(output),'full-filing-'+r.requestId+'.json');
+ const st=fs.lstatSync(claimPath);need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<=8192&&JSON.stringify(JSON.parse(fs.readFileSync(claimPath,'utf8')))===JSON.stringify(claim),'FULL_FILING_CLAIM_MISMATCH');
+ const result=await runFixedFullFilingCollection(r,{approvedSourceSha,context,loadPinnedAcquire,fetchImpl});
+ const terminal={...result,issueNumber:claim.issueNumber,bodyDigest:claim.bodyDigest,nonce:claim.nonce};
+ const tmp=output+'.'+claim.nonce+'.tmp',fd=fs.openSync(tmp,'wx',0o600);
+ try{fs.writeFileSync(fd,JSON.stringify(terminal));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
+ fs.linkSync(tmp,output);fs.unlinkSync(tmp);
+ return {resultSha256:sha(fs.readFileSync(output)),completed:terminal.completed,total:terminal.total};
+}
