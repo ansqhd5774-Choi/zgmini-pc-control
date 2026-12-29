@@ -1,0 +1,73 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "executionRoute": "INDEPENDENT_WATCHDOG",
+  "jobId": "run-908889-1-seat-1",
+  "requestId": "pc-2782-native-core-status-20261229-01",
+  "operation": "core-status",
+  "seat": 1,
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "requestedSourceSha": "13325f03e1f3dcbf930003eacceb3351723dd0a5",
+  "status": "PASS",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "d0aeaa53345c37cdb6b8ad208e908945ac427a2a",
+  "nativeCore": {
+    "status": "PASS",
+    "mode": "NATIVE",
+    "code": "NATIVE_CORE_OBSERVED",
+    "legacySourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+    "selected": {
+      "status": "VERIFIED",
+      "sourceSha": "960636b0fc1fa9ed470734d7080ccaecd3e6d2cc",
+      "manifestSha256": "75c443b1a2521655df0e7d1c505841a41c7a37295475c21110788dcb06959c2f",
+      "taskDefinitionSha256": "63f0e6e508e8e809de76208b4d80e17b08a037ca390bb15220303bfdd0c9667d",
+      "requestId": "16cf3bde-1d76-4436-9de7-7cadae635e12",
+      "activationId": "16cf3bde-1d76-4436-9de7-7cadae635e12"
+    },
+    "active": {
+      "status": "IDLE",
+      "verified": false,
+      "sourceSha": null,
+      "manifestSha256": null,
+      "pid": null,
+      "createdAtMs": null,
+      "nativeRunId": null,
+      "taskOriginVerified": false
+    },
+    "selectedDiffersFromActive": false,
+    "completed": {
+      "status": "VERIFIED",
+      "code": "NATIVE_CORE_COMPLETED_LINEAGE_VERIFIED",
+      "lineageVerified": true,
+      "sourceSha": "960636b0fc1fa9ed470734d7080ccaecd3e6d2cc",
+      "manifestSha256": "75c443b1a2521655df0e7d1c505841a41c7a37295475c21110788dcb06959c2f",
+      "coreCycleId": "bbf3198a-a5d5-4a17-b432-bce73b299b88",
+      "nativeRunId": "916b8e4a-12ea-45d9-b067-2779e20caf4e",
+      "pid": 31800,
+      "createdAtMs": 1798507207772,
+      "startedAt": "2026-12-29T01:20:09.923Z",
+      "finalReportAt": "2026-12-29T01:42:53.370Z",
+      "processExitAt": null,
+      "processExitTimeVerified": false,
+      "collectionStatus": "COMPLETE",
+      "writerStatus": "VERIFIED",
+      "cycleStatus": "COMPLETE",
+      "collectionExit": 0,
+      "publicationExit": 0,
+      "allBusinessDataVerified": true
+    },
+    "policyEnabled": true,
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "sqliteOpened": false,
+  "reportTransfer": {
+    "status": "NATIVE_SUMMARY",
+    "code": "FIXED_NATIVE_PROJECTION"
+  }
+}
