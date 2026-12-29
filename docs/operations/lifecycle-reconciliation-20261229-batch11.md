@@ -1,0 +1,2 @@
+# Batch 11
+Closed #8840 #8841 #8842 #8843 #8844 after independent chunked Base64 SHA256 and request/source/blob matches; zero writes, publication forbidden. #8845 RESEARCH_FUNCTION_FAILED, retained; computed hash 7d544a6ce9bd0d8d5c0a4c2210837a0df5e808e1b4e9dc7de330140740049296, not successful completion. #8830 ERR_ACCESS_DENIED retained. Other research pending. Cumulative direct closures 41. Recount [{"repo":"zgmini","issues":21,"prs":2,"research":0},{"repo":"zgmini-pc-control","issues":73,"prs":7,"research":26}].
