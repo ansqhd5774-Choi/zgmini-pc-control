@@ -48,15 +48,20 @@ export function collectFixed8917Evidence({snapshot=readNativeCoreSnapshotSync,
   const journal=read(home,'writer-b-install-once/'+REQUEST+'/journal.jsonl',true);
   const claim=read(home,'writer-b-install-once/effect-'+EFFECT+'.json',true);
   const lock=read(home,'writer-source-install.lock',true);
-  const c=claim?JSON.parse(claim.toString('utf8')):null;
-  if(c&&(c.schema!=='ZGMINI_WRITER_SCOPED_EFFECT_CLAIM_V1'||c.effectSha256!==EFFECT||c.requestId!==REQUEST))stop();
-  const rows=journal?journal.toString('utf8').trimEnd().split('\n').map(JSON.parse):[];
-  if(journal&&rows[0]?.status!=='CLAIMED')stop();
+  const state=inspect8917Journal({journal,claim,lock});
   return {sourceSha:SOURCE,manifestSha256:MANIFEST,requestId:REQUEST,effectSha256:EFFECT,files,
-   journal:journal?{sha256:sha(journal),base64:journal.toString('base64'),lastPhase:rows.at(-1)?.phase??rows.at(-1)?.status??null}:null,
-   claim:claim?{sha256:sha(claim),owned:true}:null,
-   lock:lock?{sha256:sha(lock),owned:lock.toString('utf8')===REQUEST}:null,
+   ...state,
    releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0};
  };
  const first=observe(),second=observe();if(JSON.stringify(first)!==JSON.stringify(second))stop();return first;
+}
+
+export function inspect8917Journal({journal=null,claim=null,lock=null}={}){
+ const c=claim?JSON.parse(claim.toString('utf8')):null;
+ if(claim&&(!c||c.schema!=='ZGMINI_WRITER_SCOPED_EFFECT_CLAIM_V1'||c.effectSha256!==EFFECT||c.requestId!==REQUEST))stop();
+ const rows=journal?journal.toString('utf8').trimEnd().split('\n').map(JSON.parse):[];
+ if(journal&&(rows[0]?.status!=='CLAIMED'||rows.some(x=>!x||typeof x!=='object')))stop();
+ return {journal:journal?{sha256:sha(journal),base64:journal.toString('base64'),lastPhase:rows.at(-1)?.phase??rows.at(-1)?.status??null}:null,
+ claim:claim?{sha256:sha(claim),owned:true}:null,
+ lock:lock?{sha256:sha(lock),owned:lock.toString('utf8')===REQUEST}:null};
 }
