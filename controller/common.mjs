@@ -263,7 +263,7 @@ export function validateRequest(request,policy){
  const corePublicationScoped=request.operation==='core-publication-failure-readonly'&&
   Object.keys(request).length===keys.length+corePublicationExtra.length&&
   corePublicationExtra.every(k=>Object.hasOwn(request,k));
- const scoped=request.operation==='writer-install-preimage-readonly'&&
+ const scoped=['writer-install-preimage-readonly','core-native-files-readonly'].includes(request.operation)&&
   Object.keys(request).length===keys.length+extra.length&&
   extra.every(k=>Object.hasOwn(request,k));
  // W04 PIT-04-08: one optional nonnegative page offset on the existing
@@ -320,6 +320,7 @@ export function validateRequest(request,policy){
    &&request.pit04Offset<=50000,'PIT04_OFFSET_INVALID');
  if(pit0605)need(request.pit0605Raw===true,'PIT0605_FLAG_INVALID');
  if(pit0408Private)need(request.pit0408Private===true,'PIT0408_PRIVATE_FLAG_INVALID');
+ if(request.operation==='core-native-files-readonly')need(scoped,'REQUEST_FIELDS');
  if(scoped){
   need(typeof request.preimageManifestPath==='string'&&
    /^approvals\/writer-preimage\/[a-z0-9][a-z0-9-]{3,79}\.json$/.test(request.preimageManifestPath),

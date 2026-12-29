@@ -111,7 +111,7 @@ export function applyApprovedInsertions(original,insertions,{filePath=null}={}){
 const nativeAfterSha256=b=>createHash('sha256').update(b).digest('hex');
 const SHA64=/^[a-f0-9]{64}$/;
 const UUID=/^[a-f0-9-]{36}$/;
-const safeRel=p=>typeof p==='string'&&/^(?:lib|worker|scripts\/pc-writer)\/[A-Za-z0-9][A-Za-z0-9_./-]{0,150}\.mjs$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
+const safeRel=p=>typeof p==='string'&&/^(?:lib|worker|scripts\/pc-writer|scripts\/research)\/[A-Za-z0-9][A-Za-z0-9_./-]{0,150}\.mjs$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
 const nativeAfterInside=(root,file)=>{const rel=path.relative(root,file);return rel!==''&&rel!=='..'&&!rel.startsWith('..'+path.sep)&&!path.isAbsolute(rel);};
 const nativeAfterFailure=code=>({status:'STATE_UNKNOWN',code,nativeAfter:[],providerCalls:0,d1Writes:0,operationalWrites:0});
 function nativeAfterRead(file,root,{fileSystem=fs,maxBytes=2_000_000,minBytes=1}={}){
