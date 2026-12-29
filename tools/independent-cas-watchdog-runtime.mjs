@@ -950,7 +950,7 @@ export function isIndependentControllerCandidate(issue){
   !issue.pull_request&&issue.user?.id===OWNER_ID&&issue.user.login===OWNER&&
   Array.isArray(issue.labels)&&issue.labels.some(x=>x?.name==='pc-independent')&&
   !['pc-maintenance-handoff','pc-independent-installed-recovery'].includes(issue.title)&&
-  (issue.title==='pc-company-identity-collection'||!!independentExecutionRoute(issue));
+  (['pc-company-identity-collection','pc-sec-full-filing-collection'].includes(issue.title)||!!independentExecutionRoute(issue));
 }
 // Detail failures are classified without raw stderr/body. A shared failure
 // still stops the current poll; no claim, replay or new global gate.
@@ -1007,6 +1007,12 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     ||!issue.labels?.some(x=>x.name==='pc-independent'))continue;
    // Fixed B acquisition uses its own durable claim and bounded result. It
    // does not enter generic research or the Writer installation Receiver.
+   if(issue.title==='pc-sec-full-filing-collection'){
+    if(pendingMaintenance||transitionActive()||fs.existsSync(path.join(home,'GUARDIAN_STOP.txt')))continue;
+    // No execution until the fixed worker and approved source pin are installed.
+    isolate('BLOCKED','FULL_FILING_WORKER_NOT_INSTALLED',issue.number);
+    continue;
+   }
    if(issue.title==='pc-company-identity-collection'){
     if(pendingMaintenance||transitionActive()||fs.existsSync(path.join(home,'GUARDIAN_STOP.txt')))continue;
     try{
