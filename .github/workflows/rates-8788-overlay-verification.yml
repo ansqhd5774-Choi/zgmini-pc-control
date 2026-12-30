@@ -105,7 +105,7 @@ jobs:
           EOF
 
   generic-hashes:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -120,9 +120,9 @@ jobs:
           package-manager-cache: false
       - name: Compute exact read-only source hashes
         env:
-          BASE_SHA: ${{ inputs.base_sha }}
-          TARGET_SHA: ${{ inputs.target_sha }}
-          EXPECTED_PATHS: ${{ inputs.expected_paths }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && '874e18741f759e2a2f0f4dd716afa2bd7c3e8309' || inputs.base_sha }}
+          TARGET_SHA: ${{ github.event_name == 'pull_request' && '0d1fe2a925d5c9ddf979cbb732c2999b5ee455b5' || inputs.target_sha }}
+          EXPECTED_PATHS: ${{ github.event_name == 'pull_request' && '["config/operations.json","controller/operations.mjs","controller/native-8917-evidence-readonly.mjs","controller/native-8917-private-delivery.mjs"]' || inputs.expected_paths }}
         run: |
           node --input-type=module <<'EOF'
           import assert from 'node:assert/strict';
