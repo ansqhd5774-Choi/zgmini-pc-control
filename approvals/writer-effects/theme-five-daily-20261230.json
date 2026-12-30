@@ -1,0 +1,33 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "119253732d9dfbeda7cd5c7169bdeaa5f06f61e3",
+  "preimageIssueNumber": 8927,
+  "preimageRequestId": "0d475388-f198-4947-9d8e-c668e26ba7a7",
+  "preimageManifestPath": "approvals/writer-preimage/theme-five-daily-20261230.json",
+  "preimageManifestSha256": "efe099ea7aa87da1c3e6d4b3ace5c5788277d27107faeeaaf0e83733aa4cc207",
+  "preimageExecutionSha": "874e18741f759e2a2f0f4dd716afa2bd7c3e8309",
+  "files": [
+    {
+      "path": "scripts/pc-writer/theme-paid-cycle.mjs",
+      "change": "M",
+      "afterSha256": "6e10983c61fbe5cd2cb0ad691d29425d3746fc7a6e40297046faa302d4f6e9db"
+    },
+    {
+      "path": "scripts/pc-writer/theme-paid-hourly-source.mjs",
+      "change": "M",
+      "afterSha256": "bd1a432dee182f98795d198e8e1d35df7ca830e9f4e1ad9e2b7000798e68381a"
+    },
+    {
+      "path": "scripts/pc-writer/theme-paid-mixed.mjs",
+      "change": "A",
+      "afterSha256": "1daa42696154dd654bd3abd91a644a19659a8b9f0a6c8b5c51d5621fa7aaeef7"
+    },
+    {
+      "path": "worker/theme-paid-contract.mjs",
+      "change": "M",
+      "afterSha256": "7bfc8951b9fd88f3e96dab0799931eb455be30aa7bd8c533563b61a58c69d55c"
+    }
+  ]
+}
