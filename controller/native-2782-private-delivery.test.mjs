@@ -67,3 +67,16 @@ test('wrong owner or missing push permission prevents delivery',async()=>{for(co
 test('repository identity failures remain bounded and never upload',async()=>{for(const [dest,stage] of [[{...destination,id:0},'PRIVATE_REPO_ID_MISMATCH'],[{...destination,owner:{id:0}},'PRIVATE_REPO_OWNER_MISMATCH'],[{...destination,full_name:'SENSITIVE'},'PRIVATE_REPO_NAME_MISMATCH'],[{...destination,visibility:'public'},'PRIVATE_REPO_VISIBILITY_MISMATCH'],[{...destination,permissions:{push:false}},'PRIVATE_REPO_PUSH_DENIED']]){const f=fixture({dest});const result=await deliver2782EvidenceInternal(f);assert.equal(result.failedStage,stage);assert.equal(f.writes(),0);assert.doesNotMatch(JSON.stringify(result),/SENSITIVE|PRIVATE_FIXTURE|base64/);}});
 
 test('fixed API diagnostics do not leak stderr or response',async()=>{for(const [run,stage] of [[()=>{throw Object.assign(Error('SECRET'),{code:'ETIMEDOUT'})},'PRIVATE_REPO_TIMEOUT'],[()=>{throw Object.assign(Error('SECRET'),{code:'ENOENT'})},'PRIVATE_REPO_CLI_UNAVAILABLE'],[()=>{throw Object.assign(Error('SECRET'),{stderr:'SECRET (HTTP 403)'})},'PRIVATE_REPO_ACCESS_DENIED'],[()=> 'SECRET invalid JSON','PRIVATE_REPO_JSON_INVALID']]){const result=await deliver2782EvidenceInternal({api:create2782DeliveryApi(run),collect:()=>evidence});assert.equal(result.failedStage,stage);assert.doesNotMatch(JSON.stringify(result),/SECRET/);}});
+
+// Verify the production dispatch boundary without accessing operating credentials.
+test('2782 private delivery is gated by completed isolated worker verification',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const operations=readFileSync(new URL('./operations.mjs',import.meta.url),'utf8');
+ const engine=readFileSync(new URL('./engine.mjs',import.meta.url),'utf8');
+ const worker=operations.split("if(request.operation==='native-2782-private-evidence-readonly'){")[1].split("if(request.operation===")[0];
+ assert.match(worker,/collectFixed2782Evidence\(\)/);
+ assert.match(worker,/NATIVE_2782_EVIDENCE_VERIFIED/);
+ assert.doesNotMatch(worker,/deliverFixed2782Evidence|base64/);
+ assert.ok(engine.includes("request.operation==='native-2782-private-evidence-readonly'&&childResult.code===0&&!childResult.timedOut&&!childResult.terminationUnknown&&report.status==='PASS'&&report.code==='NATIVE_2782_EVIDENCE_VERIFIED'"));
+ assert.match(engine,/const delivery=await deliverFixed2782Evidence\(\)/);
+});
