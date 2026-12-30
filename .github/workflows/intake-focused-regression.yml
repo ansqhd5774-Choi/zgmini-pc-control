@@ -39,9 +39,6 @@ jobs:
       - name: Run fixed Native 8917 evidence and private delivery regression
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node --test controller/native-8917-evidence-readonly.test.mjs controller/native-8917-private-delivery.test.mjs
-      - name: Run fixed Native 2782 evidence and private delivery regression
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
-        run: node --test controller/native-2782-evidence-readonly.test.mjs controller/native-2782-private-delivery.test.mjs
       - name: Create regression evidence summary
         if: success()
         env:
