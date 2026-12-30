@@ -1014,3 +1014,21 @@ test('Watchdog refresh envelope pins exact manifest bytes and authenticated issu
   const changed=clone(next);changed.mutationsEnabled=true;
   assert.throws(()=>validateControllerConfigTransition(previous,changed,admission),/CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED/);
  });
+
+test('#2782 approved manifest request preparation proof (read-only, no submission)', async () => {
+  const {prepareMaintenanceIssue} = await import('../tools/maintenance-request.mjs');
+  const bytes = fs.readFileSync(new URL('../approvals/controller-updates/e8e2beabbbe593f349916215d864659bb4daeb0f.json', import.meta.url));
+  const manifest = JSON.parse(bytes.toString('utf8'));
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  assert.equal(digest, '1a6c770e25a0878df28f571e393190c804c983528957e9b43c01dcfe865e227e');
+  const envelope = prepareMaintenanceIssue(bytes, {installedSha: manifest.installedSha, chatId: 'chat-2782-native-files-20261229'});
+  const request = JSON.parse(envelope.body);
+  assert.equal(request.targetControllerSha, manifest.targetSha);
+  assert.equal(request.approvalManifestSha256, digest);
+  assert.equal(request.operation, 'controller-update');
+  assert.equal(envelope.title, 'pc-controller-update');
+  assert.deepEqual(envelope.labels, ['pc-maintenance']);
+  assert.equal(envelope.repository_full_name, CONTROL_REPOSITORY);
+  assert.equal(Object.keys(request).length, 7);
+  console.log('2782_PREPARE_PROOF '+JSON.stringify(envelope));
+});
