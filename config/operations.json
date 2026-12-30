@@ -93,6 +93,11 @@
       "timeoutSeconds": 90,
       "resource": "light"
     },
+    "native-2782-private-evidence-readonly": {
+      "grade": "A",
+      "timeoutSeconds": 90,
+      "resource": "light"
+    },
     "core-native-files-readonly": {
       "grade": "A",
       "timeoutSeconds": 90,
