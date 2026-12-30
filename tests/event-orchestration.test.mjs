@@ -399,3 +399,69 @@ test('8653 Controller fixed approval projection and import boundary',()=>{
  assert.deepEqual(controllerDecode(blob,relative),bytes);
  assert.throws(()=>controllerDecode({...blob,sha:'f'.repeat(40)},relative),/WRITER_B_APPROVAL_BLOB_STOP/);
 });
+
+
+import {validateContinuousJob as validateSelectiveJob} from '../orchestration/continuous-job.mjs';
+function selectiveScopeFixture(){
+ const row={path:'controller/a.mjs',change:'M',beforeSha256:'a'.repeat(64),afterSha256:'b'.repeat(64)};
+ const targetSha='3'.repeat(40);
+ return {schema:'ZGMINI_EVENT_ORCHESTRATION_JOB_V1',issue:1,approvalPr:2,source:{repository:'ansqhd5774-Choi/zgmini-pc-control',pr:3,headSha:'1'.repeat(40),baseSha:'2'.repeat(40),workflowId:4,files:[row]},installation:{issue:5,installedSha:'4'.repeat(40),targetSha,manifestSha256:'c'.repeat(64),manifestPath:'approvals/controller-updates/'+targetSha+'.json',requestId:'pc-update-test',files:[{...row},{path:'controller/b.mjs',change:'A',beforeSha256:null,afterSha256:'d'.repeat(64)}]},workflowBlobSha:'5'.repeat(40),verification:{coreSha:'6'.repeat(40),marketStatus:'VERIFIED'},closeOnSuccess:true};
+}
+test('selective scope and legacy policy both validate',()=>{
+ const j=selectiveScopeFixture();assert.equal(validateSelectiveJob(j),j);
+ delete j.installation.files;assert.equal(validateSelectiveJob(j),j);
+});
+test('selective scope rejects missing source and altered source digest',()=>{
+ const j=selectiveScopeFixture();j.installation.files.shift();assert.throws(()=>validateSelectiveJob(j),/INSTALLATION_SOURCE_BINDING_INVALID/);
+ const k=selectiveScopeFixture();k.installation.files[0].afterSha256='e'.repeat(64);assert.throws(()=>validateSelectiveJob(k),/INSTALLATION_SOURCE_BINDING_INVALID/);
+});
+test('selective scope rejects duplicate, foreign and oversized paths',()=>{
+ for(const change of [j=>j.installation.files.push(j.installation.files[0]),j=>j.installation.files[1].path='config/operations.json',j=>j.installation.files.push(...Array.from({length:31},(_,i)=>({...j.installation.files[1],path:'controller/x-'+i+'.mjs'})))]){
+  const j=selectiveScopeFixture();change(j);assert.throws(()=>validateSelectiveJob(j),/INSTALLATION_FILES_INVALID/);
+ }
+});
+test('selective scope rejects malformed hashes and installation pins',()=>{
+ const j=selectiveScopeFixture();j.installation.files[1].afterSha256='bad';assert.throws(()=>validateSelectiveJob(j),/INSTALLATION_FILES_INVALID/);
+ const k=selectiveScopeFixture();k.installation.targetSha='bad';assert.throws(()=>validateSelectiveJob(k),/INSTALLATION_SCOPE_INVALID/);
+});
+
+
+import {createGithubOrchestrationPorts as selectivePorts} from '../tools/event-orchestration.mjs';
+function selectiveBuildFixture(mode='normal'){
+ const j=selectiveScopeFixture(),a='controller/a.mjs',b='controller/b.mjs',c='controller/c.mjs';
+ const old='export const a=0;',next="import {b} from './b.mjs'; export const a=b;",dep='export const b=1;';
+ const trees={
+ [j.source.baseSha]:{[a]:old,[b]:dep,[c]:dep},
+ [j.source.headSha]:{[a]:next,[b]:dep,[c]:dep},
+ [j.installation.installedSha]:{[a]:old},
+ [j.installation.targetSha]:{[a]:next,[b]:dep}};
+ if(mode==='missing')delete trees[j.installation.targetSha][b];
+ if(mode==='tamper')trees[j.installation.targetSha][b]='export const b=2;';
+ if(mode==='unrelated')trees[j.installation.targetSha][c]=dep;
+ if(mode==='existing')trees[j.installation.installedSha][b]='export const b=0;';
+ const run=(_cmd,args)=>{
+  const i=args.indexOf('--no-optional-locks'),[cmd,...p]=args.slice(i+1);
+  if(cmd==='fetch')return Buffer.alloc(0);
+  if(cmd==='diff'){
+   const [base,target]=p.slice(p.indexOf('-z')+1,p.indexOf('--'));
+   const before=trees[base],after=trees[target];
+   return Buffer.from(Object.keys(after).filter(k=>before[k]!==after[k]).map(k=>(Object.hasOwn(before,k)?'M':'A')+'\0'+k+'\0').join(''));
+  }
+  if(cmd==='ls-tree'){
+   const ref=p[p.indexOf('--')-1],file=p.at(-1);
+   return Buffer.from(Object.hasOwn(trees[ref],file)?'100644 blob '+'3'.repeat(40)+'\t'+file+'\0':'');
+  }
+  if(cmd==='show'){
+   const [ref,file]=p[0].split(':');if(!Object.hasOwn(trees[ref],file))throw Error('fixture missing');
+   return Buffer.from(trees[ref][file]);
+  }
+  throw Error('unexpected git '+cmd);
+ };
+ return ()=>selectivePorts({run}).buildSource(j);
+}
+test('actual selective buildSource validates reachable absent dependency',async()=>{
+ const result=await selectiveBuildFixture()();assert.equal(result.installation.dependenciesVerified,true);assert.equal(result.installation.files.length,2);
+});
+test('actual selective buildSource rejects missing, tampered, unrelated and existing dependencies',async()=>{
+ for(const [mode,pattern] of [['missing',/fixture missing|IMPORT_MISSING/],['tamper',/INSTALLATION_SOURCE_BYTES_MISMATCH/],['unrelated',/INSTALLATION_DEPENDENCY_UNRELATED/],['existing',/INSTALLATION_DEPENDENCY_NOT_ABSENT/]])await assert.rejects(selectiveBuildFixture(mode)(),pattern);
+});
