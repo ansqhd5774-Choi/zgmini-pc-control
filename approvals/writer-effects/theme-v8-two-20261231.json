@@ -1,0 +1,23 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "6a47b3892e6d65b7ca69fa2b6f4dd99d8aa7d39a",
+  "preimageIssueNumber": 8968,
+  "preimageRequestId": "995e9dc0-20e3-4d81-9068-2b80b38ceb0f",
+  "preimageManifestPath": "approvals/writer-preimage/theme-v8-two-20261231.json",
+  "preimageManifestSha256": "c1462c65d22b3f8c0405006e1defb6ff06f84a71ac8651ac49407b1707efdafa",
+  "preimageExecutionSha": "ce5f9105593c0aa723d6d7b8dd9f9283193d8b01",
+  "files": [
+    {
+      "path": "scripts/pc-writer/theme-paid-registry.mjs",
+      "change": "M",
+      "afterSha256": "5521683db8bc61b6342da100838ffffda9f319e0243e4a2f149a5405e887fec2"
+    },
+    {
+      "path": "worker/theme-paid-contract.mjs",
+      "change": "M",
+      "afterSha256": "de5a3c9651766ee3c15ce794b199efff643f22e20df33614cddb7d8212578dbd"
+    }
+  ]
+}
