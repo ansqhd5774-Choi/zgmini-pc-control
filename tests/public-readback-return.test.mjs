@@ -58,3 +58,19 @@ test('a stored PARTIAL readback is returned without repeating Worker or external
   assert.equal(fs.existsSync(path.join(out.workspace,'input.json')),false);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('rates bounded digest survives public return boundary',()=>{
+ const fields=['score','modelVersion','trend','week','year'].map(id=>({id,operator:id==='trend'?'ordered-series-digest':'equal',required:id!=='year'}));
+ const specBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PUBLIC_READBACK_SPEC_V1',version:1,target:'rates',fields}));
+ const domain={id:'rates',status:'READY',modelVersion:'RATE_R3',score:13.03779752471656,scoreComparisons:{week:-0.4,year:null},trend:Array.from({length:520},(_,i)=>({label:new Date(Date.parse(date)-(520-i)*86400000).toISOString().slice(0,10),value:13,privateToken:'PRIVATE_CANARY'}))};
+ const body=JSON.stringify({status:'SUCCESS',asOfDate:date,domains:[domain]});
+ const raw=comparePublicReadback({specBytes,expectedSha256:createHash('sha256').update(specBytes).digest('hex'),d1Row:{body,stored_at:123},apiResponse:{httpStatus:200,body}});
+ assert.equal(raw.status,'PARTIAL');assert.equal(raw.fields[2].d1.value.count,520);
+ assert.deepEqual(projectTechnicalEvidence(raw).value,raw);
+ const report=publicPcReportProjection({schema:'ZGMINI_PC_RESULT_V1',jobId:'run-123-1-seat-1',requestId:'pc-2028-rates-return-test',operation:'public-market-spec-readback-readonly',status:raw.status,code:raw.code,result:raw});
+ assert.equal(report.returnContract.status,'COMPLETE');assert.deepEqual(report.result,raw);
+ assert.ok(!JSON.stringify(report).includes('PRIVATE_CANARY'));
+ for(const mutate of [v=>v.fields[2].d1.value.count=521,v=>v.fields[2].d1.value.raw='PRIVATE_CANARY',v=>v.fields[3].d1.value=-101]){
+ const x=structuredClone(raw);mutate(x);assert.equal(projectTechnicalEvidence(x).returnContract.status,'INCOMPLETE');
+ }
+});

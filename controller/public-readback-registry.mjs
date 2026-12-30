@@ -14,6 +14,27 @@ const common = {
   score: scalar((b,d) => d.score, score),
 };
 const registry = Object.freeze({
+  rates: Object.freeze({
+    ...common,
+    status: scalar((b,d) => d.status, oneOf('READY')),
+    modelVersion: scalar((b,d) => d.modelVersion, oneOf('RATE_R3')),
+    trend: Object.freeze({
+      operator: 'ordered-series-digest',
+      read: (b,d) => {
+        if (d.trend == null) return d.trend;
+        if (!Array.isArray(d.trend) || d.trend.length > 520) return false;
+        return d.trend.map(p => ({date:p?.label ?? p?.date,value:p?.value,
+          conflictingDate:p?.label != null && p?.date != null && p.label !== p.date}));
+      },
+      valid: (v,b) => Array.isArray(v) && v.length > 0 && v.length <= 520 &&
+        v.every((p,i) => !p.conflictingDate && day(p.date) && score(p.value) &&
+          p.date <= b.asOfDate && (i === 0 || v[i-1].date < p.date)),
+    }),
+    trendLastDate: scalar((b,d) => Array.isArray(d.trend) ? (d.trend.at(-1)?.label ?? d.trend.at(-1)?.date) : undefined, day),
+    trendLastScore: scalar((b,d) => Array.isArray(d.trend) ? d.trend.at(-1)?.value : undefined, score),
+    ...Object.fromEntries(['week','month','threeMonth','sixMonth','year'].map(id =>
+      [id,scalar((b,d) => d.scoreComparisons?.[id],v => Number.isFinite(v) && v >= -100 && v <= 100)])),
+  }),
   marketRegime: Object.freeze({
     asOfDate: scalar(b => b.asOfDate, day),
     status: scalar((b,d) => d.status, oneOf('READY')),
