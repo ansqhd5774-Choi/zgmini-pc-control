@@ -22,36 +22,42 @@ export function collectFixed2782Evidence({snapshot=readNativeCoreSnapshotSync,
 }
 // Synthetic fixtures only; production wrapper always supplies immutable pins.
 export function collect2782EvidenceInternal({snapshot,root,pins}){
+ let evidenceStage='NATIVE_SNAPSHOT_UNVERIFIED';
+ const deny=()=>{throw Object.assign(Error('NATIVE_2782_EVIDENCE_UNVERIFIED'),{evidenceStage});};
  const read=(base,relative)=>{
-  if(typeof relative!=='string'||! /^(?:lib|scripts\/pc-writer)\/[a-zA-Z0-9_/-]+\.mjs$/.test(relative)||relative.split('/').some(p=>!p||p==='.'||p==='..'))stop();
+  evidenceStage='NATIVE_PATH_UNVERIFIED';
+  if(typeof relative!=='string'||! /^(?:lib|scripts\/pc-writer)\/[a-zA-Z0-9_/-]+\.mjs$/.test(relative)||relative.split('/').some(p=>!p||p==='.'||p==='..'))deny();
   const canonical=fs.realpathSync.native(base);
-  if(!fs.lstatSync(base).isDirectory()||fs.lstatSync(base).isSymbolicLink()||path.relative(base,canonical)!=='')stop();
+  if(!fs.lstatSync(base).isDirectory()||fs.lstatSync(base).isSymbolicLink()||path.relative(base,canonical)!=='')deny();
   let current=base;
   for(const part of relative.split('/')){
    current=path.join(current,part);
-   let st;try{st=fs.lstatSync(current);}catch{stop();}
-   if(st.isSymbolicLink())stop();
-   let actual;try{actual=fs.realpathSync.native(current);}catch{stop();}
-   if(path.relative(current,actual)!=='')stop();
-   if(current===path.join(base,relative)?!st.isFile():!st.isDirectory())stop();
+   let st;try{st=fs.lstatSync(current);}catch{deny();}
+   if(st.isSymbolicLink())deny();
+   let actual;try{actual=fs.realpathSync.native(current);}catch{deny();}
+   if(path.relative(current,actual)!=='')deny();
+   if(current===path.join(base,relative)?!st.isFile():!st.isDirectory())deny();
   }
+  evidenceStage='NATIVE_FILE_READ_UNVERIFIED';
   const r=readFixedReadonlyBytes(current,{verifiedRoot:base,maxBytes:65536});
-  if(!r.ok)stop();return r.bytes;
+  if(!r.ok)deny();return r.bytes;
  };
  const observe=()=>{
+  evidenceStage='NATIVE_SNAPSHOT_UNVERIFIED';
   const s=snapshot({includeInventory:true}),d=s?.nativeCore?.selected,i=s?.selectedReleaseInventory;
   if(s?.nativeCore?.status!=='PASS'||d?.status!=='VERIFIED'||d.sourceSha!==SOURCE||d.manifestSha256!==MANIFEST||d.requestId!=='bd3676e7-881d-463d-8fff-d5baf0a46023'||
    i?.status!=='PASS'||i.scope!=='NATIVE_RELEASE_MANIFEST_ONLY'||i.sourceSha!==SOURCE||i.manifestSha256!==MANIFEST||
-   !Array.isArray(i.files)||i.fileCount!==i.files.length||sha(JSON.stringify(i.files))!==i.inventorySha256)stop();
+   !Array.isArray(i.files)||i.fileCount!==i.files.length||sha(JSON.stringify(i.files))!==i.inventorySha256)deny();
   const files=Object.entries(pins).map(([leaf,expected])=>{
    const relative=leaf, rows=i.files.filter(x=>x.path.toLowerCase()===relative.toLowerCase());
    const b=read(root,relative);
-   if(rows.length!==1||rows[0].path!==relative||rows[0].sha256!==expected||rows[0].size!==b.length||sha(b)!==expected)stop();
+   evidenceStage='NATIVE_INVENTORY_SHA256_UNVERIFIED';
+   if(rows.length!==1||rows[0].path!==relative||rows[0].sha256!==expected||rows[0].size!==b.length||sha(b)!==expected)deny();
    return {path:relative,sha256:expected,base64:b.toString('base64')};
   });
   return {sourceSha:SOURCE,manifestSha256:MANIFEST,requestId:REQUEST,files,
    releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0};
  };
- const first=observe(),second=observe();if(JSON.stringify(first)!==JSON.stringify(second))stop();return first;
+ const first=observe(),second=observe();evidenceStage='NATIVE_DOUBLE_READ_UNVERIFIED';if(JSON.stringify(first)!==JSON.stringify(second))deny();return first;
 }
 
