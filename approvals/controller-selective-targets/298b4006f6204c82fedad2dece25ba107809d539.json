@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "e8e2beabbbe593f349916215d864659bb4daeb0f",
+  "targetSha": "298b4006f6204c82fedad2dece25ba107809d539",
+  "sourceMainSha": "0017d853f6168143f150920a7f3c17c26fba9ca8",
+  "targetBranch": "codex/2782-native-return-stage-overlay-20261231",
+  "customPaths": [
+    "controller/common.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/common.mjs",
+      "sha256": "cf73fcc360a5dff9b0060bc4346d228cc93a093713c56f66e4e9e2581b5cdb11"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/0017d853f6168143f150920a7f3c17c26fba9ca8"
+}
