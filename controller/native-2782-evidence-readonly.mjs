@@ -21,22 +21,23 @@ export function collectFixed2782Evidence({snapshot=readNativeCoreSnapshotSync,
  return collect2782EvidenceInternal({snapshot,root,pins:PINS});
 }
 // Synthetic fixtures only; production wrapper always supplies immutable pins.
-export function collect2782EvidenceInternal({snapshot,root,home,pins}){
- const read=(base,relative,optional=false)=>{
+export function collect2782EvidenceInternal({snapshot,root,pins}){
+ const read=(base,relative)=>{
+  if(typeof relative!=='string'||! /^(?:lib|scripts\/pc-writer)\/[a-zA-Z0-9_/-]+\.mjs$/.test(relative)||relative.split('/').some(p=>!p||p==='.'||p==='..'))stop();
   const canonical=fs.realpathSync.native(base);
-  if(fs.lstatSync(base).isSymbolicLink()||path.relative(base,canonical)!=='')stop();
+  if(!fs.lstatSync(base).isDirectory()||fs.lstatSync(base).isSymbolicLink()||path.relative(base,canonical)!=='')stop();
   let current=base;
   for(const part of relative.split('/')){
    current=path.join(current,part);
-   try{const st=fs.lstatSync(current);if(st.isSymbolicLink()||path.relative(current,fs.realpathSync.native(current))!=='')stop();}
-   catch(e){if(optional&&e.code==='ENOENT')return null;throw e;}
+   const st=fs.lstatSync(current);if(st.isSymbolicLink()||path.relative(current,fs.realpathSync.native(current))!=='')stop();
+   if(current===path.join(base,relative)?!st.isFile():!st.isDirectory())stop();
   }
   const r=readFixedReadonlyBytes(current,{verifiedRoot:base,maxBytes:65536});
   if(!r.ok)stop();return r.bytes;
  };
  const observe=()=>{
   const s=snapshot({includeInventory:true}),d=s?.nativeCore?.selected,i=s?.selectedReleaseInventory;
-  if(s?.nativeCore?.status!=='PASS'||d?.status!=='VERIFIED'||d.sourceSha!==SOURCE||d.manifestSha256!==MANIFEST||
+  if(s?.nativeCore?.status!=='PASS'||d?.status!=='VERIFIED'||d.sourceSha!==SOURCE||d.manifestSha256!==MANIFEST||d.requestId!=='bd3676e7-881d-463d-8fff-d5baf0a46023'||
    i?.status!=='PASS'||i.scope!=='NATIVE_RELEASE_MANIFEST_ONLY'||i.sourceSha!==SOURCE||i.manifestSha256!==MANIFEST||
    !Array.isArray(i.files)||i.fileCount!==i.files.length||sha(JSON.stringify(i.files))!==i.inventorySha256)stop();
   const files=Object.entries(pins).map(([leaf,expected])=>{
