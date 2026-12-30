@@ -72,3 +72,14 @@ test('technical evidence projection preserves only bounded hashes, relative path
  assert.equal(JSON.stringify(projected).includes('E:/ZGmini'),false);
  assert.equal(projected.value.manifestInventoryVerified,true);
 });
+
+test('2783 collector projection is fixed, bounded and read-only',()=>{
+ const targets=['scripts/pc-writer/earnings-r5-sec-history-backfill.mjs','scripts/pc-writer/earnings-r5-sec-history-backfill-r3.mjs','scripts/pc-writer/earnings-r5-forward-prospective-cycle-r1.mjs'];
+ const f=fixture(),r=projectCore2258ManifestPreimage({...f,completeManifestVerified:true});
+ assert.equal(r.status,'PASS');
+ for(const path of targets){const expected=f.manifest.files.find(x=>x.path===path);assert.ok(expected);assert.deepEqual(r.files.find(x=>x.path===path),{...expected,state:'PRESENT'});}
+ assert.ok(Buffer.byteLength(JSON.stringify(r),'utf8')<=8192);
+ for(const key of ['operationalWrites','providerCalls','d1Writes'])assert.equal(r[key],0);
+ assert.equal(r.sqliteOpened,false);
+ for(const path of targets){const missing=fixture(CORE_2258_NATIVE_PREIMAGE_PATHS.filter(x=>x!==path));const value=projectCore2258ManifestPreimage({...missing,completeManifestVerified:true});assert.equal(value.status,'PASS');assert.deepEqual(value.files.find(x=>x.path===path),{path,state:'ABSENT'});}
+});
