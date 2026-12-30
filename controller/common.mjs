@@ -215,7 +215,21 @@ export function publicPcReportProjection(report){
    prior.actualExecutionSha!==report.actualExecutionSha)break;
   resultReport=prior;
  }
- const evidence=resultReport.result!==undefined?projectTechnicalEvidence(resultReport.result):null;
+ // Only this fixed operation may disclose its bounded failure stage.
+ const native2782Failure=report.operation==='native-2782-private-evidence-readonly'&&
+  report.status==='STATE_UNKNOWN'&&report.code==='NATIVE_2782_PRIVATE_DELIVERY_STOP'&&
+  resultReport.result?.status===report.status&&resultReport.result?.code===report.code;
+ const native2782Stage=native2782Failure&&[
+  'COLLECT_NATIVE_EVIDENCE','NATIVE_SNAPSHOT_UNVERIFIED','NATIVE_PATH_UNVERIFIED',
+  'NATIVE_FILE_READ_UNVERIFIED','NATIVE_INVENTORY_SHA256_UNVERIFIED','NATIVE_DOUBLE_READ_UNVERIFIED',
+  'VERIFY_PRIVATE_REPOSITORY','READ_PRIVATE_TARGET','CREATE_PRIVATE_TARGET','VERIFY_PRIVATE_READBACK'
+ ].includes(resultReport.result.failedStage)?resultReport.result.failedStage:null;
+ const evidenceInput=native2782Failure?Object.fromEntries(Object.entries(resultReport.result).filter(([k])=>k!=='failedStage')):resultReport.result;
+ const evidence=evidenceInput!==undefined?projectTechnicalEvidence(evidenceInput):null;
+ if(evidence&&native2782Failure){
+  if(native2782Stage)evidence.value.failedStage=native2782Stage;
+  else{evidence.returnContract.status='INCOMPLETE';evidence.returnContract.missingFields.push('/failedStage');}
+ }
  if(evidence&&report.code&&!publicTechnicalCode(report.code)){
   evidence.returnContract.status='INCOMPLETE';evidence.returnContract.missingFields.push('/code');
  }
@@ -234,6 +248,7 @@ export function publicPcReportProjection(report){
    rejectedFields:publicJobLogEnvelope(report,true).rejectedFields
   }:{}),
   ...(evidence?{result:evidence.value,returnContract:evidence.returnContract}:{}),
+  ...(native2782Stage?{failedStage:native2782Stage}:{}),
   ...Object.fromEntries(['lastPass','firstFail'].filter(k=>report[k]===null||publicTechnicalCode(report[k])).map(k=>[k,report[k]])),
   actualExecutionSha:safe(report.actualExecutionSha,/^[a-f0-9]{40}$/),
   ...(report.operation==='core-status'&&projectCoreSourcePublicSummary(report.result?.core?.nativeCore)?{nativeCore:projectCoreSourcePublicSummary(report.result.core.nativeCore)}:{}),
