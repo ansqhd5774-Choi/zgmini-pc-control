@@ -43,6 +43,20 @@ test('collector failure returns no private exception text',async()=>{
  const r=await deliver2782EvidenceInternal({api:()=>assert.fail(),collect:()=>{throw Error('PRIVATE_JOURNAL');}});
  assert.equal(r.status,'STATE_UNKNOWN');assert.doesNotMatch(JSON.stringify(r),/PRIVATE_JOURNAL/);
 });
+test('failure phase codes are bounded and do not expose private error content',async()=>{
+ const samples=[
+  {collect:()=>{throw Object.assign(Error('SENSITIVE_NATIVE_BYTES'),{evidenceStage:'NATIVE_FILE_READ_UNVERIFIED'});},api:()=>assert.fail(),expected:'NATIVE_FILE_READ_UNVERIFIED'},
+  {collect:()=>{throw Object.assign(Error('SENSITIVE'),{evidenceStage:'API_SECRET'});},api:()=>assert.fail(),expected:'COLLECT_NATIVE_EVIDENCE'},
+  {...fixture({dest:{...destination,private:false}}),expected:'VERIFY_PRIVATE_REPOSITORY'},
+  {...fixture({prior:{type:'file',sha:'wrong',size:1}}),expected:'READ_PRIVATE_TARGET'},
+  {...fixture({readback:false}),expected:'VERIFY_PRIVATE_READBACK'}
+ ];
+ for(const sample of samples){const result=await deliver2782EvidenceInternal(sample);assert.equal(result.status,'STATE_UNKNOWN');assert.equal(result.failedStage,sample.expected);assert.doesNotMatch(JSON.stringify(result),/SENSITIVE|PRIVATE_FIXTURE|PRIVATE_JOURNAL|API_SECRET|base64/);}
+});
+test('fail-closed response does not identify private GitHub API errors',async()=>{
+ const result=await deliver2782EvidenceInternal({collect:()=>evidence,api:()=>{throw Error('gh access token or stderr secret');}});
+ assert.equal(result.failedStage,'VERIFY_PRIVATE_REPOSITORY');assert.doesNotMatch(JSON.stringify(result),/token|stderr|secret/i);
+});
 test('API rejects arbitrary endpoints before process execution',async()=>{
  const api=create2782DeliveryApi(()=>assert.fail());
  await assert.rejects(api('repos/other/public'),/STOP/);
