@@ -47,7 +47,7 @@ test('failure phase codes are bounded and do not expose private error content',a
  const samples=[
   {collect:()=>{throw Object.assign(Error('SENSITIVE_NATIVE_BYTES'),{evidenceStage:'NATIVE_FILE_READ_UNVERIFIED'});},api:()=>assert.fail(),expected:'NATIVE_FILE_READ_UNVERIFIED'},
   {collect:()=>{throw Object.assign(Error('SENSITIVE'),{evidenceStage:'API_SECRET'});},api:()=>assert.fail(),expected:'COLLECT_NATIVE_EVIDENCE'},
-  {...fixture({dest:{...destination,private:false}}),expected:'VERIFY_PRIVATE_REPOSITORY'},
+  {...fixture({dest:{...destination,private:false}}),expected:'PRIVATE_REPO_VISIBILITY_MISMATCH'},
   {...fixture({prior:{type:'file',sha:'wrong',size:1}}),expected:'READ_PRIVATE_TARGET'},
   {...fixture({readback:false}),expected:'VERIFY_PRIVATE_READBACK'}
  ];
@@ -55,7 +55,7 @@ test('failure phase codes are bounded and do not expose private error content',a
 });
 test('fail-closed response does not identify private GitHub API errors',async()=>{
  const result=await deliver2782EvidenceInternal({collect:()=>evidence,api:()=>{throw Error('gh access token or stderr secret');}});
- assert.equal(result.failedStage,'VERIFY_PRIVATE_REPOSITORY');assert.doesNotMatch(JSON.stringify(result),/token|stderr|secret/i);
+ assert.equal(result.failedStage,'PRIVATE_REPO_API_FAILED');assert.doesNotMatch(JSON.stringify(result),/token|stderr|secret/i);
 });
 test('API rejects arbitrary endpoints before process execution',async()=>{
  const api=create2782DeliveryApi(()=>assert.fail());
@@ -63,3 +63,7 @@ test('API rejects arbitrary endpoints before process execution',async()=>{
 });
 
 test('wrong owner or missing push permission prevents delivery',async()=>{for(const dest of [{...destination,owner:{id:0}},{...destination,permissions:{push:false}}]){const f=fixture({dest});assert.equal((await deliver2782EvidenceInternal(f)).status,'STATE_UNKNOWN');assert.equal(f.writes(),0);}});
+
+test('repository identity failures remain bounded and never upload',async()=>{for(const [dest,stage] of [[{...destination,id:0},'PRIVATE_REPO_ID_MISMATCH'],[{...destination,owner:{id:0}},'PRIVATE_REPO_OWNER_MISMATCH'],[{...destination,full_name:'SENSITIVE'},'PRIVATE_REPO_NAME_MISMATCH'],[{...destination,visibility:'public'},'PRIVATE_REPO_VISIBILITY_MISMATCH'],[{...destination,permissions:{push:false}},'PRIVATE_REPO_PUSH_DENIED']]){const f=fixture({dest});const result=await deliver2782EvidenceInternal(f);assert.equal(result.failedStage,stage);assert.equal(f.writes(),0);assert.doesNotMatch(JSON.stringify(result),/SENSITIVE|PRIVATE_FIXTURE|base64/);}});
+
+test('fixed API diagnostics do not leak stderr or response',async()=>{for(const [run,stage] of [[()=>{throw Object.assign(Error('SECRET'),{code:'ETIMEDOUT'})},'PRIVATE_REPO_TIMEOUT'],[()=>{throw Object.assign(Error('SECRET'),{code:'ENOENT'})},'PRIVATE_REPO_CLI_UNAVAILABLE'],[()=>{throw Object.assign(Error('SECRET'),{stderr:'SECRET (HTTP 403)'})},'PRIVATE_REPO_ACCESS_DENIED'],[()=> 'SECRET invalid JSON','PRIVATE_REPO_JSON_INVALID']]){const result=await deliver2782EvidenceInternal({api:create2782DeliveryApi(run),collect:()=>evidence});assert.equal(result.failedStage,stage);assert.doesNotMatch(JSON.stringify(result),/SECRET/);}});
