@@ -1,0 +1,22 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "7b2ae57f82d59707918b029973fd002a1616b800",
+  "targetSha": "e8e2beabbbe593f349916215d864659bb4daeb0f",
+  "sourceMainSha": "ac86e25ec68c1766c54e869b58da23c3db43ecfe",
+  "targetBranch": "codex/2782-native-private-diagnostic-overlay-20261230",
+  "customPaths": [
+    "controller/native-2782-evidence-readonly.mjs",
+    "controller/native-2782-private-delivery.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/native-2782-evidence-readonly.mjs",
+      "sha256": "0aa09c0387048f684be9f03a5a4475573a8b3718efedef2c124b0792e649683c"
+    },
+    {
+      "path": "controller/native-2782-private-delivery.mjs",
+      "sha256": "effbc8affcbc8a1c6cb2c0e0f0c7aa4df8eaeae5fdafd77237f08bc3d58a84f0"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/ac86e25ec68c1766c54e869b58da23c3db43ecfe"
+}
