@@ -222,7 +222,7 @@ export function publicPcReportProjection(report){
  const native2782Stage=native2782Failure&&[
   'COLLECT_NATIVE_EVIDENCE','NATIVE_SNAPSHOT_UNVERIFIED','NATIVE_PATH_UNVERIFIED',
   'NATIVE_FILE_READ_UNVERIFIED','NATIVE_INVENTORY_SHA256_UNVERIFIED','NATIVE_DOUBLE_READ_UNVERIFIED',
-  'VERIFY_PRIVATE_REPOSITORY','READ_PRIVATE_TARGET','CREATE_PRIVATE_TARGET','VERIFY_PRIVATE_READBACK'
+  'VERIFY_PRIVATE_REPOSITORY','PRIVATE_REPO_API_FAILED','PRIVATE_REPO_ID_MISMATCH','PRIVATE_REPO_OWNER_MISMATCH','PRIVATE_REPO_NAME_MISMATCH','PRIVATE_REPO_VISIBILITY_MISMATCH','PRIVATE_REPO_PUSH_DENIED','READ_PRIVATE_TARGET','CREATE_PRIVATE_TARGET','VERIFY_PRIVATE_READBACK'
  ].includes(resultReport.result.failedStage)?resultReport.result.failedStage:null;
  const evidenceInput=native2782Failure?Object.fromEntries(Object.entries(resultReport.result).filter(([k])=>k!=='failedStage')):resultReport.result;
  const evidence=evidenceInput!==undefined?projectTechnicalEvidence(evidenceInput):null;
