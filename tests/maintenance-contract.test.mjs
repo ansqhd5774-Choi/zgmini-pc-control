@@ -1014,3 +1014,20 @@ test('Watchdog refresh envelope pins exact manifest bytes and authenticated issu
   const changed=clone(next);changed.mutationsEnabled=true;
   assert.throws(()=>validateControllerConfigTransition(previous,changed,admission),/CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED/);
  });
+
+
+test('#2782 approved private repository diagnostic request preparation (read-only)', async () => {
+ const {prepareMaintenanceIssue}=await import('../tools/maintenance-request.mjs');
+ const {createHash}=await import('node:crypto');
+ const {readFileSync}=await import('node:fs');
+ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const bytes=readFileSync(new URL('../approvals/controller-updates/ce5f9105593c0aa723d6d7b8dd9f9283193d8b01.json',import.meta.url));
+ const manifest=JSON.parse(bytes.toString('utf8'));
+ assert.equal(manifest.targetSha,'ce5f9105593c0aa723d6d7b8dd9f9283193d8b01');
+ assert.equal(manifest.installedSha,'298b4006f6204c82fedad2dece25ba107809d539');
+ assert.deepEqual(manifest.allowFiles.map(x=>x.path),['controller/common.mjs','controller/native-2782-private-delivery.mjs']);
+ for(const f of manifest.allowFiles) assert.equal(hash(readFileSync(new URL('../'+f.path,import.meta.url))),f.sha256);
+ const envelope=prepareMaintenanceIssue(bytes,{installedSha:manifest.installedSha,chatId:'chat-2782-native-files-20261229'});
+ assert.equal(JSON.parse(envelope.body).approvalManifestSha256,hash(bytes));
+ console.log('2782_PREPARE_PROOF '+JSON.stringify(envelope));
+});
