@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "874e18741f759e2a2f0f4dd716afa2bd7c3e8309",
+  "targetSha": "0d1fe2a925d5c9ddf979cbb732c2999b5ee455b5",
+  "sourceMainSha": "a50dbcecd3c87a620010163d14ddfb876ee2f08c",
+  "targetBranch": "codex/2782-native-evidence-selective-20261230",
+  "customPaths": [
+    "config/operations.json",
+    "controller/native-8917-evidence-readonly.mjs",
+    "controller/native-8917-private-delivery.mjs",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "32b4e2ae716ab8ae153dc3ac858499f63bf713c81a9e57364820d3f1490db1de"
+    },
+    {
+      "path": "controller/native-8917-evidence-readonly.mjs",
+      "sha256": "a7f2828240d4f04b5ed9766211d459c5d614025fc39cc51fb80321926c819339"
+    },
+    {
+      "path": "controller/native-8917-private-delivery.mjs",
+      "sha256": "75a747bd6812904413b4fee48b5c0885dfa3bf2c442275726af26d6bdf4adcee"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "5d0070ea16dcacfe2f376f10f4685ad2a5ef5975ffa044f91f5191f48bd71e1c"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/a50dbcecd3c87a620010163d14ddfb876ee2f08c"
+}
