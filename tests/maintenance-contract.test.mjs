@@ -1014,3 +1014,17 @@ test('Watchdog refresh envelope pins exact manifest bytes and authenticated issu
   const changed=clone(next);changed.mutationsEnabled=true;
   assert.throws(()=>validateControllerConfigTransition(previous,changed,admission),/CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED/);
  });
+
+test('#2782 approved receipt overlay request preparation (read-only)',async()=>{
+ const {prepareMaintenanceIssue}=await import('../tools/maintenance-request.mjs');
+ const bytes=fs.readFileSync(new URL('../approvals/controller-updates/298b4006f6204c82fedad2dece25ba107809d539.json',import.meta.url));
+ const manifest=JSON.parse(bytes.toString('utf8'));
+ assert.equal(manifest.targetSha,'298b4006f6204c82fedad2dece25ba107809d539');
+ assert.equal(manifest.installedSha,'e8e2beabbbe593f349916215d864659bb4daeb0f');
+ assert.equal(manifest.allowFiles.length,1);
+ assert.equal(manifest.allowFiles[0].path,'controller/common.mjs');
+ assert.equal(digest(fs.readFileSync(new URL('../controller/common.mjs',import.meta.url))),manifest.allowFiles[0].sha256);
+ const envelope=prepareMaintenanceIssue(bytes,{installedSha:manifest.installedSha,chatId:'chat-2782-native-files-20261229'});
+ assert.equal(JSON.parse(envelope.body).approvalManifestSha256,digest(bytes));
+ console.log('2782_PREPARE_PROOF '+JSON.stringify(envelope));
+});
