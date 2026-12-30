@@ -77,6 +77,18 @@ test('2782 private delivery is gated by completed isolated worker verification',
  assert.match(worker,/collectFixed2782Evidence\(\)/);
  assert.match(worker,/NATIVE_2782_EVIDENCE_VERIFIED/);
  assert.doesNotMatch(worker,/deliverFixed2782Evidence|base64/);
- assert.ok(engine.includes("request.operation==='native-2782-private-evidence-readonly'&&childResult.code===0&&!childResult.timedOut&&!childResult.terminationUnknown&&report.status==='PASS'&&report.code==='NATIVE_2782_EVIDENCE_VERIFIED'"));
- assert.match(engine,/const delivery=await deliverFixed2782Evidence\(\)/);
+ assert.match(engine,/await finalize2782WorkerDelivery\(request,childResult,report,async\(\)=>\{/);
+ assert.match(engine,/return await deliverFixed2782Evidence\(\)/);
+ const {finalize2782WorkerDelivery}=await import('./engine.mjs');
+ const request={operation:'native-2782-private-evidence-readonly'};
+ let calls=0;
+ const deliver=async()=>{calls++;return {status:'PASS',code:'NATIVE_2782_PRIVATE_EVIDENCE_DELIVERED'};};
+ for(const child of [{code:1},{code:null},{code:0,timedOut:true},{code:0,terminationUnknown:true}]){
+  const report={status:child.timedOut||child.terminationUnknown?'STATE_UNKNOWN':'PASS',code:'NATIVE_2782_EVIDENCE_VERIFIED'};
+  await finalize2782WorkerDelivery(request,child,report,deliver);
+  assert.notEqual(report.status,'PASS');
+ }
+ const report={status:'PASS',code:'NATIVE_2782_EVIDENCE_VERIFIED'};
+ await finalize2782WorkerDelivery(request,{code:0},report,deliver);
+ assert.equal(calls,1);assert.equal(report.code,'NATIVE_2782_PRIVATE_EVIDENCE_DELIVERED');
 });
