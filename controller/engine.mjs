@@ -263,6 +263,12 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
    }catch(error){const code=errorCode(error);Object.assign(report,{status:'FAIL',code,result:{status:'FAIL',code},firstFail:'FSC_PRIVATE_DELIVERY',next:'RESUME_EXISTING_LEDGER_DELIVERY'});}
   }
 
+  if(request.operation==='native-2782-private-evidence-readonly'&&childResult.code===0&&!childResult.timedOut&&!childResult.terminationUnknown&&report.status==='PASS'&&report.code==='NATIVE_2782_EVIDENCE_VERIFIED'){
+   const {deliverFixed2782Evidence}=await import('./native-2782-private-delivery.mjs');
+   const delivery=await deliverFixed2782Evidence();
+   Object.assign(report,{status:delivery.status,code:delivery.code,result:delivery,lastPass:delivery.status==='PASS'?'ALLOWLISTED_OPERATION_COMPLETED':'ALLOWLISTED_WORKER_STARTED',firstFail:delivery.status==='PASS'?null:'NATIVE_2782_PRIVATE_DELIVERY'});
+  }
+
   // The Worker can finish while its nested development
   // Host termination remains unverified.
   // Retain the existing request, seat and resource leases.
