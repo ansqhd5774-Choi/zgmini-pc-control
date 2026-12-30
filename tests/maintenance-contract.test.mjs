@@ -1022,7 +1022,7 @@ test('#2782 selective receipt overlay approval material (read-only)',()=>{
  const allowFiles=[{path:'controller/common.mjs',sha256:fileSha256}],customPaths=['controller/common.mjs'];
  const ref='https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/'+mainSha;
  const manifest={schema:'ZGMINI_PC_UPDATE_V1',installedSha,targetSha,allowFiles,purpose:'pc-controller-maintenance',approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',ref},checks:{status:'PASS',targetSha,manifestSha256:''},backup:{strategy:'VERSIONED_SNAPSHOT',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:installedSha}},postOperation:'core-status',postSourceBranch:'main',postSourceSha:'956fed4d3e3804f229c5a82374e6fdd582cc0ab5',controllerOnlyInstall:true,selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',branch,mainSha,customPaths}};
- manifest.checks.manifestSha256=manifestFingerprint(manifest);
+ manifest.checks.manifestSha256=manifestFingerprint(allowFiles).sha256;
  const pin={schema:'ZGMINI_CONTROLLER_SELECTIVE_PIN_V1',installedSha,targetSha,sourceMainSha:mainSha,targetBranch:branch,customPaths,allowFiles,approvalRef:ref};
  console.log('2782_APPROVAL_MATERIAL '+JSON.stringify({manifest,pin}));
 });
