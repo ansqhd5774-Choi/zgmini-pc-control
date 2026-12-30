@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "12ab2da47873afbfd239fa99dddc9730eb8ba182",
+  "preimageIssueNumber": 8972,
+  "preimageRequestId": "861c5f22-373c-4004-a8cd-4c6b78b00998",
+  "preimageManifestPath": "approvals/writer-preimage/theme-22-expansion-20261231.json",
+  "preimageManifestSha256": "2f88511b9baf57c2a949ecd1134a82551793d70cbf3e75ad958074da4ffed2ed",
+  "preimageExecutionSha": "ce5f9105593c0aa723d6d7b8dd9f9283193d8b01",
+  "files": [
+    {
+      "path": "worker/theme-paid-contract.mjs",
+      "change": "M",
+      "afterSha256": "7efa76205bb68178a5fa900b2742efe440f95234140d2df3e2d9d57d0fd3ffea"
+    }
+  ]
+}
