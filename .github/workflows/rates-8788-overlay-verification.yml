@@ -124,7 +124,7 @@ jobs:
           TARGET_SHA: ${{ github.event_name == 'pull_request' && '0d1fe2a925d5c9ddf979cbb732c2999b5ee455b5' || inputs.target_sha }}
           EXPECTED_PATHS: ${{ github.event_name == 'pull_request' && '["config/operations.json","controller/operations.mjs","controller/native-8917-evidence-readonly.mjs","controller/native-8917-private-delivery.mjs"]' || inputs.expected_paths }}
         run: |
-          node --input-type=module <<'EOF'
+          node --experimental-vm-modules --input-type=module <<'EOF'
           import assert from 'node:assert/strict';
           import {execFileSync} from 'node:child_process';
           import {collectChangedFiles} from './orchestration/dependency-and-effect-builder.mjs';
