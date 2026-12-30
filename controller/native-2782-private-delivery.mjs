@@ -42,5 +42,9 @@ export async function deliver2782EvidenceInternal({api,collect}){
   failedStage='VERIFY_PRIVATE_READBACK';
   if(!matches(await api(endpoint)))stop();
   return {status:'PASS',code:'NATIVE_2782_PRIVATE_EVIDENCE_DELIVERED',repository:REPO,path:'native-evidence/'+REQUEST+'/'+digest+'.json',sha256:digest,blobSha,bytes:bytes.length,fileCount:4,releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
- }catch{return {status:'STATE_UNKNOWN',code:'NATIVE_2782_PRIVATE_DELIVERY_STOP',failedStage,releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};}
+ }catch(error){
+  const allowed=new Set(['NATIVE_SNAPSHOT_UNVERIFIED','NATIVE_PATH_UNVERIFIED','NATIVE_FILE_READ_UNVERIFIED','NATIVE_INVENTORY_SHA256_UNVERIFIED','NATIVE_DOUBLE_READ_UNVERIFIED']);
+  const stage=failedStage==='COLLECT_NATIVE_EVIDENCE'&&allowed.has(error?.evidenceStage)?error.evidenceStage:failedStage;
+  return {status:'STATE_UNKNOWN',code:'NATIVE_2782_PRIVATE_DELIVERY_STOP',failedStage:stage,releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
+ }
 }
