@@ -1,5 +1,17 @@
 name: Rates 8788 overlay read-only verification
 on:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        required: true
+        type: string
+      target_sha:
+        required: true
+        type: string
+      expected_paths:
+        description: 'JSON array of exact changed paths'
+        required: true
+        type: string
   pull_request:
     paths:
       - '.github/workflows/rates-8788-overlay-verification.yml'
@@ -8,6 +20,7 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -89,4 +102,44 @@ jobs:
           assert.equal(files.length,2);
           for(const f of files) assert.deepEqual(git(['show',target+':'+f.path]),git(['show','866a492ca5671d5e95195827ef5122cbce1a06b1:'+f.path]));
           console.log('RATES_8788_V2_EFFECT '+JSON.stringify({base,target,files,imports}));
+          EOF
+
+  generic-hashes:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
+      - name: Compute exact read-only source hashes
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && '874e18741f759e2a2f0f4dd716afa2bd7c3e8309' || inputs.base_sha }}
+          TARGET_SHA: ${{ github.event_name == 'pull_request' && '0d1fe2a925d5c9ddf979cbb732c2999b5ee455b5' || inputs.target_sha }}
+          EXPECTED_PATHS: ${{ github.event_name == 'pull_request' && '["config/operations.json","controller/operations.mjs","controller/native-8917-evidence-readonly.mjs","controller/native-8917-private-delivery.mjs"]' || inputs.expected_paths }}
+        run: |
+          node --experimental-vm-modules --input-type=module <<'EOF'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          import {collectChangedFiles} from './orchestration/dependency-and-effect-builder.mjs';
+          import {manifestFingerprint} from './tools/maintenance-contract.mjs';
+          const base=process.env.BASE_SHA,target=process.env.TARGET_SHA;
+          const paths=JSON.parse(process.env.EXPECTED_PATHS);
+          assert(/^[a-f0-9]{40}$/.test(base)&&/^[a-f0-9]{40}$/.test(target)&&base!==target);
+          assert(Array.isArray(paths)&&paths.length>0&&paths.length<=32);
+          assert(paths.every(p=>typeof p==='string'&&/^[A-Za-z0-9_./@-]+$/.test(p)&&p.split('/').every(s=>s&&s!=='.'&&s!=='..')));
+          assert.equal(new Set(paths.map(p=>p.toLowerCase())).size,paths.length);
+          const git=args=>execFileSync('git',args,{maxBuffer:32*1024*1024,timeout:60000});
+          git(['fetch','--no-tags','origin',base,target]);
+          for(const sha of [base,target]) assert.equal(git(['cat-file','-t',sha]).toString().trim(),'commit');
+          const files=collectChangedFiles({base,target,gitBuffer:git});
+          assert.deepEqual(files.map(f=>f.path).sort(),[...paths].sort());
+          const fingerprint=manifestFingerprint(files.map(f=>({path:f.path,sha256:f.afterSha256}))).sha256;
+          console.log('SOURCE_SHA256 '+JSON.stringify({base,target,files,manifestFingerprint:fingerprint,executionAuthorized:false}));
           EOF
