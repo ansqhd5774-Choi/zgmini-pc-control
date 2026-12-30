@@ -29,7 +29,10 @@ export function collect2782EvidenceInternal({snapshot,root,pins}){
   let current=base;
   for(const part of relative.split('/')){
    current=path.join(current,part);
-   const st=fs.lstatSync(current);if(st.isSymbolicLink()||path.relative(current,fs.realpathSync.native(current))!=='')stop();
+   let st;try{st=fs.lstatSync(current);}catch{stop();}
+   if(st.isSymbolicLink())stop();
+   let actual;try{actual=fs.realpathSync.native(current);}catch{stop();}
+   if(path.relative(current,actual)!=='')stop();
    if(current===path.join(base,relative)?!st.isFile():!st.isDirectory())stop();
   }
   const r=readFixedReadonlyBytes(current,{verifiedRoot:base,maxBytes:65536});
