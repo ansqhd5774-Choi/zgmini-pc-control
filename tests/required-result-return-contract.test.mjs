@@ -295,3 +295,30 @@ test('independent lock observations survive official return without granting aut
   assert.equal(out.returnContract.status,'COMPLETE');
  }
 });
+
+test('#2782 worker failure stage survives public JSON and TXT without broadening disclosure',async()=>{
+ const {deliver2782EvidenceInternal}=await import('../controller/native-2782-private-delivery.mjs');
+ const stages=['COLLECT_NATIVE_EVIDENCE','NATIVE_SNAPSHOT_UNVERIFIED','NATIVE_PATH_UNVERIFIED','NATIVE_FILE_READ_UNVERIFIED','NATIVE_INVENTORY_SHA256_UNVERIFIED','NATIVE_DOUBLE_READ_UNVERIFIED','VERIFY_PRIVATE_REPOSITORY','READ_PRIVATE_TARGET','CREATE_PRIVATE_TARGET','VERIFY_PRIVATE_READBACK'];
+ const raw=await deliver2782EvidenceInternal({collect:()=>{throw Object.assign(Error('DO_NOT_PUBLISH'),{evidenceStage:'NATIVE_PATH_UNVERIFIED'});},api:()=>{throw Error('unexpected API');}});
+ assert.equal(raw.failedStage,'NATIVE_PATH_UNVERIFIED');
+ const base={...report(),operation:'native-2782-private-evidence-readonly',status:raw.status,code:raw.code};
+ for(const failedStage of stages){
+  const input={...base,result:{...raw,failedStage,message:'DO_NOT_PUBLISH',nested:{failedStage:'NATIVE_PATH_UNVERIFIED'}}};
+  const projected=publicPcReportProjection(input);
+  const rendered=renderCompleteReport(projected,65536);
+  assert.equal(JSON.parse(rendered.json).result.failedStage,failedStage);
+  assert.equal(JSON.parse(rendered.json).failedStage,failedStage);
+  assert.ok(rendered.txt.includes('failedStage='+failedStage+'\r\n'));
+  assert.equal(projected.result.nested.failedStage,undefined);
+  assert.doesNotMatch(rendered.json+rendered.txt,/DO_NOT_PUBLISH/);
+  assert.equal(projected.status,'STATE_UNKNOWN');
+  assert.equal(projected.result.releaseAuthorized,false);
+ }
+ for(const failedStage of ['DO_NOT_PUBLISH',null,{},['NATIVE_PATH_UNVERIFIED'],undefined]){
+  const out=publicPcReportProjection({...base,result:{...raw,failedStage}});
+  assert.equal(out.failedStage,undefined);assert.equal(out.result.failedStage,undefined);
+  assert.equal(out.returnContract.status,'INCOMPLETE');
+ }
+ const unrelated=publicPcReportProjection({...base,operation:'core-status',result:raw});
+ assert.equal(unrelated.failedStage,undefined);assert.equal(unrelated.result.failedStage,undefined);
+});
