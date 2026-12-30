@@ -27,3 +27,6 @@ jobs:
         run: node --test tests/controller-update-approval-preflight.test.mjs tests/maintenance-contract.test.mjs
       - name: Verify changed controller-update approval manifests
         run: node tools/controller-update-approval-preflight.mjs --changed "origin/${{ github.base_ref }}"
+      - name: Prepare pinned 2782 maintenance issue via official CLI (read-only proof)
+        run: |
+          node tools/maintenance-request.mjs prepare --manifest-file approvals/controller-updates/2a1397ea950a6a33395f8987358046a199edbd66.json --installed-sha 874e18741f759e2a2f0f4dd716afa2bd7c3e8309
