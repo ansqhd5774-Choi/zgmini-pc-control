@@ -36,6 +36,9 @@ jobs:
       - name: Run independent CAS install, upgrade and Controller B observer regression
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node --test tests/independent-cas-install.test.mjs tests/independent-controller-b-observation.test.mjs
+      - name: Run fixed Native 8917 evidence and private delivery regression
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
+        run: node --test controller/native-8917-evidence-readonly.test.mjs controller/native-8917-private-delivery.test.mjs
       - name: Create regression evidence summary
         if: success()
         env:

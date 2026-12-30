@@ -37,14 +37,17 @@ const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
 const PIN='b6507d1efbd87b44eb1752f4ec6ec43e87260776';
 const sourceBytes=legacySourceWorkflowBytes;
 const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
-const INTAKE_PIN='26a12fa4d5541d9ef84594f9f240a20d453f7097';
+const INTAKE_PIN='bbdb2fc4cf64dfb24e23a0fc53924bdb7979cdb2';
+const HISTORICAL_INTAKE_PIN='26a12fa4d5541d9ef84594f9f240a20d453f7097';
 const PRIOR_INTAKE_PIN='46e0b03f39892306e68d7ad046f9859ae997acb2';
 const PREVIOUS_INTAKE_PIN='eeb9699c18ce94993eb1d407ba1444567f49dec2';
 const intakeBytes=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url));
 const stepToRemove="      - name: Run Cline development capability and compatibility regression\n        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}\n        run: node --test --test-concurrency=1 tests/controller-cline-development-approval.test.mjs tests/controller-cline-development-approved-chain.test.mjs tests/controller-cline-development-approved-input.test.mjs tests/controller-cline-development-child-failure-diagnostic.test.mjs tests/controller-cline-development-child.test.mjs tests/controller-cline-development-deadline.test.mjs tests/controller-cline-development-delivery-integration.test.mjs tests/controller-cline-development-delivery-recovery.test.mjs tests/controller-cline-development-engine.test.mjs tests/controller-cline-development-host-binding.test.mjs tests/controller-cline-development-host.test.mjs tests/controller-cline-development-manifest-reader.test.mjs tests/controller-cline-development-private-delivery.test.mjs tests/controller-cline-development-proposal-store.test.mjs tests/controller-cline-development-result-contract.test.mjs tests/controller-cline-development-route.test.mjs tests/controller-cline-development-source-reader.test.mjs tests/controller-cline-development-stage.test.mjs tests/controller-cline-development-stager.test.mjs tests/controller-cline-development-termination.test.mjs tests/controller-cline-development-capability-alignment.test.mjs tests/pc-job-request-client.test.mjs\n";
 const intakeWorkflow=()=>({type:'file',path:INTAKE_PATH,encoding:'base64',sha:INTAKE_PIN,
  content:intakeBytes.toString('base64')});
-const priorIntakeBytes=Buffer.from(intakeBytes.toString('utf8').replace(stepToRemove,'').replace('\n        id: checkout','').replace('\n        id: node','').replaceAll("        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}\n",''));
+const historicalIntakeBytes=Buffer.from(intakeBytes.toString('utf8').replace("      - name: Run fixed Native 8917 evidence and private delivery regression\n        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}\n        run: node --test controller/native-8917-evidence-readonly.test.mjs controller/native-8917-private-delivery.test.mjs\n",''));
+const historicalIntakeWorkflow=()=>({...intakeWorkflow(),sha:HISTORICAL_INTAKE_PIN,content:historicalIntakeBytes.toString('base64')});
+const priorIntakeBytes=Buffer.from(historicalIntakeBytes.toString('utf8').replace(stepToRemove,'').replace('\n        id: checkout','').replace('\n        id: node','').replaceAll("        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}\n",''));
 const priorIntakeWorkflow=()=>({...intakeWorkflow(),sha:PRIOR_INTAKE_PIN,content:priorIntakeBytes.toString('base64')});
 const previousIntakeWorkflow=()=>({ ...intakeWorkflow(),sha:PREVIOUS_INTAKE_PIN,content:Buffer.from(priorIntakeBytes.toString('utf8').replace('a0853c24544627f65ddf259abe73b1d18a591444','49933ea5288caeca8642d1e84afbd3f7d6820020').replace('\n          package-manager-cache: false','').replace('b7c566a772e6b6bfb58ed0dc250532a479d7789f','ea165f8d65b6e75b540449e92b4886f43607fa02')).toString('base64')});
 const reviewedWorkflow=()=>({type:'file',path:SOURCE_PATH,encoding:'base64',sha:PIN,
@@ -68,8 +71,9 @@ const jobs=e=>({total_count:1,jobs:[{id:991,run_id:e.workflow_run.id,name:'regre
   'Run independent CAS install, upgrade and Controller B observer regression',
   'Create regression evidence summary',
   'Upload regression evidence summary',
-  'Run Cline development capability and compatibility regression'
- ].map(name=>({name,status:'completed',conclusion:'success'}))}]});
+  'Run Cline development capability and compatibility regression',
+   'Run fixed Native 8917 evidence and private delivery regression'
+  ].map(name=>({name,status:'completed',conclusion:'success'}))}]});
 const artifact=e=>({total_count:1,artifacts:[{id:1234,name:'regression-evidence-'+e.workflow_run.id+'-'+e.workflow_run.run_attempt,
  expired:false,workflow_run:{id:e.workflow_run.id,repository_id:1442936296,
  head_repository_id:1442936296,head_sha:e.workflow_run.head_sha}}]});
@@ -708,7 +712,7 @@ test('persistent incomplete current Intake jobs remain unverified with safe diag
  let calls=0;
  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,getJobs:async()=>{calls++;return j;}});
  assert.equal(calls,2);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.sourceRun.runId,e.workflow_run.id);
- assert.deepEqual(out.jobEvidence,{reason:'REQUIRED_STEPS_INCOMPLETE',totalJobCount:1,returnedJobCount:1,verifiedRequiredSteps:7,requiredSteps:8,reads:2});
+ assert.deepEqual(out.jobEvidence,{reason:'REQUIRED_STEPS_INCOMPLETE',totalJobCount:1,returnedJobCount:1,verifiedRequiredSteps:8,requiredSteps:9,reads:2});
  assert.equal(out.canPublish,false);assert.equal(out.operationalWrites,0);assert.ok(!JSON.stringify(out).includes('not-for-output'));
 });
 test('invalid current Intake job contracts and API errors are never retried',async()=>{
@@ -738,7 +742,7 @@ test('persistent pending step retains safe ordinal and enum diagnostics without 
  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,getJobs:async()=>{calls++;return j;}});
  assert.equal(calls,3);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.jobEvidence.reason,'REQUIRED_STEP_STATUS_INCOMPLETE');
  assert.equal(out.jobEvidence.stepOrdinal,2);assert.equal(out.jobEvidence.stepStatus,'in_progress');assert.equal(out.jobEvidence.stepConclusion,null);
- assert.equal(out.jobEvidence.verifiedRequiredSteps,7);assert.equal(out.jobEvidence.reads,3);assert.equal(out.canPublish,false);assert.ok(!JSON.stringify(out).includes('fixture-secret'));
+ assert.equal(out.jobEvidence.verifiedRequiredSteps,8);assert.equal(out.jobEvidence.reads,3);assert.equal(out.canPublish,false);assert.ok(!JSON.stringify(out).includes('fixture-secret'));
 });
 test('a pending step never masks a later explicit negative or duplicate required step',async()=>{
  const e=event();
@@ -818,7 +822,8 @@ test('independent Intake suites collect failures without issuing success evidenc
  for(const name of ['Create regression evidence summary','Upload regression evidence summary'])assert.ok(y.includes('      - name: '+name+'\n        if: success()\n'));
  assert.doesNotMatch(y,/continue-on-error:/);
  const {exactReviewedIntakeWorkflow}=await import('../ci-approval/public-completed-run-observe.mjs');
- assert.equal(exactReviewedIntakeWorkflow(priorIntakeWorkflow()),true);
+ assert.equal(exactReviewedIntakeWorkflow(historicalIntakeWorkflow()),true);
+  assert.equal(exactReviewedIntakeWorkflow(priorIntakeWorkflow()),true);
  assert.equal(exactReviewedIntakeWorkflow(previousIntakeWorkflow()),true);
 });
 
@@ -908,4 +913,18 @@ for(const persistent of [false,true])test('#6390 successor partial job bounded r
  assert.equal(out.state,persistent?'EVIDENCE_MISSING':'SUPERSEDED_UNOBSERVED');
  if(persistent)assert.equal(out.supersession.stage,'SUCCESSOR_JOB');
  assert.equal(out.canExecute,false);assert.equal(out.canPublish,false);assert.equal(out.operationalWrites,0);
+});
+
+test('Native 8917 step is mandatory only for the new reviewed blob',async()=>{
+ const e=event();
+ for(const mode of ['missing','failure','duplicate']){
+  const j=jobs(e),steps=j.jobs[0].steps,index=steps.findIndex(x=>x.name==='Run fixed Native 8917 evidence and private delivery regression');
+  assert.ok(index>=0);
+  if(mode==='missing')steps.splice(index,1);else if(mode==='failure')steps[index].conclusion='failure';else steps.push({...steps[index]});
+  const out=await observePublicSourceCompletion({event:e,env:env(),getRun:async()=>e.workflow_run,...proof(e),getJobs:async()=>j});
+  assert.equal(out.code,'PUBLIC_INTAKE_REGRESSION_JOB_EVIDENCE_UNVERIFIED');
+ }
+ const j=jobs(e);j.jobs[0].steps.pop();
+ const out=await observePublicSourceCompletion({event:e,env:env(),getRun:async()=>e.workflow_run,...proof(e),getJobs:async()=>j,getWorkflow:async()=>historicalIntakeWorkflow()});
+ assert.equal(out.state,'OBSERVED_ONLY');
 });

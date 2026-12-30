@@ -11,8 +11,8 @@ const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
 const INTAKE_WORKFLOW_ID=434245006;
 const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
-const INTAKE_WORKFLOW_BLOB='26a12fa4d5541d9ef84594f9f240a20d453f7097';
-const REVIEWED_INTAKE_BLOBS=Object.freeze([INTAKE_WORKFLOW_BLOB,'46e0b03f39892306e68d7ad046f9859ae997acb2','eeb9699c18ce94993eb1d407ba1444567f49dec2']);
+const INTAKE_WORKFLOW_BLOB='bbdb2fc4cf64dfb24e23a0fc53924bdb7979cdb2';
+const REVIEWED_INTAKE_BLOBS=Object.freeze([INTAKE_WORKFLOW_BLOB,'26a12fa4d5541d9ef84594f9f240a20d453f7097','46e0b03f39892306e68d7ad046f9859ae997acb2','eeb9699c18ce94993eb1d407ba1444567f49dec2']);
 // Current reviewed revision is also the companion source coverage identity.
 // Historical observer acceptance alone does not establish current test coverage.
 export const PUBLIC_INTAKE_REGRESSION=Object.freeze({
@@ -28,6 +28,7 @@ const REQUIRED_STEPS=Object.freeze([
  'Upload regression evidence summary',
  'Run Cline development capability and compatibility regression'
 ]);
+const requiredStepsFor=blob=>blob===INTAKE_WORKFLOW_BLOB? [...REQUIRED_STEPS,'Run fixed Native 8917 evidence and private delivery regression']:REQUIRED_STEPS;
 const isSha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const isId=v=>Number.isSafeInteger(v)&&v>0;
 const isBranch=v=>typeof v==='string'&&v.length<=255&&/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(v)&&!v.includes('..')&&!v.includes('//');
@@ -46,7 +47,7 @@ const validRunIdentity=r=>isId(r?.id)&&isId(r.run_attempt)&&
  r.head_repository.full_name===REPO;
 const validRun=r=>validRunIdentity(r)&&r.status==='completed'&&r.conclusion==='success';
 
-function exactIntakeJobProof(data,runId){
+function exactIntakeJobProof(data,runId,blob){
  if(!data||data.total_count!==1||!Array.isArray(data.jobs)||data.jobs.length!==1)
   return false;
  const matches=data.jobs.filter(j=>j?.name==='regression');
@@ -54,7 +55,7 @@ function exactIntakeJobProof(data,runId){
  const [job]=matches;
  if(!isId(job.id)||job.run_id!==runId||job.status!=='completed'||
     job.conclusion!=='success'||!Array.isArray(job.steps))return false;
- for(const name of REQUIRED_STEPS){
+ for(const name of requiredStepsFor(blob)){
   const steps=job.steps.filter(x=>x?.name===name);
   if(steps.length!==1||steps[0].status!=='completed'||steps[0].conclusion!=='success')
    return false;
@@ -63,10 +64,11 @@ function exactIntakeJobProof(data,runId){
 }
 // A partial read is not proof. Only a coherent subset of the expected
 // successful inventory permits bounded additional identical reads.
-function diagnoseIntakeJobRead(data,runId){
+function diagnoseIntakeJobRead(data,runId,blob){
+ const requiredSteps=requiredStepsFor(blob);
  const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
  const total=count(data?.total_count),rows=Array.isArray(data?.jobs)?data.jobs:null;
- const diagnostic={reason:'INVENTORY_INVALID',totalJobCount:total,returnedJobCount:rows?.length??null,verifiedRequiredSteps:0,requiredSteps:REQUIRED_STEPS.length};
+ const diagnostic={reason:'INVENTORY_INVALID',totalJobCount:total,returnedJobCount:rows?.length??null,verifiedRequiredSteps:0,requiredSteps:requiredSteps.length};
  if(!rows||total===null||total>1||rows.length>total)return diagnostic;
  if(rows.length===0)return {...diagnostic,reason:'INVENTORY_INCOMPLETE'};
  const job=rows[0];
@@ -79,7 +81,7 @@ function diagnoseIntakeJobRead(data,runId){
  let pending=null;
  const statusValues=['queued','in_progress','pending','waiting','requested','completed'];
  const conclusionValues=['success','failure','cancelled','skipped','neutral','timed_out','action_required','stale','startup_failure'];
- for(const [index,name] of REQUIRED_STEPS.entries()){
+ for(const [index,name] of requiredSteps.entries()){
   const matching=job.steps.filter(step=>step?.name===name);
   if(matching.length>1)return {...diagnostic,reason:'REQUIRED_STEP_INVALID',stepOrdinal:index+1,stepProblem:'DUPLICATE'};
   if(matching.length===0)continue;
@@ -95,7 +97,7 @@ function diagnoseIntakeJobRead(data,runId){
   return {...diagnostic,reason:'REQUIRED_STEP_INVALID',...detail};
  }
  if(pending)return {...diagnostic,reason:'REQUIRED_STEP_STATUS_INCOMPLETE',...pending};
- return {...diagnostic,reason:diagnostic.verifiedRequiredSteps===REQUIRED_STEPS.length?'MATCH':'REQUIRED_STEPS_INCOMPLETE'};
+ return {...diagnostic,reason:diagnostic.verifiedRequiredSteps===requiredSteps.length?'MATCH':'REQUIRED_STEPS_INCOMPLETE'};
 }
 // The live 46956225641 observation still had pending step metadata after
 // its first delayed recheck. Permit a final read ONLY for that condition.
@@ -104,9 +106,9 @@ export const INTAKE_PARTIAL_RECHECK_MS=30000;
 export const INTAKE_PARTIAL_MAX_READS=3;
 const INTAKE_OBSERVATION_BUDGET_MS=120000;
 const INTAKE_FETCH_TIMEOUT_MS=15000;
-async function readIntakeJobs(getJobs,id,attempt,waitForPartialJobs,maxReads=INTAKE_PARTIAL_MAX_READS){
+async function readIntakeJobs(getJobs,id,attempt,waitForPartialJobs,maxReads=INTAKE_PARTIAL_MAX_READS,blob){
  let jobs=await getJobs(id,attempt),reads=1,budgetExhausted=false;
- let diagnostic=diagnoseIntakeJobRead(jobs,id);
+ let diagnostic=diagnoseIntakeJobRead(jobs,id,blob);
  while(reads<maxReads){
   const retry=reads===1
    ?['INVENTORY_INCOMPLETE','REQUIRED_STEPS_INCOMPLETE','REQUIRED_STEP_STATUS_INCOMPLETE'].includes(diagnostic.reason)
@@ -116,7 +118,7 @@ async function readIntakeJobs(getJobs,id,attempt,waitForPartialJobs,maxReads=INT
    budgetExhausted=true;break;
   }
   jobs=await getJobs(id,attempt);reads++;
-  diagnostic=diagnoseIntakeJobRead(jobs,id);
+  diagnostic=diagnoseIntakeJobRead(jobs,id,blob);
  }
  return {jobs,diagnostic:{...diagnostic,reads,...(budgetExhausted?{recheckBudgetExhausted:true}:{})}};
 }
@@ -232,7 +234,7 @@ export function inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs,wor
  if(!validRun(run))return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_API_MISMATCH');
  const {binding,diagnostic}=diagnosePullRequestBinding(run,pullRequests);
  if(!binding)return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED',{prBinding:diagnostic});
- if(!exactIntakeJobProof(jobs,run.id))return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_JOB_EVIDENCE_UNVERIFIED');
+ if(!exactIntakeJobProof(jobs,run.id,workflows?.head?.sha))return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_JOB_EVIDENCE_UNVERIFIED');
  if(!workflows||!exactReviewedIntakeWorkflow(workflows.head)||
     !exactReviewedIntakeWorkflow(workflows.base))
   return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_WORKFLOW_BLOB_UNVERIFIED');
@@ -314,8 +316,9 @@ async function supersededObservation({run,pullRequests,associated,getPullRequest
   const binding=exactPullRequestBinding(replacement,[pr]);
   if(!binding||binding.number!==pr.number)return fail();
   stage='API_READ';
-  const [jobRead,headWorkflow,baseWorkflow,artifacts]=await Promise.all([
-   readIntakeJobs(getJobs,replacement.id,replacement.run_attempt,async ms=>typeof waitForSuccessor==='function'&&await waitForSuccessor(ms,2)===true,2),getWorkflow(INTAKE_PATH,binding.headSha),
+  const headWorkflow=await getWorkflow(INTAKE_PATH,binding.headSha);
+  const [jobRead,baseWorkflow,artifacts]=await Promise.all([
+   readIntakeJobs(getJobs,replacement.id,replacement.run_attempt,async ms=>typeof waitForSuccessor==='function'&&await waitForSuccessor(ms,2)===true,2,headWorkflow?.sha),
    getWorkflow(INTAKE_PATH,binding.baseSha),getArtifacts(replacement.id)
   ]);
   const proof=inspectPublicIntakeRegressionEvidence({run:replacement,pullRequests:[pr],jobs:jobRead.jobs,
@@ -380,8 +383,9 @@ export async function observePublicSourceCompletion({event,env,getRun,getPullReq
    }
    return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED',{...sourceIdentity,prBinding:diagnostic});
   }
-  const [jobRead,headWorkflow,baseWorkflow,artifacts]=await Promise.all([
-   readIntakeJobs(getJobs,run.id,run.run_attempt,waitForPartialJobs),getWorkflow(INTAKE_PATH,binding.headSha),
+  const headWorkflow=await getWorkflow(INTAKE_PATH,binding.headSha);
+  const [jobRead,baseWorkflow,artifacts]=await Promise.all([
+   readIntakeJobs(getJobs,run.id,run.run_attempt,waitForPartialJobs,INTAKE_PARTIAL_MAX_READS,headWorkflow?.sha),
    getWorkflow(INTAKE_PATH,binding.baseSha),getArtifacts(run.id)
   ]);
   const observation=inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs:jobRead.jobs,
