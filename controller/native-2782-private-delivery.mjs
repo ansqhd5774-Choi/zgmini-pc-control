@@ -21,19 +21,26 @@ export async function deliverFixed2782Evidence({api=create2782DeliveryApi()}={})
 }
 // Dependency injection for isolated tests; runtime dispatch uses only the fixed wrapper.
 export async function deliver2782EvidenceInternal({api,collect}){
+ let failedStage='COLLECT_NATIVE_EVIDENCE';
  try{
   const evidence=collect();
   const bytes=Buffer.from(JSON.stringify(evidence)),digest=sha(bytes);
   if(bytes.length>512*1024)stop();
+  failedStage='VERIFY_PRIVATE_REPOSITORY';
   const destination=await api(BASE);
   if(destination?.id!==1483026037||destination.owner?.id!==327938088||destination.full_name!==REPO||destination.private!==true||destination.visibility!=='private'||destination.permissions?.push!==true)stop();
   const endpoint=PREFIX+digest+'.json';
   const blobSha=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
   const matches=x=>x?.type==='file'&&x.sha===blobSha&&x.size===bytes.length;
+  failedStage='READ_PRIVATE_TARGET';
   let prior;try{prior=await api(endpoint);}catch(e){if(e.status!==404)stop();}
   if(prior&&!matches(prior))stop();
-  if(!prior)await api(endpoint,{method:'PUT',body:{message:'chore: return fixed Native evidence privately',content:bytes.toString('base64')}});
+  if(!prior){
+   failedStage='CREATE_PRIVATE_TARGET';
+   await api(endpoint,{method:'PUT',body:{message:'chore: return fixed Native evidence privately',content:bytes.toString('base64')}});
+  }
+  failedStage='VERIFY_PRIVATE_READBACK';
   if(!matches(await api(endpoint)))stop();
   return {status:'PASS',code:'NATIVE_2782_PRIVATE_EVIDENCE_DELIVERED',repository:REPO,path:'native-evidence/'+REQUEST+'/'+digest+'.json',sha256:digest,blobSha,bytes:bytes.length,fileCount:4,releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
- }catch{return {status:'STATE_UNKNOWN',code:'NATIVE_2782_PRIVATE_DELIVERY_STOP',releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};}
+ }catch{return {status:'STATE_UNKNOWN',code:'NATIVE_2782_PRIVATE_DELIVERY_STOP',failedStage,releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};}
 }
