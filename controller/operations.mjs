@@ -791,6 +791,11 @@ export async function runOperation(request,context){
    const {deliverFixed8917Evidence}=await import('./native-8917-private-delivery.mjs');
    return await deliverFixed8917Evidence();
   }
+  if(request.operation==='native-2782-private-evidence-readonly'){
+   need(request.sourceRepository==='ansqhd5774-Choi/zgmini'&&request.sourceBranch==='main'&&request.sourceSha==='956fed4d3e3804f229c5a82374e6fdd582cc0ab5','NATIVE_2782_SCOPE_INVALID');
+   const {deliverFixed2782Evidence}=await import('./native-2782-private-delivery.mjs');
+   return await deliverFixed2782Evidence();
+  }
   if(request.operation==='core-native-files-readonly'){
    const {inspectNativeCoreFiles}=await import('./native-core-files-readonly.mjs');
    return inspectNativeCoreFiles({approvedPreimageScope:context.approvedPreimageScope});
