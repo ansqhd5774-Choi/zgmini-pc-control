@@ -224,7 +224,7 @@ export function publicPcReportProjection(report){
   'NATIVE_FILE_READ_UNVERIFIED','NATIVE_INVENTORY_SHA256_UNVERIFIED','NATIVE_DOUBLE_READ_UNVERIFIED',
   'VERIFY_PRIVATE_REPOSITORY','READ_PRIVATE_TARGET','CREATE_PRIVATE_TARGET','VERIFY_PRIVATE_READBACK'
  ].includes(resultReport.result.failedStage)?resultReport.result.failedStage:null;
- const evidenceInput=native2782Stage?Object.fromEntries(Object.entries(resultReport.result).filter(([k])=>k!=='failedStage')):resultReport.result;
+ const evidenceInput=native2782Failure?Object.fromEntries(Object.entries(resultReport.result).filter(([k])=>k!=='failedStage')):resultReport.result;
  const evidence=evidenceInput!==undefined?projectTechnicalEvidence(evidenceInput):null;
  if(evidence&&native2782Failure){
   if(native2782Stage)evidence.value.failedStage=native2782Stage;
