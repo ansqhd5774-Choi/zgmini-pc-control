@@ -469,3 +469,36 @@ test('async Scheduler probes preserve ordered pre/post snapshots and allow timer
  assert.deepEqual(seen,['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea','ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']);assert.ok(ticks>0);
  }finally{clearInterval(timer);}
 });
+
+test('2782 engine post-worker delivery boundary fails closed',async()=>{
+ const {finalize2782WorkerDelivery}=await import('../controller/engine.mjs');
+ const request=req('native-2782-private-evidence-readonly');
+ const verified=()=>({status:'PASS',code:'NATIVE_2782_EVIDENCE_VERIFIED'});
+ const delivered={status:'PASS',code:'NATIVE_2782_PRIVATE_EVIDENCE_DELIVERED',fileCount:4};
+ let calls=0;
+ const deliver=async()=>{calls++;return delivered;};
+ const ok=verified();await finalize2782WorkerDelivery(request,{code:0},ok,deliver);
+ assert.equal(ok.code,delivered.code);assert.equal(calls,1);
+ for(const code of [1,-1,null]){
+  const report=verified();await finalize2782WorkerDelivery(request,{code},report,deliver);
+  assert.equal(report.status,'FAIL');assert.equal(report.code,'NATIVE_2782_WORKER_UNVERIFIED');
+ }
+ for(const child of [{code:0,timedOut:true},{code:0,terminationUnknown:true}]){
+  const report={status:'STATE_UNKNOWN',code:'WORKER_TERMINATION_UNVERIFIED'};
+  await finalize2782WorkerDelivery(request,child,report,deliver);
+  assert.equal(report.status,'STATE_UNKNOWN');
+ }
+ const failed={status:'FAIL',code:'NATIVE_2782_EVIDENCE_UNVERIFIED'};
+ await finalize2782WorkerDelivery(request,{code:0},failed,deliver);
+ assert.equal(failed.status,'FAIL');
+ const wrong={status:'PASS',code:'UNEXPECTED'};
+ await finalize2782WorkerDelivery(request,{code:0},wrong,deliver);
+ assert.equal(wrong.status,'FAIL');assert.equal(calls,1);
+ const stopped=verified();await finalize2782WorkerDelivery(request,{code:0},stopped,async()=>{throw Error('PRIVATE_SECRET');});
+ assert.equal(stopped.status,'STATE_UNKNOWN');assert.equal(stopped.code,'NATIVE_2782_PRIVATE_DELIVERY_STOP');
+ assert.doesNotMatch(JSON.stringify(stopped),/PRIVATE_SECRET/);
+ const denied=verified();await finalize2782WorkerDelivery(request,{code:0},denied,async()=>({status:'STATE_UNKNOWN',code:'NATIVE_2782_PRIVATE_DELIVERY_STOP',failedStage:'PRIVATE_REPO_ACCESS_DENIED'}));
+ assert.equal(denied.result.failedStage,'PRIVATE_REPO_ACCESS_DENIED');
+ const unrelated=verified();await finalize2782WorkerDelivery(req(),{code:0},unrelated,deliver);
+ assert.equal(calls,1);
+});
