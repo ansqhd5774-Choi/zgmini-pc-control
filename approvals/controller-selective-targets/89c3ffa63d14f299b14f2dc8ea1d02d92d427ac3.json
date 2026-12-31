@@ -1,0 +1,21 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "ce5f9105593c0aa723d6d7b8dd9f9283193d8b01",
+  "targetSha": "89c3ffa63d14f299b14f2dc8ea1d02d92d427ac3",
+  "sourceMainSha": "a48fbce64edd501d82b9006868e3f9d3b9954488",
+  "targetBranch": "codex/2782-engine-minimal-overlay-20270101",
+  "customPaths": [
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/engine.mjs",
+      "sha256": "e63b602a762eb5a71cf584d1cf8fc259868f382f7e3b6332630d9d3b00dca3e3"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "dbf1b60c3aa8ae7d9097dde340372b7514def7587c7fcaa1f12588fc98cba54b"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/a48fbce64edd501d82b9006868e3f9d3b9954488"
+}
