@@ -50,6 +50,23 @@ export function developmentTerminationUncertain(
   result?.code==='DEV_HOST_TERMINATION_UNVERIFIED'&&
   result?.terminationVerified===false;
 }
+// Fixed post-worker boundary; no request-controlled transport or destination.
+export async function finalize2782WorkerDelivery(request,childResult,report,deliver){
+ if(request.operation!=='native-2782-private-evidence-readonly')return;
+ if(childResult.timedOut||childResult.terminationUnknown)return;
+ if(childResult.code!==0||(report.status==='PASS'&&report.code!=='NATIVE_2782_EVIDENCE_VERIFIED')){
+  Object.assign(report,{status:'FAIL',code:'NATIVE_2782_WORKER_UNVERIFIED',result:{status:'FAIL',code:'NATIVE_2782_WORKER_UNVERIFIED'},lastPass:'ALLOWLISTED_WORKER_STARTED',firstFail:'ALLOWLISTED_OPERATION'});
+  return;
+ }
+ if(report.status!=='PASS')return;
+ let delivery;
+ try{delivery=await deliver();}catch{delivery=null;}
+ if(!delivery||!((delivery.status==='PASS'&&delivery.code==='NATIVE_2782_PRIVATE_EVIDENCE_DELIVERED')||(delivery.status==='STATE_UNKNOWN'&&delivery.code==='NATIVE_2782_PRIVATE_DELIVERY_STOP'))){
+  delivery={status:'STATE_UNKNOWN',code:'NATIVE_2782_PRIVATE_DELIVERY_STOP',failedStage:'COLLECT_NATIVE_EVIDENCE',releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
+ }
+ Object.assign(report,{status:delivery.status,code:delivery.code,result:delivery,lastPass:delivery.status==='PASS'?'ALLOWLISTED_OPERATION_COMPLETED':'ALLOWLISTED_WORKER_STARTED',firstFail:delivery.status==='PASS'?null:'NATIVE_2782_PRIVATE_DELIVERY'});
+}
+
 export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,queryTask=nativeTaskXmlAsync,retiredTaskEvidence=nativeRetiredIranEvidenceAsync,fixture=false,terminateTree=null,terminationGraceMs=5000,fixtureFreeMiB=null,fixtureMemoryWaitMs=20,fixtureMemoryPollMs=2,approvedPreimageScope=null,approvedDevelopmentScope=null,approvedPublicReadback=null,independentAuthority=null}={}){
  need(Number.isInteger(seat)&&seat>=1&&seat<=policy.seats,'SEAT_NOT_ALLOWED');need(/^\d{1,20}$/.test(String(runId)),'RUN_ID');
  const workspaceId=`run-${runId}-${attempt}-seat-${seat}`,workspace=path.join(root,'jobs',workspaceId);fs.mkdirSync(workspace,{recursive:true});
@@ -262,6 +279,11 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     Object.assign(report,{status:'PASS',code:'FSC_PRIVATE_DELIVERY_VERIFIED',result:{...delivery,status:'PASS',code:'FSC_PRIVATE_DELIVERY_VERIFIED',privateDelivery:delivery}});
    }catch(error){const code=errorCode(error);Object.assign(report,{status:'FAIL',code,result:{status:'FAIL',code},firstFail:'FSC_PRIVATE_DELIVERY',next:'RESUME_EXISTING_LEDGER_DELIVERY'});}
   }
+
+  await finalize2782WorkerDelivery(request,childResult,report,async()=>{
+   const {deliverFixed2782Evidence}=await import('./native-2782-private-delivery.mjs');
+   return await deliverFixed2782Evidence();
+  });
 
   // The Worker can finish while its nested development
   // Host termination remains unverified.
