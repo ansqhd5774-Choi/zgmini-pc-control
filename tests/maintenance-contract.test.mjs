@@ -1014,3 +1014,26 @@ test('Watchdog refresh envelope pins exact manifest bytes and authenticated issu
   const changed=clone(next);changed.mutationsEnabled=true;
   assert.throws(()=>validateControllerConfigTransition(previous,changed,admission),/CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED/);
  });
+
+test('#2782 minimal overlay raw candidate approval material',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const installedSha='ce5f9105593c0aa723d6d7b8dd9f9283193d8b01',targetSha='89c3ffa63d14f299b14f2dc8ea1d02d92d427ac3',mainSha='a48fbce64edd501d82b9006868e3f9d3b9954488',branch='codex/2782-engine-minimal-overlay-20270101';
+ const git=(args)=>execFileSync('git',args,{maxBuffer:16*1024*1024});
+ git(['fetch','--no-tags','origin','refs/heads/'+branch]);
+ assert.equal(git(['rev-parse','FETCH_HEAD']).toString().trim(),targetSha);
+ assert.equal(git(['rev-list','--parents','-n','1',targetSha]).toString().trim(),targetSha+' '+installedSha);
+ const paths=['controller/engine.mjs','controller/operations.mjs'],customPaths=['controller/operations.mjs'];
+ assert.deepEqual(git(['diff','--name-only',installedSha,targetSha]).toString().trim().split('\n').sort(),paths);
+ const read=(sha,path)=>git(['show',sha+':'+path]);
+ assert.deepEqual(read(targetSha,paths[0]),read(mainSha,paths[0]));
+ const before=read(installedSha,paths[1]).toString('utf8');
+ const old="const {deliverFixed2782Evidence}=await import('./native-2782-private-delivery.mjs');\n   return await deliverFixed2782Evidence();";
+ const replacement="const {collectFixed2782Evidence}=await import('./native-2782-evidence-readonly.mjs');\n   collectFixed2782Evidence();\n   return {status:'PASS',code:'NATIVE_2782_EVIDENCE_VERIFIED',releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};";
+ assert.equal(before.split(old).length,2);
+ assert.deepEqual(read(targetSha,paths[1]),Buffer.from(before.replace(old,replacement)));
+ const allowFiles=paths.map(path=>({path,sha256:digest(read(targetSha,path))}));
+ const ref='https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/'+mainSha;
+ const manifest={schema:'ZGMINI_PC_UPDATE_V1',installedSha,targetSha,allowFiles,purpose:'pc-controller-maintenance',approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',ref},checks:{status:'PASS',targetSha,manifestSha256:manifestFingerprint(allowFiles).sha256},backup:{strategy:'VERSIONED_SNAPSHOT',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:installedSha}},postOperation:'core-status',postSourceBranch:'main',postSourceSha:'956fed4d3e3804f229c5a82374e6fdd582cc0ab5',controllerOnlyInstall:true,selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',branch,mainSha,customPaths}};
+ const pin={schema:'ZGMINI_CONTROLLER_SELECTIVE_PIN_V1',installedSha,targetSha,sourceMainSha:mainSha,targetBranch:branch,customPaths,allowFiles,approvalRef:ref};
+ console.log('2782_APPROVAL_MATERIAL '+JSON.stringify({manifest,pin}));
+});
