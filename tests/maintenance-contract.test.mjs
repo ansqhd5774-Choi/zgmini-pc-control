@@ -1014,3 +1014,20 @@ test('Watchdog refresh envelope pins exact manifest bytes and authenticated issu
   const changed=clone(next);changed.mutationsEnabled=true;
   assert.throws(()=>validateControllerConfigTransition(previous,changed,admission),/CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED/);
  });
+
+test('#2782 approved minimal overlay official maintenance envelope',async()=>{
+ const {prepareMaintenanceIssue}=await import('../tools/maintenance-request.mjs');
+ const {execFileSync}=await import('node:child_process');
+ const bytes=fs.readFileSync(new URL('../approvals/controller-updates/89c3ffa63d14f299b14f2dc8ea1d02d92d427ac3.json',import.meta.url));
+ const manifest=JSON.parse(bytes.toString('utf8'));
+ assert.equal(manifest.targetSha,'89c3ffa63d14f299b14f2dc8ea1d02d92d427ac3');
+ assert.equal(manifest.installedSha,'ce5f9105593c0aa723d6d7b8dd9f9283193d8b01');
+ assert.deepEqual(manifest.selectiveSource.customPaths,['controller/operations.mjs']);
+ assert.equal(manifest.allowFiles.length,2);
+ execFileSync('git',['fetch','--no-tags','origin','refs/heads/'+manifest.selectiveSource.branch]);
+ assert.equal(execFileSync('git',['rev-parse','FETCH_HEAD']).toString().trim(),manifest.targetSha);
+ for(const item of manifest.allowFiles)assert.equal(digest(execFileSync('git',['show',manifest.targetSha+':'+item.path],{maxBuffer:16*1024*1024})),item.sha256);
+ const envelope=prepareMaintenanceIssue(bytes,{installedSha:manifest.installedSha,chatId:'chat-2782-native-files-20261229'});
+ assert.equal(JSON.parse(envelope.body).approvalManifestSha256,digest(bytes));
+ console.log('2782_PREPARE_PROOF '+JSON.stringify(envelope));
+});
