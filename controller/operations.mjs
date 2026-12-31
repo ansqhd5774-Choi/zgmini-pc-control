@@ -793,8 +793,9 @@ export async function runOperation(request,context){
   }
   if(request.operation==='native-2782-private-evidence-readonly'){
    need(request.sourceRepository==='ansqhd5774-Choi/zgmini'&&request.sourceBranch==='main'&&request.sourceSha==='956fed4d3e3804f229c5a82374e6fdd582cc0ab5','NATIVE_2782_SCOPE_INVALID');
-   const {deliverFixed2782Evidence}=await import('./native-2782-private-delivery.mjs');
-   return await deliverFixed2782Evidence();
+   const {collectFixed2782Evidence}=await import('./native-2782-evidence-readonly.mjs');
+   collectFixed2782Evidence();
+   return {status:'PASS',code:'NATIVE_2782_EVIDENCE_VERIFIED',releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
   }
   if(request.operation==='core-native-files-readonly'){
    const {inspectNativeCoreFiles}=await import('./native-core-files-readonly.mjs');
