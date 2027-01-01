@@ -1,0 +1,27 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "89c3ffa63d14f299b14f2dc8ea1d02d92d427ac3",
+  "targetSha": "67d1a56b486704d5c56eac786b4b7d71fb807233",
+  "sourceMainSha": "f336efb08649047b19a76ecb160f3a6475c2f990",
+  "targetBranch": "codex/2782-historical-overlay-20270101",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/core-native-readonly.mjs",
+      "sha256": "c9f90beab23c2422371302a6618a5f2d00dd8279386f558c5a9d370937935c58"
+    },
+    {
+      "path": "controller/engine.mjs",
+      "sha256": "a9ee601bd16aa4a8f94ea6a17ce9ac350d75037384d90ea57e35cf64f7836bc8"
+    },
+    {
+      "path": "controller/native-2782-evidence-readonly.mjs",
+      "sha256": "791d3054c1b62b89033f4d8e8f8305bfc3e692be8183ebb4428377f2a7170fb7"
+    },
+    {
+      "path": "controller/worker.mjs",
+      "sha256": "38c53309cdb8ef9560704439f86ae705d88c3dcce5be36b3223ce05cd9d92e9c"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/f336efb08649047b19a76ecb160f3a6475c2f990"
+}
