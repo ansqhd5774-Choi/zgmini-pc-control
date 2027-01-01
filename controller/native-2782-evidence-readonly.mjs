@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
-import {readNativeCoreSnapshotSync} from './core-native-readonly.mjs';
+import {readHistorical2782SnapshotSync} from './core-native-readonly.mjs';
 
 const SOURCE='730aae2c51883ee28057cd67f7599ec10f725817';
 const MANIFEST='d45f3eee74782e02b724899a0aa60d2b21507b2bafedce6e7dab483c400c27d6';
@@ -16,7 +16,7 @@ const PINS=Object.freeze({
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const stop=()=>{throw Error('NATIVE_2782_EVIDENCE_UNVERIFIED');};
 // Internal evidence only. Never return this object through the public result projector.
-export function collectFixed2782Evidence({snapshot=readNativeCoreSnapshotSync,
+export function collectFixed2782Evidence({snapshot=readHistorical2782SnapshotSync,
  root=path.join('E:/ZGmini/projects/core-releases',SOURCE)}={}){
  return collect2782EvidenceInternal({snapshot,root,pins:PINS});
 }
@@ -44,7 +44,7 @@ export function collect2782EvidenceInternal({snapshot,root,pins}){
  };
  const observe=()=>{
   evidenceStage='NATIVE_SNAPSHOT_UNVERIFIED';
-  const s=snapshot({includeInventory:true}),d=s?.nativeCore?.selected,i=s?.selectedReleaseInventory;
+  const s=snapshot({includeInventory:true}),d=s?.nativeCore?.historical,i=s?.historicalReleaseInventory;
   if(s?.nativeCore?.status!=='PASS'||d?.status!=='VERIFIED'||d.sourceSha!==SOURCE||d.manifestSha256!==MANIFEST||d.requestId!=='bd3676e7-881d-463d-8fff-d5baf0a46023'||
    i?.status!=='PASS'||i.scope!=='NATIVE_RELEASE_MANIFEST_ONLY'||i.sourceSha!==SOURCE||i.manifestSha256!==MANIFEST||
    !Array.isArray(i.files)||i.fileCount!==i.files.length||sha(JSON.stringify(i.files))!==i.inventorySha256)deny();

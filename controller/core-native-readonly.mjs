@@ -200,3 +200,37 @@ export function readNativeSourceIdentitySync(root){const sha=path.win32.basename
 export function nativeCoreForDataRoot(dataRoot){return typeof dataRoot==='string'&&process.platform==='win32'&&norm(dataRoot)===norm('E:/ZGmini/data')?readNativeCoreSnapshotSync().nativeCore:null;}
 // One fixed CLI scope, never an Issue-supplied path or command.
 if(process.argv[1]&&norm(process.argv[1])===norm(own)&&['--snapshot','--snapshot-inventory'].includes(process.argv.slice(2).join(' ')))inspectNativeCoreReadonly({includeInventory:process.argv[2]==='--snapshot-inventory'}).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.log(JSON.stringify({nativeCore:unavailable('NATIVE_CORE_OBSERVATION_UNAVAILABLE'),identities:{}}));process.exitCode=1;});
+
+const HISTORICAL_2782=Object.freeze({source:'730aae2c51883ee28057cd67f7599ec10f725817',requestId:'bd3676e7-881d-463d-8fff-d5baf0a46023',manifestSha256:'d45f3eee74782e02b724899a0aa60d2b21507b2bafedce6e7dab483c400c27d6'});
+// Historical identity is not a live execution authorization. No caller-supplied descriptor.
+export async function inspectHistorical2782Readonly(){
+ if(process.platform!=='win32')return {nativeCore:unavailable('NATIVE_CORE_WINDOWS_REQUIRED')};
+ try{
+  rootsProtected();
+  const d=HISTORICAL_2782;
+  manifest(d);committedSelection(d);
+  const cfg=JSON.parse(bytes(HOME+'/config.json',65536));
+  const install=descriptor(cfg.coreReleaseInstall??cfg.coreRelease),im=manifest(install);
+  committedSelection(install);
+  const entry=bytes(ENTRY,128*1024);
+  need(HASH.test(im.nativeEntrySha256??'')&&digest(entry)===im.nativeEntrySha256,'NATIVE_CORE_KERNEL_BYTES_MISMATCH');
+  const blob=execFileSync('C:/Program Files/Git/cmd/git.exe',['--no-optional-locks','-C',im.root,'cat-file','blob',im.source+':scripts/pc-writer/core-release-native.mjs'],{windowsHide:true,timeout:5000,maxBuffer:128*1024,stdio:['ignore','pipe','ignore']});
+  need(digest(blob)===digest(entry),'NATIVE_CORE_KERNEL_GIT_MISMATCH');
+  const kernel=await import(pathToFileURL(ENTRY).href+'#'+digest(entry));kernel.assertNativeRootAcl();
+  const m=kernel.readNativeRelease(d,{verifyFiles:true});
+  const inventory=projectVerifiedReleaseInventory({manifest:m,descriptor:d,verifiedManifestSha256:d.manifestSha256,completeManifestVerified:true});
+  need(inventory.status==='PASS','NATIVE_CORE_HISTORICAL_INVENTORY_UNVERIFIED');
+  manifest(d);committedSelection(d);
+  need(bytes(ENTRY,128*1024).equals(entry),'NATIVE_CORE_KERNEL_CHANGED_DURING_READ');
+  return {nativeCore:{status:'PASS',historical:{status:'VERIFIED',sourceSha:d.source,manifestSha256:d.manifestSha256,requestId:d.requestId}},historicalReleaseInventory:inventory};
+ }catch{return {nativeCore:unavailable('NATIVE_CORE_HISTORICAL_UNVERIFIED')};}
+}
+export function readHistorical2782SnapshotSync(){
+ try{
+  const env={...process.env};for(const k of Object.keys(env))if(k.startsWith('GIT_')||['NODE_OPTIONS','NODE_PATH'].includes(k))delete env[k];
+  env.PATH='C:\\Program Files\\Git\\cmd;C:\\Windows\\System32;C:\\Windows\\System32\\WindowsPowerShell\\v1.0;E:\\ZGmini\\runtime';
+  const r=spawnSync(NODE,[own,'--historical-2782'],{windowsHide:true,encoding:'utf8',timeout:35000,maxBuffer:18*1024*1024,env,stdio:['ignore','pipe','ignore']});
+  need(r.status===0&&!r.error,'NATIVE_CORE_READER_UNAVAILABLE');return JSON.parse(r.stdout);
+ }catch{return {nativeCore:unavailable('NATIVE_CORE_HISTORICAL_UNVERIFIED')};}
+}
+if(process.argv[1]&&norm(process.argv[1])===norm(own)&&process.argv.slice(2).join(' ')==='--historical-2782')inspectHistorical2782Readonly().then(r=>console.log(JSON.stringify(r))).catch(()=>{process.exitCode=1;});
