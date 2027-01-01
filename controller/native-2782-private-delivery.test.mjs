@@ -103,3 +103,23 @@ test('historical worker failure survives engine boundary without private deliver
   assert.equal(report.result.failedStage,failedStage);assert.doesNotMatch(JSON.stringify(report),/SECRET_FIXTURE/);
  }
 });
+
+test('actual isolated worker process preserves historical failure through engine', {skip:process.platform==='win32'}, async t=>{
+ const fs=await import('node:fs'),os=await import('node:os'),path=await import('node:path');
+ const {spawnSync}=await import('node:child_process');
+ const {fileURLToPath}=await import('node:url');
+ const {finalize2782WorkerDelivery}=await import('./engine.mjs');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'2782-worker-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const input=path.join(root,'input.json'),output=path.join(root,'output.json');
+ const request={operation:'native-2782-private-evidence-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'956fed4d3e3804f229c5a82374e6fdd582cc0ab5'};
+ fs.writeFileSync(input,JSON.stringify({request,context:{workspace:root,dataRoot:root}}));
+ const child=spawnSync(process.execPath,[fileURLToPath(new URL('./worker.mjs',import.meta.url)),input,output],{cwd:root,encoding:'utf8',timeout:20000});
+ assert.ifError(child.error);assert.equal(child.status,0,child.stderr);
+ const result=JSON.parse(fs.readFileSync(output,'utf8'));
+ assert.equal(result.status,'STATE_UNKNOWN');assert.equal(result.code,'NATIVE_2782_PRIVATE_DELIVERY_STOP');assert.equal(result.failedStage,'NATIVE_SNAPSHOT_UNVERIFIED');
+ const report={status:result.status,code:result.code,result};
+ await finalize2782WorkerDelivery(request,{code:child.status},report,()=>assert.fail('delivery forbidden'));
+ assert.equal(report.result.failedStage,'NATIVE_SNAPSHOT_UNVERIFIED');
+ assert.equal(report.result.operationalWrites,0);
+});
