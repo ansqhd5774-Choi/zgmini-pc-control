@@ -38,3 +38,9 @@ jobs:
         run: node --test tests/maintenance-preflight-readonly.test.mjs
       - name: Verify approved Controller source against installed bytes
         run: node --test tests/controller-approved-installed-readonly.test.mjs
+      - name: Verify exact writer preimage Git blob SHA256
+        shell: pwsh
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module -e "import {execFileSync} from 'node:child_process';import {createHash} from 'node:crypto';import {validatePreimageApproval} from './controller/preimage-manifest-contract.mjs';const p='approvals/writer-preimage/core-native-2782-form4-r3-20270102.json';const ref=process.env.PR_HEAD+':'+p;const b=execFileSync('git',['cat-file','blob',ref]);const oid=execFileSync('git',['rev-parse',ref],{encoding:'utf8'}).trim();const sha=createHash('sha256').update(b).digest('hex');const independent=execFileSync('git',['cat-file','blob',oid]);if(!b.equals(independent)||oid!=='d020a67a14f1e98e9e0bd12ad700c94aa41809d9')throw Error('BLOB_MISMATCH');validatePreimageApproval(b,{expectedSha256:sha,manifestPath:p});console.log('PREIMAGE_SHA256_VERIFIED '+sha+' '+oid+' '+b.length);"
