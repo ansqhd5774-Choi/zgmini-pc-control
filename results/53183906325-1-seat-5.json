@@ -1,0 +1,66 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "67d1a56b486704d5c56eac786b4b7d71fb807233",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "49cad3284c2a29699109db204663a5cb3696cb33",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": null,
+  "protectedBeforeSha256": null,
+  "protectedAfterSha256": null,
+  "startedAt": "2027-01-01T18:55:34.567Z",
+  "finishedAt": "2027-01-01T18:55:47.079Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-53183906325-1-seat-5",
+  "requestId": "pc-earningsapi-final-native-files-20270102-01",
+  "operation": "core-native-files-readonly",
+  "seat": 5,
+  "status": "PASS",
+  "code": "NATIVE_CORE_FILES_EVIDENCE_VERIFIED",
+  "result": {
+    "status": "PASS",
+    "code": "NATIVE_CORE_FILES_EVIDENCE_VERIFIED",
+    "sourceSha": "8be85bd415dcf67391df7c6bc4d908bba3827bd2",
+    "manifestSha256": "e86c14d10c326c2d1b48397c858bf7643552e8aed156e7b0134ea033c616cf6b",
+    "requestId": "c37b1c29-1f4d-4a2e-8c16-8e9d5bfc73a1",
+    "manifestPath": "approvals/writer-preimage/earningsapi-retirement-20270102.json",
+    "preimageManifestSha256": "70e71e658d020b206f67f46ed35ba61f0de360dfb41d8f6df0c00d608f617b5a",
+    "files": [
+      {
+        "path": "scripts/pc-writer/earnings-api-local.mjs",
+        "state": "PRESENT",
+        "sha256": "4a389469330e632c1cc816c8300a49e952c44200ae9ec71555b45e3eb332f58f",
+        "size": 535
+      },
+      {
+        "path": "scripts/pc-writer/market-calendar-er1-auto-output.mjs",
+        "state": "PRESENT",
+        "sha256": "35115302bad97ec5e5b6851596f40de8ceb20af39c54708403367cad24c9fb5b",
+        "size": 7134
+      }
+    ],
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 3,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "67d1a56b486704d5c56eac786b4b7d71fb807233",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "57e238e54b25a6f1d34a6b0b05ad259ce16a0bfa58ec48a3f1b5e918d3d722b0",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
