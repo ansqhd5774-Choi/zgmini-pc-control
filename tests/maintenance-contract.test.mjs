@@ -1014,3 +1014,19 @@ test('Watchdog refresh envelope pins exact manifest bytes and authenticated issu
   const changed=clone(next);changed.mutationsEnabled=true;
   assert.throws(()=>validateControllerConfigTransition(previous,changed,admission),/CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED/);
  });
+
+test('#2782 historical overlay exact approved bytes and material',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const installedSha='89c3ffa63d14f299b14f2dc8ea1d02d92d427ac3',targetSha='67d1a56b486704d5c56eac786b4b7d71fb807233',mainSha='f336efb08649047b19a76ecb160f3a6475c2f990',branch='codex/2782-historical-overlay-20270101';
+ const paths=['controller/core-native-readonly.mjs','controller/engine.mjs','controller/native-2782-evidence-readonly.mjs','controller/worker.mjs'];
+ const git=(...args)=>execFileSync('git',args,{maxBuffer:16*1024*1024});
+ git('fetch','--no-tags','origin','refs/heads/'+branch);
+ assert.equal(git('rev-parse','FETCH_HEAD').toString().trim(),targetSha);
+ assert.equal(git('show','-s','--format=%P',targetSha).toString().trim(),installedSha);
+ assert.deepEqual(git('diff','--name-only',installedSha,targetSha).toString().trim().split('\n').sort(),paths);
+ const allowFiles=paths.map(path=>{const b=git('show',targetSha+':'+path);assert.ok(b.equals(git('show',mainSha+':'+path)));return {path,sha256:digest(b)};});
+ const ref='https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/'+mainSha;
+ const manifest={schema:'ZGMINI_PC_UPDATE_V1',installedSha,targetSha,allowFiles,purpose:'pc-controller-maintenance',approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',ref},checks:{status:'PASS',targetSha,manifestSha256:manifestFingerprint(allowFiles).sha256},backup:{strategy:'VERSIONED_SNAPSHOT',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:installedSha}},postOperation:'core-status',postSourceBranch:'main',postSourceSha:'956fed4d3e3804f229c5a82374e6fdd582cc0ab5',controllerOnlyInstall:true,selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',branch,mainSha,customPaths:[]}};
+ const pin={schema:'ZGMINI_CONTROLLER_SELECTIVE_PIN_V1',installedSha,targetSha,sourceMainSha:mainSha,targetBranch:branch,customPaths:[],allowFiles,approvalRef:ref};
+ console.log('2782_APPROVAL_MATERIAL '+JSON.stringify({manifest,pin}));
+});
