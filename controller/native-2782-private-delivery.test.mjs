@@ -92,3 +92,14 @@ test('2782 private delivery is gated by completed isolated worker verification',
  await finalize2782WorkerDelivery(request,{code:0},report,deliver);
  assert.equal(calls,1);assert.equal(report.code,'NATIVE_2782_PRIVATE_EVIDENCE_DELIVERED');
 });
+
+test('historical worker failure survives engine boundary without private delivery',async()=>{
+ const {finalize2782WorkerDelivery}=await import('./engine.mjs');
+ const request={operation:'native-2782-private-evidence-readonly'};
+ for(const failedStage of ['NATIVE_SNAPSHOT_UNVERIFIED','NATIVE_PATH_UNVERIFIED','NATIVE_FILE_READ_UNVERIFIED','NATIVE_INVENTORY_SHA256_UNVERIFIED','NATIVE_DOUBLE_READ_UNVERIFIED']){
+  const result={status:'STATE_UNKNOWN',code:'NATIVE_2782_PRIVATE_DELIVERY_STOP',failedStage,privateText:'SECRET_FIXTURE'};
+  const report={status:result.status,code:result.code,result};
+  await finalize2782WorkerDelivery(request,{code:0},report,()=>assert.fail('must not deliver'));
+  assert.equal(report.result.failedStage,failedStage);assert.doesNotMatch(JSON.stringify(report),/SECRET_FIXTURE/);
+ }
+});
