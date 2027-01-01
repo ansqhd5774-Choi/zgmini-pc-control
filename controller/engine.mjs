@@ -58,6 +58,9 @@ export async function finalize2782WorkerDelivery(request,childResult,report,deli
   Object.assign(report,{status:'FAIL',code:'NATIVE_2782_WORKER_UNVERIFIED',result:{status:'FAIL',code:'NATIVE_2782_WORKER_UNVERIFIED'},lastPass:'ALLOWLISTED_WORKER_STARTED',firstFail:'ALLOWLISTED_OPERATION'});
   return;
  }
+ if(report.status==='STATE_UNKNOWN'&&report.code==='NATIVE_2782_PRIVATE_DELIVERY_STOP'&&report.result?.status===report.status&&report.result?.code===report.code&&['NATIVE_SNAPSHOT_UNVERIFIED','NATIVE_PATH_UNVERIFIED','NATIVE_FILE_READ_UNVERIFIED','NATIVE_INVENTORY_SHA256_UNVERIFIED','NATIVE_DOUBLE_READ_UNVERIFIED'].includes(report.result.failedStage)){
+  report.result={status:report.status,code:report.code,failedStage:report.result.failedStage,releaseAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};return;
+ }
  if(report.status!=='PASS')return;
  let delivery;
  try{delivery=await deliver();}catch{delivery=null;}
